@@ -1,2 +1,2 @@
 # Status
-Standalone 0.3.25 passed isolated tests. Live 0.3.24 unchanged. See HANDOFF.md for next checks.
+Standalone 0.3.25 passed isolated tests. Installed 0.3.25, awaiting JAWS restart. See HANDOFF.md for next checks.
