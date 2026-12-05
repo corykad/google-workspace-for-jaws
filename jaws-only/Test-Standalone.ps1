@@ -26,6 +26,11 @@ Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation\s+if GfjInE
 Assert-Equal ($source -match '(?s)Script Enter \(\)\s+if GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+,"drafts"\)|!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
 Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_document') -and $source.Contains('!GfjThreadList(docRoot)')) $true 'Plain list navigation recovers focus when Chrome drops it to the Inbox document'
 Assert-Equal ($source.Contains('if !gbGfjMoveTempSelected && row.selectSingleNode(gfjChecked)')) $true 'Move-to Escape restoration omits misleading Selected prefix while unchecking'
+Assert-Equal ($source.Contains('void function GfjClearQuietList()') -and ($source -match '(?s)int function GfjFastUiaArrow\(int step\).*GfjClearQuietList\(\).*neighbor\.SetFocus\(\)')) $true 'Fast list arrows clear any lingering quiet-list timer before moving focus'
+Assert-Equal ($source -match '(?s)PerformActionOnElementWithID\(Action_setFocus, hexToDec\(rowID\)\) return false endIf\s+;[^\r\n]+\s+GfjArmQuietList\(\)') $true 'GfjFocusListRow refreshes quiet window after slow Action_setFocus'
+Assert-Equal ($source.Contains('void function GfjFinishDraftAction(int mode, int choice)') -and $source.Contains('GfjFinishDraftAction(giGfjDraftPromptMode, giGfjDraftChoice)')) $true 'Draft close announces confirmation and recovers Inbox focus on wt_document'
+Assert-Equal ($source -match '(?s)if gbGfjMoveTempSelected.*GfjArmDeleteFeedback\(true\)\s+GfjToggleRow\(resumeRow\)') $true 'Move-to Escape arms delete feedback suppression before unchecking temporary selection'
+Assert-Equal ($source.Contains('giGfjFastAction == gfjActionDelete || giGfjFastAction == gfjActionArchive')) $true 'Fast Archive suppresses trailing Gmail live region feedback'
 Assert-Equal ([regex]::Matches($audit, '(?m)^\s+Confirm-AuditUndo \$target').Count) 3 'Archive and both delete bindings verify restoration'
 Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $true 'Permanent draft dialog identifies this run'
 # Exercise restoration checks with synthetic rows, without initializing UIA or JAWS.

@@ -6,7 +6,7 @@ prototype object function GfjToolbarActions(object ByRef doc)
 prototype int function GfjDispatchManagement(object ByRef doc, object ByRef rows)
 prototype int function GfjManagedListActionXml(int action, string fallback)
 prototype void function GfjRestoreManagementFocus()
-prototype void function GfjArmDeleteFeedback()
+prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection)
 prototype void function GfjFolderDialog()
 prototype int function GfjInvokeUiaCheckbox(object ByRef cb)
 prototype int function GfjIsUiaRowChecked(object ByRef cb, object ByRef row)
@@ -148,6 +148,13 @@ giGfjQuietListTimer = 0
 ghGfjQuietListWindow = Null()
 EndFunction
 
+void function GfjClearQuietList()
+if giGfjQuietListTimer
+	UnScheduleFunction(giGfjQuietListTimer)
+endIf
+GfjEndQuietList()
+EndFunction
+
 void function GfjArmQuietList()
 if giGfjQuietListTimer UnScheduleFunction(giGfjQuietListTimer) endIf
 ghGfjQuietListWindow = GetAppMainWindow(GetFocus())
@@ -208,6 +215,8 @@ var string rowID = GetGMailNodeAttribute(row, "fsID")
 if !rowID return false endIf
 var object actual = GetFSXMLElementNode()
 if GetGMailNodeAttribute(actual, "fsID") != rowID && !PerformActionOnElementWithID(Action_setFocus, hexToDec(rowID)) return false endIf
+; Refresh the quiet window after slow Action_setFocus so Chrome's trailing row focus event does not double-speak.
+GfjArmQuietList()
 if gbGfjSingleMessage && giGfjJob == gfjReturn
 	prefix = "This conversation has only one message."
 	gbGfjSingleMessage = false
@@ -347,6 +356,8 @@ var object uiaRow = FSUIAGetFocusedElement()
 if !uiaRow || uiaRow.ariaRole != "row" return false endIf
 ; When Gmail's own row cursor (class "btb") is on this row, native SayPriorLine/SayNextLine is instant (~145ms).
 if StringContains(" " + uiaRow.className + " ", " btb ")
+	GfjClearQuietList()
+	GfjRestoreManageSpeech()
 	gbGfjGmailCursorSynced = true
 	if step < 0
 		PerformScript SayPriorLine()
@@ -366,6 +377,8 @@ endIf
 if !neighbor || neighbor.ariaRole != "row"
 	return true
 endIf
+GfjClearQuietList()
+GfjRestoreManageSpeech()
 GfjResetRange()
 neighbor.SetFocus()
 return true
@@ -714,10 +727,10 @@ gbGfjDeleteTemporarySpeech = false
 ghGfjDeleteFeedbackDocument = Null()
 EndFunction
 
-void function GfjArmDeleteFeedback()
+void function GfjArmDeleteFeedback(optional int suppressTempSelection)
 if giGfjDeleteFeedbackTimer UnScheduleFunction(giGfjDeleteFeedbackTimer) endIf
 ghGfjDeleteFeedbackDocument = GetFocus()
-gbGfjDeleteTemporarySpeech = gbGfjManageTemporarySelection
+gbGfjDeleteTemporarySpeech = gbGfjManageTemporarySelection || suppressTempSelection
 ; Chrome can queue live announcements until the next row has finished speaking.
 giGfjDeleteFeedbackTimer = ScheduleFunction("GfjEndDeleteFeedback", 50)
 EndFunction
@@ -1210,7 +1223,7 @@ if header
 else
 	Say(result + " No messages left in this list.", ot_screen_message)
 endIf
-if giGfjFastAction == gfjActionDelete GfjArmDeleteFeedback() endIf
+if giGfjFastAction == gfjActionDelete || giGfjFastAction == gfjActionArchive GfjArmDeleteFeedback() endIf
 goGfjFastRow = Null()
 goGfjFastCb = Null()
 goGfjFastNext = Null()

@@ -1,5 +1,7 @@
 ; Commands that act on native Gmail controls.
 
+prototype int function GfjFocusListRow(object ByRef row, optional string prefix)
+
 const
 	gfjPreviewControls = ".//*[(self::Link and contains(concat(' ',@class,' '),' aQy ')) or starts-with(@aria-label,'Preview attachment ') or starts-with(@fsPrompt,'Preview attachment ')][not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])]",
 	gfjSendControl = ".//*[(self::Button or @role='button') and (@aria-label='Send' or (starts-with(@aria-label,'Send ') and contains(@aria-label,'Ctrl') and contains(@aria-label,'Enter')) or @fsPrompt='Send' or (starts-with(@fsPrompt,'Send ') and contains(@fsPrompt,'Ctrl') and contains(@fsPrompt,'Enter')) or @fsText='Send' or (starts-with(@fsText,'Send ') and contains(@fsText,'Ctrl') and contains(@fsText,'Enter')) or (starts-with(@data-tooltip,'Send ') and contains(@data-tooltip,'Ctrl') and contains(@data-tooltip,'Enter')) or (starts-with(@title,'Send ') and contains(@title,'Ctrl') and contains(@title,'Enter')))]",
@@ -234,6 +236,30 @@ endWhile
 return false
 EndFunction
 
+void function GfjFinishDraftAction(int mode, int choice)
+var string status
+if mode == gfjPromptSend
+	status = "Message sent."
+elif mode == gfjPromptClose && choice == 2
+	status = "Draft saved."
+elif mode == gfjPromptDiscard || (mode == gfjPromptClose && choice == 3)
+	status = "Draft discarded."
+endIf
+if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_document
+	var object docRoot = GetFSXMLDomDocUnrestricted()
+	if docRoot && !GfjThreadList(docRoot)
+		var object listRows = docRoot.selectNodes(gfjRows)
+		if listRows && listRows.length > 0
+			var object firstRow = listRows.item(0)
+			if GfjFocusListRow(firstRow, status) return endIf
+		endIf
+	endIf
+endIf
+if status
+	Say(status, ot_screen_message)
+endIf
+EndFunction
+
 void function GfjApplyDraftChoice()
 gsGfjDraftDiag = gsGfjDraftDiag + ";apply"
 var object root = GfjDraftRoot(GetFSXMLDomDocUnrestricted())
@@ -249,6 +275,7 @@ if !root && gsGfjDraftDiag == "no-doc" && giGfjDraftPromptMode == gfjPromptClose
 		if GfjInvokeUiaDraftButton("Discard draft")
 			GfjCancelJob()
 			gsGfjDraftDiag = "editor discard invoked"
+			GfjFinishDraftAction(giGfjDraftPromptMode, giGfjDraftChoice)
 			return
 		endIf
 	endIf
@@ -320,6 +347,7 @@ var object root = GfjDraftRoot(GetFSXMLDomDocUnrestricted())
 if !root || GfjDraftKey(root) != gsGfjDraftControlID
 	gsGfjDraftDiag = gsGfjDraftDiag + ";stopped"
 	GfjCancelJob()
+	GfjFinishDraftAction(giGfjDraftPromptMode, giGfjDraftChoice)
 	return true
 endIf
 if giGfjDraftActivateStage == 0
@@ -435,7 +463,7 @@ TypeKey("z")
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 0.3.31 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 0.3.32 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

@@ -1,6 +1,7 @@
 ; Appended to the installed Freedom Scientific Gmail source at build time.
 
 prototype void function GfjRestoreManageSpeech()
+prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection)
 prototype int function GfjRunFastDelete()
 prototype void function GfjFastDeleteTimedOut()
 prototype int function GfjRunDraftActivate()
@@ -822,6 +823,7 @@ else
 					gbGfjListHasSelection = false
 					var object resumeRow = GetGMailFocusedGridRow(doc)
 					if resumeRow && resumeRow.selectSingleNode("(.//CheckBox)[1][@checked='true' or @aria-checked='true']")
+						GfjArmDeleteFeedback(true)
 						GfjToggleRow(resumeRow)
 					endIf
 				endIf

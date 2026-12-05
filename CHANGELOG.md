@@ -177,3 +177,9 @@ Retry draft lookup after dialogs, check identity before fallback activation, pri
 - Recovered plain list navigation (`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown`) when Chrome drops focus onto the Gmail list `Document` root (e.g., when new mail arrives mid-jump or after closing Compose).
 - Bypassed the conversation body reader when pressing `Enter` in Drafts and cancelled `gfjReadConversation` immediately if focus enters an editor.
 - Omitted the misleading `"Selected"` prefix when `Escape` from `Ctrl+Shift+V` (`Move to`) restores the Inbox row and clears its temporary selection.
+
+## Standalone 0.3.32 (2026-12-05)
+- Cleared any lingering `giGfjQuietListTimer` and restored manage speech before fast `Up`/`Down` UIA/native arrow moves (`GfjFastUiaArrow`), fixing silent row movement within 1.2 seconds of selection clearing or list actions.
+- Refreshed `GfjArmQuietList()` after `PerformActionOnElementWithID(Action_setFocus)` in `GfjFocusListRow`, preventing double-spoken rows (summary + raw snippet) when Chrome focus delivery is slow (e.g., `Ctrl+Up`).
+- Added `GfjFinishDraftAction()` so saving, discarding, or sending a draft always announces confirmation (`"Draft saved."`, `"Draft discarded."`, `"Message sent."`) and automatically restores Inbox row focus if Chrome drops focus onto `RootWebArea` after closing Compose.
+- Armed delete/temporary-selection live-region suppression before unchecking the temporary selection on Move-to `Escape` cancel and after fast Archive.
