@@ -1,0 +1,166 @@
+# Changelog
+
+## 0.5.4
+
+- Return to the original list on Escape even when Gmail moves focus outside the message body or replaces the reader markup.
+- Route Escape through the Gmail keymap and use the same close action for every Gmail for JAWS dialog.
+
+## 0.5.3
+
+- After choosing a message or moving within a thread, Escape opens the thread chooser with the current message focused. A second Escape returns to the original conversation row.
+
+## 0.5.2
+
+- Wait for Gmail to expose every grouped message before opening the thread chooser. Use the native Expand all control when Gmail ignores the extension's first activation.
+- Open the exact message selected by its Gmail ID and restore its body focus after moving within the thread.
+- Add Gmail-specific Alt+Up and Alt+Down bindings to the JAWS 2027 keymap.
+
+## 0.5.1
+
+- Read Gmail's collapsed message rows, expand grouped messages before showing the thread chooser, and navigate individual messages with Alt+Up/Down.
+- List attachments across all loaded messages in the conversation and recognize Gmail's unlabeled native preview links.
+- Accept new composer editors after Gmail changes its compose URL and keep Forward's Escape prompt available when unrelated listboxes are present.
+
+## 0.5.0
+
+- Offer the selected-item Delete forever action in Spam and Trash with explicit confirmation. Confirm unrecoverable draft deletion as well.
+- Give each command a documented keyboard sequence and hide the extra command button by default.
+
+## 0.4.14
+
+- Activate Gmail's verified Discard draft control after confirmation and check that the selected drafts disappear.
+
+## 0.4.13
+
+- Locate the Save & close button in Gmail's compose header and preserve inline reply saving.
+- Open Drafts in the native editor, restore the list on close, and offer a separate explicit discard choice when Gmail offers no reversible Trash action.
+
+## 0.4.12
+
+- Expose selection state only for selected conversations so arrowing through ordinary rows after Delete does not announce “Not Selected.”
+
+## 0.4.11
+
+- Detect stale Gmail tabs after an extension reload before Delete selects a conversation.
+- Report a refresh requirement when an extension update interrupts a Trash command.
+
+## 0.4.10
+
+- Keep the JAWS Delete speech filter active through duplicate focus notifications, and announce the result once without option selection wording.
+- Preserve the same result label if Gmail briefly takes focus back after deletion.
+
+## 0.4.9
+
+- Filter Gmail's intermediate JAWS focus announcements during keyboard Trash and speak the deletion result with the next message header.
+
+## 0.4.8
+
+- Re-find the focused conversation by ID on every Delete, including when Gmail replaces the row without changing its summary.
+- Put the deletion confirmation and the next header in the same focus announcement.
+
+## 0.4.7
+
+- Wait for Gmail to remove the row and finish its focus transition, then put focus on the next conversation. Keep the focused row available for another Delete.
+- Quiet Gmail's temporary selection announcements during automatic Trash selection.
+
+## 0.4.6
+
+- Return focus to the next conversation after Gmail removes a deleted row, even if Gmail temporarily puts focus on another row.
+- Try to activate Gmail's Delete button without focusing it and quiet the Gmail alert during the action.
+
+## 0.4.5
+
+- Activate Gmail's focused Delete button through the Windows helper after confirming the intended row selection.
+
+## 0.4.4
+
+- Added a Gmail-scoped JAWS relay for Delete on focused conversation rows.
+- Kept Gmail for JAWS enabled through temporary gaps in the rendered message list and improved reporting when Gmail does not select the focused row.
+
+## 0.4.3
+
+- Made Delete recognize a focused conversation row in Gmail's native list as well as the custom list.
+
+## 0.4.2
+
+- Added a compiled Gmail-specific JAWS keymap for classic Outlook shortcuts and a layered command binding.
+- Included an installer and hash-checked removal path that preserve the installed vendor files and other JAWS keymaps.
+
+## 0.4.1
+
+- Exposed Gmail's actual multi-selection to assistive technology independently of list focus.
+- Added Ctrl+Arrow and Ctrl+Space for noncontiguous selection, Shift+Home and Shift+End for range selection, and a scoped Ctrl+D Trash handler when Chrome delivers it.
+- Added Right Arrow on conversations to open the message chooser.
+
+## 0.4.0
+
+- Added a browser keyboard layer with contextual letter commands and searchable access to every command.
+- Added direct shortcuts for Compose, the message list, folders, attachments, marking read, selecting loaded rows, and opening adjacent conversations.
+
+## 0.3.1
+
+- Updated the Windows Forms Mode helper to recognize Gmail recipient fields and focused Forward on the recipient when available.
+- Added Send confirmation for Gmail's recognized Send button and Ctrl+Enter while editing.
+- Added a focused-list Archive shortcut, made Delete immediate, and added a range picker for JAWS users.
+- Announced readable attachment counts and exposed a direct Attachments button.
+- Added an explicit Enable Gmail for JAWS button after returning to standard Gmail.
+
+## 0.3.0
+
+- Added per-message Reply All and Forward fallback through Gmail's message menu.
+- Added a chooser for multiple open drafts and a draft text reader.
+- Improved attachment discovery and restored message focus after recognized in-page previews close.
+- Added the JAWS acceptance checklist to the release.
+
+## 0.2.13
+
+- Return from directly opened conversations to recognized folder, label, category, or search routes while preserving the account and collection path.
+- Keep the reader available while returning from a directly opened message, and avoid a separate search count announcement on return.
+
+## 0.2.12
+
+- Restore message-body focus after Gmail closes an inline draft and leaves focus on the page or subject heading.
+- Offer the draft prompt when Escape reaches a focused subject or recipient field in the same draft.
+- Use a uniquely matching subject as a fallback when a directly opened conversation does not have a matching row ID.
+
+## 0.2.11
+
+- Removed intermediary button focus and verbose list instructions when returning to the conversation list.
+
+## 0.2.9
+
+- Fixed draft actions for Gmail's inline editor layout and accessible tooltip labels.
+- Added scoped Reply and Forward shortcuts on the focused message body while preserving Chrome's reload shortcut.
+
+## 0.2.8
+
+- Added an optional Windows helper that requests JAWS Forms Mode only when a Gmail message editor has focus.
+
+## 0.2.7
+
+- Added Save draft, Discard draft, and Keep editing options when Escape reaches a focused Gmail draft.
+
+## 0.2.5
+
+- Return directly opened Inbox conversations to the Inbox route on Escape or Return to message list.
+
+## 0.2.2
+
+- Focus the message body when Gmail opens a conversation directly, including when Gmail initially focuses the subject heading.
+- Expose the native message body as a focusable document and provide an explicit Read message body control.
+
+## 0.2.1
+
+- Addressed Chrome focus returning to the Gmail conversation heading after opening. The extension restores body focus once if Gmail moves it during the transition and the user has not moved.
+- Recognized Gmail's separate date column in inbox announcements.
+
+## 0.2.0
+
+- Added context-sensitive command dialogs, saved keyboard and reading preferences, and nested folder and label navigation.
+- Added thread and attachment pickers, quote controls, search, Gmail selection, message management, and compose helpers.
+- Routed email actions through Gmail's own controls. Send and discard require explicit confirmation through the extension.
+
+## 0.1.0
+
+- Added a Gmail-only conversation list, native body focus, and identity-based return with a neighboring conversation fallback.
+- Added browser regression coverage, installation and recovery instructions, and keyboard conflict reporting.

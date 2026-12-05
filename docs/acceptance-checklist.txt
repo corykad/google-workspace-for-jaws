@@ -1,0 +1,48 @@
+Gmail for JAWS 0.5.4 acceptance notes
+
+Reload the unpacked extension to 0.5.4, restart JAWS to load the updated keymap, and refresh Gmail with no draft open. Use disposable test messages and drafts for destructive checks. In Spam or Trash, cancel the permanent-delete prompt unless you have a message you want gone permanently. Paste this whole list back with comments after each item. Write Skip where a test does not apply.
+
+01. Setup and keyboard layer. Confirm version 0.5.4. Try Alt+Shift+G and JAWS Key+Space then Ctrl+Shift+G. Open Settings with Period then O, change an option, and press Escape to close it without saving. Try slash to search for a command and Escape to close that dialog too.
+Comments:
+
+02. List and speech. Check Up/Down, Home/End, Page Up/Down, and the sender, subject, date, unread and attachment indicators. Note any repeated or missing speech.
+Comments:
+
+03. Reading and return. Open three read messages with Enter and use Down Arrow and Say All. On one message, Tab to a Gmail toolbar button before pressing Escape. Escape should return to the exact row and announce its header once.
+Comments:
+
+04. Inbox Delete. Press Delete twice on two adjacent disposable messages. For each press, check that only the intended message moves to Trash, the next header is spoken once, and the second press needs no refocus.
+Comments:
+
+05. Range and noncontiguous selection. Try Shift+Up/Down, Ctrl+Up/Down, Ctrl+Space, and the layer's R range picker. Check the exact selection before pressing Delete or E to archive.
+Comments:
+
+06. Other folders and search. Use Alt+2 for folders, Ctrl+E for search, and Ctrl+Shift+I for Inbox. In Sent, Starred, All Mail, a nested label, and search results, check return to the original row. In each view with a disposable test message, check Delete.
+Comments:
+
+07. Spam and Trash. Select one disposable item and press Delete. Check the selected-item Delete forever confirmation. Cancel and check that nothing was removed. Confirm only on a message you want permanently gone. Check where focus lands.
+Comments:
+
+08. Existing drafts. Open a test draft from Drafts. Press Escape and Save draft, then reopen it and check the text. On a separate disposable draft, try Delete from the list, cancel once, and then confirm discard. Check the remaining list and focus.
+Comments:
+
+09. Compose and recipients. Try Ctrl+N. Check recipient, CC/BCC, subject, body, and automatic Forms Mode. Confirm Ctrl+N outside Gmail still opens a Chrome window.
+Comments:
+
+10. Reply, Reply All, and Forward. Try Ctrl+R, Ctrl+Shift+R, and Ctrl+F in a conversation. Check recipients and where typing starts. Close each test draft with Save or Discard and check the next Escape.
+Comments:
+
+11. Send cancellation. In a disposable draft, press Ctrl+Enter to open the Send confirmation. Cancel and verify the draft is still open. Send only to a test address you control if you intend to test delivery.
+Comments:
+
+12. Threads. Press Right Arrow on the nine-message conversation. Count the entries, use Up or Down to select an older message, and press Enter. From the body, try Alt+Down and Alt+Up. Press Escape and check that the chooser opens on the message you were reading. Press Escape again and check that it returns to the same conversation row.
+Comments:
+
+13. Attachments. From the newest message in a conversation with a file on an older reply, try Alt+Shift+H. Check that the older file is listed. Preview a known safe attachment and check focus when closing the preview.
+Comments:
+
+14. Management and recovery. On disposable items, try archive, mark read or unread, Move to, Undo if offered, and Restore standard Gmail. Use Alt+Shift+L to resume the list. Note which shortcut or menu was used if something failed.
+Comments:
+
+15. Multiple tabs and braille. Switch between Gmail tabs or accounts and check that focus stays with the correct list. If using braille, check that it follows the row, reader, draft and return.
+Comments:

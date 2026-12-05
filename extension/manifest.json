@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Gmail for JAWS",
+  "version": "0.5.4",
+  "description": "Outlook-style conversation navigation with native document reading in Gmail.",
+  "permissions": ["storage", "nativeMessaging"],
+  "background": { "service_worker": "bridge.js" },
+  "commands": {
+    "gmail-commands": { "suggested_key": { "windows": "Alt+Shift+G" }, "description": "Open Gmail command layer" },
+    "gmail-list": { "suggested_key": { "windows": "Alt+Shift+L" }, "description": "Focus the Gmail message list" },
+    "gmail-attachments": { "suggested_key": { "windows": "Alt+Shift+H" }, "description": "Open Gmail attachments" },
+    "gmail-compose": { "suggested_key": { "windows": "Alt+Shift+C" }, "description": "Compose Gmail message" }
+  },
+  "content_scripts": [{
+    "matches": ["https://mail.google.com/mail/*"],
+    "js": ["commands.js", "actions.js", "gmail.js"],
+    "css": ["gmail.css"]
+  }]
+}

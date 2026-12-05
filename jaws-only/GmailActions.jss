@@ -1,0 +1,443 @@
+; Commands that act on native Gmail controls.
+
+const
+	gfjPreviewControls = ".//*[(self::Link and contains(concat(' ',@class,' '),' aQy ')) or starts-with(@aria-label,'Preview attachment ') or starts-with(@fsPrompt,'Preview attachment ')][not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])]",
+	gfjSendControl = ".//*[(self::Button or @role='button') and (@aria-label='Send' or (starts-with(@aria-label,'Send ') and contains(@aria-label,'Ctrl') and contains(@aria-label,'Enter')) or @fsPrompt='Send' or (starts-with(@fsPrompt,'Send ') and contains(@fsPrompt,'Ctrl') and contains(@fsPrompt,'Enter')) or @fsText='Send' or (starts-with(@fsText,'Send ') and contains(@fsText,'Ctrl') and contains(@fsText,'Enter')) or (starts-with(@data-tooltip,'Send ') and contains(@data-tooltip,'Ctrl') and contains(@data-tooltip,'Enter')) or (starts-with(@title,'Send ') and contains(@title,'Ctrl') and contains(@title,'Enter')))]",
+	gfjDiscardControl = ".//*[(self::Button or @role='button') and (contains(@aria-label,'Discard draft') or contains(@fsPrompt,'Discard draft') or contains(@fsText,'Discard draft') or contains(@data-tooltip,'Discard draft') or contains(@title,'Discard draft'))]",
+	gfjSaveDraftControl = ".//*[(self::Button or @role='button') and (contains(@aria-label,'Save & close') or contains(@aria-label,'Save and close') or contains(@fsPrompt,'Save & close') or contains(@fsPrompt,'Save and close') or contains(@fsText,'Save & close') or contains(@fsText,'Save and close') or contains(@title,'Save & close') or contains(@data-tooltip,'Save & close'))]"
+
+globals
+	int giGfjDraftChoice,
+	int giGfjDraftPromptMode,
+	string gsGfjDraftControlID,
+	string gsGfjDraftButtonID,
+	string gsGfjDraftButtonName,
+	int giGfjDraftActivateStage,
+	int giGfjDraftActivatePolls,
+	string gsGfjDraftDiag
+
+int function GfjSendOnControl(object ByRef control)
+if !control return false endIf
+var string id = GetGMailNodeAttribute(control, "fsID")
+if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id)) return true endIf
+if !SetFocusToGMailXMLDomElement(control) return false endIf
+if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+TypeKey("Enter")
+return true
+EndFunction
+
+void function GfjShowAttachments(object ByRef thread)
+var object controls = thread.selectNodes(gfjPreviewControls)
+if !controls.length
+	Say("No attachments were exposed in this conversation.", ot_screen_message)
+	if gbConversationMessageIsVirtualized RestoreConversationMessageRestriction() endIf
+	return
+endIf
+var string labels, int count, intArray ids = new intArray[controls.length]
+var object preview
+ForEach preview in controls
+	var string id = GetGMailNodeAttribute(preview, "fsID")
+	if id
+		var string caption = GfjNodeName(preview)
+		var object nameNode = preview.selectSingleNode("(.//*[contains(concat(' ',@class,' '),' aV3 ')])[1]")
+		if nameNode caption = GfjNodeName(nameNode) endIf
+		count = count + 1
+		ids[count] = hexToDec(id)
+		if count > 1 labels = labels + LIST_ITEM_SEPARATOR endIf
+		if !caption caption = "Attachment " + IntToString(count) endIf
+		labels = labels + StringReplaceSubStrings(caption, LIST_ITEM_SEPARATOR, " ")
+	endIf
+EndForEach
+if !count
+	Say("Gmail did not expose an attachment preview action.", ot_screen_message)
+	if gbConversationMessageIsVirtualized RestoreConversationMessageRestriction() endIf
+	return
+endIf
+gsGfjAttachmentAnchor = gsGfjCurrentMessage
+var int choice = DlgSelectItemInList(labels, "Gmail attachments", false, 1)
+giGfjAttachmentID = 0
+if choice > 0 && choice <= count giGfjAttachmentID = ids[choice] endIf
+giGfjJob = gfjAttachmentResult
+giGfjAttempts = 15
+giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+EndFunction
+
+void function GfjOpenAttachment()
+if !giGfjAttachmentID
+	if gbConversationMessageIsVirtualized RestoreConversationMessageRestriction() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+var object thread = GfjThreadList(doc)
+if thread
+	var object shells = thread.selectNodes(gfjShells)
+	if !gsGfjAttachmentAnchor || GfjMessageByKey(shells, gsGfjAttachmentAnchor)
+		var object previews = thread.selectNodes(gfjPreviewControls)
+		var object preview
+		ForEach preview in previews
+			if hexToDec(GetGMailNodeAttribute(preview, "fsID")) == giGfjAttachmentID
+				if PerformActionOnElementWithID(Action_doDefaultAction, giGfjAttachmentID) || GfjSendOnControl(preview) return endIf
+			endIf
+		EndForEach
+	endIf
+endIf
+Say("Gmail no longer exposes that attachment preview.", ot_error)
+EndFunction
+
+Script GfjAttachments ()
+if GfjCanNavigate() && (GetFocusedGMailThreadMessageID() || GfjThreadList(GetFSXMLDomDocUnrestricted()))
+	GfjStartJob(gfjAttachments)
+else
+	Say("Open a Gmail conversation to list its attachments.", ot_screen_message)
+endIf
+EndScript
+
+object function GfjDraftRoot(optional object existingDoc)
+var object doc = existingDoc
+if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+if !doc
+	gsGfjDraftDiag = "no-doc"
+	return Null()
+endIf
+if !doc.selectSingleNode(gfjDiscardControl)
+	gsGfjDraftDiag = "no-discard"
+	return Null()
+endIf
+var object node, int level = 0, string foundId
+while !node && level <= 5
+	var object focus = GetFSXMLElementNode(level)
+	var string id = GetGMailNodeAttribute(focus, "fsID")
+	if id
+		foundId = id
+		node = doc.selectSingleNode("//*[@fsID='" + id + "']")
+	endIf
+	level = level + 1
+endWhile
+if !node
+	if !foundId
+		gsGfjDraftDiag = "no-focus-id"
+	else
+		gsGfjDraftDiag = "no-focus-node"
+	endIf
+	return Null()
+endIf
+var object root = node.selectSingleNode("ancestor-or-self::*[self::Dialog or @role='dialog'][not(self::Document) and not(self::MainRegion) and not(.//MainRegion) and not(.//Grid//Row[.//CheckBox]) and count(" + gfjSendControl + ")=1 and count(" + gfjDiscardControl + ")=1][1]")
+if !root
+	root = node.selectSingleNode("ancestor-or-self::*[not(self::Document) and not(self::MainRegion) and not(.//MainRegion) and not(.//Grid//Row[.//CheckBox]) and count(" + gfjSendControl + ")=1 and count(" + gfjDiscardControl + ")=1][1]")
+endIf
+if !root && GfjInEditor()
+	var object containers = doc.selectNodes("//*[self::Dialog or @role='dialog' or @role='region' or self::Form or @role='form'][not(.//MainRegion) and not(.//Grid//Row[.//CheckBox]) and count(" + gfjSendControl + ")=1 and count(" + gfjDiscardControl + ")=1]")
+	if containers && containers.length == 1
+		root = containers.item(0)
+	endIf
+endIf
+if !root
+	gsGfjDraftDiag = "no-root send=" + IntToString(doc.selectNodes(gfjSendControl).length) +
+		" disc=" + IntToString(doc.selectNodes(gfjDiscardControl).length)
+endIf
+return root
+EndFunction
+
+string function GfjDraftKey(object ByRef root)
+if !root return cscNull endIf
+return GetGMailNodeAttribute(root.selectSingleNode(gfjDiscardControl), "fsID")
+EndFunction
+
+int function GfjDraftPrompt(int mode, optional object existingDoc)
+if IsFocusOnMenu() || GetObjectSubtypeCode() == wt_row return false endIf
+var object focused = FSUIAGetFocusedElement()
+if focused
+	var object expansion = focused.GetExpandCollapsePattern()
+	if expansion && expansion.ExpandCollapseState == ExpandCollapseState_Expanded return false endIf
+endIf
+var object root = GfjDraftRoot(existingDoc)
+if !root return false endIf
+var string ownerID = GfjDraftKey(root)
+if !ownerID return false endIf
+var int choice
+var handle browser = GetAppMainWindow(GetFocus())
+if mode == gfjPromptSend
+	choice = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Send message", "Send this Gmail draft?", false, 1)
+elif mode == gfjPromptDiscard
+	choice = DlgSelectItemInList("Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft", "Discard this Gmail draft?", false, 1)
+else
+	choice = DlgSelectItemInList("Keep editing" + LIST_ITEM_SEPARATOR + "Save draft" + LIST_ITEM_SEPARATOR +
+		"Discard draft", "Close this Gmail draft?", false, 1)
+endIf
+gsGfjDraftDiag = "ch=" + IntToString(choice) + ",m=" + IntToString(mode)
+if choice < 2
+	if mode != gfjPromptDiscard return true endIf
+	mode = gfjPromptClose
+	choice = 2
+endIf
+GfjCancelJob()
+ghGfjBrowser = browser
+gsGfjDraftControlID = ownerID
+giGfjDraftChoice = choice
+giGfjDraftPromptMode = mode
+giGfjJob = gfjDraftResult
+giGfjAttempts = 15
+giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+return true
+EndFunction
+
+int function GfjInvokeUiaDraftButton(string namePrefix)
+if !namePrefix return false endIf
+var object focused = FSUIAGetFocusedElement()
+if !focused return false endIf
+var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+if !btnCond return false endIf
+var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
+var object container = focused
+var int depth = 0
+while container && depth < 14
+	if gridCond && container.FindFirst(TreeScope_Descendants, gridCond)
+		return false
+	endIf
+	var object buttons = container.FindAll(TreeScope_Descendants, btnCond)
+	if buttons && buttons.count > 0
+		var int i, int matches = 0, object matchedBtn
+		for i = 0 to buttons.count - 1
+			var object btn = buttons(i)
+			if btn && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(btn.name)), StringLower(namePrefix))
+				matches = matches + 1
+				matchedBtn = btn
+			endIf
+		endFor
+		if matches == 1 && matchedBtn
+			var object inv = matchedBtn.GetInvokePattern()
+			if inv
+				inv.Invoke()
+				return true
+			endIf
+		elif matches > 1
+			return false
+		endIf
+	endIf
+	if container.ariaRole == "dialog" || container.controlType == UIA_WindowControlTypeId ||
+		container.controlType == UIA_DocumentControlTypeId
+		return false
+	endIf
+	container = FSUIAGetParentOfElement(container)
+	depth = depth + 1
+endWhile
+return false
+EndFunction
+
+void function GfjApplyDraftChoice()
+gsGfjDraftDiag = gsGfjDraftDiag + ";apply"
+var object root = GfjDraftRoot()
+if !root || GfjDraftKey(root) != gsGfjDraftControlID
+	gsGfjDraftDiag = gsGfjDraftDiag + ";changed"
+	Say("The focused draft changed. Open its prompt again.", ot_error)
+	return
+endIf
+var object control
+var string buttonName
+if giGfjDraftPromptMode == gfjPromptSend
+	control = root.selectSingleNode(gfjSendControl)
+	buttonName = "Send"
+elif giGfjDraftPromptMode == gfjPromptDiscard
+	control = root.selectSingleNode(gfjDiscardControl)
+	buttonName = "Discard draft"
+elif giGfjDraftChoice == 2
+	control = root.selectSingleNode(gfjSaveDraftControl)
+	if !control
+		var object dialogRoot = root.selectSingleNode("ancestor::*[self::Dialog or @role='dialog'][not(.//MainRegion) and not(.//Grid//Row[.//CheckBox])][1]")
+		if dialogRoot control = dialogRoot.selectSingleNode(gfjSaveDraftControl) endIf
+	endIf
+	buttonName = "Save & close"
+	if !control && (GetFocusedGMailThreadMessageID() || GfjThreadList(GetFSXMLDomDocUnrestricted()))
+		; Leaving an inline reply preserves Gmail's automatically saved draft.
+		GfjGoBackToList()
+		return
+	endIf
+elif giGfjDraftChoice == 3
+	control = root.selectSingleNode(gfjDiscardControl)
+	buttonName = "Discard draft"
+endIf
+var string id = GetGMailNodeAttribute(control, "fsID")
+if !id
+	gsGfjDraftDiag = gsGfjDraftDiag + ";noctl"
+	Say("Gmail did not expose the requested draft control. The draft is still open.", ot_error)
+	return
+endIf
+var int decID = hexToDec(id)
+gsGfjDraftButtonID = id
+gsGfjDraftButtonName = buttonName
+giGfjDraftActivatePolls = 0
+if GfjInvokeUiaDraftButton(buttonName)
+	gsGfjDraftDiag = gsGfjDraftDiag + ";uia1"
+	giGfjDraftActivateStage = 1
+	GfjStartJob(gfjDraftActivate)
+	giGfjAttempts = 18
+else
+	gsGfjDraftDiag = gsGfjDraftDiag + ";uia0"
+	giGfjDraftActivateStage = 0
+	GfjStartJob(gfjDraftActivate)
+	giGfjAttempts = 18
+	PerformActionOnElementWithID(Action_makeVisible, decID)
+	PerformActionOnElementWithID(Action_setFocus, decID)
+endIf
+EndFunction
+
+int function GfjRunDraftActivate()
+if GetFocus() != ghGfjDocument return false endIf
+var int decID = hexToDec(gsGfjDraftButtonID)
+if giGfjDraftActivateStage >= 1
+	var object root = GfjDraftRoot()
+	if !root || GfjDraftKey(root) != gsGfjDraftControlID
+		gsGfjDraftDiag = gsGfjDraftDiag + ";done"
+		GfjCancelJob()
+		return true
+	endIf
+endIf
+if giGfjDraftActivateStage == 0
+	var object focusNode = GetFSXMLElementNode()
+	var int onButton = (focusNode && GetGMailNodeAttribute(focusNode, "fsID") == gsGfjDraftButtonID) ||
+		(GetObjectSubtypeCode() == wt_button && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))), StringLower(gsGfjDraftButtonName)))
+	if onButton
+		if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+		TypeKey("Enter")
+		gsGfjDraftDiag = gsGfjDraftDiag + ";enter"
+		giGfjDraftActivateStage = 2
+		giGfjDraftActivatePolls = 0
+		return false
+	endIf
+	giGfjDraftActivatePolls = giGfjDraftActivatePolls + 1
+	if giGfjDraftActivatePolls >= 3
+		PerformActionOnElementWithID(Action_makeVisible, decID)
+		PerformActionOnElementWithID(Action_leftMouseClick, decID)
+		gsGfjDraftDiag = gsGfjDraftDiag + ";click0"
+		giGfjDraftActivateStage = 2
+		giGfjDraftActivatePolls = 0
+	endIf
+	return false
+elif giGfjDraftActivateStage == 1
+	giGfjDraftActivatePolls = giGfjDraftActivatePolls + 1
+	if giGfjDraftActivatePolls >= 4
+		; UIA Invoke did not close the draft; focus the button and press Enter.
+		PerformActionOnElementWithID(Action_makeVisible, decID)
+		PerformActionOnElementWithID(Action_setFocus, decID)
+		gsGfjDraftDiag = gsGfjDraftDiag + ";focus1"
+		giGfjDraftActivateStage = 0
+		giGfjDraftActivatePolls = 0
+	endIf
+	return false
+elif giGfjDraftActivateStage == 2
+	giGfjDraftActivatePolls = giGfjDraftActivatePolls + 1
+	if giGfjDraftActivatePolls >= 4
+		PerformActionOnElementWithID(Action_makeVisible, decID)
+		PerformActionOnElementWithID(Action_leftMouseClick, decID)
+		PerformActionOnElementWithID(Action_doDefaultAction, decID)
+		gsGfjDraftDiag = gsGfjDraftDiag + ";def"
+		giGfjDraftActivateStage = 3
+		giGfjDraftActivatePolls = 0
+	endIf
+	return false
+endIf
+return false
+EndFunction
+
+void function GfjDraftActivateTimedOut()
+var object root = GfjDraftRoot()
+if root && GfjDraftKey(root) == gsGfjDraftControlID
+	Say("Gmail did not confirm the draft action. The draft is still open.", ot_error)
+endIf
+EndFunction
+
+Script GfjSend ()
+if !gbGfjSuspended && GfjInGmail() && GfjInEditor()
+	if !GfjDraftPrompt(gfjPromptSend)
+		Say("JAWS could not identify the focused draft's Send control. " + gsGfjDraftDiag, ot_error)
+	endIf
+else
+	TypeKey("Control+Enter")
+endIf
+EndScript
+
+Script GfjInbox ()
+if GfjCanNavigate()
+	GfjCancelJob()
+	GfjForgetConversation()
+	GfjResetRange()
+	GfjArmDeleteFeedback()
+	if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+		DevirtualizeConversationMessage()
+	endIf
+	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+		SilentlyToggleVPC(0)
+	endIf
+	TypeKey("g")
+	TypeKey("i")
+else
+	TypeKey("Control+Shift+I")
+endIf
+EndScript
+
+Script GfjSearch ()
+if GfjCanNavigate()
+	var object origin = GfjRememberRow()
+	ghGfjSearchDocument = Null()
+	if origin ghGfjSearchDocument = GetFocus() endIf
+	if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+		DevirtualizeConversationMessage()
+	endIf
+	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+		SilentlyToggleVPC(0)
+	endIf
+	TypeKey("/")
+else
+	TypeKey("Control+E")
+endIf
+EndScript
+
+Script GfjUndo ()
+if !GfjCanNavigate() return endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if doc
+	var object undo = doc.selectNodes("//*[(self::Button or self::Link or @role='button' or @role='link') and (@fsText='Undo' or @aria-label='Undo' or @fsPrompt='Undo') and ancestor::*[self::Alert or @role='alert' or @role='status' or @aria-live] and not(ancestor::Row or ancestor::ListItem or ancestor-or-self::*[@aria-hidden='true'])]")
+	if undo.length == 1
+		var string id = GetGMailNodeAttribute(undo.item(0), "fsID")
+		if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id)) return endIf
+	endIf
+endIf
+SilentlyToggleVPC(0)
+TypeKey("z")
+EndScript
+
+Script GfjProfileCheck ()
+Say("Gmail standalone 0.3.24 diagnostic. Class " + GetWindowClass(GetFocus()) +
+	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
+	", virtual " + IntToString(IsVirtualPCCursor()) +
+	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
+	", restricted " + IntToString(IsVirtualDocumentViewRestricted()) +
+	", draftDiag " + gsGfjDraftDiag + ".", ot_screen_message)
+EndScript
+
+Script GfjToggleStandalone ()
+if !IsOnWebPage()
+	Say("Gmail scripts loaded. Focus is outside the web page.", ot_screen_message)
+	return
+endIf
+if !GfjInGmail()
+	Say("Gmail scripts loaded. JAWS did not recognize the Gmail domain.", ot_screen_message)
+	return
+endIf
+GfjCancelJob()
+GfjForgetConversation()
+GfjResetRange()
+gbGfjSuspended = !gbGfjSuspended
+if gbGfjSuspended
+	if gbConversationMessageIsVirtualized
+		SetQuickNavKeyModeForConversationMessage(1)
+	endIf
+	Say("Standard Gmail navigation.", ot_screen_message)
+else
+	if gbGfjVendorQuickNavSuppressed
+		gbGfjVendorQuickNavSuppressed = false
+		SetJcfOption(OPT_QUICK_KEY_NAVIGATION_MODE, giSavedQuickNavKeyMode)
+	endIf
+	Say("Standalone Gmail for JAWS enabled.", ot_screen_message)
+endIf
+EndScript

@@ -1,0 +1,20 @@
+# Architecture and verification
+
+## Environment
+
+JAWS 2027 was the only installed JAWS version found. jfw.exe reported 28.1.4.0 and was running. The installation includes scompile.exe, JAWS scripting help, and braille help. Shared scripts and keymaps are under ProgramData. The active roaming English settings include custom Default, Chrome, Edge, and Outlook artifacts, with Leasey references. The active settings scan found no Gmail-named domain script. Chrome's installed directory reported 158.0.8127.89 and Edge reported 159.0.4402.36.
+
+## Architecture
+
+- **Native domain scripts.** Freedom Scientific documents GetDomainName, GetActiveConfiguration, virtual-document XML, and element actions by tag, attribute, or FS ID. Installed sources show IsVirtualPCCursor, IsFormsModeActive, and TypeKey. The XML represents the virtual document, and its FS IDs belong to that document. Whether Gmail attributes are exposed and whether the scripting APIs can reliably synchronize JAWS with a particular Gmail message body still require live tests. A command-line scratch compilation probe produced no JSB. [Freedom Scientific domain scripting guide](https://support.freedomscientific.com/Content/Documents/Other/Domain-Scripting-Quick-Start.pdf)
+- **Native browser and Gmail navigation.** Google documents focus mode, optional Gmail shortcuts, selection, and message actions. Those controls remain available alongside the extension. The prototype reads rendered conversation identity and uses actual browser focus for the list. [Google screen-reader guide](https://support.google.com/mail/answer/90559?hl=en)
+- **Browser extension.** A Gmail-only Manifest V3 script uses the isolated world, accessible listbox options, tab-local return state, and native message HTML. It stores display and interaction preferences locally and uses rendered DOM and standard browser APIs. It has no analytics, credential flow, persistent mail storage, or external network requests. [Chrome content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)
+- **Windows Chrome helper.** A background worker relays a single request to a per-user native host when the Gmail editor receives focus. The host checks Chrome and the focused message editor before invoking the installed JAWS Windows API. The request contains no recipient, subject, or message text. The extension's list and reader can work independently of the helper. Browser focus-to-virtual-cursor transfer and Escape delivery remain acceptance gates. [JAWS Forms Mode and ARIA](https://support.freedomscientific.com/support/technicalsupport/bulletin/1665)
+
+## Adapter and verification
+
+The adapter prefers a main landmark, thread attributes, semantic HTML and ARIA. It uses isolated Gmail selectors for the subject, unread state, and body. These selectors are provisional because Gmail does not publish a DOM contract. Reading prefers the newest identified unread message by default, with a visible message fallback. The thread picker derives sender, date, and unread status from recognized Gmail markup. The optional quote filter hides recognized quoted regions in the original body, which keeps the surrounding HTML semantics. Gmail's native preview, download, and menu controls own their interactions.
+
+Return uses the original account route and conversation ID, then a surviving successor, predecessor, or the prior numerical index. The saved route retains pagination information present in the URL. Gmail state outside the URL, including some pagination and category configurations, requires live validation.
+
+The isolated Chrome and Edge suite passed through version 0.2.11. Some earlier builds also passed live Chrome checks for body focus and exact Inbox return. Version 0.3.0 is a release candidate with browser and live JAWS acceptance deferred. Automatic Say All and reliable Escape delivery when JAWS intercepts the key remain outside the implemented browser path. The current attachment return path recognizes previews exposed as in-page dialogs. English command labels and Gmail DOM layouts need live coverage before a broader release.

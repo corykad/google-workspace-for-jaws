@@ -1,0 +1,48 @@
+# Handoff — Gmail for JAWS Standalone (`0.3.24`)
+
+## Current Objective
+Standalone JAWS 2027 scripts for Standard Gmail in Chrome (`jaws-only/`) with fast Inbox navigation, quiet list actions, Virtual PC Cursor message reading, accessible draft/delete confirmations, and automated live verification (`jaws-only/Run-Audit.cmd`).
+
+## Completed & Live-Verified (`0.3.15` → `0.3.23`)
+Verified in live automated JAWS 2027 + Chrome audits (`jaws-only/logs/audit-latest.txt`):
+1. **Inbox navigation (`145–166 ms`):** `Up`/`Down` use native `SayPriorLine`/`SayNextLine` when Gmail's `btb` cursor class is present and direct UIA sibling focus when `btb` is absent (after `Home`/`End`/`PageUp`/`PageDown`/selection clear). `Ctrl+Shift+I`, `Home`, `End`, `PageUp`, `PageDown` all verified.
+2. **Zero-leak list selection & actions:**
+   - `NameChangedEvent` / `DescriptionChangedEvent` row guard (matching JAWS 2027's `AzureDevOps.jss` pattern) + `ShouldProcessLiveRegion()` completely eliminated 300-character row snippet leaks across `Ctrl+Space`, `Shift+Down`, `Shift+Up`, `PlainDown` clearing selection, `Ctrl+U`, `Ctrl+Q`, `Ctrl+Shift+V`, `Ctrl+Shift+A`, `Delete`, and `Ctrl+D`.
+   - `Ctrl+Space` (`160 ms`): speaks only `"Selected."` / `"Unselected."`.
+   - `Ctrl+Q` Mark Read (`550 ms`): fast UIA path flips status, unchecks temporary selection, speaks `"Marked as read."`.
+   - `Ctrl+U` Mark Unread: flips status, unchecks temporary selection, speaks `"Marked as unread."` cleanly.
+   - `Ctrl+Shift+V` Move to + `Escape`: opens `"Move-to menu open"`, and `Escape` returns focus directly to the Inbox row and unchecks the temporary selection.
+   - `Ctrl+Shift+A` Archive (`316 ms`), `Delete` (`323 ms`), `Ctrl+D` (`318 ms`): fast UIA path announces `"Message archived."` / `"Message deleted."` + next row with zero `"Selected"` leak; `Alt+Shift+U` Undo verified after all three.
+3. **Search, Folders, Attachments, Thread Chooser, Compose/Reply prompts:**
+   - `Ctrl+E` (`"Ask Gmail"`) + `Escape` returns cleanly to the Inbox row.
+   - `Alt+2` folder picker deduplicates hrefs and restores row on Cancel.
+   - `Alt+Shift+H` Attachments verified both with attachment dialog and attachment-free announcement.
+   - `Alt+Shift+T` Thread chooser verified staying in single-message conversations (`"This conversation has only one message."`).
+   - `Ctrl+R`/`Ctrl+Shift+R` guarded against Chrome reload in Inbox; `Ctrl+N` opens Compose; `Ctrl+Enter` opens `"Send this Gmail draft?"`; `Escape` opens `"Close this Gmail draft?"`; `Delete` in Drafts opens `"Discard this Gmail draft?"` without opening the editor.
+
+## Latest Fixes Installed in `0.3.24` (Compiled & Unit-Tested; Awaiting Live Restart Verification)
+1. **Message opening (`GfjPositionAtBody` / `GfjMovePastMessageHeader` in `jaws-only/GmailStandalone.jss`, `jaws-only/GmailCompat.jss`):**
+   - Removed `JAWSTopOfFile()` from `GfjMovePastMessageHeader()` (which jumped to the Gmail sidebar `Snoozed`/`Sent`/`Drafts` in `0.3.23` when the document wasn't restricted).
+   - Restored `MoveToElementWithUniqueID(bodyID)` / `MoveToElementWithUniqueID(id)` (which landed on body line 1 in `0.3.20`/`0.3.22`) plus local forward-only header stepping when the cursor lands on a message header in plain-text emails.
+   - Restored `RestrictToConversationMessage()` to the `0.3.17` form (`RestrictToElementsWithUniqueIDs(ids, 1)`).
+2. **Draft dialog audit harness deadlock fixed (`jaws-only/Run-GmailAudit.ps1`) + `GfjDraftRoot` diagnostic preservation (`jaws-only/GmailActions.jss`):**
+   - Live diagnostic in `0.3.23` proved `draftDiag ch=0,m=0`: calling UIA `InvokePattern.Invoke()` on JAWS's modal `DlgSelectItemInList` `OK` button deadlocked JAWS and caused `DlgSelectItemInList` to return `0` (Cancel), leaving the inline Reply box open and causing `Ctrl+F` to open Chrome's Find bar (producing the 4 `"unknown script call to"` announcements in Steps 33b–36).
+   - Updated `Select-JawsDialogItem` in `Run-GmailAudit.ps1` to press `Enter` / `UpALevel` via `FreedomSci.JawsApi` instead of UIA-invoking JAWS's modal dialog buttons.
+   - `GfjApplyDraftChoice()` in `GmailActions.jss` invokes draft buttons (`Discard draft`, `Save & close`, `Send`) via UIA `InvokePattern` first, with focus + `Enter`, `Action_leftMouseClick`, and `Action_doDefaultAction` fallbacks.
+
+## Modified Files
+- `jaws-only/GmailCompat.jss`
+- `jaws-only/GmailStandalone.jss`
+- `jaws-only/GmailActions.jss`
+- `jaws-only/GmailList.jss`
+- `jaws-only/Manage-GmailStandalone.ps1`
+- `jaws-only/Test-Standalone.ps1`
+- `jaws-only/Run-GmailAudit.ps1` & `jaws-only/Run-Audit.cmd`
+- Installed active JAWS 2027 scripts in `%APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu\Gmail.{jss,jsb,jkm}` (`0.3.24`, original clean backup receipt preserved in `%LOCALAPPDATA%\GmailForJAWS\Standalone\active.json`).
+
+## Verification & Open Items
+- **Verified (`0.3.24`):** `Test-Standalone.ps1` passed all XML fixture, static regression, native `scompile.exe`, isolated install/update, edit-protection, and rollback tests. `Run-GmailAudit.ps1` parsed with 0 errors (`37001` bytes). `Manage-GmailStandalone.ps1 -Mode Update` installed `0.3.24` cleanly.
+- **Awaiting live check after JAWS restart (optional — user can verify manually or via `Run-Audit.cmd`):**
+  1. Opening both HTML and plain-text emails with `Enter` lands on body line 1 (not the left sidebar).
+  2. Pressing `Escape` → `Discard draft` (`Enter`) in inline Reply and `Escape` → `Save draft` (`Enter`) in Compose closes the draft cleanly.
+  3. Confirming Drafts `Delete` → `Permanently discard draft` (`Enter`) removes a throwaway draft cleanly.

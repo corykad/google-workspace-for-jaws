@@ -1,0 +1,7 @@
+*.zip
+jaws-only/build/
+jaws-only/logs/
+jaws-only/recovery-*/
+*.jsb
+*.exe
+*.log

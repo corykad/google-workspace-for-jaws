@@ -1,0 +1,37 @@
+#gfj-controls {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 1000;
+  max-width: min(34rem, 90vw);
+  background: Canvas;
+  color: CanvasText;
+  border: 2px solid CanvasText;
+  padding: .5rem;
+  font: 1rem system-ui;
+}
+#gfj-controls button { margin: .15rem; }
+#gfj-list button { display: block; text-align: start; width: 100%; }
+#gfj-list { max-height: 40vh; overflow: auto; }
+#gfj-controls button:focus-visible { outline: 3px solid Highlight; }
+#gfj-dialog {
+  background: Canvas;
+  color: CanvasText;
+  border: 2px solid CanvasText;
+  max-width: min(36rem, 90vw);
+  max-height: 78vh;
+  overflow: auto;
+  font: 1rem system-ui;
+}
+#gfj-dialog h2 { font-size: 1.2rem; }
+#gfj-dialog button, #gfj-dialog label {
+  display: block;
+  margin-block: .35rem;
+  padding: .15rem;
+  text-align: start;
+}
+#gfj-dialog button[hidden] { display: none; }
+#gfj-dialog button:focus-visible, #gfj-dialog input:focus-visible, #gfj-dialog select:focus-visible {
+  outline: 3px solid Highlight;
+}
+[data-gfj-quote-hidden] { display: none !important; }
