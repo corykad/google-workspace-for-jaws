@@ -46,3 +46,6 @@ Verified in live automated JAWS 2027 + Chrome audits (`jaws-only/logs/audit-late
   1. Opening both HTML and plain-text emails with `Enter` lands on body line 1 (not the left sidebar).
   2. Pressing `Escape` → `Discard draft` (`Enter`) in inline Reply and `Escape` → `Save draft` (`Enter`) in Compose closes the draft cleanly.
   3. Confirming Drafts `Delete` → `Permanently discard draft` (`Enter`) removes a throwaway draft cleanly.
+
+## 2026-12-05 follow-up, standalone 0.3.25
+Supersedes the pending 0.3.24 note. The 13:00 audit recorded no-doc;changed after reply discard, followed by alignment and Chrome Find. Baseline f82b18e. Updated GmailStandalone, GmailActions, manager version, README, audit and Test-Standalone under jaws-only. See DECISIONS.md and CHANGELOG.md. Windows PowerShell tests passed including audit parsing, static checks, XML fixtures, native compilation, isolated install/update, edit protection and rollback. Live settings unchanged. No live testing. Next run Manage-GmailStandalone.ps1 -Mode Update when ready, restart JAWS and follow REGRESSION_TESTS.md. Check KNOWN_ISSUES.md before any full audit.

@@ -11,7 +11,6 @@ globals
 	int giGfjDraftPromptMode,
 	string gsGfjDraftControlID,
 	string gsGfjDraftButtonID,
-	string gsGfjDraftButtonName,
 	int giGfjDraftActivateStage,
 	int giGfjDraftActivatePolls,
 	string gsGfjDraftDiag
@@ -227,6 +226,13 @@ EndFunction
 void function GfjApplyDraftChoice()
 gsGfjDraftDiag = gsGfjDraftDiag + ";apply"
 var object root = GfjDraftRoot()
+if !root && giGfjAttempts > 1
+	; Chrome focus can return before the accessibility document does.
+	giGfjAttempts = giGfjAttempts - 1
+	giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+	return
+endIf
+GfjCancelJob()
 if !root || GfjDraftKey(root) != gsGfjDraftControlID
 	gsGfjDraftDiag = gsGfjDraftDiag + ";changed"
 	Say("The focused draft changed. Open its prompt again.", ot_error)
@@ -264,7 +270,6 @@ if !id
 endIf
 var int decID = hexToDec(id)
 gsGfjDraftButtonID = id
-gsGfjDraftButtonName = buttonName
 giGfjDraftActivatePolls = 0
 if GfjInvokeUiaDraftButton(buttonName)
 	gsGfjDraftDiag = gsGfjDraftDiag + ";uia1"
@@ -284,18 +289,15 @@ EndFunction
 int function GfjRunDraftActivate()
 if GetFocus() != ghGfjDocument return false endIf
 var int decID = hexToDec(gsGfjDraftButtonID)
-if giGfjDraftActivateStage >= 1
-	var object root = GfjDraftRoot()
-	if !root || GfjDraftKey(root) != gsGfjDraftControlID
-		gsGfjDraftDiag = gsGfjDraftDiag + ";done"
-		GfjCancelJob()
-		return true
-	endIf
+var object root = GfjDraftRoot()
+if !root || GfjDraftKey(root) != gsGfjDraftControlID
+	gsGfjDraftDiag = gsGfjDraftDiag + ";stopped"
+	GfjCancelJob()
+	return true
 endIf
 if giGfjDraftActivateStage == 0
 	var object focusNode = GetFSXMLElementNode()
-	var int onButton = (focusNode && GetGMailNodeAttribute(focusNode, "fsID") == gsGfjDraftButtonID) ||
-		(GetObjectSubtypeCode() == wt_button && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))), StringLower(gsGfjDraftButtonName)))
+	var int onButton = focusNode && GetGMailNodeAttribute(focusNode, "fsID") == gsGfjDraftButtonID
 	if onButton
 		if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
 		TypeKey("Enter")
@@ -328,7 +330,6 @@ elif giGfjDraftActivateStage == 2
 	giGfjDraftActivatePolls = giGfjDraftActivatePolls + 1
 	if giGfjDraftActivatePolls >= 4
 		PerformActionOnElementWithID(Action_makeVisible, decID)
-		PerformActionOnElementWithID(Action_leftMouseClick, decID)
 		PerformActionOnElementWithID(Action_doDefaultAction, decID)
 		gsGfjDraftDiag = gsGfjDraftDiag + ";def"
 		giGfjDraftActivateStage = 3
@@ -407,7 +408,7 @@ TypeKey("z")
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 0.3.24 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 0.3.25 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

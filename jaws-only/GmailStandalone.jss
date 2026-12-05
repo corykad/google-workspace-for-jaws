@@ -433,42 +433,22 @@ void function GfjMovePastMessageHeader(string bodyHint)
 ; Step forward only from the current cursor position (never jump to document top) so an
 ; unrestricted Gmail document can never jump to the top navigation sidebar.
 var int step = 0
-var int sawHeader = false
-var int stepsAfterHeader = 0
 var int done = false
-var string firstLine = StringLower(StringTrimLeadingAndTrailingBlanks(GetLine()))
-if StringContains(firstLine, "not starred") || StringContains(firstLine, "starred") ||
-	StringContains(firstLine, "more message options") || StringContains(firstLine, "show details") ||
-	StringContains(firstLine, "unsubscribe") || StringContains(firstLine, "ago)") ||
-	firstLine == "reply" || GetObjectSubtypeCode() == wt_listItem
-	while step < 14 && !done
+while step < 14 && !done
 		var string line = StringLower(StringTrimLeadingAndTrailingBlanks(GetLine()))
-		if StringContains(line, "show details") || StringContains(line, "hide details")
-			NextLine()
+		if bodyHint && StringContains(line, bodyHint)
 			done = true
 		elif StringContains(line, "more message options") || line == "more" || line == "reply" ||
-			StringContains(line, "not starred") || StringContains(line, "starred") ||
-			StringContains(line, "add reaction") || StringContains(line, "react with an emoji") ||
-			StringStartsWith(line, "to ") || line == "to" || StringContains(line, "unsubscribe") ||
-			StringContains(line, "ago)")
-			sawHeader = true
-			stepsAfterHeader = 0
+			StringContains(line, "not starred") || line == "starred" ||
+			StringContains(line, "show details") || StringContains(line, "hide details") ||
+			line == "add reaction" || line == "react with an emoji" ||
+			line == "unsubscribe" || StringContains(line, "ago)")
 			NextLine()
-		elif sawHeader && !StringIsBlank(line)
-			if bodyHint && StringLength(bodyHint) >= 4 && StringContains(line, bodyHint)
-				done = true
-			elif stepsAfterHeader >= 1
-				done = true
-			else
-				stepsAfterHeader = stepsAfterHeader + 1
-				NextLine()
-			endIf
 		else
-			NextLine()
+			done = true
 		endIf
 		step = step + 1
-	endWhile
-endIf
+endWhile
 var int blankTries = 0
 while StringIsBlank(GetLine()) && blankTries < 3
 	NextLine()
@@ -713,7 +693,7 @@ if giGfjJob == gfjChooserResult || giGfjJob == gfjAttachmentResult ||
 	if GfjInGmail() && GetAppMainWindow(GetFocus()) == ghGfjBrowser
 		ghGfjDocument = GetFocus()
 		var int resultJob = giGfjJob
-		GfjCancelJob()
+		if resultJob != gfjDraftResult GfjCancelJob() endIf
 		if resultJob == gfjAttachmentResult
 			GfjOpenAttachment()
 		elif resultJob == gfjDraftResult

@@ -12,6 +12,14 @@ function Get-Selector([string] $Name) {
 
 $scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss'
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
+$audit = Get-Content (Join-Path $PSScriptRoot 'Run-GmailAudit.ps1') -Raw
+$null = [scriptblock]::Create($audit)
+Assert-Equal ($audit.Contains('31e_UIA_Cleanup_Discard')) $false 'Never discard an arbitrary visible draft'
+Assert-Equal ([regex]::Matches($audit, '-match \$auditSubject').Count) 3 'All draft row checks use the current audit subject'
+Assert-Equal ($audit.Contains('if (!$disc -or $afterDiscRep.ControlType')) $true 'Stop after an unsuccessful inline discard'
+Assert-Equal ($source -match '(?s)if !root && giGfjAttempts > 1\s+;[^\n]+\s+giGfjAttempts = giGfjAttempts - 1\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 2\)\s+return\s+endIf\s+GfjCancelJob\(\)\s+if !root \|\| GfjDraftKey\(root\) != gsGfjDraftControlID') $true 'Retry missing document before rechecking draft identity'
+Assert-Equal ($source -match '(?s)if bodyHint && StringContains\(line, bodyHint\)\s+done = true\s+elif StringContains\(line, "more message options"') $true 'Body text wins over header keywords'
+Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past unmatched body text'
 $keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
 foreach ($section in 'Common Keys','Desktop Keys','Laptop Keys') {
     $block = ((Get-Content $keymap -Raw) -split ('\[' + $section + '\]'))[1] -split '\['

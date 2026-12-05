@@ -159,6 +159,8 @@ function Invoke-UiaElement($Elem) {
     return $false
 }
 
+$auditSubject = "JAWS-TEST-DRAFT-$([guid]::NewGuid().ToString('N'))"
+
 function Select-JawsDialogItem($DialogWin, [string] $ItemPattern, [string] $ButtonName = 'OK') {
     if ($null -eq $DialogWin) { return $false }
     try {
@@ -182,38 +184,27 @@ function Select-JawsDialogItem($DialogWin, [string] $ItemPattern, [string] $Butt
             } catch {}
         }
         Log "  DIALOG_ITEMS: $($allNames -join ' | ')"
+        if ($ButtonName -eq 'Cancel') { return [bool]$jawsApi.RunScript('UpALevel') }
+        if ($ButtonName -ne 'OK' -or !$ItemPattern) { return $false }
         if ($null -ne $target) {
-            try { $sp = $target.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); if ($sp) { $sp.Select() } } catch {}
+            $sp = $target.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+            $sp.Select()
             Start-Sleep -Milliseconds 150
-        } elseif ($ItemPattern -and $allNames.Count -eq 0) {
-            # SysListView32 items can be navigated via JAWS SayNextLine when UIA hides them
-            $steps = 0
-            if ($ItemPattern -match 'Save draft|Permanently discard') { $steps = 1 }
-            elseif ($ItemPattern -match 'Discard draft') { $steps = 2 }
-            for ($s = 0; $s -lt $steps; $s++) {
-                [void]$jawsApi.RunScript('SayNextLine')
+            if (!$sp.Current.IsSelected) { return $false }
+        } elseif (!$allNames.Count) {
+            # These prompts default to Keep. Never fall back to an arbitrary OK.
+            $steps = switch ($ItemPattern) {
+                'Save draft' { 1 }
+                'Permanently discard' { 1 }
+                'Discard draft' { 2 }
+                default { return $false }
+            }
+            for ($i = 0; $i -lt $steps; $i++) {
+                if (!$jawsApi.RunScript('SayNextLine')) { return $false }
                 Start-Sleep -Milliseconds 250
             }
-            # Avoid UIA InvokePattern on JAWS's modal OK/Cancel buttons (which deadlocks JAWS and returns choice=0).
-            if ($ButtonName -eq 'OK') {
-                [void]$jawsApi.RunScript('Enter')
-                return $true
-            } elseif ($ButtonName -eq 'Cancel') {
-                [void]$jawsApi.RunScript('UpALevel')
-                return $true
-            }
-        }
-        $btnCond = New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::Button
-        )
-        if ($ButtonName -eq 'Cancel' -and $allNames.Count -eq 0) {
-            [void]$jawsApi.RunScript('UpALevel')
-            return $true
-        }
-        foreach ($b in $DialogWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)) {
-            try { if ($b.Current.Name -eq $ButtonName) { return (Invoke-UiaElement $b) } } catch {}
-        }
+        } else { return $false }
+        return [bool]$jawsApi.RunScript('Enter')
     } catch { Log "  DIALOG_ERROR: $($_.Exception.Message)" }
     return $false
 }
@@ -283,7 +274,7 @@ try {
     Start-Sleep -Milliseconds 900
 
     $null = Invoke-JawsStep -StepName '01_Diagnostic' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
-        -Expected 'Gmail standalone 0.3.15 diagnostic, domain mail.google.com, virtual 0.'
+        -Expected 'Gmail standalone 0.3.25 diagnostic, domain mail.google.com, virtual 0.'
     $null = Invoke-JawsStep -StepName '02_ToggleStandalone_Off' -ScriptName 'GfjToggleStandalone' -WaitMs 800 `
         -Expected 'Announces Standard Gmail navigation.'
     $null = Invoke-JawsStep -StepName '03_ToggleStandalone_On' -ScriptName 'GfjToggleStandalone' -WaitMs 800 `
@@ -387,17 +378,10 @@ try {
     } else {
         $null = Invoke-JawsStep -StepName '31d_Reply_DraftDiag' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
             -Expected 'Reports draftDiag reason why GfjDraftRoot returned null.'
-        # Clean up inline reply via UIA Discard draft button so remaining sections can run
-        $scope = Get-WebDocumentElement $rRepEsc.After.TopWin
-        if ($null -ne $scope) {
-            $bCond = New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                [System.Windows.Automation.ControlType]::Button
-            )
-            foreach ($b in $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $bCond)) {
-                try { if ($b.Current.Name -match '^Discard draft') { [void](Invoke-UiaElement $b); Start-Sleep -Milliseconds 900; Log "  31e_UIA_Cleanup_Discard: clicked $($b.Current.Name)"; break } } catch {}
-            }
-        }
+        throw 'Reply prompt missing. Inspect the draft manually.'
+    }
+    if (!$disc -or $afterDiscRep.ControlType -in 'Edit','ComboBox' -or $afterDiscRep.Title -notlike '*Google Chrome*') {
+        throw 'Reply did not return to the message. Stopping before Reply All.'
     }
     $rRepAll = Invoke-JawsStep -StepName '32_InsideMessage_ReplyAll_CtrlShiftR' -ScriptName 'GfjReplyAll' -WaitMs 1800 `
         -Expected 'Opens inline reply-all editor (or no-op if single sender).'
@@ -408,8 +392,9 @@ try {
             Clear-JawsHistory
             $disc = Select-JawsDialogItem $rRepAllEsc.After.TopWin 'Discard draft' 'OK'
             Start-Sleep -Milliseconds 1400
+            if (!$disc -or (Get-FocusInfo).ControlType -in 'Edit','ComboBox') { throw 'Reply All still open.' }
             Log "  32c_ReplyAll_Discarded: OK=$disc | SPEECH=$(Get-JawsHistory)"
-        }
+        } else { throw 'Reply All prompt missing.' }
     }
     $rFwd = Invoke-JawsStep -StepName '33_InsideMessage_Forward_CtrlF' -ScriptName 'GfjForward' -WaitMs 1800 `
         -Expected 'Opens inline forward editor.'
@@ -419,8 +404,9 @@ try {
         Clear-JawsHistory
         $disc = Select-JawsDialogItem $rFwdEsc.After.TopWin 'Discard draft' 'OK'
         Start-Sleep -Milliseconds 1400
+        if (!$disc -or (Get-FocusInfo).ControlType -in 'Edit','ComboBox') { throw 'Forward still open.' }
         Log "  33c_Forward_Discarded: OK=$disc | SPEECH=$(Get-JawsHistory)"
-    }
+    } else { throw 'Forward prompt missing.' }
     $null = Invoke-JawsStep -StepName '34_InsideMessage_EscapeReturn' -ScriptName 'GfjBack' -WaitMs 2200 `
         -Expected 'Returns to Inbox on original row, virtual 0.'
     $null = Invoke-JawsStep -StepName '35_AfterReturn_Diagnostic' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
@@ -527,7 +513,7 @@ try {
             if ($null -ne $subjBox) {
                 try {
                     $vp = $subjBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-                    if ($vp) { $vp.SetValue('JAWS-TEST-DRAFT'); Log "  SET_SUBJECT: JAWS-TEST-DRAFT" }
+                    if ($vp) { $vp.SetValue($auditSubject); Log "  SET_SUBJECT: $auditSubject" }
                 } catch { Log "  SET_SUBJECT_ERR: $($_.Exception.Message)" }
                 Start-Sleep -Milliseconds 500
                 if ($null -ne $bodyBox) { try { $bodyBox.SetFocus() } catch {}; Start-Sleep -Milliseconds 400 }
@@ -580,12 +566,12 @@ try {
                         )
                         $testRow = $null
                         foreach ($rw in $inDrafts.TopWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond)) {
-                            try { if ($rw.Current.Name -match 'JAWS-TEST-DRAFT') { $testRow = $rw; break } } catch {}
+                            try { if ($rw.Current.Name -match $auditSubject) { $testRow = $rw; break } } catch {}
                         }
                         if ($null -ne $testRow) {
                             try { $testRow.SetFocus() } catch {}
                             Start-Sleep -Milliseconds 600
-                            if ((Get-FocusInfo).Name -match 'JAWS-TEST-DRAFT') {
+                            if ((Get-FocusInfo).Name -match $auditSubject) {
                                 $rDelKeep = Invoke-JawsStep -StepName '47_Drafts_Delete_Keep' -ScriptName 'GfjDelete' -WaitMs 1600 `
                                     -Expected 'Opens Discard this Gmail draft? dialog WITHOUT opening draft.'
                                 if ($rDelKeep.After.Title -notlike '*Google Chrome*' -and $null -ne $rDelKeep.After.TopWin) {
@@ -595,7 +581,7 @@ try {
                                     Log "  47b_Drafts_KeepCancel: OK=$kept | AFTER=$( (Get-FocusInfo).Summary ) | SPEECH=$(Get-JawsHistory)"
                                     try { $testRow.SetFocus() } catch {}
                                     Start-Sleep -Milliseconds 500
-                                    if ((Get-FocusInfo).Name -match 'JAWS-TEST-DRAFT') {
+                                    if ((Get-FocusInfo).Name -match $auditSubject) {
                                         $rDelGo = Invoke-JawsStep -StepName '48_Drafts_Delete_ConfirmOpen' -ScriptName 'GfjDelete' -WaitMs 1600 `
                                             -Expected 'Opens Discard this Gmail draft? dialog.'
                                         if ($rDelGo.After.Title -notlike '*Google Chrome*' -and $null -ne $rDelGo.After.TopWin) {
@@ -622,11 +608,14 @@ try {
             -Expected 'Returns cleanly to Inbox.'
     }
 
-    Log "=== Full Audit finished cleanly ==="
+    Log "=== Audit steps finished. Review results. ==="
+    try { [void]$jawsApi.SayString("Gmail audit finished. Review the results.", $false) } catch {}
 } catch {
     Log "FATAL_ERROR: $($_.Exception.ToString())"
+    try { [void]$jawsApi.SayString("Gmail audit stopped. Check the audit log.", $false) } catch {}
+    throw
 } finally {
     if ($null -ne $savedClip) { try { Set-Clipboard -Value $savedClip } catch {} }
     Write-Output "Saved audit report to: $latestFile"
-    try { [void]$jawsApi.SayString("Full automated Gmail audit complete. Tell Antigravity the audit is ready.", $false) } catch {}
+
 }

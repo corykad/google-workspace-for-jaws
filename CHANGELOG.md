@@ -164,3 +164,6 @@
 
 - Added a Gmail-only conversation list, native body focus, and identity-based return with a neighboring conversation fallback.
 - Added browser regression coverage, installation and recovery instructions, and keyboard conflict reporting.
+
+## Standalone 0.3.25 (2026-12-05)
+Retry draft lookup after dialogs, check identity before fallback activation, prioritize body text, and stop the audit on failed reply cleanup. Use per-run draft subjects.
