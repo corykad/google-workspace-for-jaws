@@ -7,6 +7,9 @@ const
 	gfjSaveDraftControl = ".//*[(self::Button or @role='button') and (contains(@aria-label,'Save & close') or contains(@aria-label,'Save and close') or contains(@fsPrompt,'Save & close') or contains(@fsPrompt,'Save and close') or contains(@fsText,'Save & close') or contains(@fsText,'Save and close') or contains(@title,'Save & close') or contains(@data-tooltip,'Save & close'))]"
 
 globals
+	string gsGfjDraftEditorID,
+	int giGfjDraftFocusID,
+	int giGfjDraftMessageID,
 	int giGfjDraftChoice,
 	int giGfjDraftPromptMode,
 	string gsGfjDraftControlID,
@@ -94,6 +97,7 @@ EndScript
 object function GfjDraftRoot(optional object existingDoc)
 var object doc = existingDoc
 if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+if !doc doc = GetFSXMLDomDoc() endIf
 if !doc
 	gsGfjDraftDiag = "no-doc"
 	return Null()
@@ -153,6 +157,10 @@ var object root = GfjDraftRoot(existingDoc)
 if !root return false endIf
 var string ownerID = GfjDraftKey(root)
 if !ownerID return false endIf
+gsGfjDraftEditorID = cscNull
+giGfjDraftFocusID = GetObjectIA2UniqueID(0)
+giGfjDraftMessageID = GetFocusedGMailThreadMessageID()
+if focused && GfjInEditor() gsGfjDraftEditorID = focused.automationId endIf
 var int choice
 var handle browser = GetAppMainWindow(GetFocus())
 if mode == gfjPromptSend
@@ -190,6 +198,9 @@ var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId,
 var object container = focused
 var int depth = 0
 while container && depth < 14
+	if container.controlType == UIA_DocumentControlTypeId || container.controlType == UIA_WindowControlTypeId
+		return false
+	endIf
 	if gridCond && container.FindFirst(TreeScope_Descendants, gridCond)
 		return false
 	endIf
@@ -225,7 +236,23 @@ EndFunction
 
 void function GfjApplyDraftChoice()
 gsGfjDraftDiag = gsGfjDraftDiag + ";apply"
-var object root = GfjDraftRoot()
+var object root = GfjDraftRoot(GetFSXMLDomDocUnrestricted())
+if !root && gsGfjDraftDiag == "no-doc" && giGfjDraftPromptMode == gfjPromptClose &&
+	giGfjDraftChoice == 3 && giGfjAttempts <= 12 && giGfjDraftFocusID &&
+	GetObjectIA2UniqueID(0) == giGfjDraftFocusID
+	; The inline editor may be available through UIA before the virtual buffer returns.
+	var object editor = FSUIAGetFocusedElement()
+	; Forward opens on the recipient list, which has no automation ID.
+	if editor && ((gsGfjDraftEditorID && editor.automationId == gsGfjDraftEditorID && GfjInEditor()) ||
+		(giGfjDraftMessageID && GetFocusedGMailThreadMessageID() == giGfjDraftMessageID &&
+		editor.controlType == UIA_ListControlTypeId))
+		if GfjInvokeUiaDraftButton("Discard draft")
+			GfjCancelJob()
+			gsGfjDraftDiag = "editor discard invoked"
+			return
+		endIf
+	endIf
+endIf
 if !root && giGfjAttempts > 1
 	; Chrome focus can return before the accessibility document does.
 	giGfjAttempts = giGfjAttempts - 1
@@ -289,7 +316,7 @@ EndFunction
 int function GfjRunDraftActivate()
 if GetFocus() != ghGfjDocument return false endIf
 var int decID = hexToDec(gsGfjDraftButtonID)
-var object root = GfjDraftRoot()
+var object root = GfjDraftRoot(GetFSXMLDomDocUnrestricted())
 if !root || GfjDraftKey(root) != gsGfjDraftControlID
 	gsGfjDraftDiag = gsGfjDraftDiag + ";stopped"
 	GfjCancelJob()
@@ -341,14 +368,14 @@ return false
 EndFunction
 
 void function GfjDraftActivateTimedOut()
-var object root = GfjDraftRoot()
+var object root = GfjDraftRoot(GetFSXMLDomDocUnrestricted())
 if root && GfjDraftKey(root) == gsGfjDraftControlID
 	Say("Gmail did not confirm the draft action. The draft is still open.", ot_error)
 endIf
 EndFunction
 
 Script GfjSend ()
-if !gbGfjSuspended && GfjInGmail() && GfjInEditor()
+if !gbGfjSuspended && GfjInGmail()
 	if !GfjDraftPrompt(gfjPromptSend)
 		Say("JAWS could not identify the focused draft's Send control. " + gsGfjDraftDiag, ot_error)
 	endIf
@@ -408,12 +435,13 @@ TypeKey("z")
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 0.3.25 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 0.3.31 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
 	", restricted " + IntToString(IsVirtualDocumentViewRestricted()) +
-	", draftDiag " + gsGfjDraftDiag + ".", ot_screen_message)
+	", reader " + gsGfjReaderDiag + ", job " + IntToString(giGfjJob) + ", message " + IntToString(GetFocusedGMailThreadMessageID()) +
+	", attempts " + IntToString(giGfjAttempts) + ", draftDiag " + gsGfjDraftDiag + ".", ot_screen_message)
 EndScript
 
 Script GfjToggleStandalone ()

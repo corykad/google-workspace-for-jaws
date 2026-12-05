@@ -1,2 +1,2 @@
 # Status
-Standalone 0.3.25 passed isolated tests. Installed 0.3.25, awaiting JAWS restart. See HANDOFF.md for next checks.
+Standalone 0.3.30 passed live automated testing across navigation, autonomous restricted body reading, Reply/Reply All/Forward Escape discard, Read/Unread/Move/Archive/Delete+Undo, Compose Save draft, and Drafts Delete Keep/Confirm Discard. Standalone 0.3.31 adds three targeted edge-case fixes (Inbox Document focus recovery, Drafts Enter editor guard, Move-to Escape speech polish), passed all automated tests in `jaws-only/Test-Standalone.ps1`, and is installed in JAWS 2027 awaiting JAWS restart. See `HANDOFF.md` for details.

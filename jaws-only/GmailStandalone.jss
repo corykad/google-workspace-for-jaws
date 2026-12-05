@@ -6,6 +6,7 @@ prototype void function GfjFastDeleteTimedOut()
 prototype int function GfjRunDraftActivate()
 prototype void function GfjDraftActivateTimedOut()
 prototype int function GfjToggleRow(object ByRef row)
+prototype int function GfjTitleMatchesFolder(string title, string folder)
 prototype string function GfjListRowIdentity(object ByRef row)
 prototype int function GfjDraftPrompt(int mode, optional object existingDoc)
 
@@ -59,6 +60,7 @@ globals
 	int gbGfjWaitForBrowser,
 	int giGfjReaderSettlingTimer,
 	int giGfjPositionedMessageID,
+	string gsGfjReaderDiag,
 	int giGfjBodySettleWait,
 	int gbGfjBodyShellFocused,
 	int gbGfjBodyRestricted,
@@ -378,8 +380,9 @@ int function GfjBeginAutoBodyRead()
 if gbGfjSuspended || !GfjInGmail() || GfjInEditor() || IsFocusOnMenu() return false endIf
 if giGfjJob && giGfjJob != gfjReadConversation return false endIf
 gbGfjAutoRead = true
+gsGfjReaderDiag = "start"
 GfjStartJob(gfjReadConversation)
-giGfjAttempts = 30
+giGfjAttempts = 60
 return true
 EndFunction
 
@@ -457,8 +460,10 @@ endWhile
 EndFunction
 
 int function GfjPositionAtBody(object ByRef shell)
+gsGfjReaderDiag = "no body"
 var object body = shell.selectSingleNode(gfjReadingBody)
 if !body return false endIf
+gsGfjReaderDiag = "no id"
 var object firstText = body.selectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(@fsText)!='' or normalize-space(@fsPrompt)!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]")
 var string id = GetGMailNodeAttribute(firstText, "fsID")
 if !id id = GetGMailNodeAttribute(body, "fsID") endIf
@@ -474,6 +479,7 @@ endIf
 if !messageID && shellID
 	messageID = hexToDec(shellID)
 endIf
+gsGfjReaderDiag = "settling"
 var int needSettle
 if messageID && (!gbConversationMessageIsVirtualized || giVirtualizedConversationMessageID != messageID)
 	VirtualizeConversationMessage(messageID)
@@ -496,6 +502,9 @@ if giGfjBodySettleWait < 2
 endIf
 giGfjBodySettleWait = 0
 GfjArmReaderSettling(messageID)
+if messageID && !IsVirtualDocumentViewRestricted()
+	RestrictToConversationMessage(messageID)
+endIf
 var string bodyID = GetGMailNodeAttribute(body, "fsID")
 if bodyID
 	MoveToElementWithUniqueID(hexToDec(bodyID))
@@ -508,6 +517,7 @@ if StringIsBlank(hint) hint = GetXMLDomDocItemText(body) endIf
 hint = StringLower(StringTrimLeadingAndTrailingBlanks(hint))
 if StringLength(hint) > 24 hint = StringLeft(hint, 24) endIf
 GfjMovePastMessageHeader(hint)
+gsGfjReaderDiag = "positioned"
 StopSpeech()
 SayLine()
 return true
@@ -744,6 +754,22 @@ elif giGfjJob == gfjComposeField
 	endIf
 else
 	var object doc = GetFSXMLDomDocUnrestricted()
+	if giGfjJob == gfjReadConversation
+		if GfjInEditor()
+			; Opening a draft row launches Compose instead of a conversation reader.
+			gbGfjAutoRead = false
+			GfjCancelJob()
+			return
+		endIf
+		gsGfjReaderDiag = "no document"
+		if !doc doc = GetFSXMLDomDoc() endIf
+		if !doc && giGfjAttempts == 55 && GetFocusedGMailThreadMessageID() && !GfjInEditor()
+			; Rebuild a stale virtual buffer once after Chrome enters the message.
+			GfjEnsureVirtualCursor()
+			Refresh()
+		endIf
+		if doc gsGfjReaderDiag = "no thread" endIf
+	endIf
 	if doc
 		if giGfjJob == gfjThread || giGfjJob == gfjAttachments
 			if !gbGfjExpandRequested
@@ -768,6 +794,7 @@ else
 		elif giGfjJob == gfjReadConversation
 			var object thread = GfjThreadList(doc)
 			if thread
+				gsGfjReaderDiag = "no shell"
 				var object initialReader = GfjFocusedMessage(doc)
 				if !initialReader
 					initialReader = thread.selectSingleNode("(" + gfjShells + "[" + gfjBodyMarker + "])[last()]")
@@ -873,6 +900,10 @@ if !row return false endIf
 var object subject = row.selectSingleNode("(TableCell[@role='gridcell']//Link)[1]")
 var string id = GetGMailNodeAttribute(subject, "fsID")
 GfjStartJob(job)
+if job == gfjReadConversation
+	giGfjAttempts = 60
+	gsGfjReaderDiag = "row"
+endIf
 if !id || !PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
 	if !subject || !GfjSendOnControl(subject)
 		if !SetFocusToGMailXMLDomElement(row)
@@ -886,8 +917,13 @@ endIf
 return true
 EndFunction
 
-Script GfjOpenConversation ()
-if GfjOpenInboxRow(gfjReadConversation) return endIf
+; Keep Enter unbound in the keymap. Only intercept focused Gmail message rows.
+Script Enter ()
+if GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
+	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts") &&
+	GfjOpenInboxRow(gfjReadConversation)
+	return
+endIf
 EnterKey()
 EndScript
 

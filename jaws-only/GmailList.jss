@@ -133,7 +133,7 @@ if StringContains(classes, " zE ") || StringLower(StringLeft(original, 7)) == "u
 	StringLower(StringLeft(original, 17)) == "selected, unread,"
 	header = GMailAppendContextPart("Unread", header)
 endIf
-if row.selectSingleNode(gfjChecked)
+if !gbGfjMoveTempSelected && row.selectSingleNode(gfjChecked)
 	header = GMailAppendContextPart("Selected", header)
 endIf
 if StringContainsCaseInsensitive(original, "has attachment") ||
@@ -386,6 +386,23 @@ if !grid
 		GfjRestoreManagementFocus()
 		GfjCancelJob()
 		grid = GetGMailFocusedMessageGrid(doc)
+	endIf
+	if !grid && mode == gfjListPlain && !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_document
+		; Gmail can drop focus onto the document root after new mail arrives or Compose closes.
+		var object docRoot = GetFSXMLDomDocUnrestricted()
+		if docRoot && !GfjThreadList(docRoot)
+			var object listRows = docRoot.selectNodes(gfjRows)
+			if listRows && listRows.length > 0
+				var object recoverRow
+				if step == gfjJumpLast
+					recoverRow = listRows.item(listRows.length - 1)
+				else
+					recoverRow = listRows.item(0)
+				endIf
+				GfjResetRange()
+				if GfjFocusListRow(recoverRow) return true endIf
+			endIf
+		endIf
 	endIf
 	if !grid return false endIf
 endIf

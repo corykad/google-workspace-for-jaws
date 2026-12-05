@@ -20,6 +20,26 @@ Assert-Equal ($audit.Contains('if (!$disc -or $afterDiscRep.ControlType')) $true
 Assert-Equal ($source -match '(?s)if !root && giGfjAttempts > 1\s+;[^\n]+\s+giGfjAttempts = giGfjAttempts - 1\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 2\)\s+return\s+endIf\s+GfjCancelJob\(\)\s+if !root \|\| GfjDraftKey\(root\) != gsGfjDraftControlID') $true 'Retry missing document before rechecking draft identity'
 Assert-Equal ($source -match '(?s)if bodyHint && StringContains\(line, bodyHint\)\s+done = true\s+elif StringContains\(line, "more message options"') $true 'Body text wins over header keywords'
 Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past unmatched body text'
+Assert-Equal ($source.Contains('GetObjectIA2UniqueID(0) == giGfjDraftFocusID') -and $source.Contains('editor.automationId == gsGfjDraftEditorID')) $true 'UIA discard requires both original editor identifiers'
+Assert-Equal ($source.Contains('if !doc && giGfjAttempts == 55 && GetFocusedGMailThreadMessageID() && !GfjInEditor()')) $true 'Refresh only once, outside editors'
+Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation\s+if GfjInEditor\(\)') $true 'Cancel conversation reader immediately when opening a draft editor'
+Assert-Equal ($source -match '(?s)Script Enter \(\)\s+if GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+,"drafts"\)|!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
+Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_document') -and $source.Contains('!GfjThreadList(docRoot)')) $true 'Plain list navigation recovers focus when Chrome drops it to the Inbox document'
+Assert-Equal ($source.Contains('if !gbGfjMoveTempSelected && row.selectSingleNode(gfjChecked)')) $true 'Move-to Escape restoration omits misleading Selected prefix while unchecking'
+Assert-Equal ([regex]::Matches($audit, '(?m)^\s+Confirm-AuditUndo \$target').Count) 3 'Archive and both delete bindings verify restoration'
+Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $true 'Permanent draft dialog identifies this run'
+# Exercise restoration checks with synthetic rows, without initializing UIA or JAWS.
+& {
+    $ast = [scriptblock]::Create($audit).Ast
+    $fn = $ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Confirm-AuditUndo'}, $true)
+    . ([scriptblock]::Create($fn.Extent.Text))
+    function Log($line) {}
+    function Get-AuditRows { 'first','restored' }
+    Confirm-AuditUndo 'restored'
+    $rejected = $false
+    try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
+    Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
+}
 $keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
 foreach ($section in 'Common Keys','Desktop Keys','Laptop Keys') {
     $block = ((Get-Content $keymap -Raw) -split ('\[' + $section + '\]'))[1] -split '\['

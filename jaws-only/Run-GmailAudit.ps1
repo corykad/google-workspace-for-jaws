@@ -209,6 +209,39 @@ function Select-JawsDialogItem($DialogWin, [string] $ItemPattern, [string] $Butt
     return $false
 }
 
+function Wait-MessageReturn {
+    for ($i = 0; $i -lt 35; $i++) {
+        $focus = Get-FocusInfo
+        if ($focus.Title -like '*Gmail*Google Chrome*' -and $focus.ControlType -eq 'ListItem') { return $focus }
+        Start-Sleep -Milliseconds 100
+    }
+    return $focus
+}
+
+function Get-AuditRows {
+    $focus = Get-FocusInfo
+    if ($focus.Title -notmatch '^Inbox' -or $focus.ControlType -ne 'DataItem') { throw 'Expected an Inbox row' }
+    $grid = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($focus.Element)
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::DataItem)
+    $grid.FindAll([System.Windows.Automation.TreeScope]::Children,$cond) | ForEach-Object { $_.Current.Name -replace '\s+','' }
+}
+function Save-AuditTarget {
+    $f = Get-FocusInfo
+    $key = $f.Name -replace '\s+',''
+    $rows = @(Get-AuditRows)
+    if (!$f.Name -or $f.Name -match '\bDraft\b' -or @($rows | Where-Object { $_ -ceq $key }).Count -ne 1) { throw 'Ambiguous or draft target.' }
+    $grid = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($f.Element)
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::DataItem)
+    foreach ($item in $grid.FindAll([System.Windows.Automation.TreeScope]::Children,$cond)) {
+        if ($item.Current.ClassName -match '\bx7\b') { throw 'Clear selection before the audit.' }
+    }
+    return $key
+}
+function Confirm-AuditUndo($target) {
+    if (@(Get-AuditRows) -cnotcontains $target) { throw 'Undo did not restore the original Inbox row. Inspect Gmail.' }
+    Log '  VERIFIED: original row present in Inbox after Undo.'
+}
+
 function Invoke-JawsStep {
     param([string] $StepName, [string] $ScriptName, [int] $WaitMs = 1200, [string] $Expected = '')
     Log "------------------------------------------------------------"
@@ -268,13 +301,13 @@ try {
     }
     if (!$chrome) { throw "No open Chrome window found. Open Gmail in Chrome first, then re-run." }
     Log "TARGET_CHROME: PID=$($chrome.Id) Title=`"$($chrome.MainWindowTitle)`""
-    [void]$jawsApi.SayString("Starting full automated Gmail audit. Hands off the keyboard for about one minute.", $true)
+    [void]$jawsApi.SayString("Starting full automated Gmail audit. Hands off the keyboard for about three minutes.", $true)
     Start-Sleep -Seconds 2
     [Microsoft.VisualBasic.Interaction]::AppActivate($chrome.Id)
     Start-Sleep -Milliseconds 900
 
     $null = Invoke-JawsStep -StepName '01_Diagnostic' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
-        -Expected 'Gmail standalone 0.3.25 diagnostic, domain mail.google.com, virtual 0.'
+        -Expected 'Gmail standalone 0.3.31 diagnostic, domain mail.google.com, virtual 0.'
     $null = Invoke-JawsStep -StepName '02_ToggleStandalone_Off' -ScriptName 'GfjToggleStandalone' -WaitMs 800 `
         -Expected 'Announces Standard Gmail navigation.'
     $null = Invoke-JawsStep -StepName '03_ToggleStandalone_On' -ScriptName 'GfjToggleStandalone' -WaitMs 800 `
@@ -326,13 +359,18 @@ try {
         Log "  22_FolderPicker_Cancel: Closed=$closed | AFTER=WIN=`"$($afterFold.Title)`" | $($afterFold.Summary) | SPEECH=$(Get-JawsHistory)"
     }
 
-    # Make sure we open a normal message (skip any row with an existing Draft)
-    if ((Get-FocusInfo).Name -match '\bDraft\b') {
-        $null = Invoke-JawsStep -StepName '22b_SkipDraftRow_Down' -ScriptName 'GfjPlainDown' -WaitMs 800 `
-            -Expected 'Move to a normal non-draft message row before Enter test.'
+    # A read, non-draft conversation preserves the original read state.
+    for ($n = 0; $n -lt 20; $n++) {
+        $candidate = Get-FocusInfo
+        if ($candidate.ControlType -ne 'DataItem' -or $candidate.Title -notmatch '^Inbox') { throw 'No Inbox row after folder picker.' }
+        if ($candidate.Name -notmatch '\bDrafts?\b|^unread,') { break }
+        $null = Invoke-JawsStep '22b_SkipUnreadOrDraft' 'GfjPlainDown' 800
     }
+    if ($n -ge 20) { throw 'No suitable read conversation for reply tests.' }
+    $null = Save-AuditTarget
     $rOpen = Invoke-JawsStep -StepName '23_OpenMessage_Enter' -ScriptName 'Enter' -WaitMs 2600 `
         -Expected 'Opens message, turns Virtual PC Cursor ON, positions at body first line.'
+    if ($rOpen.After.ControlType -ne 'ListItem') { throw "Message did not open." }
     Dump-VisibleControls $rOpen.After.TopWin 'OpenMessage_Buttons' ([System.Windows.Automation.ControlType]::Button) 25
     $null = Invoke-JawsStep -StepName '24_InsideMessage_Diagnostic' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
         -Expected 'virtual 1 (Virtual PC Cursor ON).'
@@ -365,11 +403,11 @@ try {
     Dump-VisibleControls $rRep.After.TopWin 'Reply_Buttons' ([System.Windows.Automation.ControlType]::Button) 80
     $rRepEsc = Invoke-JawsStep -StepName '31b_Reply_EscapeDiscard' -ScriptName 'GfjBack' -WaitMs 1500 `
         -Expected 'Opens Close this Gmail draft? dialog.'
-    if ($rRepEsc.After.Title -notlike '*Google Chrome*' -and $null -ne $rRepEsc.After.TopWin) {
+    if ($rRepEsc.After.Title -eq 'Close this Gmail draft?' -and $null -ne $rRepEsc.After.TopWin) {
         Clear-JawsHistory
         $disc = Select-JawsDialogItem $rRepEsc.After.TopWin 'Discard draft' 'OK'
         Start-Sleep -Milliseconds 1600
-        $afterDiscRep = Get-FocusInfo
+        $afterDiscRep = Wait-MessageReturn
         Log "  31c_Reply_Discarded: OK=$disc | AFTER=$($afterDiscRep.Summary) | SPEECH=$(Get-JawsHistory)"
         if ($afterDiscRep.ControlType -in 'Edit','ComboBox') {
             $null = Invoke-JawsStep -StepName '31d_Reply_StillOpen_Diag' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
@@ -380,19 +418,19 @@ try {
             -Expected 'Reports draftDiag reason why GfjDraftRoot returned null.'
         throw 'Reply prompt missing. Inspect the draft manually.'
     }
-    if (!$disc -or $afterDiscRep.ControlType -in 'Edit','ComboBox' -or $afterDiscRep.Title -notlike '*Google Chrome*') {
+    if (!$disc -or $afterDiscRep.ControlType -ne 'ListItem' -or $afterDiscRep.Title -notlike '*Google Chrome*') {
         throw 'Reply did not return to the message. Stopping before Reply All.'
     }
     $rRepAll = Invoke-JawsStep -StepName '32_InsideMessage_ReplyAll_CtrlShiftR' -ScriptName 'GfjReplyAll' -WaitMs 1800 `
         -Expected 'Opens inline reply-all editor (or no-op if single sender).'
-    if ($rRepAll.After.ControlType -in 'Edit','ComboBox','Document') {
+    if ($rRepAll.After.ControlType -in 'Edit','ComboBox','Document','List') {
         $rRepAllEsc = Invoke-JawsStep -StepName '32b_ReplyAll_EscapeDiscard' -ScriptName 'GfjBack' -WaitMs 1500 `
             -Expected 'Opens Close this Gmail draft? dialog.'
-        if ($rRepAllEsc.After.Title -notlike '*Google Chrome*' -and $null -ne $rRepAllEsc.After.TopWin) {
+        if ($rRepAllEsc.After.Title -eq 'Close this Gmail draft?' -and $null -ne $rRepAllEsc.After.TopWin) {
             Clear-JawsHistory
             $disc = Select-JawsDialogItem $rRepAllEsc.After.TopWin 'Discard draft' 'OK'
             Start-Sleep -Milliseconds 1400
-            if (!$disc -or (Get-FocusInfo).ControlType -in 'Edit','ComboBox') { throw 'Reply All still open.' }
+            if (!$disc -or (Wait-MessageReturn).ControlType -ne 'ListItem') { throw 'Reply All still open.' }
             Log "  32c_ReplyAll_Discarded: OK=$disc | SPEECH=$(Get-JawsHistory)"
         } else { throw 'Reply All prompt missing.' }
     }
@@ -400,15 +438,16 @@ try {
         -Expected 'Opens inline forward editor.'
     $rFwdEsc = Invoke-JawsStep -StepName '33b_Forward_EscapeDiscard' -ScriptName 'GfjBack' -WaitMs 1500 `
         -Expected 'Opens Close this Gmail draft? dialog.'
-    if ($rFwdEsc.After.Title -notlike '*Google Chrome*' -and $null -ne $rFwdEsc.After.TopWin) {
+    if ($rFwdEsc.After.Title -eq 'Close this Gmail draft?' -and $null -ne $rFwdEsc.After.TopWin) {
         Clear-JawsHistory
         $disc = Select-JawsDialogItem $rFwdEsc.After.TopWin 'Discard draft' 'OK'
         Start-Sleep -Milliseconds 1400
-        if (!$disc -or (Get-FocusInfo).ControlType -in 'Edit','ComboBox') { throw 'Forward still open.' }
+        if (!$disc -or (Wait-MessageReturn).ControlType -ne 'ListItem') { throw 'Forward still open.' }
         Log "  33c_Forward_Discarded: OK=$disc | SPEECH=$(Get-JawsHistory)"
     } else { throw 'Forward prompt missing.' }
     $null = Invoke-JawsStep -StepName '34_InsideMessage_EscapeReturn' -ScriptName 'GfjBack' -WaitMs 2200 `
         -Expected 'Returns to Inbox on original row, virtual 0.'
+    if ((Get-FocusInfo).ControlType -ne 'DataItem') { throw "Message did not return to an Inbox row." }
     $null = Invoke-JawsStep -StepName '35_AfterReturn_Diagnostic' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
         -Expected 'virtual 0 back in Inbox.'
 
@@ -453,6 +492,7 @@ try {
     if (!$SkipReversibleListActions) {
         $rowStart = Get-FocusInfo
         if ($rowStart.Title -match '^Inbox' -and $rowStart.ControlType -eq 'DataItem') {
+            $null = Save-AuditTarget
             $wasUnread = ($rowStart.Name -match '^unread,')
             Log "  LIST_ACTIONS_TARGET: WasUnread=$wasUnread Name=`"$($rowStart.Name)`""
             if ($wasUnread) {
@@ -472,20 +512,29 @@ try {
             $null = Invoke-JawsStep -StepName '39b_MoveTo_EscapeCancel' -ScriptName 'GfjBack' -WaitMs 1200 `
                 -Expected 'Closes Move-to menu without moving message.'
 
+            $target = Save-AuditTarget
             $null = Invoke-JawsStep -StepName '40_Inbox_Archive_CtrlShiftA' -ScriptName 'GfjArchive' -WaitMs 1800 `
                 -Expected 'Fast Archive announces Message archived + next row, NO Selected leak.'
+            if (@(Get-AuditRows) -ccontains $target) { throw "Target still present. Skipping unrelated Undo." }
             $null = Invoke-JawsStep -StepName '40b_Undo_AfterArchive_AltShiftU' -ScriptName 'GfjUndo' -WaitMs 1600 `
                 -Expected 'Undoes Archive so message returns to Inbox.'
+            Confirm-AuditUndo $target
 
+            $target = Save-AuditTarget
             $null = Invoke-JawsStep -StepName '41_Inbox_Delete_Fast' -ScriptName 'GfjDelete' -WaitMs 1800 `
                 -Expected 'Fast UIA Delete moves to Trash (<400ms), announces Message deleted + next row, NO Selected leak.'
+            if (@(Get-AuditRows) -ccontains $target) { throw "Target still present. Skipping unrelated Undo." }
             $null = Invoke-JawsStep -StepName '41b_Undo_AfterDelete_AltShiftU' -ScriptName 'GfjUndo' -WaitMs 1600 `
                 -Expected 'Undoes Delete so message returns from Trash to Inbox.'
+            Confirm-AuditUndo $target
 
+            $target = Save-AuditTarget
             $null = Invoke-JawsStep -StepName '42_Inbox_DeleteOutlook_CtrlD' -ScriptName 'GfjDeleteOutlook' -WaitMs 1800 `
                 -Expected 'Ctrl+D moves to Trash cleanly, announces Message deleted + next row.'
+            if (@(Get-AuditRows) -ccontains $target) { throw "Target still present. Skipping unrelated Undo." }
             $null = Invoke-JawsStep -StepName '42b_Undo_AfterCtrlD_AltShiftU' -ScriptName 'GfjUndo' -WaitMs 1600 `
                 -Expected 'Undoes Ctrl+D so message returns from Trash to Inbox.'
+            Confirm-AuditUndo $target
         } else {
             Log "  SKIP_LIST_ACTIONS: Not on an Inbox DataItem (WIN=`"$($rowStart.Title)`" CT=$($rowStart.ControlType))."
         }
@@ -506,21 +555,24 @@ try {
             foreach ($ed in $chromeTop.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCond)) {
                 try {
                     if ($ed.Current.IsOffscreen) { continue }
-                    if ($ed.Current.Name -match '^Subject') { $subjBox = $ed }
+                    if ($ed.Current.Name -match '^Subject') { if ($subjBox) { $multipleSubjects = $true }; $subjBox = $ed }
                     elseif ($ed.Current.Name -match 'Message Body') { $bodyBox = $ed }
                 } catch {}
             }
+            if ($multipleSubjects) { throw "Multiple compose windows. Stopping." }
             if ($null -ne $subjBox) {
                 try {
                     $vp = $subjBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+                    if ($vp.Current.Value) { throw "Nonempty subject" }
                     if ($vp) { $vp.SetValue($auditSubject); Log "  SET_SUBJECT: $auditSubject" }
-                } catch { Log "  SET_SUBJECT_ERR: $($_.Exception.Message)" }
+                } catch { throw }
                 Start-Sleep -Milliseconds 500
                 if ($null -ne $bodyBox) { try { $bodyBox.SetFocus() } catch {}; Start-Sleep -Milliseconds 400 }
 
+                if (!$vp -or $vp.Current.Value -ne $auditSubject -or (Get-FocusInfo).ControlType -notin 'Edit','ComboBox') { throw "Unverified compose editor" }
                 $rSend = Invoke-JawsStep -StepName '44_Compose_SendPrompt_CtrlEnter' -ScriptName 'GfjSend' -WaitMs 1600 `
                     -Expected 'Opens Send this Gmail draft? dialog.'
-                if ($rSend.After.Title -notlike '*Google Chrome*' -and $null -ne $rSend.After.TopWin) {
+                if ($rSend.After.Title -eq 'Send this Gmail draft?' -and $null -ne $rSend.After.TopWin) {
                     Clear-JawsHistory
                     $canc = Select-JawsDialogItem $rSend.After.TopWin 'Cancel' 'Cancel'
                     Start-Sleep -Milliseconds 1200
@@ -529,7 +581,7 @@ try {
 
                 $rEscDraft = Invoke-JawsStep -StepName '45_Compose_EscapePrompt' -ScriptName 'GfjBack' -WaitMs 1600 `
                     -Expected 'Opens Close this Gmail draft? dialog.'
-                if ($rEscDraft.After.Title -notlike '*Google Chrome*' -and $null -ne $rEscDraft.After.TopWin) {
+                if ($rEscDraft.After.Title -eq 'Close this Gmail draft?' -and $null -ne $rEscDraft.After.TopWin) {
                     Clear-JawsHistory
                     $saved = Select-JawsDialogItem $rEscDraft.After.TopWin 'Save draft' 'OK'
                     Start-Sleep -Milliseconds 1800
@@ -574,7 +626,7 @@ try {
                             if ((Get-FocusInfo).Name -match $auditSubject) {
                                 $rDelKeep = Invoke-JawsStep -StepName '47_Drafts_Delete_Keep' -ScriptName 'GfjDelete' -WaitMs 1600 `
                                     -Expected 'Opens Discard this Gmail draft? dialog WITHOUT opening draft.'
-                                if ($rDelKeep.After.Title -notlike '*Google Chrome*' -and $null -ne $rDelKeep.After.TopWin) {
+                                if ($rDelKeep.After.Title.StartsWith('Discard this Gmail draft?') -and $rDelKeep.After.Title.Contains($auditSubject) -and $null -ne $rDelKeep.After.TopWin) {
                                     Clear-JawsHistory
                                     $kept = Select-JawsDialogItem $rDelKeep.After.TopWin 'Keep draft' 'Cancel'
                                     Start-Sleep -Milliseconds 1300
@@ -584,14 +636,16 @@ try {
                                     if ((Get-FocusInfo).Name -match $auditSubject) {
                                         $rDelGo = Invoke-JawsStep -StepName '48_Drafts_Delete_ConfirmOpen' -ScriptName 'GfjDelete' -WaitMs 1600 `
                                             -Expected 'Opens Discard this Gmail draft? dialog.'
-                                        if ($rDelGo.After.Title -notlike '*Google Chrome*' -and $null -ne $rDelGo.After.TopWin) {
+                                        if ($rDelGo.After.Title.StartsWith('Discard this Gmail draft?') -and $rDelGo.After.Title.Contains($auditSubject) -and $null -ne $rDelGo.After.TopWin) {
                                             Clear-JawsHistory
                                             $disc = Select-JawsDialogItem $rDelGo.After.TopWin 'Permanently discard' 'OK'
                                             Start-Sleep -Milliseconds 2600
                                             $afterDisc = Get-FocusInfo
                                             Log "  48b_Drafts_ConfirmDiscard: OK=$disc | AFTER=WIN=`"$($afterDisc.Title)`" | $($afterDisc.Summary) | SPEECH=$(Get-JawsHistory)"
+                                            if (!$disc -or $afterDisc.Title -notmatch '^Drafts' -or @($afterDisc.TopWin.FindAll([System.Windows.Automation.TreeScope]::Descendants,$rowCond) | Where-Object { $_.Current.Name.Contains($auditSubject) }).Count) { throw "Test draft deletion unverified." }
+                                            Log "  VERIFIED: unique test draft removed."
                                             Dump-VisibleControls $afterDisc.TopWin 'Drafts_AfterDiscard_Buttons' ([System.Windows.Automation.ControlType]::Button) 30
-                                        }
+                                        } else { throw "Unexpected discard confirmation. Review the selected draft." }
                                     }
                                 } else {
                                     Log "  FAIL_DRAFTS_DELETE: Did not open confirm dialog! AFTER=$($rDelKeep.After.Summary)"

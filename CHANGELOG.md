@@ -167,3 +167,13 @@
 
 ## Standalone 0.3.25 (2026-12-05)
 Retry draft lookup after dialogs, check identity before fallback activation, prioritize body text, and stop the audit on failed reply cleanup. Use per-run draft subjects.
+
+## Standalone 0.3.30 (2026-12-05)
+- Added verified same-editor UIA discard fallback for inline Reply, Reply All, and Forward when Chrome withholds FSXML immediately after a JAWS dialog.
+- Intercepted `Script Enter ()` strictly on focused Gmail message rows (leaving `Enter` unbound in `GmailStandalone.jkm`), refreshed a stale virtual buffer once outside editors, and verified autonomous restricted body reading (`restricted 1`, Quick Nav locked inside the message) in a full 49-step live audit.
+- Normalized whitespace in audit Undo restoration verification and verified Reply/Reply All/Forward discard, Read/Unread/Move/Archive/Delete+Undo, Compose Save draft, and Drafts Delete Keep/Confirm Discard end to end.
+
+## Standalone 0.3.31 (2026-12-05)
+- Recovered plain list navigation (`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown`) when Chrome drops focus onto the Gmail list `Document` root (e.g., when new mail arrives mid-jump or after closing Compose).
+- Bypassed the conversation body reader when pressing `Enter` in Drafts and cancelled `gfjReadConversation` immediately if focus enters an editor.
+- Omitted the misleading `"Selected"` prefix when `Escape` from `Ctrl+Shift+V` (`Move to`) restores the Inbox row and clears its temporary selection.
