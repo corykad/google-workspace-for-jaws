@@ -463,7 +463,7 @@ TypeKey("z")
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 0.3.32 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 0.3.33 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

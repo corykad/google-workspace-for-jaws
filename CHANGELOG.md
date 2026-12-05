@@ -183,3 +183,8 @@ Retry draft lookup after dialogs, check identity before fallback activation, pri
 - Refreshed `GfjArmQuietList()` after `PerformActionOnElementWithID(Action_setFocus)` in `GfjFocusListRow`, preventing double-spoken rows (summary + raw snippet) when Chrome focus delivery is slow (e.g., `Ctrl+Up`).
 - Added `GfjFinishDraftAction()` so saving, discarding, or sending a draft always announces confirmation (`"Draft saved."`, `"Draft discarded."`, `"Message sent."`) and automatically restores Inbox row focus if Chrome drops focus onto `RootWebArea` after closing Compose.
 - Armed delete/temporary-selection live-region suppression before unchecking the temporary selection on Move-to `Escape` cancel and after fast Archive.
+
+## Standalone 0.3.33 (2026-12-05)
+- Updated `Alt+2` (`GfjFolders`) to match Gmail's live `aria-label="More labels"` toggle (`gfjMoreLabelsButton`), exposing `All Mail`, `Spam`, and `Trash` in the folder picker.
+- Excluded hidden `<H3>` headings in `gfjSenderHeading` and skipped leading NBSP (`\u00A0`) text nodes in `GfjPositionAtBody` and `GfjMovePastMessageHeader`.
+- Added `starts-with(@description,'Back to ')` to `gfjBackButton` to match Chrome's accessibility mapping of Gmail's `<div role="button" title="Back to Inbox">Back</div>`.

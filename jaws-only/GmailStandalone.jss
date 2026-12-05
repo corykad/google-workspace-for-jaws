@@ -36,12 +36,12 @@ const
 	gfjBodyMarker = ".//*[@data-message-id or @data-legacy-message-id or contains(concat(' ',@class,' '),' a3s ')]",
 	gfjReadingBody = "(.//*[contains(concat(' ',normalize-space(@class),' '),' a3s ')])[1]",
 	gfjSenderSpan = ".//*[contains(concat(' ',normalize-space(@class),' '),' gD ') and not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])]",
-	gfjSenderHeading = ".//*[self::Heading or self::H3 or @role='heading' or @FSTag='H3' or @FSTag='h3' or contains(concat(' ',normalize-space(@class),' '),' gFxsud ')][not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])]",
+	gfjSenderHeading = ".//*[self::Heading or self::H3 or @role='heading' or @FSTag='H3' or @FSTag='h3' or contains(concat(' ',normalize-space(@class),' '),' gFxsud ')][not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')]) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gfjSenderCell = ".//*[(self::TableCell or @role='gridcell') and not(@title) and not(.//Button or .//CheckBox) and not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])]",
 	gfjHeaderStatic = ".//*[self::Static or self::Text][not(ancestor::Button or ancestor::CheckBox or ancestor::*[@role='button' or contains(concat(' ',@class,' '),' a3s ')])]",
 	gfjDate = "(.//*[contains(concat(' ',@class,' '),' g3 ') and not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])])[1]",
 	gfjExpandAll = "//MainRegion//*[(self::Button or @role='button') and (@aria-label='Expand all' or @fsPrompt='Expand all' or @fsText='Expand all' or @title='Expand all')]",
-	gfjBackButton = "//*[(self::Button or @role='button') and not(ancestor::ListItem or ancestor::*[@role='listitem']) and (starts-with(@aria-label,'Back to ') or starts-with(@fsPrompt,'Back to ') or starts-with(@fsText,'Back to ') or starts-with(@title,'Back to ') or starts-with(@data-tooltip,'Back to '))]"
+	gfjBackButton = "//*[(self::Button or @role='button') and not(ancestor::ListItem or ancestor::*[@role='listitem']) and (starts-with(@aria-label,'Back to ') or starts-with(@fsPrompt,'Back to ') or starts-with(@fsText,'Back to ') or starts-with(@title,'Back to ') or starts-with(@data-tooltip,'Back to ') or starts-with(@description,'Back to '))]"
 
 globals
 	int giGfjJob,
@@ -454,7 +454,7 @@ while step < 14 && !done
 		step = step + 1
 endWhile
 var int blankTries = 0
-while StringIsBlank(GetLine()) && blankTries < 3
+while StringIsBlank(StringReplaceSubStrings(GetLine(), MakeCharacterFromValue(160), " ")) && blankTries < 5
 	NextLine()
 	blankTries = blankTries + 1
 endWhile
@@ -465,7 +465,8 @@ gsGfjReaderDiag = "no body"
 var object body = shell.selectSingleNode(gfjReadingBody)
 if !body return false endIf
 gsGfjReaderDiag = "no id"
-var object firstText = body.selectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(@fsText)!='' or normalize-space(@fsPrompt)!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]")
+var string nbsp = MakeCharacterFromValue(160)
+var object firstText = body.selectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(translate(@fsText,'" + nbsp + "',' '))!='' or normalize-space(translate(@fsPrompt,'" + nbsp + "',' '))!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]")
 var string id = GetGMailNodeAttribute(firstText, "fsID")
 if !id id = GetGMailNodeAttribute(body, "fsID") endIf
 if !id return false endIf

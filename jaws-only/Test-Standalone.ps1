@@ -78,6 +78,10 @@ $shells = Get-Selector gfjShells
 $expand = Get-Selector gfjExpandAll
 [xml]$navFixture = '<Document><NavigationRegion><Button fsPrompt="More"/><Link href="#trash"/><Link href="#spam"/><Link href="#all"/><Link href="#label/a/b"/></NavigationRegion><MainRegion><Link href="#trash"/></MainRegion></Document>'
 Assert-Equal $navFixture.SelectNodes((Get-Selector gfjFolderLinks)).Count 4 'Folder picker includes expanded system folders and nested labels only in navigation'
+[xml]$moreLabelsFixture = '<Document><NavigationRegion><Span role="button" aria-label="More labels" fsPrompt="More labels" fsID="ml1"/><Link href="#inbox"/></NavigationRegion></Document>'
+Assert-Equal $moreLabelsFixture.SelectSingleNode((Get-Selector gfjMoreLabelsButton)).GetAttribute('fsID') 'ml1' 'Folder picker expands live Gmail More labels toggle'
+[xml]$backDescFixture = '<Document><Div role="button" fsText="Back" description="Back to Inbox" fsID="bk1"/></Document>'
+Assert-Equal $backDescFixture.SelectSingleNode((Get-Selector gfjBackButton)).GetAttribute('fsID') 'bk1' 'Back button matches Chrome description attribute when aria-label is absent'
 $undoPath = [regex]::Match($source, 'var object undo = doc.selectNodes\("([^"]+)"\)').Groups[1].Value
 [xml]$undoFixture = '<Document><Alert><Button fsText="Undo"/></Alert><Row><Link fsText="Undo"/></Row><Alert aria-hidden="true"><Button fsText="Undo"/></Alert></Document>'
 Assert-Equal $undoFixture.SelectNodes($undoPath).Count 1 'Only the visible Gmail notification offers Undo'
@@ -108,7 +112,8 @@ $readingBody = $items[1].SelectSingleNode((Get-Selector gfjReadingBody))
 Assert-Equal $readingBody.SelectSingleNode('(.//*[self::Static or self::Text][@fsID and (@fsText!="" or @fsPrompt!="")])[1]').GetAttribute('fsText') 'First line 2' 'Reading targets the selected message body'
 
 [xml] $flattenedHeading = @'
-<ListItem><Heading fsID="21"><TableCell role="gridcell"><Static fsText="Sender in heading"/></TableCell></Heading>
+<ListItem><Heading fsID="20" display="none"><Static fsText="Hidden sender"/></Heading>
+<Heading fsID="21"><TableCell role="gridcell"><Static fsText="Sender in heading"/></TableCell></Heading>
 <TableCell fsID="22" class="g3" role="gridcell" title="Today's date"/>
 <Div class="a3s"><Heading><Static fsText="Unrelated heading in the message body"/></Heading></Div></ListItem>
 '@
@@ -232,8 +237,9 @@ $draftDialogExpr = "ancestor-or-self::*[self::Dialog or @role='dialog'][not(self
 $fsRoot = $fsTextCompose.SelectSingleNode("//*[@fsID='b1']/$draftDialogExpr")
 Assert-Equal $fsRoot.SelectSingleNode($discard).GetAttribute('fsID') 'd9' 'Chrome FSXMLDOM @fsText Send and Discard draft buttons match'
 Assert-Equal $fsRoot.SelectSingleNode((Get-Selector gfjSaveDraftControl)).GetAttribute('fsID') 'sc1' 'Compose Dialog root includes header Save & close outside inner Form'
-[xml] $paragraphBody = '<Div class="a3s"><Paragraph fsID="p1" fsText="Hello from paragraph"/></Div>'
-Assert-Equal $paragraphBody.SelectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(@fsText)!='' or normalize-space(@fsPrompt)!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]").GetAttribute('fsID') 'p1' 'Body reader targets Paragraph text nodes'
+[xml] $paragraphBody = '<Div class="a3s"><Static fsID="nb1" fsText="&#160;"/><Paragraph fsID="p1" fsText="Hello from paragraph"/></Div>'
+$nbspChar = [char]160
+Assert-Equal $paragraphBody.SelectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(translate(@fsText,'$nbspChar',' '))!='' or normalize-space(translate(@fsPrompt,'$nbspChar',' '))!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]").GetAttribute('fsID') 'p1' 'Body reader skips leading NBSP nodes and targets Paragraph text nodes'
 Write-Output 'PASS: key bindings and JAWS XML fixtures for threads, sender, return, attachments, selection, toolbar actions, and multiple drafts.'
 
 $liveApp = $env:APPDATA

@@ -37,7 +37,8 @@ const
 	gfjReadControl = "//*[(self::Button or @role='button') and (@aria-label='Mark as read' or @fsPrompt='Mark as read' or @title='Mark as read' or @data-tooltip='Mark as read')]",
 	gfjUnreadControl = "//*[(self::Button or @role='button') and (@aria-label='Mark as unread' or @fsPrompt='Mark as unread' or @title='Mark as unread' or @data-tooltip='Mark as unread')]",
 	gfjMoveControl = "//*[(self::Button or @role='button') and (@aria-label='Move to' or @fsPrompt='Move to' or @title='Move to' or @data-tooltip='Move to')]",
-	gfjFolderLinks = "//NavigationRegion//Link[starts-with(@href,'#inbox') or starts-with(@href,'#sent') or starts-with(@href,'#drafts') or starts-with(@href,'#starred') or starts-with(@href,'#spam') or starts-with(@href,'#trash') or starts-with(@href,'#all') or starts-with(@href,'#label/') or contains(@href,'/mail/u/')]"
+	gfjFolderLinks = "//NavigationRegion//Link[starts-with(@href,'#inbox') or starts-with(@href,'#sent') or starts-with(@href,'#drafts') or starts-with(@href,'#starred') or starts-with(@href,'#spam') or starts-with(@href,'#trash') or starts-with(@href,'#all') or starts-with(@href,'#label/') or contains(@href,'/mail/u/')]",
+	gfjMoreLabelsButton = "(//NavigationRegion//*[(self::Button or @role='button') and (@fsPrompt='More' or @aria-label='More' or @fsText='More' or @aria-label='More labels' or @fsPrompt='More labels' or @fsText='More labels' or @aria-label='Show more labels' or @fsPrompt='Show more labels') and not(@aria-expanded='true')])[1]"
 
 globals
 	int giGfjRangeStart,
@@ -1652,7 +1653,7 @@ var object origin = GfjRememberRow()
 gbGfjFolderOpenedFromList = (origin != Null())
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc && !doc.selectSingleNode("//NavigationRegion//Link[contains(@href,'#trash')]")
-	var object more = doc.selectSingleNode("(//NavigationRegion//*[(self::Button or @role='button') and (@fsPrompt='More' or @aria-label='More' or @fsText='More' or @aria-label='Show more labels') and not(@aria-expanded='true')])[1]")
+	var object more = doc.selectSingleNode(gfjMoreLabelsButton)
 	var string moreID = GetGMailNodeAttribute(more, "fsID")
 	if moreID && (PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(moreID)) || GfjSendOnControl(more))
 		GfjStartJob(gfjFolderExpand)
