@@ -53,7 +53,30 @@ Write-Output "UIA_TopLevelWindows=$rootCount JawsApi_OK=$jawsOk"
 ```
 
 - **`UIA_TopLevelWindows > 0` and `JawsApi_OK=True`**: Live JAWS testing is available — run `jaws-only\Run-GmailAudit.ps1` (or targeted steps reusing its functions).
-- **`UIA_TopLevelWindows=0` or `JawsApi_OK=False`**: The shell is running on an isolated desktop (e.g. `WinSta0\exebox-*`). Do **not** attempt to bypass desktop isolation and do **not** claim browser DevTools checks as JAWS test results. Either run the agent shell on `WinSta0\Default` or have the user launch `jaws-only\Run-Audit.cmd` on their interactive desktop and analyze `jaws-only\logs\audit-latest.txt`.
+- **`UIA_TopLevelWindows=0` or `JawsApi_OK=False`**: The shell is running on an isolated desktop (e.g. `WinSta0\exebox-*`). Do **not** attempt to bypass desktop isolation and do **not** claim browser DevTools checks as JAWS test results. Use the local `jaws-live-test` MCP server below (running on `WinSta0\Default`), or have the user launch `jaws-only\Run-Audit.cmd` on their interactive desktop and analyze `jaws-only\logs\audit-latest.txt`.
+
+## 2b. Local `jaws-live-test` MCP Server (Bridges Antigravity & Codex to `WinSta0\Default`)
+
+To let Antigravity (whose terminal runs on `WinSta0\exebox-*` even under **Turbo**) run actual live JAWS tests on `WinSta0\Default`, `jaws-only/mcp/` provides a zero-dependency local MCP server (`2025-03-26` Streamable HTTP + `--stdio` mode) bound strictly to `127.0.0.1`:
+
+- **`jaws-only/mcp/JawsBridge.ps1`**: Persistent Windows PowerShell 5.1 worker exposing `FreedomSci.JawsApi`, `UIAutomationClient`, Win32 `SendInput` (real OS-level key chords that JAWS intercepts), deadlock-free JAWS modal dialog selection, and `Run-GmailAudit.ps1`.
+- **`jaws-only/mcp/server.mjs`**: Node.js MCP server (`http://127.0.0.1:8765/mcp` + `GET /health`, or `node server.mjs --stdio`) exposing 9 tools: `jaws_preflight`, `jaws_activate_gmail`, `jaws_get_focus`, `jaws_run_script`, `jaws_send_keys`, `jaws_select_dialog`, `jaws_get_inbox_rows`, `jaws_read_speech_history`, and `jaws_run_audit`.
+- **`jaws-only/mcp/Start-JawsTestMcp.cmd`**: 1-click launcher to run on your interactive `WinSta0\Default` desktop.
+- **Antigravity MCP config (`C:\Users\ckadl\.gemini\config\mcp_config.json`):**
+  ```json
+  {
+    "mcpServers": {
+      "jaws-live-test": {
+        "url": "http://127.0.0.1:8765/mcp"
+      }
+    }
+  }
+  ```
+
+### Startup & Verification Steps
+1. Double-click or run `jaws-only\mcp\Start-JawsTestMcp.cmd` from your interactive Windows desktop (keep its window open during testing; close it when done). Confirm its console prints `Desktop=WinSta0\Default Ready=True`.
+2. In Antigravity, open **Additional Options (...) → MCP Servers** and refresh/reconnect `jaws-live-test` (or start a fresh conversation if tools haven't loaded yet).
+3. Call `jaws_preflight` via MCP and confirm `ready: true`, `isDefaultDesktop: true`, `jfwHwnd != 0`, and `jawsApiClearSpeechOk: true` before running live tests.
 
 ## 3. Distinguishing Test Levels (Never Conflate)
 
