@@ -181,7 +181,8 @@ class PowerShellBridge {
       const id = this.nextId++;
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`JawsBridge command '${cmd}' timed out after ${timeoutMs}ms`));
+        this.close();
+        reject(new Error(`JawsBridge command '${cmd}' timed out after ${timeoutMs}ms (worker recycled)`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       const payload = JSON.stringify({ id, cmd, args }) + '\n';

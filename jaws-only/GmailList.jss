@@ -378,10 +378,15 @@ endIf
 if !neighbor || neighbor.ariaRole != "row"
 	return true
 endIf
-GfjClearQuietList()
+var string neighborName = neighbor.name
+GfjArmQuietList()
 GfjRestoreManageSpeech()
 GfjResetRange()
 neighbor.SetFocus()
+if neighborName
+	StopSpeech()
+	Say(neighborName, ot_screen_message)
+endIf
 return true
 EndFunction
 
@@ -401,8 +406,9 @@ if !grid
 		GfjCancelJob()
 		grid = GetGMailFocusedMessageGrid(doc)
 	endIf
-	if !grid && mode == gfjListPlain && !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_document
-		; Gmail can drop focus onto the document root after new mail arrives or Compose closes.
+	if !grid && mode == gfjListPlain && !IsVirtualPCCursor() &&
+		(GetObjectSubtypeCode() == wt_document || (GetObjectSubtypeCode() == wt_groupBox && StringIsBlank(GetObjectName())))
+		; Gmail can drop focus onto the document root or an empty wrapper group after new mail arrives or Compose closes.
 		var object docRoot = GetFSXMLDomDocUnrestricted()
 		if docRoot && !GfjThreadList(docRoot)
 			var object listRows = docRoot.selectNodes(gfjRows)

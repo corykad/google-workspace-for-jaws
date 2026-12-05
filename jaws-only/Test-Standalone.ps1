@@ -31,6 +31,10 @@ Assert-Equal ($source -match '(?s)PerformActionOnElementWithID\(Action_setFocus,
 Assert-Equal ($source.Contains('void function GfjFinishDraftAction(int mode, int choice)') -and $source.Contains('GfjFinishDraftAction(giGfjDraftPromptMode, giGfjDraftChoice)')) $true 'Draft close announces confirmation and recovers Inbox focus on wt_document'
 Assert-Equal ($source -match '(?s)if gbGfjMoveTempSelected.*GfjArmDeleteFeedback\(true\)\s+GfjToggleRow\(resumeRow\)') $true 'Move-to Escape arms delete feedback suppression before unchecking temporary selection'
 Assert-Equal ($source.Contains('giGfjFastAction == gfjActionDelete || giGfjFastAction == gfjActionArchive')) $true 'Fast Archive suppresses trailing Gmail live region feedback'
+Assert-Equal ($source.Contains('if !hasBtb && cellID') -and $source.Contains('Action_leftMouseClick, cellDec')) $true 'Opening a non-btb Inbox row clicks its own subject cell instead of stale native Enter'
+Assert-Equal ($source -match '(?s)var string neighborName = neighbor\.name\s+GfjArmQuietList\(\)\s+GfjRestoreManageSpeech\(\)\s+GfjResetRange\(\)\s+neighbor\.SetFocus\(\)\s+if neighborName\s+StopSpeech\(\)\s+Say\(neighborName, ot_screen_message\)') $true 'Fast UIA arrow announces non-btb neighbor rows explicitly without silent moves'
+Assert-Equal ($source.Contains('if docRoot && !GfjThreadList(docRoot) && !GetGMailFocusedGridRow(docRoot)')) $true 'Draft close recovers Inbox focus on both wt_document and empty wrapper Group'
+Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_groupBox && StringIsBlank(GetObjectName())')) $true 'Plain list navigation recovers focus from empty wrapper Group as well as wt_document'
 Assert-Equal ([regex]::Matches($audit, '(?m)^\s+Confirm-AuditUndo \$target').Count) 3 'Archive and both delete bindings verify restoration'
 Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $true 'Permanent draft dialog identifies this run'
 # Exercise restoration checks with synthetic rows, without initializing UIA or JAWS.

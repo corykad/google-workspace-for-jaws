@@ -245,9 +245,9 @@ elif mode == gfjPromptClose && choice == 2
 elif mode == gfjPromptDiscard || (mode == gfjPromptClose && choice == 3)
 	status = "Draft discarded."
 endIf
-if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_document
+if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 	var object docRoot = GetFSXMLDomDocUnrestricted()
-	if docRoot && !GfjThreadList(docRoot)
+	if docRoot && !GfjThreadList(docRoot) && !GetGMailFocusedGridRow(docRoot)
 		var object listRows = docRoot.selectNodes(gfjRows)
 		if listRows && listRows.length > 0
 			var object firstRow = listRows.item(0)
@@ -463,7 +463,7 @@ TypeKey("z")
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 0.3.33 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 0.3.34 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

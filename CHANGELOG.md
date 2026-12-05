@@ -188,3 +188,9 @@ Retry draft lookup after dialogs, check identity before fallback activation, pri
 - Updated `Alt+2` (`GfjFolders`) to match Gmail's live `aria-label="More labels"` toggle (`gfjMoreLabelsButton`), exposing `All Mail`, `Spam`, and `Trash` in the folder picker.
 - Excluded hidden `<H3>` headings in `gfjSenderHeading` and skipped leading NBSP (`\u00A0`) text nodes in `GfjPositionAtBody` and `GfjMovePastMessageHeader`.
 - Added `starts-with(@description,'Back to ')` to `gfjBackButton` to match Chrome's accessibility mapping of Gmail's `<div role="button" title="Back to Inbox">Back</div>`.
+
+## Standalone 0.3.34 (2026-12-05)
+- Fixed `Enter` and `RightArrow` (`GfjOpenInboxRow`) on non-`btb` rows (after `End`/`Home`/`PageDown`/`PageUp`): clicks the focused row's `.bog` subject `gridcell` directly instead of falling back to native `Enter` (which opened Gmail's stale `btb` row).
+- Fixed silent `Up`/`Down` navigation between non-`btb` rows in `GfjFastUiaArrow` by arming quiet-list suppression and explicitly announcing `neighbor.name`.
+- Expanded Compose-close and list-navigation focus recovery (`GfjFinishDraftAction`, `GfjMoveList`) to recover Inbox Row 1 when Chrome drops focus onto an empty wrapper `Group("")` as well as `wt_document`.
+- Hardened `jaws-only/mcp/JawsBridge.ps1` and `server.mjs` (`jaws_run_audit` isolated output redirection, `jaws_get_inbox_rows` UIA typing, `jaws_preflight` readiness, and worker timeout recycling).

@@ -197,7 +197,7 @@ function Get-FocusInfo([switch] $IncludeElement) {
             toggleState = $toggle
             ancestors = @($anc)
             summary = $summary
-            isGmailWindow = ($fg -like '*Gmail*Google Chrome*')
+            isGmailWindow = ($fg -like '*Gmail*Google Chrome*' -or $fg -like '*Mail - Google Chrome*')
         }
         if ($IncludeElement) {
             $res.element = $el
@@ -277,7 +277,7 @@ function Invoke-Preflight {
     })
     $chromeWins = @(Get-Process -Name chrome -ErrorAction SilentlyContinue |
         Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.MainWindowTitle } |
-        ForEach-Object { [ordered]@{ pid = $_.Id; title = $_.MainWindowTitle; isGmail = ($_.MainWindowTitle -like '*Gmail*') } })
+        ForEach-Object { [ordered]@{ pid = $_.Id; title = $_.MainWindowTitle; isGmail = ($_.MainWindowTitle -like '*Gmail*' -or $_.MainWindowTitle -like '*Mail - Google Chrome*') } })
 
     $settingsDir = Join-Path $env:APPDATA 'Freedom Scientific\JAWS\2027\Settings\enu'
     $installedJss = Join-Path $settingsDir 'Gmail.jss'
@@ -301,7 +301,7 @@ function Invoke-Preflight {
 
     $isDefault = ($desk -eq 'Default')
     return [ordered]@{
-        ready = ($isDefault -and $uiaCount -gt 0 -and $jfwHwnd -ne 0 -and $jawsClearOk)
+        ready = ($isDefault -and $uiaCount -gt 0 -and $jawsClearOk)
         winSta = $winsta
         desktop = $desk
         isDefaultDesktop = $isDefault
@@ -547,11 +547,18 @@ function Invoke-SelectJawsDialog($ArgsObj) {
 
 function Invoke-GetInboxRows($ArgsObj) {
     $maxRows = if ($null -ne $ArgsObj.maxRows) { [Math]::Max(1, [Math]::Min(50, [int]$ArgsObj.maxRows)) } else { 15 }
-    $focus = Get-FocusInfo -IncludeElement
-    if ($null -eq $focus.element -or $focus.controlType -ne 'DataItem') {
-        return [ordered]@{ ok = $false; error = "Focused element is '$($focus.controlType)', not a Gmail DataItem row."; focus = (Strip-FocusObjects $focus) }
+    $el = [System.Windows.Automation.AutomationElement]::FocusedElement
+    if ($null -eq $el) {
+        return [ordered]@{ ok = $false; error = 'No focused UIA element.' }
     }
-    $grid = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($focus.element)
+    $ct = $el.Current.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+    if ($ct -ne 'DataItem') {
+        return [ordered]@{ ok = $false; error = "Focused element is '$ct', not a Gmail DataItem row."; focus = (Get-FocusInfo) }
+    }
+    $grid = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($el)
+    if ($null -eq $grid) {
+        return [ordered]@{ ok = $false; error = 'Parent DataGrid not found.' }
+    }
     $cond = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::DataItem
@@ -589,8 +596,14 @@ function Invoke-RunAudit($ArgsObj) {
     $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $auditScript)
     if ($ArgsObj.skipDraftTest) { $psArgs += '-SkipDraftTest' }
     if ($ArgsObj.skipReversibleListActions) { $psArgs += '-SkipReversibleListActions' }
-    $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $psArgs -Wait -PassThru -NoNewWindow
-    $exitCode = $proc.ExitCode
+    $tmpOut = [System.IO.Path]::GetTempFileName()
+    $tmpErr = [System.IO.Path]::GetTempFileName()
+    try {
+        $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $psArgs -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
+        $exitCode = $proc.ExitCode
+    } finally {
+        Remove-Item -LiteralPath $tmpOut, $tmpErr -Force -ErrorAction SilentlyContinue
+    }
     $summary = @()
     if (Test-Path -LiteralPath $latestLog -PathType Leaf) {
         $summary = @(Get-Content -LiteralPath $latestLog | Where-Object {

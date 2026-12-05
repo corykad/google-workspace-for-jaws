@@ -900,23 +900,38 @@ int function GfjOpenInboxRow(int job)
 if gbGfjSuspended || !IsOnWebPage() || GfjInConversationReader() || !GfjCanNavigate() return false endIf
 var object row = GfjRememberRow()
 if !row return false endIf
-var object subject = row.selectSingleNode("(TableCell[@role='gridcell']//Link)[1]")
-var string id = GetGMailNodeAttribute(subject, "fsID")
+var int hasBtb = StringContains(" " + GetGMailNodeAttribute(row, "class") + " ", " btb ")
+var object subjectLink = row.selectSingleNode("(TableCell[@role='gridcell']//Link)[1]")
+var string linkID = GetGMailNodeAttribute(subjectLink, "fsID")
+var object subjectCell = row.selectSingleNode("(.//TableCell[@role='gridcell'][.//*[contains(concat(' ',@class,' '),' bog ')]])[1]")
+if !subjectCell subjectCell = row.selectSingleNode("(TableCell[@role='gridcell'])[2]") endIf
+var string cellID = GetGMailNodeAttribute(subjectCell, "fsID")
 GfjStartJob(job)
 if job == gfjReadConversation
 	giGfjAttempts = 60
 	gsGfjReaderDiag = "row"
 endIf
-if !id || !PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
-	if !subject || !GfjSendOnControl(subject)
-		if !SetFocusToGMailXMLDomElement(row)
-			GfjCancelJob()
-			return false
-		endIf
-		SilentlyToggleVPC(0)
-		TypeKey("Enter")
+if linkID && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(linkID))
+	return true
+endIf
+if !hasBtb && cellID
+	; Native Enter opens Gmail's stale btb cursor row instead of a row focused via UIA/Home/End/PageUp/PageDown.
+	var int cellDec = hexToDec(cellID)
+	PerformActionOnElementWithID(Action_makeVisible, cellDec)
+	if PerformActionOnElementWithID(Action_leftMouseClick, cellDec) ||
+		PerformActionOnElementWithID(Action_doDefaultAction, cellDec)
+		return true
 	endIf
 endIf
+if subjectLink && GfjSendOnControl(subjectLink)
+	return true
+endIf
+if !SetFocusToGMailXMLDomElement(row)
+	GfjCancelJob()
+	return false
+endIf
+SilentlyToggleVPC(0)
+TypeKey("Enter")
 return true
 EndFunction
 
