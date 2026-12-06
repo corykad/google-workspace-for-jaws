@@ -458,14 +458,26 @@ Script GfjUndo ()
 if !GfjCanNavigate() return endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc
+	var object undoLink = doc.selectSingleNode("//*[@id='link_undo' and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
+	if undoLink
+		var string lid = GetGMailNodeAttribute(undoLink, "fsID")
+		if lid && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(lid))
+			GfjScheduleFocusVerify(5, 4)
+			return
+		endIf
+	endIf
 	var object undo = doc.selectNodes("//*[(self::Button or self::Link or @role='button' or @role='link') and (@fsText='Undo' or @aria-label='Undo' or @fsPrompt='Undo') and ancestor::*[self::Alert or @role='alert' or @role='status' or @aria-live] and not(ancestor::Row or ancestor::ListItem or ancestor-or-self::*[@aria-hidden='true'])]")
 	if undo.length == 1
 		var string id = GetGMailNodeAttribute(undo.item(0), "fsID")
-		if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id)) return endIf
+		if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
+			GfjScheduleFocusVerify(5, 4)
+			return
+		endIf
 	endIf
 endIf
 SilentlyToggleVPC(0)
 TypeKey("z")
+GfjScheduleFocusVerify(5, 4)
 EndScript
 
 Script GfjProfileCheck ()

@@ -77,7 +77,7 @@ Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=').Count 0 'The chooser re
 Assert-Equal @($bindings -match '^Enter=Enter$').Count 1 'Enter=Enter is bound in Common Keys so physical Enter triggers Script Enter () on non-btb Gmail rows'
 Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*if InHJDialog\(\) \|\| UserBufferIsActive\(\)\s+PerformScript Enter\(\)\s+else\s+EnterKey\(\)\s+endIf') $true 'Script Enter () guards JAWS dialogs and uses EnterKey/PerformScript Enter so both physical Enter and RunScript(Enter) work everywhere'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
-Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*GfjArmQuietList\(\)\s+TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus", 5)')) $true 'GfjFocusListRow verifies focus did not drop to RootWebArea on dynamically re-inserted rows and recovers via native k'
+Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'
 Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -and $source.Contains('var int hasBtb = gbGfjGmailCursorSynced') -and ($source -match '(?s)elif hasBtb.*if action == gfjActionDelete\s+TypeString\("x#"\)') -and ($source -match '(?s)if onlySingleMsg\s+spoken = "This conversation has only one message\."')) $true 'Delete/Archive skips cross-process UIA when btb cursor is synced, streams x#/# via TypeString without TypeKey pause, and single-message RightArrow speaks only the single-message notice'
 Assert-Equal ($source.Contains('void function AutoStartEvent()') -and $source.Contains('void function DocumentLoadedEvent()') -and $source.Contains('void function GfjScheduleVpcOff()')) $true 'Gmail automatically turns Virtual PC Cursor off on launch and tab entry outside open conversations'
 Assert-Equal (($source -match '(?im)^Script\s+HotKeyHelp\s*\(') -and ($source -match '(?im)^Script\s+ScreenSensitiveHelp\s*\(')) $true 'Gmail provides JAWSKey+H HotKeyHelp and JAWSKey+F1 ScreenSensitiveHelp'
@@ -264,8 +264,11 @@ foreach ($line in $calBindings) {
         throw "Unimplemented Calendar key mapping: $line"
     }
 }
-foreach ($builtinKey in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'RightArrow', 'Escape', 'Delete', 'Enter') {
+foreach ($builtinKey in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'RightArrow', 'Escape', 'Enter') {
     Assert-Equal @($calBindings.Where({ $_.StartsWith("$builtinKey=") })).Count 0 "Calendar JKM omits $builtinKey so Chrome UI never triggers unknown script calls"
+}
+foreach ($delBind in @($calBindings.Where({ $_.StartsWith('Delete=') -or $_.StartsWith('ExtendedDelete=') }))) {
+    Assert-Equal ($delBind -split '=', 2)[1] 'JAWSDelete' "Calendar JKM maps $delBind to built-in JAWSDelete so Chrome UI never triggers unknown script calls"
 }
 foreach ($override in 'SayPriorLine', 'SayNextLine', 'JAWSHome', 'JAWSEnd', 'JAWSPageUp', 'JAWSPageDown', 'SayNextCharacter', 'UpALevel', 'JAWSDelete', 'Enter') {
     Assert-Equal ($calSource -match ('(?im)^Script\s+' + $override + '\s*\(')) $true "Calendar overrides built-in script $override"

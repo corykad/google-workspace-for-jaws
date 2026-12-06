@@ -1,7 +1,3 @@
-; Google Calendar for JAWS 1.0.0 — Outlook-style keymap (calendar.google.com.jkm)
-; Standard navigation keys (Up/Down/Home/End/PageUp/PageDown/Right/Enter/Escape/Delete)
-; override built-in JAWS scripts directly so Chrome UI (Omnibox/Tabs/Bookmarks) never reports
-; unknown script calls when focus leaves the calendar document.
 [Common Keys]
 Control+LeftArrow=GcalPrevPeriod
 Control+RightArrow=GcalNextPeriod
@@ -18,6 +14,8 @@ Control+N=GcalNewEvent
 Control+Shift+E=GcalEditEvent
 Control+S=GcalSaveEvent
 Control+Enter=GcalSaveEvent
+Delete=JAWSDelete
+ExtendedDelete=JAWSDelete
 Control+D=GcalDeleteEvent
 Alt+Shift+E=GcalEventChooser
 Alt+Shift+R=GcalRsvp
@@ -30,16 +28,24 @@ Control+Shift+F12=GcalProfileCheck
 [Desktop Keys]
 Control+LeftArrow=GcalPrevPeriod
 Control+RightArrow=GcalNextPeriod
+Control+N=GcalNewEvent
+Delete=JAWSDelete
+ExtendedDelete=JAWSDelete
+Control+Shift+F12=GcalProfileCheck
 
 [Laptop Keys]
 Control+LeftArrow=GcalPrevPeriod
 Control+RightArrow=GcalNextPeriod
+Control+N=GcalNewEvent
+Delete=JAWSDelete
+ExtendedDelete=JAWSDelete
 Alt+Shift+E=GcalEventChooser
 Alt+Shift+R=GcalRsvp
 Alt+Shift+J=GcalJoinMeeting
 Alt+Shift+C=GcalCalendars
 Alt+Shift+U=GcalUndo
 Alt+Shift+L=GcalToggleStandalone
+Control+Shift+F12=GcalProfileCheck
 
 [Virtual Keys]
 Alt+1=GcalViewDay
@@ -55,6 +61,8 @@ Control+N=GcalNewEvent
 Control+Shift+E=GcalEditEvent
 Control+S=GcalSaveEvent
 Control+Enter=GcalSaveEvent
+Delete=JAWSDelete
+ExtendedDelete=JAWSDelete
 Control+D=GcalDeleteEvent
 Alt+Shift+E=GcalEventChooser
 Alt+Shift+R=GcalRsvp

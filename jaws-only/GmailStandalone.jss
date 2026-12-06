@@ -2,6 +2,8 @@
 
 prototype void function GfjRestoreManageSpeech()
 prototype void function GfjClearFocusVerify()
+prototype void function GfjVerifyListFocus()
+prototype void function GfjScheduleFocusVerify(optional int passes, optional int delayTicks)
 prototype void function GfjClearInstantDelete()
 prototype int function GfjHandleInstantDeleteFocus()
 prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection)
@@ -1162,6 +1164,10 @@ endIf
 if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	SilentlyToggleVPC(0)
 endIf
+if !giGfjJob && !GfjInEditor() && !IsFocusOnMenu() &&
+	(GetObjectSubtypeCode() == wt_document || (GetObjectSubtypeCode() == wt_groupBox && StringIsBlank(GetObjectName())))
+	GfjVerifyListFocus()
+endIf
 if giGfjVpcOffPasses > 1
 	giGfjVpcOffPasses = giGfjVpcOffPasses - 1
 	giGfjVpcOffTimer = ScheduleFunction("GfjRunVpcOffGuard", 4)
@@ -1207,45 +1213,35 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-SayFormattedMessage(OT_USER_BUFFER,
-	"Gmail for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl +
-	"Press Up and Down Arrow to read, or Escape to close." + nl + nl +
-	"MESSAGE LIST NAVIGATION" + nl +
-	"  Up / Down Arrow: Move through messages (single-spoken, clears selection)" + nl +
-	"  Home / End: First or last visible message" + nl +
-	"  Page Up / Page Down: Move by page" + nl +
-	"  Ctrl+Space: Select or unselect focused message" + nl +
-	"  Shift+Up / Shift+Down: Extend selection" + nl +
-	"  Ctrl+Up / Ctrl+Down: Move without clearing selection" + nl +
-	"  Enter: Open message and start reading at body line 1 (opens Drafts in Compose)" + nl +
-	"  Right Arrow: Open Thread Chooser on multi-message conversations" + nl + nl +
-	"READING MESSAGES & THREADS" + nl +
-	"  Up / Down / SayAll: Read message body (restricted to open message)" + nl +
-	"  H, B, K, T, L, 1-6: Standard JAWS Quick Navigation inside message" + nl +
-	"  Alt+Shift+T: Open Thread Chooser" + nl +
-	"  Alt+Shift+H: List and preview attachments" + nl +
-	"  Escape: Return to Thread Chooser or exact message list row" + nl + nl +
-	"LIST & MESSAGE ACTIONS" + nl +
-	"  Delete or Ctrl+D: Delete message(s) (confirms permanent delete in Trash, Spam, Drafts)" + nl +
-	"  Ctrl+Shift+A: Archive message(s)" + nl +
-	"  Ctrl+Q / Ctrl+U: Mark as read / Mark as unread" + nl +
-	"  Ctrl+Shift+V: Move to folder or label (Escape cancels cleanly)" + nl +
-	"  Alt+Shift+U: Undo last Gmail action" + nl + nl +
-	"FOLDERS, SEARCH & COMPOSE" + nl +
-	"  Ctrl+Shift+I: Go to Inbox" + nl +
-	"  Alt+2: Open Folders & Labels picker (auto-expands More labels)" + nl +
-	"  Ctrl+E: Search Gmail (Escape returns to list row)" + nl +
-	"  Ctrl+N: Compose new message" + nl +
-	"  Ctrl+R / Ctrl+Shift+R / Ctrl+F: Reply / Reply All / Forward" + nl +
-	"  Ctrl+Enter: Confirm and send focused draft" + nl +
-	"  Escape (in draft): Keep editing / Save draft / Discard draft" + nl + nl +
-	"WORKSPACE LAUNCHER, HELP & TOGGLE" + nl +
-	"  Ctrl+Alt+G: Open Google Workspace Launcher (Mail or Calendar)" + nl +
-	"  JAWSKey+H: Show this Hot Key Help window" + nl +
-	"  JAWSKey+F1: Context-sensitive Gmail help" + nl +
-	"  Alt+Shift+L: Suspend or re-enable Gmail for JAWS scripts" + nl +
-	"  Ctrl+Shift+F12: Speak version and live diagnostic status" + nl + nl +
-	"Press Escape to close this help window.")
+UserBufferAddText("Gmail for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
+UserBufferAddText("MESSAGE LIST NAVIGATION" + nl)
+UserBufferAddText("  Up / Down Arrow: Move through messages (single-spoken, clears selection)" + nl)
+UserBufferAddText("  Home / End / Page Up / Page Down: Jump to first, last, or move by page" + nl)
+UserBufferAddText("  Ctrl+Space / Shift+Up / Shift+Down: Toggle or extend selection" + nl)
+UserBufferAddText("  Ctrl+Up / Ctrl+Down: Move without clearing selection" + nl)
+UserBufferAddText("  Enter: Open message at body line 1 (opens Drafts in Compose)" + nl)
+UserBufferAddText("  Right Arrow: Open Thread Chooser on multi-message conversations" + nl + nl)
+UserBufferAddText("READING MESSAGES & THREADS" + nl)
+UserBufferAddText("  Up / Down / SayAll: Read message body (restricted to open message)" + nl)
+UserBufferAddText("  H, B, K, T, L, 1-6: Standard JAWS Quick Navigation inside message" + nl)
+UserBufferAddText("  Alt+Shift+T: Open Thread Chooser | Alt+Shift+H: List attachments" + nl)
+UserBufferAddText("  Escape: Return to Thread Chooser or exact message list row" + nl + nl)
+UserBufferAddText("LIST & MESSAGE ACTIONS" + nl)
+UserBufferAddText("  Delete or Ctrl+D: Delete message(s) (confirms permanent delete in Trash, Spam, Drafts)" + nl)
+UserBufferAddText("  Ctrl+Shift+A: Archive | Ctrl+Q: Mark read | Ctrl+U: Mark unread" + nl)
+UserBufferAddText("  Ctrl+Shift+V: Move to folder/label | Alt+Shift+U: Undo last Gmail action" + nl + nl)
+UserBufferAddText("FOLDERS, SEARCH & COMPOSE" + nl)
+UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2: Folders & Labels | Ctrl+E: Search Gmail" + nl)
+UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward" + nl)
+UserBufferAddText("  Ctrl+Enter: Confirm and send draft | Escape (in draft): Keep / Save / Discard" + nl + nl)
+UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
+UserBufferAddText("  Ctrl+Alt+G: Google Workspace Launcher | JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
+UserBufferAddText("  Alt+Shift+L: Toggle scripts | Ctrl+Shift+F12: Live diagnostic status" + nl + nl)
+UserBufferAddText("Press Escape to close this help window.")
+UserBufferActivate()
+JAWSTopOfFile()
+SayLine()
 EndScript
 
 Script ScreenSensitiveHelp ()

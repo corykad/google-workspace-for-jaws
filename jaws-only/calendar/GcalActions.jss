@@ -617,44 +617,32 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-SayFormattedMessage(OT_USER_BUFFER,
-	"Google Calendar for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl +
-	"Press Up and Down Arrow to read, or Escape to close." + nl + nl +
-	"CALENDAR VIEWS (OUTLOOK STYLE)" + nl +
-	"  Alt+1: Day view" + nl +
-	"  Alt+2: Week view" + nl +
-	"  Alt+3: Month view" + nl +
-	"  Alt+4: 4-Day / Work Week view" + nl +
-	"  Alt+5: Schedule / Agenda view" + nl +
-	"  Page Up / Ctrl+Left Arrow: Previous period" + nl +
-	"  Page Down / Ctrl+Right Arrow: Next period" + nl +
-	"  Alt+Home or Ctrl+Shift+T: Jump to Today" + nl +
-	"  Ctrl+G: Go to Date (Escape returns to events)" + nl +
-	"  Ctrl+E: Search events (Escape closes search and returns to events)" + nl + nl +
-	"EVENT NAVIGATION & READING" + nl +
-	"  Up / Down Arrow: Move through visible events (single-spoken with position)" + nl +
-	"  Home / End: First or last visible event" + nl +
-	"  Right Arrow or Alt+Shift+E: Open Event Chooser dialog" + nl +
-	"  Enter: Open Event Details (Up/Down reads date, location, guests, description)" + nl +
-	"  Escape: Close Event Details, Search, or Go to Date and return to event" + nl + nl +
-	"CREATING, EDITING & DELETING EVENTS" + nl +
-	"  Ctrl+N: Create new event (focuses Title field)" + nl +
-	"  Ctrl+Shift+E: Edit focused event" + nl +
-	"  Ctrl+S or Ctrl+Enter: Save open event" + nl +
-	"  Escape (in event editor): Keep editing / Save event / Discard event" + nl +
-	"  Delete or Ctrl+D: Delete event (preserves recurring-event choice dialog)" + nl +
-	"  Alt+Shift+U: Undo last Calendar action" + nl + nl +
-	"INVITATIONS, MEETINGS & CALENDARS" + nl +
-	"  Alt+Shift+R: Respond to invitation (Yes / No / Maybe)" + nl +
-	"  Alt+Shift+J: Join meeting link (Google Meet, Zoom, Teams, Webex)" + nl +
-	"  Alt+Shift+C: Google Calendars visibility picker (Enter toggles Shown/Hidden)" + nl + nl +
-	"WORKSPACE LAUNCHER, HELP & TOGGLE" + nl +
-	"  Ctrl+Alt+G: Open Google Workspace Launcher (Mail or Calendar)" + nl +
-	"  JAWSKey+H: Show this Hot Key Help window" + nl +
-	"  JAWSKey+F1: Context-sensitive Calendar help" + nl +
-	"  Alt+Shift+L: Suspend or re-enable Google Calendar for JAWS scripts" + nl +
-	"  Ctrl+Shift+F12: Speak version and live diagnostic status" + nl + nl +
-	"Press Escape to close this help window.")
+UserBufferAddText("Google Calendar for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
+UserBufferAddText("CALENDAR VIEWS (OUTLOOK STYLE)" + nl)
+UserBufferAddText("  Alt+1: Day | Alt+2: Week | Alt+3: Month | Alt+4: 4-Day | Alt+5: Schedule" + nl)
+UserBufferAddText("  Page Up / Ctrl+Left: Previous period | Page Down / Ctrl+Right: Next period" + nl)
+UserBufferAddText("  Alt+Home or Ctrl+Shift+T: Today | Ctrl+G: Go to Date | Ctrl+E: Search events" + nl + nl)
+UserBufferAddText("EVENT NAVIGATION & READING" + nl)
+UserBufferAddText("  Up / Down / Home / End: Navigate visible events (single-spoken with position)" + nl)
+UserBufferAddText("  Right Arrow or Alt+Shift+E: Open Event Chooser dialog" + nl)
+UserBufferAddText("  Enter: Open Event Details (Up/Down reads date, location, guests, description)" + nl)
+UserBufferAddText("  Escape: Close Event Details, Search, or Go to Date and return to event" + nl + nl)
+UserBufferAddText("CREATING, EDITING & DELETING EVENTS" + nl)
+UserBufferAddText("  Ctrl+N: New event | Ctrl+Shift+E: Edit event | Ctrl+S / Ctrl+Enter: Save event" + nl)
+UserBufferAddText("  Escape (in event editor): Keep editing / Save event / Discard event" + nl)
+UserBufferAddText("  Delete or Ctrl+D: Delete event (preserves recurring-event choice dialog)" + nl)
+UserBufferAddText("  Alt+Shift+U: Undo last Calendar action" + nl + nl)
+UserBufferAddText("INVITATIONS, MEETINGS & CALENDARS" + nl)
+UserBufferAddText("  Alt+Shift+R: RSVP (Yes / No / Maybe) | Alt+Shift+J: Join meeting link" + nl)
+UserBufferAddText("  Alt+Shift+C: Google Calendars visibility picker (Enter toggles Shown/Hidden)" + nl + nl)
+UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
+UserBufferAddText("  Ctrl+Alt+G: Google Workspace Launcher | JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
+UserBufferAddText("  Alt+Shift+L: Toggle scripts | Ctrl+Shift+F12: Live diagnostic status" + nl + nl)
+UserBufferAddText("Press Escape to close this help window.")
+UserBufferActivate()
+JAWSTopOfFile()
+SayLine()
 EndScript
 
 Script ScreenSensitiveHelp ()

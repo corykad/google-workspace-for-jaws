@@ -44,6 +44,7 @@ globals
 	int giGfjRangeStart,
 	int giGfjRangeEnd,
 	int giGfjRangeCount,
+	int giGfjManualSelectedCount,
 	intArray gaGfjPriorSelection,
 	stringArray gaGfjRangeKeys,
 	int giGfjListAction,
@@ -60,6 +61,7 @@ globals
 	int gbGfjListPendingChecked,
 	int giGfjQuietListTimer,
 	int giGfjFocusVerifyTimer,
+	int giGfjFocusVerifyPasses,
 	int giGfjInstantTimer,
 	int giGfjInstantOldRowID,
 	int giGfjFastRowID,
@@ -161,7 +163,24 @@ if giGfjFocusVerifyTimer
 	UnScheduleFunction(giGfjFocusVerifyTimer)
 	giGfjFocusVerifyTimer = 0
 endIf
+giGfjFocusVerifyPasses = 0
 ghGfjFocusVerifyWindow = Null()
+EndFunction
+
+void function GfjScheduleFocusVerify(optional int passes, optional int delayTicks)
+if giGfjFocusVerifyTimer
+	UnScheduleFunction(giGfjFocusVerifyTimer)
+	giGfjFocusVerifyTimer = 0
+endIf
+ghGfjFocusVerifyWindow = GetAppMainWindow(GetFocus())
+if passes > 0
+	giGfjFocusVerifyPasses = passes
+else
+	giGfjFocusVerifyPasses = 1
+endIf
+var int d = delayTicks
+if d <= 0 d = 4 endIf
+giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", d)
 EndFunction
 
 void function GfjClearInstantDelete()
@@ -194,16 +213,37 @@ if GetObjectSubtypeCode() == wt_row
 	else
 		Say(result, ot_screen_message)
 	endIf
+	GfjScheduleFocusVerify(3, 3)
 	return
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
-if doc && !GfjThreadList(doc) && !doc.selectSingleNode(gfjRows)
-	StopSpeech()
-	Say(result + " No messages left in this list.", ot_screen_message)
+if doc && !GfjThreadList(doc)
+	if !doc.selectSingleNode(gfjRows)
+		StopSpeech()
+		Say(result + " No messages left in this list.", ot_screen_message)
+	else
+		var object btbRow = doc.selectSingleNode("(//MainRegion//Grid//Row[contains(concat(' ',@class,' '),' btb ') and not(@display='none')])[1]")
+		if !btbRow btbRow = doc.selectSingleNode("(" + gfjRows + ")[1]") endIf
+		if btbRow
+			GfjFocusListRow(btbRow, result)
+			return
+		endIf
+		StopSpeech()
+		Say(result, ot_screen_message)
+		GfjScheduleFocusVerify(2, 2)
+	endIf
 endIf
 EndFunction
 
 int function GfjHandleInstantDeleteFocus()
+if giGfjFocusVerifyTimer && GetAppMainWindow(GetFocus()) == ghGfjFocusVerifyWindow && !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor()
+	var int fsub = GetObjectSubtypeCode()
+	if fsub == wt_document || (fsub == wt_groupBox && StringIsBlank(GetObjectName()))
+		; Chrome dropped focus onto RootWebArea while redrawing the Inbox count after Delete/Archive; silence it and re-attach immediately.
+		GfjScheduleFocusVerify(2, 1)
+		return true
+	endIf
+endIf
 if !gsGfjInstantResult return false endIf
 if GetAppMainWindow(GetFocus()) != ghGfjInstantBrowser
 	GfjClearInstantDelete()
@@ -227,23 +267,66 @@ if nextName
 else
 	Say(result, ot_screen_message)
 endIf
+; Guard against Gmail dropping focus onto RootWebArea ~150-1500ms later when updating the Inbox unread count.
+GfjScheduleFocusVerify(6, 3)
 return true
 EndFunction
 
 void function GfjVerifyListFocus()
 var handle expectedWin = ghGfjFocusVerifyWindow
+var int remaining = giGfjFocusVerifyPasses - 1
 giGfjFocusVerifyTimer = 0
-ghGfjFocusVerifyWindow = Null()
-if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail() || IsFocusOnMenu() return endIf
-if expectedWin && GetAppMainWindow(GetFocus()) != expectedWin return endIf
+if remaining <= 0
+	giGfjFocusVerifyPasses = 0
+	ghGfjFocusVerifyWindow = Null()
+endIf
+if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail() || IsFocusOnMenu()
+	GfjClearFocusVerify()
+	return
+endIf
+if expectedWin && GetAppMainWindow(GetFocus()) != expectedWin
+	GfjClearFocusVerify()
+	return
+endIf
 var int sub = GetObjectSubtypeCode()
-if sub != wt_document && !(sub == wt_groupBox && StringIsBlank(GetObjectName())) return endIf
+if sub != wt_document && !(sub == wt_groupBox && StringIsBlank(GetObjectName()))
+	if remaining > 0
+		giGfjFocusVerifyPasses = remaining
+		giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 3)
+	endIf
+	return
+endIf
 var object doc = GetFSXMLDomDocUnrestricted()
-if !doc || GfjThreadList(doc) return endIf
+if !doc || GfjThreadList(doc)
+	GfjClearFocusVerify()
+	return
+endIf
+; Re-attach focus to Gmail's active btb row (or first visible row) quietly; fall back to native 'k' if tabindex was stripped.
+var object targetRow = doc.selectSingleNode("(//MainRegion//Grid//Row[contains(concat(' ',@class,' '),' btb ') and not(@display='none')])[1]")
+var int wasBtb = (targetRow != Null())
+if !targetRow targetRow = doc.selectSingleNode("(" + gfjRows + ")[1]") endIf
+GfjArmQuietList()
+if targetRow
+	var string tid = GetGMailNodeAttribute(targetRow, "fsID")
+	if tid && PerformActionOnElementWithID(Action_setFocus, hexToDec(tid))
+		gbGfjGmailCursorSynced = wasBtb
+		if GetObjectSubtypeCode() == wt_row
+			if remaining > 0
+				giGfjFocusVerifyPasses = remaining
+				giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 3)
+			endIf
+			return
+		endIf
+	endIf
+endIf
 ; Gmail omits tabindex on dynamically re-inserted rows (e.g. after Undo or new mail), causing Action_setFocus
 ; to drop onto RootWebArea. Native Gmail 'k' attaches tabindex+btb and focuses the row cleanly.
-GfjArmQuietList()
 TypeKey("k")
+gbGfjGmailCursorSynced = true
+if remaining > 0
+	giGfjFocusVerifyPasses = remaining
+	giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 3)
+endIf
 EndFunction
 
 void function GfjClearQuietList()
@@ -318,8 +401,7 @@ if !alreadyFocused && !PerformActionOnElementWithID(Action_setFocus, rowDec) ret
 ; Refresh the quiet window after slow Action_setFocus so Chrome's trailing row focus event does not double-speak.
 GfjArmQuietList()
 if !alreadyFocused
-	ghGfjFocusVerifyWindow = GetAppMainWindow(GetFocus())
-	giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 5)
+	GfjScheduleFocusVerify(1, 5)
 endIf
 var int onlySingleMsg = (gbGfjSingleMessage && giGfjJob == gfjReturn)
 if onlySingleMsg
@@ -571,6 +653,7 @@ endIf
 var object row
 if mode == gfjListPlain
 	GfjResetRange()
+	giGfjManualSelectedCount = 0
 	var string currentChecked = GfjSelectedRowsInGrid(grid)
 	if !currentChecked
 		gbGfjListHasSelection = false
@@ -791,8 +874,10 @@ if !gbGfjSuspended && !GfjInConversationReader() && GfjCanNavigate()
 					var string fastStatus = "Selected."
 					if wasOn
 						fastStatus = "Unselected."
+						if giGfjManualSelectedCount > 0 giGfjManualSelectedCount = giGfjManualSelectedCount - 1 endIf
 					else
 						gbGfjListHasSelection = true
+						giGfjManualSelectedCount = giGfjManualSelectedCount + 1
 					endIf
 					GfjMuteManageSpeech()
 					if GfjInvokeUiaCheckbox(cb)
@@ -1169,11 +1254,18 @@ if action == gfjActionDelete || action == gfjActionArchive
 					multiMsg = IntToString(rangeCount) + " messages deleted."
 				endIf
 			endIf
+		elif giGfjManualSelectedCount > 1
+			if action == gfjActionArchive
+				multiMsg = IntToString(giGfjManualSelectedCount) + " messages archived."
+			else
+				multiMsg = IntToString(giGfjManualSelectedCount) + " messages deleted."
+			endIf
 		elif gbGfjListHasSelection && !rowSelected
 			if action == gfjActionArchive multiMsg = "Messages archived."
 			else multiMsg = "Messages deleted." endIf
 		endIf
 		gbGfjListHasSelection = false
+		giGfjManualSelectedCount = 0
 		gbGfjGmailCursorSynced = false
 		gbGfjManageTemporarySelection = false
 		GfjResetRange()
@@ -1195,6 +1287,7 @@ if action == gfjActionDelete || action == gfjActionArchive
 	elif hasBtb
 		; Single unchecked btb row: TypeString("x#")/"xe" streams both keys without TypeKey's ~180ms inter-key pause.
 		gbGfjListHasSelection = false
+		giGfjManualSelectedCount = 0
 		gbGfjGmailCursorSynced = false
 		gbGfjManageTemporarySelection = true
 		GfjResetRange()
@@ -1218,6 +1311,13 @@ if action == gfjActionDelete || action == gfjActionArchive
 		endIf
 		return true
 	endIf
+elif action == gfjActionMove && (rowSelected || gbGfjListHasSelection)
+	GfjRememberRow()
+	ghGfjMoveDocument = GetFocus()
+	gbGfjMoveTempSelected = false
+	gbGfjListHasSelection = true
+	TypeKey("v")
+	return true
 endIf
 if gbGfjListHasSelection || rowSelected return false endIf
 if !uiaRow
