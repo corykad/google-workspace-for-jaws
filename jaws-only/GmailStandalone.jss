@@ -202,11 +202,18 @@ gsGfjOriginRow = cscNull
 ghGfjOriginDocument = Null()
 EndFunction
 
+string function GfjXmlText(object ByRef node)
+if !node return cscNull endIf
+var string text = node.text
+if !text text = GetGMailNodeAttribute(node, "fsText") endIf
+return text
+EndFunction
+
 string function GfjNodeName(object ByRef node)
 if !node return cscNull endIf
 var string text = GetGMailNodeAttribute(node, "fsText")
 if !text text = GetGMailNodeAttribute(node, "fsPrompt") endIf
-if !text text = GetXMLDomDocItemText(node) endIf
+if !text text = GfjXmlText(node) endIf
 return text
 EndFunction
 
@@ -571,7 +578,7 @@ if id && id != bodyID
 	MoveToElementWithUniqueID(hexToDec(id))
 endIf
 var string hint = GfjNodeName(firstText)
-if StringIsBlank(hint) hint = GetXMLDomDocItemText(body) endIf
+if StringIsBlank(hint) hint = GfjXmlText(body) endIf
 hint = StringLower(StringTrimLeadingAndTrailingBlanks(hint))
 if StringLength(hint) > 24 hint = StringLeft(hint, 24) endIf
 GfjMovePastMessageHeader(hint)
@@ -631,7 +638,7 @@ if !gbGfjExpandRequested
 	if group
 		var object groupButton = group.selectSingleNode("(.//*[self::Button or @role='button'])[1]")
 		var string hiddenCount = GetGMailNodeAttribute(groupButton, "fsPrompt")
-		if !hiddenCount hiddenCount = GetXMLDomDocItemText(groupButton) endIf
+		if !hiddenCount hiddenCount = GfjXmlText(groupButton) endIf
 		var int hiddenMessages = StringToInt(hiddenCount)
 		if hiddenMessages > 0 && IntToString(hiddenMessages) == hiddenCount
 			giGfjMinimum = giGfjMinimum + hiddenMessages

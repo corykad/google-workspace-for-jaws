@@ -526,6 +526,14 @@ public static class GwlTestWinMsg {
         $ver32 = (& $ps32 -NoProfile -ExecutionPolicy Bypass -File $installer -Mode ListVersions) -join ''
         Assert-Equal ($ver32 -match '2027') $true "32-bit PowerShell ListVersions still detects 64-bit JAWS 2027 (got '$ver32')"
     }
+
+    # Regression guard: never rely on vendor-update-only GetXMLDomDocItemText in Gmail, Calendar, or Manager prototypes.
+    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss')) {
+        $rawSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $srcFile) -Raw
+        Assert-Equal ($rawSrc.IndexOf('GetXMLDomDocItemText', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) $true "$srcFile does not depend on JAWS-2027-update-only GetXMLDomDocItemText"
+    }
+    $gmailStandaloneRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw
+    Assert-Equal ($gmailStandaloneRaw.Contains('string function GfjXmlText(object ByRef node)')) $true 'GmailStandalone.jss defines self-contained GfjXmlText helper'
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal

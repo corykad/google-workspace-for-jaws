@@ -225,7 +225,6 @@ EndScript
         'prototype object function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)',
         'prototype object function GetFSXMLElementNode(optional int depth)',
         'prototype string function GetXMLDomNodeText(object node)',
-        'prototype string function GetXMLDomDocItemText(object node)',
         'prototype string function GetObjectIA2Attribute(string attributeName, optional int level)'
     )
     $directiveBlock = (($requiredDirectives + $protoLines) -join "`n") + "`n"

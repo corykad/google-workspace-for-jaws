@@ -11,7 +11,6 @@ prototype object function GetFSXMLDomDoc(optional string byRef XMLString)
 prototype object function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)
 prototype object function GetFSXMLElementNode(optional int depth)
 prototype string function GetXMLDomNodeText(object node)
-prototype string function GetXMLDomDocItemText(object node)
 prototype string function GetObjectIA2Attribute(string attributeName, optional int level)
 prototype void function RestrictToElementsWithUniqueIDs(intArray ids, int idsCount)
 prototype void function MoveToElementWithUniqueID(int id)
@@ -126,7 +125,7 @@ var string t = GcalAttr(node, "label")
 if !t t = GcalAttr(node, "aria-label") endIf
 if !t t = GcalAttr(node, "fsPrompt") endIf
 if !t t = GcalAttr(node, "fsText") endIf
-if !t t = GetXMLDomDocItemText(node) endIf
+if !t t = node.text endIf
 return GcalCleanText(t)
 EndFunction
 
