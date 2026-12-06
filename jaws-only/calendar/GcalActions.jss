@@ -606,3 +606,78 @@ Say("Google Calendar standalone " + gcalVersion + " diagnostic. Class " + GetWin
 	", restricted " + IntToString(IsVirtualDocumentViewRestricted()) +
 	", job " + IntToString(giGcalJob) + ".", ot_screen_message)
 EndScript
+
+Script HotKeyHelp ()
+if gbGcalSuspended || !GcalInCalendar()
+	PerformScript HotKeyHelp()
+	return
+endIf
+if UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+UserBufferClear()
+var string nl = cscBufferNewLine
+SayFormattedMessage(OT_USER_BUFFER,
+	"Google Calendar for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl +
+	"Press Up and Down Arrow to read, or Escape to close." + nl + nl +
+	"CALENDAR VIEWS (OUTLOOK STYLE)" + nl +
+	"  Alt+1: Day view" + nl +
+	"  Alt+2: Week view" + nl +
+	"  Alt+3: Month view" + nl +
+	"  Alt+4: 4-Day / Work Week view" + nl +
+	"  Alt+5: Schedule / Agenda view" + nl +
+	"  Page Up / Ctrl+Left Arrow: Previous period" + nl +
+	"  Page Down / Ctrl+Right Arrow: Next period" + nl +
+	"  Alt+Home or Ctrl+Shift+T: Jump to Today" + nl +
+	"  Ctrl+G: Go to Date (Escape returns to events)" + nl +
+	"  Ctrl+E: Search events (Escape closes search and returns to events)" + nl + nl +
+	"EVENT NAVIGATION & READING" + nl +
+	"  Up / Down Arrow: Move through visible events (single-spoken with position)" + nl +
+	"  Home / End: First or last visible event" + nl +
+	"  Right Arrow or Alt+Shift+E: Open Event Chooser dialog" + nl +
+	"  Enter: Open Event Details (Up/Down reads date, location, guests, description)" + nl +
+	"  Escape: Close Event Details, Search, or Go to Date and return to event" + nl + nl +
+	"CREATING, EDITING & DELETING EVENTS" + nl +
+	"  Ctrl+N: Create new event (focuses Title field)" + nl +
+	"  Ctrl+Shift+E: Edit focused event" + nl +
+	"  Ctrl+S or Ctrl+Enter: Save open event" + nl +
+	"  Escape (in event editor): Keep editing / Save event / Discard event" + nl +
+	"  Delete or Ctrl+D: Delete event (preserves recurring-event choice dialog)" + nl +
+	"  Alt+Shift+U: Undo last Calendar action" + nl + nl +
+	"INVITATIONS, MEETINGS & CALENDARS" + nl +
+	"  Alt+Shift+R: Respond to invitation (Yes / No / Maybe)" + nl +
+	"  Alt+Shift+J: Join meeting link (Google Meet, Zoom, Teams, Webex)" + nl +
+	"  Alt+Shift+C: Google Calendars visibility picker (Enter toggles Shown/Hidden)" + nl + nl +
+	"WORKSPACE LAUNCHER, HELP & TOGGLE" + nl +
+	"  Ctrl+Alt+G: Open Google Workspace Launcher (Mail or Calendar)" + nl +
+	"  JAWSKey+H: Show this Hot Key Help window" + nl +
+	"  JAWSKey+F1: Context-sensitive Calendar help" + nl +
+	"  Alt+Shift+L: Suspend or re-enable Google Calendar for JAWS scripts" + nl +
+	"  Ctrl+Shift+F12: Speak version and live diagnostic status" + nl + nl +
+	"Press Escape to close this help window.")
+EndScript
+
+Script ScreenSensitiveHelp ()
+if gbGcalSuspended || !GcalInCalendar()
+	PerformScript ScreenSensitiveHelp()
+	return
+endIf
+if IsSameScript()
+	PerformScript HotKeyHelp()
+	return
+endIf
+var string modeMsg = "You are in Google Calendar for JAWS 1.0.0. "
+if GcalInEditor()
+	modeMsg = modeMsg + "You are in an event editor or input field. Press Ctrl+S or Ctrl+Enter to save, or Escape to keep editing, save, or discard. "
+elif gbGcalInDetailsReader || IsVirtualDocumentViewRestricted()
+	modeMsg = modeMsg + "You are reading Event Details with Virtual PC Cursor restricted to the popup. Use Up and Down Arrow to read details, Ctrl+Shift+E to edit, Delete to remove, Alt+Shift+R to RSVP, Alt+Shift+J to join a meeting, or Escape to return to the calendar. "
+else
+	modeMsg = modeMsg + "Virtual PC Cursor is off for Outlook-style calendar navigation. Use Alt+1 through Alt+5 for views, Up and Down Arrow for events, Enter for details, Ctrl+N for a new event, Ctrl+G to go to a date, or Ctrl+E to search. "
+endIf
+modeMsg = modeMsg + "Press JAWSKey+H for the complete keyboard shortcuts guide, Alt+Shift+L to toggle scripts, or Ctrl+Alt+G for the Google Workspace Launcher."
+if UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+UserBufferClear()
+SayFormattedMessage(OT_USER_BUFFER, modeMsg + cscBufferNewLine + cscBufferNewLine + "Press Escape to close.")
+EndScript

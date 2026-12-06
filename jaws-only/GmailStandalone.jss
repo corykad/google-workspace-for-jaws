@@ -90,7 +90,10 @@ globals
 	string gsGfjRequestedHeading,
 	string gsGfjThreadAnchorHeading,
 	string gsGfjAttachmentAnchor,
-	int giGfjAttachmentID
+	int giGfjAttachmentID,
+	int giGfjVpcOffTimer,
+	int giGfjVpcOffPasses,
+	handle ghGfjLastAutoOffDoc
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
@@ -432,6 +435,13 @@ EndFunction
 
 int function GfjCheckConversationHeading()
 if GfjHandleInstantDeleteFocus() return true endIf
+if !gbGfjSuspended && GfjInGmail()
+	var handle curVpcDoc = GetFocus()
+	if curVpcDoc != ghGfjLastAutoOffDoc
+		ghGfjLastAutoOffDoc = curVpcDoc
+		GfjScheduleVpcOff()
+	endIf
+endIf
 if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail() || IsFocusOnMenu() ||
 	GfjInEditor() || GfjHasDialogAncestorFast()
 	return false
@@ -1131,4 +1141,134 @@ EndScript
 
 Script GfjForward ()
 GfjComposeShortcut("f", "Control+F", true)
+EndScript
+
+int function GfjShouldKeepVirtualCursor()
+if gbGfjSuspended || InHJDialog() || UserBufferIsActive() return true endIf
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted() return true endIf
+if giGfjJob == gfjReadConversation || giGfjJob == gfjVerifyMessage || giGfjReaderSettlingTimer return true endIf
+if GetFocusedGMailThreadMessageID() return true endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if doc && GfjThreadList(doc) return true endIf
+return false
+EndFunction
+
+void function GfjRunVpcOffGuard()
+giGfjVpcOffTimer = 0
+if !GfjInGmail() || GfjShouldKeepVirtualCursor()
+	giGfjVpcOffPasses = 0
+	return
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+if giGfjVpcOffPasses > 1
+	giGfjVpcOffPasses = giGfjVpcOffPasses - 1
+	giGfjVpcOffTimer = ScheduleFunction("GfjRunVpcOffGuard", 4)
+else
+	giGfjVpcOffPasses = 0
+endIf
+EndFunction
+
+void function GfjScheduleVpcOff()
+if giGfjVpcOffTimer
+	UnScheduleFunction(giGfjVpcOffTimer)
+	giGfjVpcOffTimer = 0
+endIf
+if !GfjInGmail() || GfjShouldKeepVirtualCursor() return endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+giGfjVpcOffPasses = 6
+giGfjVpcOffTimer = ScheduleFunction("GfjRunVpcOffGuard", 4)
+EndFunction
+
+void function AutoStartEvent()
+AutoStartEvent()
+ghGfjLastAutoOffDoc = Null()
+GfjScheduleVpcOff()
+EndFunction
+
+void function DocumentLoadedEvent()
+if !gbGfjSuspended && GfjInGmail() && !GfjShouldKeepVirtualCursor()
+	GfjScheduleVpcOff()
+	return
+endIf
+DocumentLoadedEvent()
+EndFunction
+
+Script HotKeyHelp ()
+if gbGfjSuspended || !GfjInGmail()
+	PerformScript HotKeyHelp()
+	return
+endIf
+if UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+UserBufferClear()
+var string nl = cscBufferNewLine
+SayFormattedMessage(OT_USER_BUFFER,
+	"Gmail for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl +
+	"Press Up and Down Arrow to read, or Escape to close." + nl + nl +
+	"MESSAGE LIST NAVIGATION" + nl +
+	"  Up / Down Arrow: Move through messages (single-spoken, clears selection)" + nl +
+	"  Home / End: First or last visible message" + nl +
+	"  Page Up / Page Down: Move by page" + nl +
+	"  Ctrl+Space: Select or unselect focused message" + nl +
+	"  Shift+Up / Shift+Down: Extend selection" + nl +
+	"  Ctrl+Up / Ctrl+Down: Move without clearing selection" + nl +
+	"  Enter: Open message and start reading at body line 1 (opens Drafts in Compose)" + nl +
+	"  Right Arrow: Open Thread Chooser on multi-message conversations" + nl + nl +
+	"READING MESSAGES & THREADS" + nl +
+	"  Up / Down / SayAll: Read message body (restricted to open message)" + nl +
+	"  H, B, K, T, L, 1-6: Standard JAWS Quick Navigation inside message" + nl +
+	"  Alt+Shift+T: Open Thread Chooser" + nl +
+	"  Alt+Shift+H: List and preview attachments" + nl +
+	"  Escape: Return to Thread Chooser or exact message list row" + nl + nl +
+	"LIST & MESSAGE ACTIONS" + nl +
+	"  Delete or Ctrl+D: Delete message(s) (confirms permanent delete in Trash, Spam, Drafts)" + nl +
+	"  Ctrl+Shift+A: Archive message(s)" + nl +
+	"  Ctrl+Q / Ctrl+U: Mark as read / Mark as unread" + nl +
+	"  Ctrl+Shift+V: Move to folder or label (Escape cancels cleanly)" + nl +
+	"  Alt+Shift+U: Undo last Gmail action" + nl + nl +
+	"FOLDERS, SEARCH & COMPOSE" + nl +
+	"  Ctrl+Shift+I: Go to Inbox" + nl +
+	"  Alt+2: Open Folders & Labels picker (auto-expands More labels)" + nl +
+	"  Ctrl+E: Search Gmail (Escape returns to list row)" + nl +
+	"  Ctrl+N: Compose new message" + nl +
+	"  Ctrl+R / Ctrl+Shift+R / Ctrl+F: Reply / Reply All / Forward" + nl +
+	"  Ctrl+Enter: Confirm and send focused draft" + nl +
+	"  Escape (in draft): Keep editing / Save draft / Discard draft" + nl + nl +
+	"WORKSPACE LAUNCHER, HELP & TOGGLE" + nl +
+	"  Ctrl+Alt+G: Open Google Workspace Launcher (Mail or Calendar)" + nl +
+	"  JAWSKey+H: Show this Hot Key Help window" + nl +
+	"  JAWSKey+F1: Context-sensitive Gmail help" + nl +
+	"  Alt+Shift+L: Suspend or re-enable Gmail for JAWS scripts" + nl +
+	"  Ctrl+Shift+F12: Speak version and live diagnostic status" + nl + nl +
+	"Press Escape to close this help window.")
+EndScript
+
+Script ScreenSensitiveHelp ()
+if gbGfjSuspended || !GfjInGmail()
+	PerformScript ScreenSensitiveHelp()
+	return
+endIf
+if IsSameScript()
+	PerformScript HotKeyHelp()
+	return
+endIf
+var string modeMsg = "You are in Gmail for JAWS 1.0.0. "
+if GfjInEditor()
+	modeMsg = modeMsg + "You are in an editor or search field. Press Ctrl+Enter to send a draft, or Escape to save, discard, or return to your message list. "
+elif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	modeMsg = modeMsg + "You are reading an open email with Virtual PC Cursor restricted to the message. Use arrows or Quick Navigation keys (H, B, K, T), Ctrl+R to reply, Alt+Shift+T for Thread Chooser, Alt+Shift+H for attachments, or Escape to return to the list. "
+else
+	modeMsg = modeMsg + "Virtual PC Cursor is off for fast Outlook-style message list navigation. Use Up and Down Arrow, Enter to read, Delete or Ctrl+Shift+A to archive, Ctrl+N to compose, Alt+2 for folders, or Ctrl+E to search. "
+endIf
+modeMsg = modeMsg + "Press JAWSKey+H for the complete keyboard shortcuts guide, Alt+Shift+L to toggle scripts, or Ctrl+Alt+G for the Google Workspace Launcher."
+if UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+UserBufferClear()
+SayFormattedMessage(OT_USER_BUFFER, modeMsg + cscBufferNewLine + cscBufferNewLine + "Press Escape to close.")
 EndScript

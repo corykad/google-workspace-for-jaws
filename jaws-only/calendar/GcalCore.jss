@@ -90,6 +90,9 @@ globals
 	int gbGcalOpenedPopupForAction,
 	int gbGcalInDetailsReader,
 	string gsGcalDetailsContentID,
+	int giGcalVpcOffTimer,
+	int giGcalVpcOffPasses,
+	handle ghGcalLastAutoOffDoc,
 	string gsGcalDiag
 
 script ScriptFileName()
@@ -177,6 +180,58 @@ endIf
 SetJCFOption(OPT_VIRTUAL_PC_CURSOR, mode)
 EndFunction
 
+int function GcalShouldKeepVirtualCursor()
+if gbGcalSuspended || InHJDialog() || UserBufferIsActive() return true endIf
+if gbGcalInDetailsReader || IsVirtualDocumentViewRestricted() return true endIf
+var object doc = GcalDoc()
+if doc && doc.selectSingleNode(gcalPopupDialog) return true endIf
+return false
+EndFunction
+
+void function GcalRunVpcOffGuard()
+giGcalVpcOffTimer = 0
+if !GcalInCalendar() || GcalShouldKeepVirtualCursor()
+	giGcalVpcOffPasses = 0
+	return
+endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GcalSilentlyToggleVPC(0)
+endIf
+if giGcalVpcOffPasses > 1
+	giGcalVpcOffPasses = giGcalVpcOffPasses - 1
+	giGcalVpcOffTimer = ScheduleFunction("GcalRunVpcOffGuard", 4)
+else
+	giGcalVpcOffPasses = 0
+endIf
+EndFunction
+
+void function GcalScheduleVpcOff()
+if giGcalVpcOffTimer
+	UnScheduleFunction(giGcalVpcOffTimer)
+	giGcalVpcOffTimer = 0
+endIf
+if !GcalInCalendar() || GcalShouldKeepVirtualCursor() return endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GcalSilentlyToggleVPC(0)
+endIf
+giGcalVpcOffPasses = 6
+giGcalVpcOffTimer = ScheduleFunction("GcalRunVpcOffGuard", 4)
+EndFunction
+
+void function AutoStartEvent()
+AutoStartEvent()
+ghGcalLastAutoOffDoc = Null()
+GcalScheduleVpcOff()
+EndFunction
+
+void function DocumentLoadedEvent()
+if !gbGcalSuspended && GcalInCalendar() && !GcalShouldKeepVirtualCursor()
+	GcalScheduleVpcOff()
+	return
+endIf
+DocumentLoadedEvent()
+EndFunction
+
 void function GcalEndQuiet()
 giGcalQuietTimer = 0
 ghGcalQuietWindow = Null()
@@ -252,6 +307,12 @@ int function FocusRedirectedOnFocusChangedEventEx (
 	handle hwndFocus, int nObject, int nChild,
 	handle hwndPrevFocus, int nPrevObject, int nPrevChild,
 	int nChangeDepth)
+if !gbGcalSuspended && GcalInCalendar()
+	if hwndFocus != ghGcalLastAutoOffDoc
+		ghGcalLastAutoOffDoc = hwndFocus
+		GcalScheduleVpcOff()
+	endIf
+endIf
 if GcalQuietActive() return true endIf
 return FocusRedirectedOnFocusChangedEventEx (hwndFocus, nObject, nChild, hwndPrevFocus, nPrevObject, nPrevChild, nChangeDepth)
 EndFunction

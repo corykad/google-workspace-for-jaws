@@ -79,6 +79,8 @@ Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBuf
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*GfjArmQuietList\(\)\s+TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus", 5)')) $true 'GfjFocusListRow verifies focus did not drop to RootWebArea on dynamically re-inserted rows and recovers via native k'
 Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -and $source.Contains('var int hasBtb = gbGfjGmailCursorSynced') -and ($source -match '(?s)elif hasBtb.*if action == gfjActionDelete\s+TypeString\("x#"\)') -and ($source -match '(?s)if onlySingleMsg\s+spoken = "This conversation has only one message\."')) $true 'Delete/Archive skips cross-process UIA when btb cursor is synced, streams x#/# via TypeString without TypeKey pause, and single-message RightArrow speaks only the single-message notice'
+Assert-Equal ($source.Contains('void function AutoStartEvent()') -and $source.Contains('void function DocumentLoadedEvent()') -and $source.Contains('void function GfjScheduleVpcOff()')) $true 'Gmail automatically turns Virtual PC Cursor off on launch and tab entry outside open conversations'
+Assert-Equal (($source -match '(?im)^Script\s+HotKeyHelp\s*\(') -and ($source -match '(?im)^Script\s+ScreenSensitiveHelp\s*\(')) $true 'Gmail provides JAWSKey+H HotKeyHelp and JAWSKey+F1 ScreenSensitiveHelp'
 
 $body = Get-Selector gfjBodyMarker
 $threadList = "(//MainRegion//*[self::ListItem or @role='listitem'][$body and not(ancestor::ListItem or ancestor::*[@role='listitem'])])[1]/parent::*"
@@ -272,6 +274,8 @@ Assert-Equal ($calSource.Contains('Action_leftMouseClick') -and ($calSource -not
 Assert-Equal ($calSource -match '(?s)Script GcalSearch\b.*?TypeString\("/"\)') $true 'Calendar Search opens search via native / character'
 Assert-Equal ($calSource -match '(?s)void function GcalHandleCalendarToggle.*?GcalStartJob\(gcalJobRestoreFocus') $true 'Calendar visibility toggle restores focus to the event list'
 Assert-Equal ($calSource -match '(?s)void function GcalHandleEventDetailsOpen.*?GcalStartJob\(gcalJobDetailsPosition') $true 'Event Details positions virtual cursor at title after settling'
+Assert-Equal ($calSource.Contains('void function AutoStartEvent()') -and $calSource.Contains('void function DocumentLoadedEvent()') -and $calSource.Contains('void function GcalScheduleVpcOff()')) $true 'Google Calendar automatically turns Virtual PC Cursor off on launch and tab entry outside Event Details'
+Assert-Equal (($calSource -match '(?im)^Script\s+HotKeyHelp\s*\(') -and ($calSource -match '(?im)^Script\s+ScreenSensitiveHelp\s*\(')) $true 'Google Calendar provides JAWSKey+H HotKeyHelp and JAWSKey+F1 ScreenSensitiveHelp'
 
 function Get-CalSelector([string] $Name) {
     $match = [regex]::Match($calSource, '(?m)^\s*' + $Name + ' = "([^"]+)"')
@@ -508,6 +512,8 @@ public static class GwlTestWinMsg {
         }
     }
     Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
+    $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
+    Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, and F1 Help dialog'
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal

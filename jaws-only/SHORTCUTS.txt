@@ -57,8 +57,11 @@ Ctrl + F                  Forward (inside a conversation; uses JAWS Find when ou
 Ctrl + Enter              Confirm and send focused draft ("Send this Gmail draft?")
 Escape (in draft)         Open "Close this Gmail draft?" (Keep editing / Save draft / Discard draft)
 
-TOGGLE & UNINSTALL
-------------------
+HELP, LAUNCHER, TOGGLE & UNINSTALL
+----------------------------------
+JAWS Key + H              Open this Gmail Hot Key Help in JAWS Virtual Viewer (Escape closes)
+JAWS Key + F1             Speak/display context-sensitive Gmail help (press twice for full Hot Key Help)
+Ctrl + Alt + G            Open Google Workspace Launcher (Mail or Calendar; press F1 inside for Help)
 Alt + Shift + L           Temporarily suspend or re-enable Gmail for JAWS scripts
-Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Gmail for JAWS"
-                          Restores your original JAWS Gmail scripts automatically.
+Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"
+                          Restores your original JAWS scripts automatically.

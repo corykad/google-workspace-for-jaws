@@ -48,9 +48,11 @@ Alt + Shift + R           Respond to invitation (Yes / No / Maybe)
 Alt + Shift + J           Join meeting link (Google Meet, Zoom, Teams, or Webex) in the focused event
 Alt + Shift + C           Google Calendars visibility picker (Enter toggles Shown/Hidden and returns focus to events)
 
-LAUNCHER, TOGGLE & UNINSTALL
-----------------------------
-Ctrl + Alt + G            Open the Google Workspace Launcher (choose Gmail [M] or Google Calendar [C] in your default browser)
+HELP, LAUNCHER, TOGGLE & UNINSTALL
+----------------------------------
+JAWS Key + H              Open this Google Calendar Hot Key Help in JAWS Virtual Viewer (Escape closes)
+JAWS Key + F1             Speak/display context-sensitive Calendar help (press twice for full Hot Key Help)
+Ctrl + Alt + G            Open the Google Workspace Launcher (choose Gmail [M], Google Calendar [C], or Help [F1])
 Alt + Shift + L           Temporarily suspend or re-enable Google Calendar for JAWS scripts
 Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"
                           Restores your original JAWS scripts automatically.
