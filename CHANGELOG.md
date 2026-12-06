@@ -1,5 +1,11 @@
 # Changelog
 
+## Standalone 0.3.44 – 0.3.45
+
+- Replaced sequential `TypeKey("x"); TypeKey("Shift+3")` with `TypeString("x#")` / `TypeString("#")` / `TypeString("xe")`, eliminating JAWS's ~180–200 ms inter-`TypeKey` delay and bringing live single-row `Delete` down to `162–201 ms` and multi-select `Delete` down to `137–144 ms`.
+- Added early exit at `ROLE_SYSTEM_TABLE` / `wt_Main_Region` in `GfjHasDialogAncestorFast()` and skipped it when `gbGfjGmailCursorSynced` is true.
+- Streamlined non-`btb` `Delete`/`Archive` (e.g. immediately after `Home`/`End`/`PageUp`/`PageDown`) to check `ToggleState` first, hand off immediately to focus-event speech (`~194 ms`) using saved `giGfjFastRowID` (preventing old-row speech), and guard against duplicate taps while a row is mid-delete.
+
 ## Standalone 0.3.40 – 0.3.43
 
 - Eliminated multi-select and single-row `Delete`/`Ctrl+D`/`Ctrl+Shift+A` polling lag: already-selected rows send native `#`/`e` directly (~136–215 ms vs ~1,270 ms), single unchecked `btb` rows skip cross-process UIA when `gbGfjGmailCursorSynced` is set and send native `x` + `#`/`e` with immediate focus-event speech (`GfjHandleInstantDeleteFocus()`) and zero dropped rapid taps, and open-conversation `Delete`/`Archive` dispatches native `#`/`e` directly without flashing `"Delete Button"`.

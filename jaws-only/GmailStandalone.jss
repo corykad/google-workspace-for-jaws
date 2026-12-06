@@ -131,6 +131,9 @@ for i = 0 to depth
 	if role == ROLE_SYSTEM_DIALOG || role == ROLE_SYSTEM_ALERT
 		return true
 	endIf
+	if role == ROLE_SYSTEM_TABLE || GetObjectSubtypeCode(SOURCE_CACHED_DATA, i) == wt_Main_Region
+		return false
+	endIf
 	var string xmlRole = GetObjectIA2Attribute("xml-roles", i)
 	if StringContains(xmlRole, "dialog") return true endIf
 endFor

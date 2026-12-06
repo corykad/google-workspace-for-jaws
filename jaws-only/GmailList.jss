@@ -62,6 +62,7 @@ globals
 	int giGfjFocusVerifyTimer,
 	int giGfjInstantTimer,
 	int giGfjInstantOldRowID,
+	int giGfjFastRowID,
 	int giGfjDeleteFeedbackTimer,
 	int gbGfjDeleteTemporarySpeech,
 	int gbGfjSpeechMutedForManage,
@@ -1097,6 +1098,11 @@ return false
 EndFunction
 
 int function GfjIsUiaRowChecked(object ByRef cb, object ByRef row)
+if cb
+	var object tog = cb.GetTogglePattern()
+	if tog && tog.ToggleState == ToggleState_On return true endIf
+endIf
+if GfjCachedRowIsSelected() return true endIf
 var object liveFocus = FSUIAGetFocusedElement()
 if liveFocus
 	if cb && FSUIACompareElements(liveFocus, cb)
@@ -1108,26 +1114,21 @@ if liveFocus
 		if StringStartsWith(name, "selected") || StringContains(name, ", selected,")
 			return true
 		endIf
-		var object cbCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_CheckBoxControlTypeId)
-		if cbCond
-			var object liveCb = liveFocus.FindFirst(TreeScope_Descendants, cbCond)
-			if liveCb && !StringContainsCaseInsensitive(liveCb.name, "star")
-				var object liveRowTog = liveCb.GetTogglePattern()
-				if liveRowTog return liveRowTog.ToggleState == ToggleState_On endIf
-			endIf
-		endIf
 	endIf
-endIf
-if cb
-	var object tog = cb.GetTogglePattern()
-	if tog && tog.ToggleState == ToggleState_On return true endIf
 endIf
 return false
 EndFunction
 
 int function GfjStartFastUiaDelete(int action)
-if IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() ||
-	IsFocusOnMenu() || GfjHasDialogAncestorFast()
+if IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() || IsFocusOnMenu()
+	return false
+endIf
+if (action == gfjActionDelete || action == gfjActionArchive) &&
+	giGfjInstantTimer && giGfjInstantOldRowID && GetObjectIA2UniqueID(0) == giGfjInstantOldRowID
+	; Current row is already mid-delete; ignore duplicate keypress until Chrome moves focus to the next row.
+	return true
+endIf
+if !gbGfjGmailCursorSynced && GfjHasDialogAncestorFast()
 	return false
 endIf
 var string title = StringLower(GetWindowName(GetAppMainWindow(GetFocus())))
@@ -1154,7 +1155,7 @@ if !hasBtb && !rowSelected && !gbGfjListHasSelection
 endIf
 if action == gfjActionDelete || action == gfjActionArchive
 	if rowSelected || gbGfjListHasSelection
-		; Already selected (1 or more rows): send native # or e directly (~133ms, zero UIA/XML walk).
+		; Already selected (1 or more rows): stream native # or e directly (~130ms, zero UIA/XML walk).
 		var string multiMsg = "Message deleted."
 		if action == gfjActionArchive multiMsg = "Message archived." endIf
 		if giGfjRangeStart && giGfjRangeEnd
@@ -1186,13 +1187,13 @@ if action == gfjActionDelete || action == gfjActionArchive
 		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
-			TypeKey("Shift+3")
+			TypeString("#")
 		else
-			TypeKey("e")
+			TypeString("e")
 		endIf
 		return true
 	elif hasBtb
-		; Single unchecked btb row: native x + #/e with zero UIA calls, zero checkbox flash, and zero polling.
+		; Single unchecked btb row: TypeString("x#")/"xe" streams both keys without TypeKey's ~180ms inter-key pause.
 		gbGfjListHasSelection = false
 		gbGfjGmailCursorSynced = false
 		gbGfjManageTemporarySelection = true
@@ -1210,11 +1211,10 @@ if action == gfjActionDelete || action == gfjActionArchive
 		endIf
 		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
 		GfjArmDeleteFeedback(true)
-		TypeKey("x")
 		if action == gfjActionDelete
-			TypeKey("Shift+3")
+			TypeString("x#")
 		else
-			TypeKey("e")
+			TypeString("xe")
 		endIf
 		return true
 	endIf
@@ -1241,18 +1241,11 @@ if !cb || StringContainsCaseInsensitive(cb.name, "star") return false endIf
 var object toggle = cb.GetTogglePattern()
 if toggle && toggle.ToggleState != ToggleState_Off return false endIf
 var object nextRow
-if action == gfjActionDelete || action == gfjActionArchive
-	nextRow = FSUIAGetNextSiblingOfElement(uiaRow)
-	if !nextRow || nextRow.ariaRole != "row"
-		nextRow = FSUIAGetPriorSiblingOfElement(uiaRow)
-		if nextRow && nextRow.ariaRole != "row" nextRow = Null() endIf
-	endIf
-endIf
 goGfjFastRow = uiaRow
 goGfjFastCb = cb
 goGfjFastNext = nextRow
 gsGfjFastNextName = cscNull
-if nextRow gsGfjFastNextName = nextRow.name endIf
+giGfjFastRowID = GetObjectIA2UniqueID(0)
 giGfjFastAction = action
 giGfjListAction = action
 gbGfjFastDispatched = false
@@ -1285,10 +1278,31 @@ if GfjIsUiaRowChecked(cb, uiaRow)
 		GfjCancelJob()
 		TypeKey("v")
 		return true
-	elif action == gfjActionDelete
-		TypeKey("Shift+3")
-	elif action == gfjActionArchive
-		TypeKey("e")
+	elif action == gfjActionDelete || action == gfjActionArchive
+		var handle fastBrowserNow = ghGfjBrowser
+		goGfjFastRow = Null()
+		goGfjFastCb = Null()
+		goGfjFastNext = Null()
+		GfjCancelJob()
+		GfjClearQuietList()
+		GfjClearFocusVerify()
+		gbGfjListHasSelection = false
+		gbGfjManageTemporarySelection = true
+		giGfjInstantOldRowID = giGfjFastRowID
+		ghGfjInstantBrowser = fastBrowserNow
+		if action == gfjActionDelete
+			gsGfjInstantResult = "Message deleted."
+		else
+			gsGfjInstantResult = "Message archived."
+		endIf
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+		GfjArmDeleteFeedback(true)
+		if action == gfjActionDelete
+			TypeString("#")
+		else
+			TypeString("e")
+		endIf
+		return true
 	elif action == gfjActionRead
 		TypeKey("Shift+I")
 		giGfjFastPhase = 1
@@ -1316,10 +1330,34 @@ if !gbGfjFastDispatched
 			GfjCancelJob()
 			TypeKey("v")
 			return true
-		elif giGfjFastAction == gfjActionDelete
-			TypeKey("Shift+3")
-		elif giGfjFastAction == gfjActionArchive
-			TypeKey("e")
+		elif giGfjFastAction == gfjActionDelete || giGfjFastAction == gfjActionArchive
+			; Non-btb row checkbox is now checked: stream #/e and hand off immediately to focus-event speech.
+			var int fastAct = giGfjFastAction
+			var int oldRowID = giGfjFastRowID
+			var handle fastBrowser = ghGfjBrowser
+			goGfjFastRow = Null()
+			goGfjFastCb = Null()
+			goGfjFastNext = Null()
+			GfjCancelJob()
+			GfjClearQuietList()
+			GfjClearFocusVerify()
+			gbGfjListHasSelection = false
+			gbGfjManageTemporarySelection = true
+			giGfjInstantOldRowID = oldRowID
+			ghGfjInstantBrowser = fastBrowser
+			if fastAct == gfjActionDelete
+				gsGfjInstantResult = "Message deleted."
+			else
+				gsGfjInstantResult = "Message archived."
+			endIf
+			giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+			GfjArmDeleteFeedback(true)
+			if fastAct == gfjActionDelete
+				TypeString("#")
+			else
+				TypeString("e")
+			endIf
+			return true
 		elif giGfjFastAction == gfjActionRead
 			TypeKey("Shift+I")
 			giGfjFastPhase = 1

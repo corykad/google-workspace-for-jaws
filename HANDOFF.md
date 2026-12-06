@@ -145,3 +145,16 @@ Deployment after 98894b1 succeeded via Update. Verified installed 0.3.25 source 
      - Live-verified on `0.3.42`–`0.3.43`: `RightArrow` on a 1-message row speaks **only** `"This conversation has only one message."`, and `RightArrow` on a 2-message thread goes straight to `"Messages in this Gmail conversation dialog | 1, From ... | 1 of 2"`.
 - **Verification & Deployment:** `Test-Standalone.ps1` passed 100%; deployed via `Manage-GmailStandalone.ps1 -Mode Update`; hot-reloaded and live-verified `Gmail standalone 0.3.43` on `WinSta0\Default` via `jaws-live-test` MCP.
 - **Deferred next step:** Revisit VIPRE Antivirus alerts on the user's auto-start `JawsLiveTestMcp` setup when ready.
+
+## 2026-12-06 follow-up, standalone 0.3.44 → 0.3.45 (Live-Verified Delete Optimization)
+- **Root causes eliminated for Delete speed (`GmailList.jss`, `GmailStandalone.jss`):**
+  1. **Inter-`TypeKey` delay (~180–200 ms):** Replaced `TypeKey("x"); TypeKey("Shift+3")` with `TypeString("x#")` (and `TypeString("#")` / `TypeString("xe")`), streaming both keys back-to-back without JAWS's per-`TypeKey` pause.
+  2. **20-level ancestor loop on every `Delete`:** Stopped `GfjHasDialogAncestorFast()` early at `ROLE_SYSTEM_TABLE` / `wt_Main_Region` and skipped it when `gbGfjGmailCursorSynced` is true.
+  3. **Non-`btb` Delete overhead & old-row speech:** Removed unnecessary `FSUIAGetNextSiblingOfElement` / `nextRow.name` UIA calls, checked `ToggleState` first in `GfjIsUiaRowChecked()`, saved `giGfjFastRowID` before checkbox invoke, and handed off directly to `TypeString("#")` + `GfjHandleInstantDeleteFocus()` (`~194 ms`).
+  4. **Rapid-tap safety:** Added a same-row guard (`giGfjInstantTimer && GetObjectIA2UniqueID(0) == giGfjInstantOldRowID`) so duplicate taps while Chrome is mid-delete cannot delete an unheard next email.
+- **Live benchmark on `0.3.45` (`WinSta0\Default` via `jaws-live-test` MCP):**
+  - 3 consecutive single-row `btb` Deletes: **`194 ms`**, **`162 ms`**, **`201 ms`** (down from `425–600 ms` in `0.3.39` and `359–474 ms` in `0.3.42`–`0.3.43`, right at Chrome's `~166 ms` native floor).
+  - Multi-select Delete (2 rows): **`137–144 ms`** (down from `1,270 ms` in `0.3.39`).
+  - Non-`btb` Delete (`End → Up → Delete`): **`194 ms`**.
+- **Verification & Deployment:** `Test-Standalone.ps1` passed 100%; deployed via `Manage-GmailStandalone.ps1 -Mode Update`; hot-reloaded and live-verified `Gmail standalone 0.3.45` in JAWS 2027.
+- **Deferred next step:** Revisit VIPRE Antivirus alerts on the user's auto-start `JawsLiveTestMcp` setup when ready.
