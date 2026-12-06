@@ -158,3 +158,18 @@ Deployment after 98894b1 succeeded via Update. Verified installed 0.3.25 source 
   - Non-`btb` Delete (`End → Up → Delete`): **`194 ms`**.
 - **Verification & Deployment:** `Test-Standalone.ps1` passed 100%; deployed via `Manage-GmailStandalone.ps1 -Mode Update`; hot-reloaded and live-verified `Gmail standalone 0.3.45` in JAWS 2027.
 - **Deferred next step:** Revisit VIPRE Antivirus alerts on the user's auto-start `JawsLiveTestMcp` setup when ready.
+
+## 2026-12-06 release, Gmail for JAWS 1.0.0 (JAWS 2024–2027 + Accessible Inno Setup 6 Installer)
+- **User requested:** Keep the `jaws-live-test` MCP server as-is and build the v1.0.0 installer targeting JAWS 2024–2027.
+- **Multi-version compatibility (`jaws-only/Manage-GmailStandalone.ps1`):**
+  - Auto-detects installed JAWS 2024–2027 (`Program Files\Freedom Scientific\JAWS\<ver>\scompile.exe`) and active 3-letter user language folders (`enu`, etc.).
+  - Supports `-Mode ListVersions`, `InstallOrUpdate`, `Install`, `Update`, `Restore`, `-JawsVersion`, `-Language`, `-All`, `-Force`, with per-version receipts (`active-<ver>-<lang>.json`) while preserving legacy `active.json` for `2027\enu`.
+  - Testing against real JAWS 2026 `scompile.exe` uncovered two real-world blockers now fixed: JAWS 2024–2026 vendor `Gmail.jss` lacks `common.jsm`, `FSXMLDomFunctions.jsd`, `SayObjectTypeAndText`, and `GMailAppendContextPart`, and user-shadowed `Settings\enu\DEFAULT.JSD` (e.g., Leasey) shadows `ProgramData\Scripts\enu\default.jsd`. Added explicit `prototype` declarations, missing-hook synthesis, `GMailAppendContextPart` fallback, and build-time `default.jsd` feature detection for JAWS 2024 shims (`GetFSXMLDomDocUnrestricted`, `GetObjectIA2Attribute`).
+- **Accessible Windows Installer (`jaws-only/installer/GmailForJAWS.iss`, `Build-Installer.ps1`, `jaws-only/SHORTCUTS.txt`):**
+  - Per-user Inno Setup 6 installer (`PrivilegesRequired=lowest`, zero UAC), native Win32 CheckListBox auto-detecting JAWS 2024–2027, compiles locally via each selected version's `scompile.exe` with `try/catch` exit-code reporting and `install.log`, bundles `SHORTCUTS.txt` in Start Menu, and restores original JAWS scripts cleanly on Uninstall (`Restore -All -Force`).
+  - Built artifact (gitignored under `jaws-only/dist/`): `jaws-only/dist/GmailForJAWS-1.0.0-Setup.exe` (`2,131,020` bytes, `SHA256=FB2F8255C0C8CFCEE50D0C41F641A78C81F87D5EED7E9BC83B974C4EF9301619`).
+- **Verification:**
+  - `Test-Standalone.ps1` passed 100% including native `scompile.exe` compilation, isolated install/update/`InstallOrUpdate`, edit protection, and rollback on **both JAWS 2026 and JAWS 2027**.
+  - `Build-Installer.ps1` compiled `GmailForJAWS-1.0.0-Setup.exe` cleanly via Inno Setup 6.7.1.
+  - Deployed `1.0.0` to active JAWS 2027 (`enu`, preserving original backup `7404463d97bf4fed843d15ec733decbe`).
+- **Next step / manual verification:** User can test running `jaws-only\dist\GmailForJAWS-1.0.0-Setup.exe` interactively with JAWS (check wizard speech, version checkboxes, finish page, and Start Menu `Keyboard Shortcuts Guide`) and optionally test on a JAWS 2024/2025 machine.

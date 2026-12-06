@@ -307,7 +307,7 @@ try {
     Start-Sleep -Milliseconds 900
 
     $null = Invoke-JawsStep -StepName '01_Diagnostic' -ScriptName 'GfjProfileCheck' -WaitMs 800 `
-        -Expected 'Gmail standalone 0.3.45 diagnostic, domain mail.google.com, virtual 0.'
+        -Expected 'Gmail standalone 1.0.0 diagnostic, domain mail.google.com, virtual 0.'
     $null = Invoke-JawsStep -StepName '02_ToggleStandalone_Off' -ScriptName 'GfjToggleStandalone' -WaitMs 800 `
         -Expected 'Announces Standard Gmail navigation.'
     $null = Invoke-JawsStep -StepName '03_ToggleStandalone_On' -ScriptName 'GfjToggleStandalone' -WaitMs 800 `

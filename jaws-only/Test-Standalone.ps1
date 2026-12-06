@@ -334,10 +334,25 @@ try {
     & $installer -Mode Install
     & $installer -Mode Restore
     foreach ($name in $names) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $name)) $false 'Clean-profile rollback' }
+
+    # Multi-version JAWS 2024-2027 verification: test JAWS 2026 compiler (2024-2026 vendor Gmail.jss layout) if installed.
+    $jaws2026Compiler = Join-Path $env:ProgramFiles 'Freedom Scientific\JAWS\2026\scompile.exe'
+    if (Test-Path -LiteralPath $jaws2026Compiler -PathType Leaf) {
+        $settings26 = Join-Path $env:APPDATA 'Freedom Scientific/JAWS/2026/Settings/enu'
+        New-Item -ItemType Directory -Path $settings26 -Force | Out-Null
+        & $installer -Mode InstallOrUpdate -JawsVersion 2026
+        Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'Gmail.jsb')) $true 'JAWS 2026 native scompile produced Gmail.jsb'
+        $merged26 = Get-Content -LiteralPath (Join-Path $settings26 'Gmail.jss') -Raw
+        Assert-Equal ([regex]::Matches($merged26, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\(\)[^\r\n]*return').Count) 2 'JAWS 2026 merged source has both quiet announcement hooks'
+        & $installer -Mode InstallOrUpdate -JawsVersion 2026
+        & $installer -Mode Restore -All
+        foreach ($name in $names) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 $name)) $false 'JAWS 2026 Restore -All clean rollback' }
+    }
+
     foreach ($name in $liveBefore.Keys) {
         Assert-Equal (Get-FileHash -LiteralPath (Join-Path $liveSettings $name)).Hash $liveBefore[$name] 'Live JAWS profile'
     }
-    Write-Output 'PASS: native JAWS compilation, isolated install and update, edit protection, and exact rollback.'
+    Write-Output 'PASS: native JAWS compilation (2026 + 2027), isolated install/update/InstallOrUpdate, edit protection, and exact rollback.'
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal

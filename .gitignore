@@ -1,5 +1,6 @@
 *.zip
 jaws-only/build/
+jaws-only/dist/
 jaws-only/logs/
 jaws-only/recovery-*/
 *.jsb

@@ -1,24 +1,75 @@
 param(
-    [ValidateSet('Build', 'Install', 'Update', 'Restore')]
-    [string] $Mode = 'Build'
+    [ValidateSet('Build', 'Install', 'Update', 'InstallOrUpdate', 'Restore', 'ListVersions')]
+    [string] $Mode = 'Build',
+    [string[]] $JawsVersion = @(),
+    [string] $Language = '',
+    [switch] $All,
+    [switch] $Force
 )
 
 $ErrorActionPreference = 'Stop'
-$settings = Join-Path $env:APPDATA 'Freedom Scientific\JAWS\2027\Settings\enu'
-if ($Mode -in 'Install','Update') {
-    foreach ($app in 'Chrome','Gmail') {
-        $config = Join-Path $settings "$app.jcf"
-        if ((Test-Path -LiteralPath $config) -and (Select-String -LiteralPath $config -Pattern '^\s*AppSettingsEnabled\s*=\s*0\s*$' -Quiet)) {
-            Write-Warning "JAWS has customized settings disabled for $app. Check Manage Application Settings before testing shortcuts."
+$scriptVersion = '1.0.0'
+$supportedVersions = @('2027', '2026', '2025', '2024')
+$nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
+$stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
+$names = @('Gmail.jss', 'Gmail.jsb', 'Gmail.jkm')
+
+function Get-InstalledJawsVersions {
+    $found = New-Object System.Collections.Generic.List[string]
+    foreach ($ver in $supportedVersions) {
+        $compilerPath = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$ver\scompile.exe"
+        if (Test-Path -LiteralPath $compilerPath -PathType Leaf) {
+            $found.Add($ver)
         }
     }
+    return @($found)
 }
-$compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Freedom Scientific\JAWS\2027\Settings\enu'
-$vendorSource = Join-Path $env:ProgramData 'Freedom Scientific\JAWS\2027\Scripts\Gmail.jss'
-$compiler = Join-Path $env:ProgramFiles 'Freedom Scientific\JAWS\2027\scompile.exe'
-$stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
-$receipt = Join-Path $stateDirectory 'active.json'
-$names = @('Gmail.jss', 'Gmail.jsb', 'Gmail.jkm')
+
+function Get-JawsLanguages([string] $Version, [string] $RequestedLanguage) {
+    if ($RequestedLanguage) {
+        return @($RequestedLanguage)
+    }
+    $settingsRoot = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings"
+    $langs = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $settingsRoot -PathType Container) {
+        foreach ($dir in @(Get-ChildItem -LiteralPath $settingsRoot -Directory -ErrorAction SilentlyContinue)) {
+            $lower = $dir.Name.ToLowerInvariant()
+            if ($lower -match '^[a-z]{3}$' -and $nonLanguageFolders -notcontains $lower) {
+                $langs.Add($dir.Name)
+            }
+        }
+    }
+    if ($langs.Count -eq 0) {
+        $langs.Add('enu')
+    }
+    return @($langs)
+}
+
+function Get-ReceiptPath([string] $Version, [string] $Lang) {
+    $legacy = Join-Path $stateDirectory 'active.json'
+    if ($Version -eq '2027' -and $Lang.Equals('enu', [StringComparison]::OrdinalIgnoreCase)) {
+        if ((Test-Path -LiteralPath $legacy -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $stateDirectory "active-$Version-$Lang.json") -PathType Leaf)) {
+            return $legacy
+        }
+    }
+    return Join-Path $stateDirectory "active-$Version-$Lang.json"
+}
+
+function Get-VendorGmailSource([string] $Version, [string] $Lang) {
+    $candidates = @(
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Scripts\Gmail.jss"),
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\$Lang\Gmail.jss"),
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\enu\Gmail.jss"),
+        (Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\Settings\$Lang\Gmail.jss"),
+        (Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\Settings\enu\Gmail.jss")
+    )
+    foreach ($p in $candidates) {
+        if (Test-Path -LiteralPath $p -PathType Leaf) {
+            return $p
+        }
+    }
+    return $null
+}
 
 function Assert-FileHash([string] $Path, [string] $Hash) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf) -or
@@ -27,27 +78,31 @@ function Assert-FileHash([string] $Path, [string] $Hash) {
     }
 }
 
-function Restore-OriginalFiles($Record) {
+function Restore-OriginalFiles([string] $SettingsDir, $Record) {
     foreach ($file in $Record.Files) {
-        $destination = Join-Path $settings $file.Name
+        $destination = Join-Path $SettingsDir $file.Name
         if ($file.OriginalHash) {
+            New-Item -ItemType Directory -Path $SettingsDir -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $Record.Backup $file.Name) -Destination $destination -Force
         } elseif (Test-Path -LiteralPath $destination) {
-            Remove-Item -LiteralPath $destination
+            Remove-Item -LiteralPath $destination -Force
         }
     }
 }
 
-if ($Mode -eq 'Restore') {
-    if (!(Test-Path -LiteralPath $receipt)) { throw 'No active JAWS-only installation has been recorded.' }
-    $record = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $ReceiptPath) {
+    $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    if (!(Test-Path -LiteralPath $ReceiptPath -PathType Leaf)) {
+        throw "No active Gmail for JAWS installation has been recorded for JAWS $Version ($Lang)."
+    }
+    $record = Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json
     foreach ($file in $record.Files) {
         $active = Join-Path $settings $file.Name
         $activeHash = $null
         if (Test-Path -LiteralPath $active -PathType Leaf) {
             $activeHash = (Get-FileHash -LiteralPath $active).Hash
         }
-        if ($activeHash -cne $file.StandaloneHash -and $activeHash -cne $file.OriginalHash -and
+        if (!$Force -and $activeHash -cne $file.StandaloneHash -and $activeHash -cne $file.OriginalHash -and
             (!$file.PreviousStandaloneHash -or $activeHash -cne $file.PreviousStandaloneHash)) {
             throw "The Gmail file was edited after installation: $active"
         }
@@ -55,142 +110,374 @@ if ($Mode -eq 'Restore') {
             Assert-FileHash (Join-Path $record.Backup $file.Name) $file.OriginalHash
         }
     }
-    Restore-OriginalFiles $record
-    Remove-Item -LiteralPath $receipt
-    Write-Output 'Restored the previous Gmail scripts. Restart JAWS to load them.'
+    Restore-OriginalFiles $settings $record
+    Remove-Item -LiteralPath $ReceiptPath -Force
+    Write-Output "Restored the previous Gmail scripts for JAWS $Version ($Lang). Restart JAWS to load them."
+}
+
+function Test-JawsDefaultJsdHas([string] $Version, [string] $Lang, [string] $FunctionName) {
+    $jsdCandidates = @(
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Scripts\$Lang\default.jsd"),
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Scripts\enu\default.jsd"),
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\$Lang\default.jsd"),
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\enu\default.jsd")
+    )
+    foreach ($p in $jsdCandidates) {
+        if (Test-Path -LiteralPath $p -PathType Leaf) {
+            return [bool](Select-String -LiteralPath $p -Pattern ("(?im)^:function\s+" + [regex]::Escape($FunctionName) + "\b") -Quiet)
+        }
+    }
+    return ([int]$Version -ge 2025)
+}
+
+function Build-MergedSource([string] $VendorSourcePath, [string] $Version, [string] $Lang) {
+    $prototype = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`r`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`r`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw)
+
+    if ($VendorSourcePath) {
+        $vendor = [IO.File]::ReadAllText($VendorSourcePath)
+    } else {
+        $vendor = @"
+; Fallback base wrapper when JAWS $Version does not ship a vendor Gmail.jss.
+include "hjConst.jsh"
+include "common.jsm"
+
+script ScriptFileName()
+ScriptAndAppNames("Gmail standalone $scriptVersion")
+EndScript
+"@
+    }
+
+    $vendor = $vendor.Replace("`r`n", "`n")
+    $identity = 'ScriptAndAppNames(msgGMailAppName)'
+    if ($vendor.Contains($identity)) {
+        $vendor = $vendor.Replace($identity, "ScriptAndAppNames(`"Gmail standalone $scriptVersion`")")
+    } elseif ($vendor -notmatch 'ScriptAndAppNames\(') {
+        $vendor = $vendor + "`nscript ScriptFileName()`nScriptAndAppNames(`"Gmail standalone $scriptVersion`")`nEndScript`n"
+    }
+
+    $hasVendorHelpers = ($vendor -match 'function GetGMailFocusedMessageGrid') -and
+        ($vendor -match 'function VirtualizeConversationMessage')
+    $hasUnrestrictedXml = Test-JawsDefaultJsdHas $Version $Lang 'GetFSXMLDomDocUnrestricted'
+    $hasIa2Attr = Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute'
+
+    # Ensure required headers/imports exist (JAWS 2024-2026 Gmail.jss omits common.jsm and FSXMLDomFunctions.jsd).
+    $requiredDirectives = New-Object System.Collections.Generic.List[string]
+    if ($vendor -notmatch '(?im)^\s*include\s+"hjConst\.jsh"') { $requiredDirectives.Add('include "hjConst.jsh"') }
+    if ($vendor -notmatch '(?im)^\s*include\s+"common\.jsm"') { $requiredDirectives.Add('include "common.jsm"') }
+    if ($vendor -notmatch '(?im)^\s*import\s+"FSXMLDomFunctions\.jsd"') {
+        $fsXmlJsd = @(
+            (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Scripts\$Lang\FSXmlDomFunctions.jsd"),
+            (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Scripts\enu\FSXmlDomFunctions.jsd"),
+            (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\$Lang\FSXmlDomFunctions.jsd"),
+            (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\enu\FSXmlDomFunctions.jsd")
+        ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if ($fsXmlJsd) { $requiredDirectives.Add('import "FSXMLDomFunctions.jsd"') }
+    }
+    if (!$hasVendorHelpers) {
+        if ($vendor -notmatch '(?im)^\s*include\s+"MSAAconst\.jsh"') { $requiredDirectives.Add('include "MSAAconst.jsh"') }
+        if ($vendor -notmatch '(?im)^\s*include\s+"UIA\.jsh"') { $requiredDirectives.Add('include "UIA.jsh"') }
+        if ($vendor -notmatch '(?im)^\s*import\s+"UIA\.jsd"') { $requiredDirectives.Add('import "UIA.jsd"') }
+    }
+    # Explicit prototypes protect compilation when a user's Settings\<lang>\DEFAULT.JSD (e.g. Leasey) shadows ProgramData\default.jsd.
+    $protoLines = @(
+        'prototype object function GetFSXMLDomDoc(optional string byRef XMLString)',
+        'prototype object function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)',
+        'prototype object function GetFSXMLElementNode(optional int depth)',
+        'prototype string function GetXMLDomNodeText(object node)',
+        'prototype string function GetXMLDomDocItemText(object node)',
+        'prototype string function GetObjectIA2Attribute(string attributeName, optional int level)'
+    )
+    $directiveBlock = (($requiredDirectives + $protoLines) -join "`n") + "`n"
+    $allDirectives = [regex]::Matches($vendor, '(?im)^[ \t]*(?:include|import|use)\s+"[^"]+"\s*\n')
+    if ($allDirectives.Count -gt 0) {
+        $lastDir = $allDirectives[$allDirectives.Count - 1]
+        $pos = $lastDir.Index + $lastDir.Length
+        $vendor = $vendor.Insert($pos, $directiveBlock)
+    } else {
+        $vendor = $directiveBlock + $vendor
+    }
+
+    if (!$hasUnrestrictedXml) {
+        $vendor = $vendor + @"
+
+object function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)
+return GetFSXMLDomDoc(XMLString)
+EndFunction
+"@
+    }
+    if (!$hasIa2Attr) {
+        $vendor = $vendor + @"
+
+string function GetObjectIA2Attribute(string attributeName, optional int level)
+return cscNull
+EndFunction
+"@
+    }
+    if ($vendor -notmatch '(?im)\bfunction\s+GMailAppendContextPart\b') {
+        $vendor = $vendor + @"
+
+string function GMailAppendContextPart(string sText, string sPart)
+if !sPart return sText endIf
+if !sText return sPart endIf
+return sText + ", " + sPart
+EndFunction
+"@
+    }
+
+    if (!$hasVendorHelpers) {
+        $compatSource = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw).Replace("`r`n", "`n")
+        $vendor = $vendor + "`n" + $compatSource
+    }
+
+    $focusGuard = 'if GfjQuietManagementFocus() || GfjQuietBackSpeech() || GfjQuietListSpeech() || GfjCheckConversationHeading() return true endIf'
+    $focusHook = "int nChangeDepth)`nif nChangeDepth == 5"
+    if ($vendor.IndexOf($focusHook) -ge 0 -and $vendor.IndexOf($focusHook) -eq $vendor.LastIndexOf($focusHook)) {
+        $vendor = $vendor.Replace($focusHook, "int nChangeDepth)`n$focusGuard`nif nChangeDepth == 5")
+    } elseif ($vendor -match '(?ims)^[ \t]*int\s+function\s+FocusRedirectedOnFocusChangedEventEx\s*\([^)]*\)\s*\n') {
+        $vendor = [regex]::Replace(
+            $vendor,
+            '(?ims)^([ \t]*int\s+function\s+FocusRedirectedOnFocusChangedEventEx\s*\([^)]*\)\s*\n)',
+            "`$1$focusGuard`n",
+            1
+        )
+    } else {
+        $vendor = $vendor + @"
+
+int function FocusRedirectedOnFocusChangedEventEx (
+	handle hwndFocus, int nObject, int nChild,
+	handle hwndPrevFocus, int nPrevObject, int nPrevChild,
+	int nChangeDepth)
+$focusGuard
+return FocusRedirectedOnFocusChangedEventEx (hwndFocus, nObject, nChild, hwndPrevFocus, nPrevObject, nPrevChild, nChangeDepth)
+EndFunction
+"@
+    }
+
+    $speechGuard = 'if GfjQuietManagementFocus() || (nLevel == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech() return endIf'
+    $speechHook = 'void function SayObjectTypeAndText(optional int nLevel, int includeContainerName, int drawHighLight)'
+    if ($vendor.IndexOf($speechHook) -ge 0 -and $vendor.IndexOf($speechHook) -eq $vendor.LastIndexOf($speechHook)) {
+        $vendor = $vendor.Replace($speechHook, "$speechHook`n$speechGuard")
+    } elseif ($vendor -match '(?ims)^[ \t]*void\s+function\s+SayObjectTypeAndText\s*\([^\r\n]*\)\s*\n') {
+        $vendor = [regex]::Replace(
+            $vendor,
+            '(?ims)^([ \t]*void\s+function\s+SayObjectTypeAndText\s*\([^\r\n]*\)\s*\n)',
+            "`$1$speechGuard`n",
+            1
+        )
+    } else {
+        $vendor = $vendor + @"
+
+$speechHook
+$speechGuard
+SayObjectTypeAndText(nLevel, includeContainerName, drawHighLight)
+EndFunction
+"@
+    }
+
+    if ($hasVendorHelpers) {
+        $readHook = "if messageLevel == 0`n`t;The focus is on the message itself"
+        if ($vendor.IndexOf($readHook) -lt 0 -or $vendor.IndexOf($readHook) -ne $vendor.LastIndexOf($readHook)) {
+            throw 'The installed Gmail reader hook differs from the version supported by this build.'
+        }
+        $vendor = $vendor.Replace($readHook, "if messageLevel == 0`n`tif GfjOpeningReader() return true endIf`n`tif GfjBeginAutoBodyRead() return true endIf`n`t;The focus is on the message itself")
+        $quickNavPattern = '(?im)^([ \t]*void\s+function\s+SetQuickNavKeyModeForConversationMessage\s*\([^\r\n]*\)\s*\n)'
+        if ([regex]::Matches($vendor, $quickNavPattern).Count -ne 1) {
+            throw 'The installed Gmail Quick Navigation hook differs from the version supported by this build.'
+        }
+        $vendor = [regex]::Replace($vendor, $quickNavPattern, "`$1if GfjHandleQuickNavKeyMode() return endIf`n", 1)
+    }
+
+    return ($vendor + "`r`n" + $prototype)
+}
+
+function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
+    $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compiler = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe"
+    if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw "JAWS $Version script compiler not found: $compiler"
+    }
+    $vendorSource = Get-VendorGmailSource $Version $Lang
+    $receipt = Get-ReceiptPath $Version $Lang
+
+    $effectiveMode = $TargetMode
+    if ($TargetMode -eq 'InstallOrUpdate') {
+        $effectiveMode = if (Test-Path -LiteralPath $receipt -PathType Leaf) { 'Update' } else { 'Install' }
+    }
+
+    if ($effectiveMode -in 'Install', 'Update') {
+        foreach ($app in 'Chrome', 'Gmail') {
+            $config = Join-Path $settings "$app.jcf"
+            if ((Test-Path -LiteralPath $config) -and (Select-String -LiteralPath $config -Pattern '^\s*AppSettingsEnabled\s*=\s*0\s*$' -Quiet)) {
+                Write-Warning "JAWS $Version ($Lang) has customized settings disabled for $app. Check Manage Application Settings before testing shortcuts."
+            }
+        }
+    }
+
+    if ($effectiveMode -eq 'Install' -and (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+        throw "Gmail for JAWS is already installed for JAWS $Version ($Lang). Use -Mode Update or -Mode InstallOrUpdate."
+    }
+
+    $previous = $null
+    if ($effectiveMode -eq 'Update') {
+        if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) {
+            throw "Install Gmail for JAWS for JAWS $Version ($Lang) before updating it."
+        }
+        $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        if (!$Force) {
+            foreach ($file in $previous.Files) {
+                Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
+                if ($file.OriginalHash) {
+                    Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+                }
+            }
+        }
+    }
+
+    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailStandalone.jkm'
+    foreach ($file in @($scriptingFiles | ForEach-Object { Join-Path $PSScriptRoot $_ })) {
+        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required build file missing: $file" }
+    }
+
+    New-Item -ItemType Directory -Path $compilerSettings -Force | Out-Null
+    $id = [Guid]::NewGuid().ToString('N')
+    $source = Join-Path $compilerSettings "GfjStandalone$id.jss"
+    $binary = Join-Path $compilerSettings "GfjStandalone$id.jsb"
+    $keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
+    $merged = Build-MergedSource $vendorSource $Version $Lang
+
+    try {
+        [IO.File]::WriteAllText($source, $merged, [Text.UTF8Encoding]::new($false))
+        & $compiler $source
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath $binary -PathType Leaf)) {
+            throw "JAWS $Version could not compile Gmail for JAWS."
+        }
+
+        $build = Join-Path $PSScriptRoot "build"
+        New-Item -ItemType Directory -Path $build -Force | Out-Null
+        Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'Gmail.jsb') -Force
+        Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'Gmail.jkm') -Force
+        if ($effectiveMode -eq 'Build') {
+            Write-Output "Built Gmail for JAWS $scriptVersion for JAWS $Version ($Lang) in $build. Active JAWS scripts were left in place."
+            return
+        }
+
+        New-Item -ItemType Directory -Path $settings -Force | Out-Null
+        $snapshot = Join-Path $stateDirectory $id
+        New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+        $backup = $snapshot
+        if ($previous) { $backup = $previous.Backup }
+        $outputs = @{ 'Gmail.jss' = $source; 'Gmail.jsb' = $binary; 'Gmail.jkm' = $keymap }
+        $files = foreach ($name in $names) {
+            $priorHash = $null
+            $active = Join-Path $settings $name
+            if (Test-Path -LiteralPath $active -PathType Leaf) {
+                $copy = Join-Path $snapshot $name
+                Copy-Item -LiteralPath $active -Destination $copy
+                $priorHash = (Get-FileHash -LiteralPath $copy).Hash
+                Assert-FileHash $active $priorHash
+            }
+            $originalHash = $priorHash
+            $previousStandaloneHash = $null
+            if ($previous) {
+                $priorEntry = $previous.Files | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+                $originalHash = $priorEntry.OriginalHash
+                $previousStandaloneHash = $priorEntry.StandaloneHash
+            }
+            Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
+            [ordered]@{
+                Name = $name
+                OriginalHash = $originalHash
+                PreviousStandaloneHash = $previousStandaloneHash
+                StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
+            }
+        }
+        $record = [ordered]@{
+            Version = $scriptVersion
+            JawsVersion = $Version
+            Language = $Lang
+            Backup = $backup
+            InstalledAt = (Get-Date).ToString('o')
+            Files = $files
+        }
+        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
+        if ($previous -and (Test-Path -LiteralPath $snapshot)) {
+            Remove-Item -LiteralPath $snapshot -Recurse -Force
+        }
+        Write-Output "Installed Gmail for JAWS $scriptVersion for JAWS $Version ($Lang). Previous files are backed up in $backup."
+        Write-Output "Restart JAWS $Version to load the scripts."
+    } finally {
+        foreach ($temp in $source, $binary) {
+            if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force }
+        }
+    }
+}
+
+if ($Mode -eq 'ListVersions') {
+    $installed = Get-InstalledJawsVersions
+    if ($installed.Count -eq 0) {
+        Write-Output 'NONE'
+    } else {
+        Write-Output ($installed -join ',')
+    }
     return
 }
 
-if ($Mode -eq 'Install' -and (Test-Path -LiteralPath $receipt)) {
-    throw 'The JAWS-only trial is already installed. Use -Mode Update to install a new build.'
-}
-
-$previous = $null
-if ($Mode -eq 'Update') {
-    if (!(Test-Path -LiteralPath $receipt)) { throw 'Install the JAWS-only profile before updating it.' }
-    $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
-    foreach ($file in $previous.Files) {
-        Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
-        if ($file.OriginalHash) {
-            Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+if ($Mode -eq 'Restore' -and $All) {
+    $restoredAny = $false
+    if (Test-Path -LiteralPath $stateDirectory -PathType Container) {
+        $receipts = @(Get-ChildItem -LiteralPath $stateDirectory -Filter 'active*.json' -File -ErrorAction SilentlyContinue)
+        foreach ($rFile in $receipts) {
+            $rec = Get-Content -LiteralPath $rFile.FullName -Raw | ConvertFrom-Json
+            $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
+            $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
+            Invoke-RestoreTarget $ver $lang $rFile.FullName
+            $restoredAny = $true
         }
     }
+    if (!$restoredAny) {
+        Write-Output 'No active Gmail for JAWS installations were found to restore.'
+    }
+    return
 }
 
-$scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailStandalone.jkm'
-foreach ($file in (@($compiler, $vendorSource) + @($scriptingFiles | ForEach-Object { Join-Path $PSScriptRoot $_ }))) {
-    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required build file missing: $file" }
-}
-
-$id = [Guid]::NewGuid().ToString('N')
-$source = Join-Path $compilerSettings "GfjStandalone$id.jss"
-$binary = Join-Path $compilerSettings "GfjStandalone$id.jsb"
-$keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
-$vendor = [IO.File]::ReadAllText($vendorSource)
-$identity = 'ScriptAndAppNames(msgGMailAppName)'
-if (!$vendor.Contains($identity)) { throw 'Cannot identify Gmail script status command.' }
-$vendor = $vendor.Replace($identity, 'ScriptAndAppNames("Gmail standalone 0.3.45")')
-$prototype = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`r`n" +
-    (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`r`n" +
-    (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw)
-$vendor = $vendor.Replace("`r`n", "`n")
-$hasVendorHelpers = ($vendor -match 'function GetGMailFocusedMessageGrid') -and
-    ($vendor -match 'function VirtualizeConversationMessage')
-if (!$hasVendorHelpers) {
-    $compatIncludes = "include `"MSAAconst.jsh`"`ninclude `"UIA.jsh`"`nimport `"UIA.jsd`"`n"
-    $importAnchor = 'import "FSXMLDomFunctions.jsd"'
-    if ($vendor.Contains($importAnchor)) {
-        $vendor = $vendor.Replace($importAnchor, "$importAnchor`n$compatIncludes")
-    } else {
-        $vendor = $compatIncludes + $vendor
-    }
-    $compatSource = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw).Replace("`r`n", "`n")
-    $vendor = $vendor + "`n" + $compatSource
-}
-$focusHook = "int nChangeDepth)`nif nChangeDepth == 5"
-if ($vendor.IndexOf($focusHook) -lt 0 -or $vendor.IndexOf($focusHook) -ne $vendor.LastIndexOf($focusHook)) {
-    throw 'The installed Gmail focus hook differs from the version supported by this build.'
-}
-$vendor = $vendor.Replace($focusHook, "int nChangeDepth)`nif GfjQuietManagementFocus() || GfjQuietBackSpeech() || GfjQuietListSpeech() || GfjCheckConversationHeading() return true endIf`nif nChangeDepth == 5")
-$speechHook = 'void function SayObjectTypeAndText(optional int nLevel, int includeContainerName, int drawHighLight)'
-if ($vendor.IndexOf($speechHook) -lt 0 -or $vendor.IndexOf($speechHook) -ne $vendor.LastIndexOf($speechHook)) {
-    throw 'The installed Gmail speech hook differs from the version supported by this build.'
-}
-$vendor = $vendor.Replace($speechHook, "$speechHook`nif GfjQuietManagementFocus() || (nLevel == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech() return endIf")
-if ($hasVendorHelpers) {
-    $readHook = "if messageLevel == 0`n`t;The focus is on the message itself"
-    if ($vendor.IndexOf($readHook) -lt 0 -or $vendor.IndexOf($readHook) -ne $vendor.LastIndexOf($readHook)) {
-        throw 'The installed Gmail reader hook differs from the version supported by this build.'
-    }
-    $vendor = $vendor.Replace($readHook, "if messageLevel == 0`n`tif GfjOpeningReader() return true endIf`n`tif GfjBeginAutoBodyRead() return true endIf`n`t;The focus is on the message itself")
-    $quickNavPattern = '(?im)^([ \t]*void\s+function\s+SetQuickNavKeyModeForConversationMessage\s*\([^\r\n]*\)\s*\n)'
-    if ([regex]::Matches($vendor, $quickNavPattern).Count -ne 1) {
-        throw 'The installed Gmail Quick Navigation hook differs from the version supported by this build.'
-    }
-    $vendor = [regex]::Replace($vendor, $quickNavPattern, "`$1if GfjHandleQuickNavKeyMode() return endIf`n", 1)
-}
-
-try {
-    [IO.File]::WriteAllText($source, $vendor + "`r`n" + $prototype, [Text.UTF8Encoding]::new($false))
-    & $compiler $source
-    if ($LASTEXITCODE -or !(Test-Path -LiteralPath $binary)) { throw 'JAWS could not compile the Gmail trial.' }
-
-    $build = Join-Path $PSScriptRoot 'build'
-    New-Item -ItemType Directory -Path $build -Force | Out-Null
-    Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'Gmail.jsb') -Force
-    Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'Gmail.jkm') -Force
-    if ($Mode -eq 'Build') {
-        Write-Output "Built the JAWS-only trial in $build. The active Gmail scripts were left in place."
-        return
-    }
-
-    $snapshot = Join-Path $stateDirectory $id
-    New-Item -ItemType Directory -Path $snapshot | Out-Null
-    $backup = $snapshot
-    if ($previous) { $backup = $previous.Backup }
-    $outputs = @{ 'Gmail.jss' = $source; 'Gmail.jsb' = $binary; 'Gmail.jkm' = $keymap }
-    $files = foreach ($name in $names) {
-        $priorHash = $null
-        $active = Join-Path $settings $name
-        if (Test-Path -LiteralPath $active -PathType Leaf) {
-            $copy = Join-Path $snapshot $name
-            Copy-Item -LiteralPath $active -Destination $copy
-            $priorHash = (Get-FileHash -LiteralPath $copy).Hash
-            Assert-FileHash $active $priorHash
-        }
-        $originalHash = $priorHash
-        if ($previous) { $originalHash = ($previous.Files | Where-Object Name -EQ $name).OriginalHash }
-        [pscustomobject]@{
-            Name = $name
-            OriginalHash = $originalHash
-            StandaloneHash = (Get-FileHash -LiteralPath $outputs[$name]).Hash
-            PreviousStandaloneHash = if ($previous) { $priorHash } else { $null }
-        }
-    }
-    $record = [pscustomobject]@{ Backup = $backup; Files = @($files) }
-    $record | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $receipt -Encoding UTF8
-    try {
-        foreach ($file in $record.Files) {
-            $destination = Join-Path $settings $file.Name
-            Copy-Item -LiteralPath $outputs[$file.Name] -Destination $destination -Force
-            Assert-FileHash $destination $file.StandaloneHash
-        }
-    } catch {
-        if ($previous) {
-            foreach ($file in $previous.Files) {
-                Copy-Item -LiteralPath (Join-Path $snapshot $file.Name) -Destination (Join-Path $settings $file.Name) -Force
+# Resolve target JAWS versions.
+$targetVersions = @()
+if ($JawsVersion.Count -gt 0) {
+    foreach ($entry in $JawsVersion) {
+        foreach ($part in ($entry -split '[,;\s]+' | Where-Object { $_ })) {
+            if ($supportedVersions -notcontains $part) {
+                throw "Unsupported JAWS version '$part'. Supported versions: $($supportedVersions -join ', ')."
             }
-            $previous | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $receipt -Encoding UTF8
-        } else {
-            Restore-OriginalFiles $record
-            if (Test-Path -LiteralPath $receipt) { Remove-Item -LiteralPath $receipt }
+            if ($targetVersions -notcontains $part) { $targetVersions += $part }
         }
-        throw
     }
-    Write-Output "Installed the JAWS-only trial. Previous files are backed up in $backup."
-    Write-Output 'Restart JAWS to load the trial.'
-} finally {
-    foreach ($file in @($source, $binary)) {
-        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+} elseif ($All) {
+    $targetVersions = Get-InstalledJawsVersions
+    if ($targetVersions.Count -eq 0) {
+        throw "No supported JAWS installation ($($supportedVersions -join ', ')) with scompile.exe was found."
+    }
+} else {
+    $installed = Get-InstalledJawsVersions
+    if ($installed -contains '2027') {
+        $targetVersions = @('2027')
+    } elseif ($installed.Count -gt 0) {
+        $targetVersions = @($installed[0])
+    } else {
+        throw "No supported JAWS installation ($($supportedVersions -join ', ')) with scompile.exe was found."
+    }
+}
+
+foreach ($ver in $targetVersions) {
+    $langs = Get-JawsLanguages $ver $Language
+    foreach ($lang in $langs) {
+        if ($Mode -eq 'Restore') {
+            $rPath = Get-ReceiptPath $ver $lang
+            Invoke-RestoreTarget $ver $lang $rPath
+        } else {
+            Invoke-InstallOrBuildTarget $Mode $ver $lang
+        }
     }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Standalone 1.0.0
+
+- Added multi-version JAWS **2024, 2025, 2026, and 2027** support in `jaws-only/Manage-GmailStandalone.ps1` (`ListVersions`, `InstallOrUpdate`, `-JawsVersion`, `-Language`, `-All`, `-Force`, per-version receipts & backups while preserving legacy `active.json` for `2027\enu`).
+- Added automatic build-time compatibility for JAWS 2024–2026 vendor `Gmail.jss` (missing `common.jsm`, `FSXMLDomFunctions.jsd`, `SayObjectTypeAndText`, `GMailAppendContextPart`), JAWS 2024 runtime shims via `default.jsd` feature detection (`GetFSXMLDomDocUnrestricted`, `GetObjectIA2Attribute`), and explicit `prototype` declarations so user-shadowed `DEFAULT.JSD` files (such as Leasey) compile cleanly.
+- Added accessible per-user Inno Setup 6 installer (`jaws-only/installer/GmailForJAWS.iss`, `jaws-only/installer/Build-Installer.ps1`, and `jaws-only/SHORTCUTS.txt`) producing `jaws-only/dist/GmailForJAWS-1.0.0-Setup.exe` with native JAWS-version CheckListBox, local `scompile.exe` compilation, Start Menu shortcut guide, and automatic script restoration on uninstall.
+- Verified native `scompile.exe` compilation and isolated install/update/rollback on both JAWS 2026 (with shadowed Leasey `DEFAULT.JSD`) and JAWS 2027.
+
 ## Standalone 0.3.44 – 0.3.45
 
 - Replaced sequential `TypeKey("x"); TypeKey("Shift+3")` with `TypeString("x#")` / `TypeString("#")` / `TypeString("xe")`, eliminating JAWS's ~180–200 ms inter-`TypeKey` delay and bringing live single-row `Delete` down to `162–201 ms` and multi-select `Delete` down to `137–144 ms`.

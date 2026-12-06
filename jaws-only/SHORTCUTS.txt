@@ -1,0 +1,64 @@
+Gmail for JAWS 1.0.0 — Keyboard Shortcuts & Quick Start
+Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail (Chrome / Edge)
+
+BEFORE YOU START
+----------------
+1. Restart JAWS after installing or updating.
+2. Open Gmail (https://mail.google.com) in Chrome or Edge.
+3. Make sure Gmail Keyboard Shortcuts are turned ON:
+   In Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
+4. Check installation status in Gmail:
+   - Press JAWS Key + Q: should announce "Gmail standalone 1.0.0".
+   - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
+   If you hear the stock Gmail or Chrome script name, check JAWS Settings -> Manage Application Settings and confirm Chrome and Gmail customizations are enabled.
+
+MESSAGE LIST NAVIGATION
+-----------------------
+Up Arrow / Down Arrow     Move through messages (single-spoken, clears selection)
+Home / End                Jump to first or last visible message in the list
+Page Up / Page Down       Move up or down by page
+Ctrl + Space              Select or unselect the focused message
+Shift + Up / Shift + Down Extend selection up or down
+Ctrl + Up / Ctrl + Down   Move without clearing current selection
+Enter                     Open focused message and start reading on body line 1
+                          (In Drafts, opens the draft directly in Compose)
+Right Arrow               Open the Thread Chooser on a multi-message conversation
+                          (Announces "This conversation has only one message." on single messages)
+
+READING MESSAGES & THREADS
+--------------------------
+Up / Down / SayAll        Read message body with JAWS Virtual PC Cursor (restricted to message)
+H / B / K / T / L / 1-6   Standard JAWS Quick Navigation keys inside the open message
+Alt + Shift + T           Open the Thread Chooser (list all messages in the conversation)
+Alt + Shift + H           List and preview attachments in the conversation
+Escape                    Return to the Thread Chooser (if opened from it) or back to your exact list row
+
+LIST & MESSAGE ACTIONS
+----------------------
+Delete or Ctrl + D        Delete selected/focused message(s) (prompts before permanent delete in Trash, Spam, or Drafts)
+Ctrl + Shift + A          Archive selected/focused message(s)
+Ctrl + Q                  Mark as read
+Ctrl + U                  Mark as unread
+Ctrl + Shift + V          Move to folder/label (Escape cancels and restores row cleanly)
+Alt + Shift + U           Undo last Gmail action (Delete, Archive, Move, etc.)
+
+FOLDERS & SEARCH
+----------------
+Ctrl + Shift + I          Go to Inbox
+Alt + 2                   Open Folders & Labels picker (auto-expands More labels for Trash, Spam, All Mail)
+Ctrl + E                  Focus Gmail Search box (Escape returns to your list row)
+
+COMPOSE, REPLY & DRAFTS
+-----------------------
+Ctrl + N                  Compose new message
+Ctrl + R                  Reply (inside a conversation)
+Ctrl + Shift + R          Reply All (inside a conversation)
+Ctrl + F                  Forward (inside a conversation; uses JAWS Find when outside a conversation)
+Ctrl + Enter              Confirm and send focused draft ("Send this Gmail draft?")
+Escape (in draft)         Open "Close this Gmail draft?" (Keep editing / Save draft / Discard draft)
+
+TOGGLE & UNINSTALL
+------------------
+Alt + Shift + L           Temporarily suspend or re-enable Gmail for JAWS scripts
+Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Gmail for JAWS"
+                          Restores your original JAWS Gmail scripts automatically.
