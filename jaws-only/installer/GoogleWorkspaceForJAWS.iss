@@ -53,20 +53,21 @@ Source: "..\calendar\GcalActions.jss"; DestDir: "{app}\calendar"; Flags: ignorev
 Source: "..\calendar\calendar.google.com.jkm"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\CALENDAR_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: calendar
 Source: "..\Manage-GmailStandalone.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail or calendar
-Source: "..\build\GoogleWorkspaceLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: launcher
+Source: "..\launcher\GoogleWorkspaceLauncher.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: launcher
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; Place Ctrl+Alt+G on exactly one shortcut (Desktop when checked, otherwise top-level Start Menu Programs) to avoid Windows hotkey conflicts.
-Name: "{userdesktop}\Google Workspace Launcher"; Filename: "{app}\GoogleWorkspaceLauncher.exe"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)"; HotKey: "ctrl+alt+g"; Components: launcher; Tasks: desktophotkey
-Name: "{userprograms}\Google Workspace Launcher"; Filename: "{app}\GoogleWorkspaceLauncher.exe"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)"; HotKey: "ctrl+alt+g"; Components: launcher; Tasks: not desktophotkey
-Name: "{group}\Google Workspace Launcher"; Filename: "{app}\GoogleWorkspaceLauncher.exe"; Comment: "Open Gmail or Google Calendar in your default browser"; Components: launcher
+; Invoke Microsoft-signed powershell.exe (runminimized + hidden) to avoid unsigned-EXE AV false positives.
+; Place Ctrl+Alt+G on exactly one shortcut (Desktop when checked, otherwise top-level Start Menu Programs).
+Name: "{userdesktop}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)"; HotKey: "ctrl+alt+g"; Flags: runminimized; Components: launcher; Tasks: desktophotkey
+Name: "{userprograms}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)"; HotKey: "ctrl+alt+g"; Flags: runminimized; Components: launcher; Tasks: not desktophotkey
+Name: "{group}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser"; Flags: runminimized; Components: launcher
 Name: "{group}\Gmail Shortcuts Guide"; Filename: "{app}\SHORTCUTS.txt"; Components: gmail
 Name: "{group}\Google Calendar Shortcuts Guide"; Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Components: calendar
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\GoogleWorkspaceLauncher.exe"; Description: "Open Google Workspace Launcher now"; Flags: postinstall nowait skipifsilent unchecked; Components: launcher
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; Description: "Open Google Workspace Launcher now"; Flags: postinstall nowait runhidden skipifsilent unchecked; Components: launcher
 Filename: "{app}\SHORTCUTS.txt"; Description: "View Gmail Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: gmail
 Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Description: "View Google Calendar Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: calendar
 

@@ -438,14 +438,14 @@ try {
     }
     Write-Output 'PASS: native JAWS compilation (2026 + 2027), isolated install/update/InstallOrUpdate, edit protection, and exact rollback.'
 
-    # Google Workspace Launcher build & keyboard/CLI functional verification.
-    $launcherBuild = Join-Path $PSScriptRoot 'launcher\Build-Launcher.ps1'
-    $launcherExe = Join-Path $trial 'GoogleWorkspaceLauncher.exe'
-    & $launcherBuild -OutputPath $launcherExe | Out-Null
-    Assert-Equal (Test-Path -LiteralPath $launcherExe -PathType Leaf) $true 'GoogleWorkspaceLauncher.exe compiled cleanly'
-    foreach ($flag in @(@('--mail', 'https://mail.google.com'), @('--calendar', 'https://calendar.google.com'))) {
+    # Google Workspace Launcher (signed powershell.exe + WinForms .ps1) syntax and keyboard/CLI functional verification.
+    $launcherScript = Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1'
+    Assert-Equal (Test-Path -LiteralPath $launcherScript -PathType Leaf) $true 'GoogleWorkspaceLauncher.ps1 exists'
+    $null = [scriptblock]::Create((Get-Content -LiteralPath $launcherScript -Raw))
+    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    foreach ($flag in @(@('-Mail', 'https://mail.google.com'), @('-Calendar', 'https://calendar.google.com'))) {
         $flagLog = Join-Path $trial ('gwl-' + [Guid]::NewGuid().ToString('N') + '.txt')
-        $lp = Start-Process -FilePath $launcherExe -ArgumentList "$($flag[0]) --dry-run-log=`"$flagLog`"" -Wait -PassThru
+        $lp = Start-Process -FilePath $psExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" $($flag[0]) -DryRun -DryRunLog `"$flagLog`"" -Wait -PassThru
         Assert-Equal $lp.ExitCode 0 "Launcher $($flag[0]) exited cleanly"
         Assert-Equal ((Get-Content -LiteralPath $flagLog -Raw).Trim()) $flag[1] "Launcher $($flag[0]) target URL"
     }
@@ -460,6 +460,7 @@ public static class GwlTestWinMsg {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
     public static IntPtr FindListBox(IntPtr parent) {
         IntPtr found = IntPtr.Zero;
         EnumChildWindows(parent, (h, l) => {
@@ -480,11 +481,18 @@ public static class GwlTestWinMsg {
     )
     foreach ($tc in $launcherCases) {
         $kLog = Join-Path $trial ('gwl-k-' + [Guid]::NewGuid().ToString('N') + '.txt')
-        $kp = Start-Process -FilePath $launcherExe -ArgumentList "--dry-run-log=`"$kLog`"" -PassThru
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $psExe
+        $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" -DryRun -DryRunLog `"$kLog`""
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $kp = [System.Diagnostics.Process]::Start($psi)
         try {
-            $deadline = [DateTime]::UtcNow.AddSeconds(3)
-            while ($kp.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 40; $kp.Refresh() }
-            Start-Sleep -Milliseconds 100
+            $deadline = [DateTime]::UtcNow.AddSeconds(5)
+            while ($kp.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 50; $kp.Refresh() }
+            Assert-Equal ($kp.MainWindowHandle -ne [IntPtr]::Zero) $true "Launcher window opened for $($tc.Label)"
+            Assert-Equal $kp.MainWindowTitle 'Google Workspace Launcher' "Launcher title for $($tc.Label)"
+            Start-Sleep -Milliseconds 120
             $lbHwnd = [GwlTestWinMsg]::FindListBox($kp.MainWindowHandle)
             Assert-Equal ($lbHwnd -ne [IntPtr]::Zero) $true "Launcher exposes native Win32 ListBox for $($tc.Label)"
             foreach ($vk in $tc.Keys) {
@@ -492,14 +500,14 @@ public static class GwlTestWinMsg {
                 [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYUP, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
                 Start-Sleep -Milliseconds 70
             }
-            Assert-Equal ($kp.WaitForExit(2500)) $true "Launcher exited after $($tc.Label)"
+            Assert-Equal ($kp.WaitForExit(3500)) $true "Launcher exited after $($tc.Label)"
             $got = if (Test-Path -LiteralPath $kLog) { (Get-Content -LiteralPath $kLog -Raw).Trim() } else { '' }
             Assert-Equal $got $tc.Expected "Launcher $($tc.Label)"
         } finally {
             if (-not $kp.HasExited) { $kp.Kill() }
         }
     }
-    Write-Output 'PASS: Google Workspace Launcher compilation, Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
+    Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal

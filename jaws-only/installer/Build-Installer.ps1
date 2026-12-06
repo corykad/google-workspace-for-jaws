@@ -5,11 +5,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $jawsOnlyDir = Split-Path -Parent $PSScriptRoot
 $issPath = Join-Path $PSScriptRoot 'GoogleWorkspaceForJAWS.iss'
-$launcherBuild = Join-Path $jawsOnlyDir 'launcher\Build-Launcher.ps1'
-
-Write-Output 'Building GoogleWorkspaceLauncher.exe...'
-& $launcherBuild
-if ($LASTEXITCODE) { throw 'Build-Launcher.ps1 failed; aborting installer build.' }
 
 if (!$SkipTests) {
     Write-Output 'Running Test-Standalone.ps1 before building installer...'
