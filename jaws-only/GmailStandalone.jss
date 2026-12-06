@@ -2,6 +2,8 @@
 
 prototype void function GfjRestoreManageSpeech()
 prototype void function GfjClearFocusVerify()
+prototype void function GfjClearInstantDelete()
+prototype int function GfjHandleInstantDeleteFocus()
 prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection)
 prototype int function GfjRunFastDelete()
 prototype void function GfjFastDeleteTimedOut()
@@ -154,6 +156,7 @@ EndFunction
 void function GfjCancelJob()
 GfjRestoreManageSpeech()
 GfjClearFocusVerify()
+GfjClearInstantDelete()
 if giGfjTimer
 	UnScheduleFunction(giGfjTimer)
 endIf
@@ -425,6 +428,7 @@ return true
 EndFunction
 
 int function GfjCheckConversationHeading()
+if GfjHandleInstantDeleteFocus() return true endIf
 if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail() || IsFocusOnMenu() ||
 	GfjInEditor() || GfjHasDialogAncestorFast()
 	return false

@@ -1,5 +1,10 @@
 # Changelog
 
+## Standalone 0.3.40 – 0.3.43
+
+- Eliminated multi-select and single-row `Delete`/`Ctrl+D`/`Ctrl+Shift+A` polling lag: already-selected rows send native `#`/`e` directly (~136–215 ms vs ~1,270 ms), single unchecked `btb` rows skip cross-process UIA when `gbGfjGmailCursorSynced` is set and send native `x` + `#`/`e` with immediate focus-event speech (`GfjHandleInstantDeleteFocus()`) and zero dropped rapid taps, and open-conversation `Delete`/`Archive` dispatches native `#`/`e` directly without flashing `"Delete Button"`.
+- Silenced intermediate conversation announcements during `RightArrow` (`gfjThread` and single-message `gfjReturn` in `GfjInQuietManagement`) and stopped appending the row header when bouncing back from a 1-message conversation so `RightArrow` speaks only `"This conversation has only one message."` (and multi-message threads open `"Messages in this Gmail conversation"` without extraneous chatter).
+
 ## Standalone 0.3.36 – 0.3.39
 
 - Bound `Enter=Enter` in `GmailStandalone.jkm` `[Common Keys]` and guarded `Script Enter ()` with `!InHJDialog() && !UserBufferIsActive()` using `PerformScript Enter()` / `EnterKey()` so physical `Enter` opens the exact UIA-focused non-`btb` Inbox row while JAWS modal dialogs (`Close this Gmail draft?`, `Gmail folders and labels`, `Discard this Gmail draft?`), Drafts, Compose `Message Body`, and Chrome UI work natively.

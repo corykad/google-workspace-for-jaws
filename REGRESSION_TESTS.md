@@ -4,7 +4,7 @@ See `jaws-only/LIVE_TESTING.md` for the shared live JAWS testing architecture, `
 From `jaws-only`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Standalone.ps1`. This covers keymap checks, audit-script safety assertions, XML fixtures, native JAWS `scompile.exe` compilation, isolated install/update, edit protection, and exact rollback.
 
 After updating and restarting JAWS:
-1. Check `JAWS Key+Q` (or `Ctrl+Shift+F12` in Gmail) for `Gmail standalone 0.3.39`.
+1. Check `JAWS Key+Q` (or `Ctrl+Shift+F12` in Gmail) for `Gmail standalone 0.3.43`.
 2. In Inbox, press `End`, then `Up` (non-`btb` to non-`btb` move): confirm the row speaks cleanly (not silent). Press `Enter` on that read row and confirm Gmail opens **that exact row** (not a stale top `btb` row), reads body line 1 with `restricted 1`, and returns to it on `Escape`.
 3. Press `Alt+2` (`Folders`): confirm `More labels` expands automatically (`All Mail`, `Spam`, and `Trash` appear); press `Escape` and confirm focus returns to the original Inbox row (both on first expand and repeat).
 4. In Inbox, select rows with `Shift+Down`, press `Down` to clear selection, then immediately (<1s) press `Up`: confirm the row speaks cleanly. Test `Ctrl+Down` and `Ctrl+Up` and confirm each row speaks once without raw snippet leakage.

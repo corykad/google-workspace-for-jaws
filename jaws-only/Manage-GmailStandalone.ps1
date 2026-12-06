@@ -89,7 +89,7 @@ $keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
 $vendor = [IO.File]::ReadAllText($vendorSource)
 $identity = 'ScriptAndAppNames(msgGMailAppName)'
 if (!$vendor.Contains($identity)) { throw 'Cannot identify Gmail script status command.' }
-$vendor = $vendor.Replace($identity, 'ScriptAndAppNames("Gmail standalone 0.3.39")')
+$vendor = $vendor.Replace($identity, 'ScriptAndAppNames("Gmail standalone 0.3.43")')
 $prototype = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`r`n" +
     (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`r`n" +
     (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw)

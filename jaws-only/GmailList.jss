@@ -60,6 +60,8 @@ globals
 	int gbGfjListPendingChecked,
 	int giGfjQuietListTimer,
 	int giGfjFocusVerifyTimer,
+	int giGfjInstantTimer,
+	int giGfjInstantOldRowID,
 	int giGfjDeleteFeedbackTimer,
 	int gbGfjDeleteTemporarySpeech,
 	int gbGfjSpeechMutedForManage,
@@ -77,7 +79,9 @@ globals
 	string gsGfjFastNextName,
 	handle ghGfjQuietListWindow,
 	handle ghGfjFocusVerifyWindow,
+	handle ghGfjInstantBrowser,
 	handle ghGfjDeleteFeedbackDocument,
+	string gsGfjInstantResult,
 	string gsGfjListDestination,
 	string gsGfjListSelection,
 	string gsGfjListPendingKey,
@@ -157,6 +161,72 @@ if giGfjFocusVerifyTimer
 	giGfjFocusVerifyTimer = 0
 endIf
 ghGfjFocusVerifyWindow = Null()
+EndFunction
+
+void function GfjClearInstantDelete()
+if giGfjInstantTimer
+	UnScheduleFunction(giGfjInstantTimer)
+	giGfjInstantTimer = 0
+endIf
+giGfjInstantOldRowID = 0
+ghGfjInstantBrowser = Null()
+gsGfjInstantResult = cscNull
+EndFunction
+
+void function GfjInstantDeleteFallback()
+var string result = gsGfjInstantResult
+var handle expectedWin = ghGfjInstantBrowser
+giGfjInstantTimer = 0
+giGfjInstantOldRowID = 0
+ghGfjInstantBrowser = Null()
+gsGfjInstantResult = cscNull
+if !result || gbGfjSuspended || !GfjInGmail() return endIf
+if expectedWin && GetAppMainWindow(GetFocus()) != expectedWin return endIf
+if GetObjectSubtypeCode() == wt_row
+	var string rowName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
+	if StringLower(StringLeft(rowName, 10)) == "selected, "
+		rowName = StringRight(rowName, StringLength(rowName) - 10)
+	endIf
+	StopSpeech()
+	if rowName
+		Say(result + " " + rowName, ot_screen_message)
+	else
+		Say(result, ot_screen_message)
+	endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if doc && !GfjThreadList(doc) && !doc.selectSingleNode(gfjRows)
+	StopSpeech()
+	Say(result + " No messages left in this list.", ot_screen_message)
+endIf
+EndFunction
+
+int function GfjHandleInstantDeleteFocus()
+if !gsGfjInstantResult return false endIf
+if GetAppMainWindow(GetFocus()) != ghGfjInstantBrowser
+	GfjClearInstantDelete()
+	return false
+endIf
+if GetObjectSubtypeCode() != wt_row return false endIf
+var int curID = GetObjectIA2UniqueID(0)
+if curID && giGfjInstantOldRowID && curID == giGfjInstantOldRowID
+	return true
+endIf
+var string result = gsGfjInstantResult
+GfjClearInstantDelete()
+gbGfjGmailCursorSynced = true
+var string nextName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
+if StringLower(StringLeft(nextName, 10)) == "selected, "
+	nextName = StringRight(nextName, StringLength(nextName) - 10)
+endIf
+StopSpeech()
+if nextName
+	Say(result + " " + nextName, ot_screen_message)
+else
+	Say(result, ot_screen_message)
+endIf
+return true
 EndFunction
 
 void function GfjVerifyListFocus()
@@ -250,15 +320,20 @@ if !alreadyFocused
 	ghGfjFocusVerifyWindow = GetAppMainWindow(GetFocus())
 	giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 5)
 endIf
-if gbGfjSingleMessage && giGfjJob == gfjReturn
-	prefix = "This conversation has only one message."
+var int onlySingleMsg = (gbGfjSingleMessage && giGfjJob == gfjReturn)
+if onlySingleMsg
 	gbGfjSingleMessage = false
 endIf
-var string header = GfjListSummary(row)
-var string spoken = header
-if prefix
-	spoken = prefix
-	if header spoken = prefix + " " + header endIf
+var string spoken
+if onlySingleMsg
+	spoken = "This conversation has only one message."
+else
+	var string header = GfjListSummary(row)
+	spoken = header
+	if prefix
+		spoken = prefix
+		if header spoken = prefix + " " + header endIf
+	endIf
 endIf
 GfjRestoreManageSpeech()
 if spoken
@@ -386,6 +461,7 @@ EndFunction
 
 int function GfjFastUiaArrow(int step)
 GfjClearFocusVerify()
+GfjClearInstantDelete()
 var object uiaRow = FSUIAGetFocusedElement()
 if !uiaRow || uiaRow.ariaRole != "row" return false endIf
 ; When Gmail's own row cursor (class "btb") is on this row, native SayPriorLine/SayNextLine is instant (~145ms).
@@ -783,7 +859,8 @@ EndFunction
 int function GfjInQuietManagement(handle hwnd)
 var handle browser = GetAppMainWindow(hwnd)
 if giGfjToggleSpeechTimer && browser == ghGfjQuietListWindow return true endIf
-return (giGfjJob == gfjManage || giGfjJob == gfjFastDelete || giGfjJob == gfjListFocus) && browser == ghGfjBrowser &&
+return (giGfjJob == gfjManage || giGfjJob == gfjFastDelete || giGfjJob == gfjListFocus ||
+	giGfjJob == gfjThread || (giGfjJob == gfjReturn && gbGfjSingleMessage)) && browser == ghGfjBrowser &&
 	!(giGfjListAction == gfjActionMove && gbGfjManageCommitted)
 EndFunction
 
@@ -816,6 +893,7 @@ EndFunction
 int function GfjQuietRowChange(handle hwnd, int nObjType)
 if GfjInQuietManagement(hwnd) return true endIf
 var handle browser = GetAppMainWindow(hwnd)
+if giGfjInstantTimer && browser == ghGfjInstantBrowser return true endIf
 if giGfjJob == gfjListFocus && browser == ghGfjBrowser return true endIf
 if giGfjQuietListTimer && browser == ghGfjQuietListWindow return true endIf
 return false
@@ -957,16 +1035,22 @@ gbGfjPermanent = false
 gbGfjDiscardDraft = false
 gbGfjPermanentApproved = false
 GfjArmDeleteFeedback()
-var object controls = GfjToolbarActions(doc)
 var int dispatched
-if controls.length == 1
-	var string id = GetGMailNodeAttribute(controls.item(0), "fsID")
-	if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
-		dispatched = true
+if action == gfjActionMove
+	var object controls = GfjToolbarActions(doc)
+	if controls.length == 1
+		var string id = GetGMailNodeAttribute(controls.item(0), "fsID")
+		if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
+			dispatched = true
+		endIf
 	endIf
 endIf
 if !dispatched
+	if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+		DevirtualizeConversationMessage()
+	endIf
 	if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+	if action != gfjActionMove GfjArmQuietBack() endIf
 	if action == gfjActionDelete
 		TypeKey("Shift+3")
 		dispatched = true
@@ -1042,8 +1126,8 @@ return false
 EndFunction
 
 int function GfjStartFastUiaDelete(int action)
-if gbGfjListHasSelection || IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() ||
-	IsFocusOnMenu() || GfjHasDialogAncestorFast() || GfjCachedRowIsSelected()
+if IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() ||
+	IsFocusOnMenu() || GfjHasDialogAncestorFast()
 	return false
 endIf
 var string title = StringLower(GetWindowName(GetAppMainWindow(GetFocus())))
@@ -1053,10 +1137,95 @@ if (action == gfjActionDelete || action == gfjActionArchive) &&
 		GfjTitleMatchesFolder(title, "bin") || GfjTitleMatchesFolder(title, "search"))
 	return false
 endIf
-var object uiaRow = FSUIAGetFocusedElement()
-if !uiaRow || uiaRow.ariaRole != "row" return false endIf
+; Avoid cross-process UIA calls completely when Gmail's btb cursor is already known-synced (e.g. after Up/Down or a prior delete).
+var int hasBtb = gbGfjGmailCursorSynced
+var int rowSelected = GfjCachedRowIsSelected()
+var string cls
+var object uiaRow
+if !hasBtb && !rowSelected && !gbGfjListHasSelection
+	cls = " " + GetObjectIA2Attribute("class") + " "
+	if StringIsBlank(cls)
+		uiaRow = FSUIAGetFocusedElement()
+		if !uiaRow || uiaRow.ariaRole != "row" return false endIf
+		cls = " " + uiaRow.className + " "
+	endIf
+	hasBtb = StringContains(cls, " btb ")
+	if StringContains(cls, " x7 ") rowSelected = true endIf
+endIf
+if action == gfjActionDelete || action == gfjActionArchive
+	if rowSelected || gbGfjListHasSelection
+		; Already selected (1 or more rows): send native # or e directly (~133ms, zero UIA/XML walk).
+		var string multiMsg = "Message deleted."
+		if action == gfjActionArchive multiMsg = "Message archived." endIf
+		if giGfjRangeStart && giGfjRangeEnd
+			var int rangeCount = giGfjRangeEnd - giGfjRangeStart
+			if rangeCount < 0 rangeCount = 0 - rangeCount endIf
+			rangeCount = rangeCount + 1
+			if rangeCount > 1
+				if action == gfjActionArchive
+					multiMsg = IntToString(rangeCount) + " messages archived."
+				else
+					multiMsg = IntToString(rangeCount) + " messages deleted."
+				endIf
+			endIf
+		elif gbGfjListHasSelection && !rowSelected
+			if action == gfjActionArchive multiMsg = "Messages archived."
+			else multiMsg = "Messages deleted." endIf
+		endIf
+		gbGfjListHasSelection = false
+		gbGfjGmailCursorSynced = false
+		gbGfjManageTemporarySelection = false
+		GfjResetRange()
+		GfjClearQuietList()
+		GfjClearFocusVerify()
+		GfjRestoreManageSpeech()
+		GfjClearInstantDelete()
+		giGfjInstantOldRowID = GetObjectIA2UniqueID(0)
+		ghGfjInstantBrowser = GetAppMainWindow(GetFocus())
+		gsGfjInstantResult = multiMsg
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+		GfjArmDeleteFeedback(true)
+		if action == gfjActionDelete
+			TypeKey("Shift+3")
+		else
+			TypeKey("e")
+		endIf
+		return true
+	elif hasBtb
+		; Single unchecked btb row: native x + #/e with zero UIA calls, zero checkbox flash, and zero polling.
+		gbGfjListHasSelection = false
+		gbGfjGmailCursorSynced = false
+		gbGfjManageTemporarySelection = true
+		GfjResetRange()
+		GfjClearQuietList()
+		GfjClearFocusVerify()
+		GfjRestoreManageSpeech()
+		GfjClearInstantDelete()
+		giGfjInstantOldRowID = GetObjectIA2UniqueID(0)
+		ghGfjInstantBrowser = GetAppMainWindow(GetFocus())
+		if action == gfjActionDelete
+			gsGfjInstantResult = "Message deleted."
+		else
+			gsGfjInstantResult = "Message archived."
+		endIf
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+		GfjArmDeleteFeedback(true)
+		TypeKey("x")
+		if action == gfjActionDelete
+			TypeKey("Shift+3")
+		else
+			TypeKey("e")
+		endIf
+		return true
+	endIf
+endIf
+if gbGfjListHasSelection || rowSelected return false endIf
+if !uiaRow
+	uiaRow = FSUIAGetFocusedElement()
+	if !uiaRow || uiaRow.ariaRole != "row" return false endIf
+	if StringIsBlank(cls) cls = " " + uiaRow.className + " " endIf
+endIf
 if action == gfjActionRead || action == gfjActionUnread
-	var string cls = " " + uiaRow.className + " "
 	if action == gfjActionRead && StringContains(cls, " yO ")
 		Say("Already marked as read.", ot_screen_message)
 		return true
