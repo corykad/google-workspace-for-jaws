@@ -427,7 +427,7 @@ if !grid
 	if !grid return false endIf
 endIf
 if mode == gfjListExtend GfjArmQuietList() endIf
-var object focused = GetGMailFocusedGridRow(doc)
+var object focused = GfjFocusedGridRow(doc)
 ; Resolve the adjacent sibling in the XML tree without walking every row through JAWS.
 if focused && !giGfjJob && mode == gfjListPlain && (step == 1 || step == -1) &&
 	!grid.selectSingleNode(gfjGridRows + "[" + gfjChecked + "]")

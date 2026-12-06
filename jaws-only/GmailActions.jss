@@ -247,12 +247,20 @@ elif mode == gfjPromptDiscard || (mode == gfjPromptClose && choice == 3)
 endIf
 if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 	var object docRoot = GetFSXMLDomDocUnrestricted()
-	if docRoot && !GfjThreadList(docRoot) && !GetGMailFocusedGridRow(docRoot)
+	if docRoot && !GfjThreadList(docRoot) && !GfjFocusedGridRow(docRoot)
 		var object listRows = docRoot.selectNodes(gfjRows)
 		if listRows && listRows.length > 0
 			var object firstRow = listRows.item(0)
 			if GfjFocusListRow(firstRow, status) return endIf
 		endIf
+	elif !docRoot
+		; Chrome may still be tearing down Compose; poll briefly to restore Inbox focus and speak status.
+		GfjForgetConversation()
+		gsGfjReturnPrefix = status
+		ghGfjOriginDocument = GetFocus()
+		GfjStartJob(gfjResumeList)
+		giGfjAttempts = 16
+		return
 	endIf
 endIf
 if status
@@ -463,7 +471,7 @@ TypeKey("z")
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 0.3.34 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 0.3.35 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

@@ -555,38 +555,40 @@ function Invoke-GetInboxRows($ArgsObj) {
     if ($ct -ne 'DataItem') {
         return [ordered]@{ ok = $false; error = "Focused element is '$ct', not a Gmail DataItem row."; focus = (Get-FocusInfo) }
     }
-    $grid = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($el)
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    $grid = $walker.GetParent($el)
     if ($null -eq $grid) {
         return [ordered]@{ ok = $false; error = 'Parent DataGrid not found.' }
     }
-    $cond = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::DataItem
-    )
-    $rows = $grid.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
     $list = New-Object System.Collections.Generic.List[object]
-    $idx = 0
-    foreach ($r in $rows) {
-        $idx++
-        if ($idx -gt $maxRows) { break }
+    $total = 0
+    $cur = $walker.GetFirstChild($grid)
+    while ($null -ne $cur) {
         try {
-            $c = $r.Current
-            $cls = $c.ClassName
-            $nm = ($c.Name -replace '[\r\n]+', ' ')
-            $short = if ($nm.Length -gt 120) { $nm.Substring(0, 120) + '...' } else { $nm }
-            $list.Add([ordered]@{
-                index = $idx
-                automationId = $c.AutomationId
-                className = $cls
-                isSelected = ($cls -match '\bx7\b')
-                isUnread = ($cls -match '\bzE\b')
-                isBtb = ($cls -match '\bbtb\b')
-                isDraft = ($nm -match '\bDrafts?\b')
-                shortName = $short
-            })
+            $c = $cur.Current
+            $rct = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+            if ($rct -eq 'DataItem') {
+                $total++
+                if ($list.Count -lt $maxRows) {
+                    $cls = $c.ClassName
+                    $nm = ($c.Name -replace '[\r\n]+', ' ')
+                    $short = if ($nm.Length -gt 120) { $nm.Substring(0, 120) + '...' } else { $nm }
+                    $list.Add([ordered]@{
+                        index = $total
+                        automationId = $c.AutomationId
+                        className = $cls
+                        isSelected = ($cls -match '\bx7\b')
+                        isUnread = ($cls -match '\bzE\b')
+                        isBtb = ($cls -match '\bbtb\b')
+                        isDraft = ($nm -match '\bDrafts?\b')
+                        shortName = $short
+                    })
+                }
+            }
         } catch {}
+        $cur = $walker.GetNextSibling($cur)
     }
-    return [ordered]@{ ok = $true; totalVisible = $rows.Count; rows = @($list) }
+    return [ordered]@{ ok = $true; totalVisible = $total; rows = @($list) }
 }
 
 function Invoke-RunAudit($ArgsObj) {

@@ -1,6 +1,6 @@
-# Gmail for JAWS standalone 0.3.34
+# Gmail for JAWS standalone 0.3.35
 
-JAWS Key+Q should announce Gmail standalone 0.3.34. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings.
+JAWS Key+Q should announce Gmail standalone 0.3.35. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings.
 
 Enter reads the first line automatically and keeps JAWS Quick Navigation keys (`H` for heading, `B` for button, `K` for link, `T` for table, `L` for list, `1`-`6`, etc.) active while reading a message. Right Arrow on a single message opens it briefly to count the messages, then returns to the list. Gmail may mark it read. Alt+2 tries to expand More before listing folders and works from both the list and open conversations. Escape from the folder picker or search field returns to the starting row when available.
 
@@ -10,7 +10,7 @@ The folder contains the script source and keymap, a compiled trial under `build`
 
 ## Try the standalone profile
 
-Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 0.3.34 diagnostic...`). This check leaves navigation mode unchanged.
+Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 0.3.35 diagnostic...`). This check leaves navigation mode unchanged.
 
 For safe external diagnostics (outside JAWS, zero crash risk), run `.\Watch-GmailSession.ps1` in a regular PowerShell window before switching to Gmail. It logs Chrome window titles, UIA focus changes, and JAWS Speech History to `logs\session-latest.txt`.
 

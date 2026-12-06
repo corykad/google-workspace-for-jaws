@@ -216,11 +216,22 @@ if key == "#" return cscNull endIf
 return key
 EndFunction
 
+object function GfjFocusedGridRow(object ByRef doc)
+if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+if !doc return Null() endIf
+var object uiaFocus = FSUIAGetFocusedElement()
+if uiaFocus && uiaFocus.ariaRole == "row" && uiaFocus.automationId
+	var object uiaRow = doc.selectSingleNode("//MainRegion//Grid//Row[@id='" + uiaFocus.automationId + "' and TableCell[@role='gridcell']]")
+	if uiaRow return uiaRow endIf
+endIf
+return GetGMailFocusedGridRow(doc)
+EndFunction
+
 object function GfjRememberRow()
 var object doc
 var object grid = GetGMailFocusedMessageGrid(doc)
 if !grid return Null() endIf
-var object row = GetGMailFocusedGridRow(doc)
+var object row = GfjFocusedGridRow(doc)
 if !row return Null() endIf
 GfjForgetConversation()
 gsGfjOriginKey = GfjRowKey(row)
@@ -872,6 +883,9 @@ else
 		GfjDraftActivateTimedOut()
 	elif giGfjJob == gfjListFocus
 		GfjListFocusTimedOut()
+	elif giGfjJob == gfjResumeList && gsGfjReturnPrefix
+		Say(gsGfjReturnPrefix, ot_screen_message)
+		GfjForgetConversation()
 	else
 		Say("JAWS could not restore the original conversation row.", ot_error)
 		if gbConversationMessageIsVirtualized RestoreConversationMessageRestriction() endIf
@@ -903,6 +917,8 @@ if !row return false endIf
 var int hasBtb = StringContains(" " + GetGMailNodeAttribute(row, "class") + " ", " btb ")
 var object subjectLink = row.selectSingleNode("(TableCell[@role='gridcell']//Link)[1]")
 var string linkID = GetGMailNodeAttribute(subjectLink, "fsID")
+var object subjectText = row.selectSingleNode("(.//*[contains(concat(' ',@class,' '),' bog ')])[1]")
+var string textID = GetGMailNodeAttribute(subjectText, "fsID")
 var object subjectCell = row.selectSingleNode("(.//TableCell[@role='gridcell'][.//*[contains(concat(' ',@class,' '),' bog ')]])[1]")
 if !subjectCell subjectCell = row.selectSingleNode("(TableCell[@role='gridcell'])[2]") endIf
 var string cellID = GetGMailNodeAttribute(subjectCell, "fsID")
@@ -914,14 +930,26 @@ endIf
 if linkID && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(linkID))
 	return true
 endIf
-if !hasBtb && cellID
+if !hasBtb
 	; Native Enter opens Gmail's stale btb cursor row instead of a row focused via UIA/Home/End/PageUp/PageDown.
-	var int cellDec = hexToDec(cellID)
-	PerformActionOnElementWithID(Action_makeVisible, cellDec)
-	if PerformActionOnElementWithID(Action_leftMouseClick, cellDec) ||
-		PerformActionOnElementWithID(Action_doDefaultAction, cellDec)
-		return true
+	if textID
+		var int textDec = hexToDec(textID)
+		PerformActionOnElementWithID(Action_makeVisible, textDec)
+		if PerformActionOnElementWithID(Action_leftMouseClick, textDec) ||
+			PerformActionOnElementWithID(Action_doDefaultAction, textDec)
+			return true
+		endIf
 	endIf
+	if cellID
+		var int cellDec = hexToDec(cellID)
+		PerformActionOnElementWithID(Action_makeVisible, cellDec)
+		if PerformActionOnElementWithID(Action_leftMouseClick, cellDec) ||
+			PerformActionOnElementWithID(Action_doDefaultAction, cellDec)
+			return true
+		endIf
+	endIf
+	GfjCancelJob()
+	return false
 endIf
 if subjectLink && GfjSendOnControl(subjectLink)
 	return true

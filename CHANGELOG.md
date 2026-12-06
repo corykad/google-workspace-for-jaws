@@ -194,3 +194,8 @@ Retry draft lookup after dialogs, check identity before fallback activation, pri
 - Fixed silent `Up`/`Down` navigation between non-`btb` rows in `GfjFastUiaArrow` by arming quiet-list suppression and explicitly announcing `neighbor.name`.
 - Expanded Compose-close and list-navigation focus recovery (`GfjFinishDraftAction`, `GfjMoveList`) to recover Inbox Row 1 when Chrome drops focus onto an empty wrapper `Group("")` as well as `wt_document`.
 - Hardened `jaws-only/mcp/JawsBridge.ps1` and `server.mjs` (`jaws_run_audit` isolated output redirection, `jaws_get_inbox_rows` UIA typing, `jaws_preflight` readiness, and worker timeout recycling).
+
+## Standalone 0.3.35 (2026-12-05)
+- Added `GfjFocusedGridRow()` resolving live UIA focused row `@id` first (bypassing stale vendor FSXMLDOM row focus after UIA `SetFocus()`), and updated `GfjOpenInboxRow()` to click `.bog` / `gridcell` on non-`btb` rows without ever falling back to native `Enter`.
+- Updated `GfjFinishDraftAction()` to schedule `gfjResumeList` with `gsGfjReturnPrefix = status` when `docRoot` is null during Compose teardown, restoring Inbox Row 1 focus + status speech once Chrome's DOM settles (with clean status speech fallback in empty folders).
+- Fixed `Invoke-GetInboxRows` in `jaws-only/mcp/JawsBridge.ps1` using `TreeWalker` child iteration.
