@@ -606,7 +606,7 @@ function Invoke-RunAudit($ArgsObj) {
         throw "Audit script not found: $targetAudit"
     }
     $targetLog = Join-Path (Split-Path -Parent $targetAudit) 'logs\audit-latest.txt'
-    $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $targetAudit)
+    $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$targetAudit`"")
     if ($ArgsObj.skipDraftTest) { $psArgs += '-SkipDraftTest' }
     if ($ArgsObj.skipReversibleListActions) { $psArgs += '-SkipReversibleListActions' }
     $tmpOut = [System.IO.Path]::GetTempFileName()

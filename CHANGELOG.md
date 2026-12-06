@@ -1,5 +1,13 @@
 # Changelog
 
+## Standalone 0.3.36 – 0.3.39
+
+- Bound `Enter=Enter` in `GmailStandalone.jkm` `[Common Keys]` and guarded `Script Enter ()` with `!InHJDialog() && !UserBufferIsActive()` using `PerformScript Enter()` / `EnterKey()` so physical `Enter` opens the exact UIA-focused non-`btb` Inbox row while JAWS modal dialogs (`Close this Gmail draft?`, `Gmail folders and labels`, `Discard this Gmail draft?`), Drafts, Compose `Message Body`, and Chrome UI work natively.
+- Added live UIA/IA2 row verification across `GfjFocusedGridRow`, `GfjFocusListRow`, `GfjRestoreRow`, and `GfjFinishDraftAction` so Compose Save/Discard auto-recovers Inbox Row 1 cleanly even when Chrome drops focus onto an empty `Group("")` or `RootWebArea`.
+- Fixed `Alt+2` folder picker Cancel on first `"More labels"` expansion by setting `gbGfjWaitForBrowser = true` before resuming list focus.
+- Added `GfjVerifyListFocus()` in `GmailList.jss` so `Home` or list recovery onto dynamically re-inserted rows lacking `tabindex` (e.g. immediately after `Archive`/`Delete`/`Ctrl+D` + `Alt+Shift+U` Undo or new mail arrival) automatically re-attaches Gmail focus via quiet native `k` instead of dropping focus onto `RootWebArea`.
+- Verified end-to-end live on JAWS 2027 + Standard Gmail in Chrome via `jaws-live-test` MCP.
+
 ## 0.5.4
 
 - Return to the original list on Escape even when Gmail moves focus outside the message body or replaces the reader markup.

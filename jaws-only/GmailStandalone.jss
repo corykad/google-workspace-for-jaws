@@ -1,6 +1,7 @@
 ; Appended to the installed Freedom Scientific Gmail source at build time.
 
 prototype void function GfjRestoreManageSpeech()
+prototype void function GfjClearFocusVerify()
 prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection)
 prototype int function GfjRunFastDelete()
 prototype void function GfjFastDeleteTimedOut()
@@ -152,6 +153,7 @@ EndFunction
 
 void function GfjCancelJob()
 GfjRestoreManageSpeech()
+GfjClearFocusVerify()
 if giGfjTimer
 	UnScheduleFunction(giGfjTimer)
 endIf
@@ -219,10 +221,34 @@ EndFunction
 object function GfjFocusedGridRow(object ByRef doc)
 if !doc doc = GetFSXMLDomDocUnrestricted() endIf
 if !doc return Null() endIf
+var int liveIa2 = 0
+if GetObjectSubtypeCode() == wt_row
+	liveIa2 = GetObjectIA2UniqueID(0)
+endIf
 var object uiaFocus = FSUIAGetFocusedElement()
-if uiaFocus && uiaFocus.ariaRole == "row" && uiaFocus.automationId
+var int uiaIsRow = (uiaFocus && (uiaFocus.ariaRole == "row" || uiaFocus.controlType == UIA_DataItemControlTypeId))
+if uiaIsRow && uiaFocus.automationId
 	var object uiaRow = doc.selectSingleNode("//MainRegion//Grid//Row[@id='" + uiaFocus.automationId + "' and TableCell[@role='gridcell']]")
 	if uiaRow return uiaRow endIf
+endIf
+if liveIa2 || uiaIsRow
+	var string uiaName = cscNull
+	if uiaIsRow uiaName = uiaFocus.name endIf
+	var object allRows = doc.selectNodes(gfjRows)
+	var object candidate, object subjMatch, int subjMatches
+	ForEach candidate in allRows
+		if liveIa2 && hexToDec(GetGMailNodeAttribute(candidate, "fsID")) == liveIa2
+			return candidate
+		endIf
+		if uiaName
+			var string subj = GfjRowSubject(candidate)
+			if subj && StringLength(subj) >= 3 && StringContainsCaseInsensitive(uiaName, subj)
+				subjMatches = subjMatches + 1
+				subjMatch = candidate
+			endIf
+		endIf
+	EndForEach
+	if subjMatches == 1 && subjMatch return subjMatch endIf
 endIf
 return GetGMailFocusedGridRow(doc)
 EndFunction
@@ -648,7 +674,10 @@ if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
 endIf
 if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
 var string prefix = gsGfjReturnPrefix
-var object focusedRow = GetGMailFocusedGridRow(doc)
+var object focusedRow
+if GetObjectSubtypeCode() == wt_row
+	focusedRow = GfjFocusedGridRow(doc)
+endIf
 if (!gsGfjOriginKey && !gsGfjOriginSubject) || ghGfjOriginDocument != GetFocus()
 	if focusedRow return GfjFocusListRow(focusedRow, prefix) endIf
 	var object firstRow = rows.item(0)
@@ -915,6 +944,11 @@ if gbGfjSuspended || !IsOnWebPage() || GfjInConversationReader() || !GfjCanNavig
 var object row = GfjRememberRow()
 if !row return false endIf
 var int hasBtb = StringContains(" " + GetGMailNodeAttribute(row, "class") + " ", " btb ")
+var object liveUiaRow = FSUIAGetFocusedElement()
+if liveUiaRow && (liveUiaRow.ariaRole == "row" || liveUiaRow.controlType == UIA_DataItemControlTypeId) &&
+	!StringContains(" " + liveUiaRow.className + " ", " btb ")
+	hasBtb = false
+endIf
 var object subjectLink = row.selectSingleNode("(TableCell[@role='gridcell']//Link)[1]")
 var string linkID = GetGMailNodeAttribute(subjectLink, "fsID")
 var object subjectText = row.selectSingleNode("(.//*[contains(concat(' ',@class,' '),' bog ')])[1]")
@@ -963,14 +997,18 @@ TypeKey("Enter")
 return true
 EndFunction
 
-; Keep Enter unbound in the keymap. Only intercept focused Gmail message rows.
+; Intercept Enter strictly on focused Gmail message rows; delegate everywhere else (including JAWS/Chrome dialogs and Drafts).
 Script Enter ()
-if GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
+if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
 	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts") &&
 	GfjOpenInboxRow(gfjReadConversation)
 	return
 endIf
-EnterKey()
+if InHJDialog() || UserBufferIsActive()
+	PerformScript Enter()
+else
+	EnterKey()
+endIf
 EndScript
 
 Script GfjOpenThread ()

@@ -59,6 +59,7 @@ globals
 	int giGfjListPollsBeforeToggle,
 	int gbGfjListPendingChecked,
 	int giGfjQuietListTimer,
+	int giGfjFocusVerifyTimer,
 	int giGfjDeleteFeedbackTimer,
 	int gbGfjDeleteTemporarySpeech,
 	int gbGfjSpeechMutedForManage,
@@ -75,6 +76,7 @@ globals
 	object goGfjFastNext,
 	string gsGfjFastNextName,
 	handle ghGfjQuietListWindow,
+	handle ghGfjFocusVerifyWindow,
 	handle ghGfjDeleteFeedbackDocument,
 	string gsGfjListDestination,
 	string gsGfjListSelection,
@@ -149,6 +151,30 @@ giGfjQuietListTimer = 0
 ghGfjQuietListWindow = Null()
 EndFunction
 
+void function GfjClearFocusVerify()
+if giGfjFocusVerifyTimer
+	UnScheduleFunction(giGfjFocusVerifyTimer)
+	giGfjFocusVerifyTimer = 0
+endIf
+ghGfjFocusVerifyWindow = Null()
+EndFunction
+
+void function GfjVerifyListFocus()
+var handle expectedWin = ghGfjFocusVerifyWindow
+giGfjFocusVerifyTimer = 0
+ghGfjFocusVerifyWindow = Null()
+if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail() || IsFocusOnMenu() return endIf
+if expectedWin && GetAppMainWindow(GetFocus()) != expectedWin return endIf
+var int sub = GetObjectSubtypeCode()
+if sub != wt_document && !(sub == wt_groupBox && StringIsBlank(GetObjectName())) return endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if !doc || GfjThreadList(doc) return endIf
+; Gmail omits tabindex on dynamically re-inserted rows (e.g. after Undo or new mail), causing Action_setFocus
+; to drop onto RootWebArea. Native Gmail 'k' attaches tabindex+btb and focuses the row cleanly.
+GfjArmQuietList()
+TypeKey("k")
+EndFunction
+
 void function GfjClearQuietList()
 if giGfjQuietListTimer
 	UnScheduleFunction(giGfjQuietListTimer)
@@ -159,7 +185,7 @@ EndFunction
 void function GfjArmQuietList()
 if giGfjQuietListTimer UnScheduleFunction(giGfjQuietListTimer) endIf
 ghGfjQuietListWindow = GetAppMainWindow(GetFocus())
-giGfjQuietListTimer = ScheduleFunction("GfjEndQuietList", 12)
+giGfjQuietListTimer = ScheduleFunction("GfjEndQuietList", 15)
 EndFunction
 
 int function GfjQuietListSpeech()
@@ -210,14 +236,20 @@ EndFunction
 int function GfjFocusListRow(object ByRef row, optional string prefix)
 if !row return false endIf
 gbGfjGmailCursorSynced = false
+GfjClearFocusVerify()
 GfjArmQuietList()
 if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
 var string rowID = GetGMailNodeAttribute(row, "fsID")
 if !rowID return false endIf
-var object actual = GetFSXMLElementNode()
-if GetGMailNodeAttribute(actual, "fsID") != rowID && !PerformActionOnElementWithID(Action_setFocus, hexToDec(rowID)) return false endIf
+var int rowDec = hexToDec(rowID)
+var int alreadyFocused = (GetObjectSubtypeCode() == wt_row && GetObjectIA2UniqueID(0) == rowDec)
+if !alreadyFocused && !PerformActionOnElementWithID(Action_setFocus, rowDec) return false endIf
 ; Refresh the quiet window after slow Action_setFocus so Chrome's trailing row focus event does not double-speak.
 GfjArmQuietList()
+if !alreadyFocused
+	ghGfjFocusVerifyWindow = GetAppMainWindow(GetFocus())
+	giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 5)
+endIf
 if gbGfjSingleMessage && giGfjJob == gfjReturn
 	prefix = "This conversation has only one message."
 	gbGfjSingleMessage = false
@@ -353,6 +385,7 @@ return !gbGfjSuspended && !giGfjJob && !gbGfjListHasSelection && !IsVirtualPCCur
 EndFunction
 
 int function GfjFastUiaArrow(int step)
+GfjClearFocusVerify()
 var object uiaRow = FSUIAGetFocusedElement()
 if !uiaRow || uiaRow.ariaRole != "row" return false endIf
 ; When Gmail's own row cursor (class "btb") is on this row, native SayPriorLine/SayNextLine is instant (~145ms).
@@ -1699,6 +1732,7 @@ if choice < 1 || choice > count
 		GfjCancelJob()
 		ghGfjBrowser = browser
 		ghGfjDocument = ghGfjOriginDocument
+		gbGfjWaitForBrowser = true
 		giGfjJob = gfjResumeList
 		giGfjAttempts = 15
 		giGfjTimer = ScheduleFunction("GfjRunJob", 2)
