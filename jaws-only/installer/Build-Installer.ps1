@@ -4,7 +4,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $jawsOnlyDir = Split-Path -Parent $PSScriptRoot
-$issPath = Join-Path $PSScriptRoot 'GmailForJAWS.iss'
+$issPath = Join-Path $PSScriptRoot 'GoogleWorkspaceForJAWS.iss'
+$launcherBuild = Join-Path $jawsOnlyDir 'launcher\Build-Launcher.ps1'
+
+Write-Output 'Building GoogleWorkspaceLauncher.exe...'
+& $launcherBuild
+if ($LASTEXITCODE) { throw 'Build-Launcher.ps1 failed; aborting installer build.' }
 
 if (!$SkipTests) {
     Write-Output 'Running Test-Standalone.ps1 before building installer...'
@@ -26,11 +31,11 @@ if (!$iscc) {
     throw 'Inno Setup 6 (ISCC.exe) was not found. Install Inno Setup 6 and retry.'
 }
 
-Write-Output "Compiling installer with $iscc ..."
+Write-Output "Compiling unified installer with $iscc ..."
 & $iscc $issPath
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
-$outExe = Join-Path $jawsOnlyDir 'dist\GmailForJAWS-1.0.0-Setup.exe'
+$outExe = Join-Path $jawsOnlyDir 'dist\GoogleWorkspaceForJAWS-1.0.0-Setup.exe'
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"
 }

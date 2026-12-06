@@ -1,6 +1,14 @@
 # Changelog
 
-## Standalone 1.0.0
+## Google Workspace for JAWS 1.0.0 (Gmail + Google Calendar + Launcher)
+
+- Added **Google Calendar for JAWS 1.0.0** (`jaws-only/calendar/GcalCore.jss`, `GcalActions.jss`, `calendar.google.com.jkm`, `CALENDAR_SHORTCUTS.txt`): standalone Outlook-style JAWS domain scripts (`calendar.google.com.jsb`) supporting all 5 views (`Alt+1`–`Alt+5`), period navigation (`PageUp`/`PageDown`/`Ctrl+Left`/`Right`/`Alt+Home`/`Ctrl+Shift+T`), single-spoken event navigation (`Up`/`Down`/`Home`/`End`), restricted Event Details reader (`Enter` + `Down` + `Escape`), Event Chooser (`RightArrow`/`Alt+Shift+E`), Go to Date (`Ctrl+G`), Search (`Ctrl+E`), New/Edit/Save/Discard (`Ctrl+N`/`Ctrl+Shift+E`/`Ctrl+S`/`Escape`), Delete + recurring-event preservation + Undo (`Delete`/`Ctrl+D`/`Alt+Shift+U`), RSVP (`Alt+Shift+R`), Join Meeting (`Alt+Shift+J`), Calendars visibility picker with automatic event-list focus return (`Alt+Shift+C`), and built-in script overrides (`SayPriorLine`, `SayNextLine`, `JAWSHome`, `JAWSEnd`, `JAWSPageUp`, `JAWSPageDown`, `SayNextCharacter`, `UpALevel`, `JAWSDelete`, `Enter`) so Chrome's Omnibox/Tabs/Bookmarks never emit `"unknown script call"`.
+- Added **Google Workspace Launcher** (`jaws-only/launcher/GoogleWorkspaceLauncher.cs`, `Build-Launcher.ps1`, `Manage-LauncherShortcut.ps1`): tiny native WinForms chooser (`10 KB`, zero background process) bound to `Ctrl+Alt+G` allowing instant keyboard selection of Gmail (`M`/`G`/`1`) or Google Calendar (`C`/`2`) or `Up`/`Down`+`Enter` in the user's default browser.
+- Extended `jaws-only/Manage-GmailStandalone.ps1` with `-Component Gmail|Calendar|All` and independent Calendar SHA-256 receipts (`calendar-active-<ver>-<lang>.json`) for JAWS 2024–2027.
+- Added unified accessible Inno Setup 6 installer (`jaws-only/installer/GoogleWorkspaceForJAWS.iss`, updated `Build-Installer.ps1`) producing `jaws-only/dist/GoogleWorkspaceForJAWS-1.0.0-Setup.exe` with component checkboxes (Gmail, Google Calendar, Launcher), JAWS 2024–2027 CheckListBox, `Ctrl+Alt+G` shortcut setup, Start Menu shortcut guides, and full uninstall restoration.
+- Expanded `jaws-only/Test-Standalone.ps1` to verify Calendar bindings/XML fixtures, native JAWS 2026 + 2027 `scompile.exe` install/update/rollback for both Gmail and Calendar, and Launcher compilation/Win32 ListBox/keyboard/CLI tests.
+
+## Standalone 1.0.0 (Gmail)
 
 - Added multi-version JAWS **2024, 2025, 2026, and 2027** support in `jaws-only/Manage-GmailStandalone.ps1` (`ListVersions`, `InstallOrUpdate`, `-JawsVersion`, `-Language`, `-All`, `-Force`, per-version receipts & backups while preserving legacy `active.json` for `2027\enu`).
 - Added automatic build-time compatibility for JAWS 2024–2026 vendor `Gmail.jss` (missing `common.jsm`, `FSXMLDomFunctions.jsd`, `SayObjectTypeAndText`, `GMailAppendContextPart`), JAWS 2024 runtime shims via `default.jsd` feature detection (`GetFSXMLDomDocUnrestricted`, `GetObjectIA2Attribute`), and explicit `prototype` declarations so user-shadowed `DEFAULT.JSD` files (such as Leasey) compile cleanly.

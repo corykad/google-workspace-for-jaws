@@ -1,0 +1,65 @@
+; Google Calendar for JAWS 1.0.0 — Outlook-style keymap (calendar.google.com.jkm)
+; Standard navigation keys (Up/Down/Home/End/PageUp/PageDown/Right/Enter/Escape/Delete)
+; override built-in JAWS scripts directly so Chrome UI (Omnibox/Tabs/Bookmarks) never reports
+; unknown script calls when focus leaves the calendar document.
+[Common Keys]
+Control+LeftArrow=GcalPrevPeriod
+Control+RightArrow=GcalNextPeriod
+Alt+1=GcalViewDay
+Alt+2=GcalViewWeek
+Alt+3=GcalViewMonth
+Alt+4=GcalViewCustom
+Alt+5=GcalViewSchedule
+Alt+Home=GcalToday
+Control+Shift+T=GcalToday
+Control+G=GcalGoToDate
+Control+E=GcalSearch
+Control+N=GcalNewEvent
+Control+Shift+E=GcalEditEvent
+Control+S=GcalSaveEvent
+Control+Enter=GcalSaveEvent
+Control+D=GcalDeleteEvent
+Alt+Shift+E=GcalEventChooser
+Alt+Shift+R=GcalRsvp
+Alt+Shift+J=GcalJoinMeeting
+Alt+Shift+C=GcalCalendars
+Alt+Shift+U=GcalUndo
+Alt+Shift+L=GcalToggleStandalone
+Control+Shift+F12=GcalProfileCheck
+
+[Desktop Keys]
+Control+LeftArrow=GcalPrevPeriod
+Control+RightArrow=GcalNextPeriod
+
+[Laptop Keys]
+Control+LeftArrow=GcalPrevPeriod
+Control+RightArrow=GcalNextPeriod
+Alt+Shift+E=GcalEventChooser
+Alt+Shift+R=GcalRsvp
+Alt+Shift+J=GcalJoinMeeting
+Alt+Shift+C=GcalCalendars
+Alt+Shift+U=GcalUndo
+Alt+Shift+L=GcalToggleStandalone
+
+[Virtual Keys]
+Alt+1=GcalViewDay
+Alt+2=GcalViewWeek
+Alt+3=GcalViewMonth
+Alt+4=GcalViewCustom
+Alt+5=GcalViewSchedule
+Alt+Home=GcalToday
+Control+Shift+T=GcalToday
+Control+G=GcalGoToDate
+Control+E=GcalSearch
+Control+N=GcalNewEvent
+Control+Shift+E=GcalEditEvent
+Control+S=GcalSaveEvent
+Control+Enter=GcalSaveEvent
+Control+D=GcalDeleteEvent
+Alt+Shift+E=GcalEventChooser
+Alt+Shift+R=GcalRsvp
+Alt+Shift+J=GcalJoinMeeting
+Alt+Shift+C=GcalCalendars
+Alt+Shift+U=GcalUndo
+Alt+Shift+L=GcalToggleStandalone
+Control+Shift+F12=GcalProfileCheck

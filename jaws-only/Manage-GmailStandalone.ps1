@@ -1,6 +1,8 @@
 param(
     [ValidateSet('Build', 'Install', 'Update', 'InstallOrUpdate', 'Restore', 'ListVersions')]
     [string] $Mode = 'Build',
+    [ValidateSet('Gmail', 'Calendar', 'All')]
+    [string] $Component = 'Gmail',
     [string[]] $JawsVersion = @(),
     [string] $Language = '',
     [switch] $All,
@@ -13,6 +15,7 @@ $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
 $names = @('Gmail.jss', 'Gmail.jsb', 'Gmail.jkm')
+$calendarNames = @('calendar.google.com.jss', 'calendar.google.com.jsb', 'calendar.google.com.jkm')
 
 function Get-InstalledJawsVersions {
     $found = New-Object System.Collections.Generic.List[string]
@@ -45,7 +48,10 @@ function Get-JawsLanguages([string] $Version, [string] $RequestedLanguage) {
     return @($langs)
 }
 
-function Get-ReceiptPath([string] $Version, [string] $Lang) {
+function Get-ReceiptPath([string] $Version, [string] $Lang, [string] $Comp = 'Gmail') {
+    if ($Comp -eq 'Calendar') {
+        return Join-Path $stateDirectory "calendar-active-$Version-$Lang.json"
+    }
     $legacy = Join-Path $stateDirectory 'active.json'
     if ($Version -eq '2027' -and $Lang.Equals('enu', [StringComparison]::OrdinalIgnoreCase)) {
         if ((Test-Path -LiteralPath $legacy -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $stateDirectory "active-$Version-$Lang.json") -PathType Leaf)) {
@@ -90,10 +96,11 @@ function Restore-OriginalFiles([string] $SettingsDir, $Record) {
     }
 }
 
-function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $ReceiptPath) {
+function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $ReceiptPath, [string] $Comp = 'Gmail') {
+    $label = if ($Comp -eq 'Calendar') { 'Google Calendar' } else { 'Gmail' }
     $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
     if (!(Test-Path -LiteralPath $ReceiptPath -PathType Leaf)) {
-        throw "No active Gmail for JAWS installation has been recorded for JAWS $Version ($Lang)."
+        throw "No active $label for JAWS installation has been recorded for JAWS $Version ($Lang)."
     }
     $record = Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json
     foreach ($file in $record.Files) {
@@ -104,7 +111,7 @@ function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $Recei
         }
         if (!$Force -and $activeHash -cne $file.StandaloneHash -and $activeHash -cne $file.OriginalHash -and
             (!$file.PreviousStandaloneHash -or $activeHash -cne $file.PreviousStandaloneHash)) {
-            throw "The Gmail file was edited after installation: $active"
+            throw "The $label file was edited after installation: $active"
         }
         if ($file.OriginalHash) {
             Assert-FileHash (Join-Path $record.Backup $file.Name) $file.OriginalHash
@@ -112,7 +119,7 @@ function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $Recei
     }
     Restore-OriginalFiles $settings $record
     Remove-Item -LiteralPath $ReceiptPath -Force
-    Write-Output "Restored the previous Gmail scripts for JAWS $Version ($Lang). Restart JAWS to load them."
+    Write-Output "Restored the previous $label scripts for JAWS $Version ($Lang). Restart JAWS to load them."
 }
 
 function Test-JawsDefaultJsdHas([string] $Version, [string] $Lang, [string] $FunctionName) {
@@ -415,6 +422,147 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
     }
 }
 
+function Build-CalendarSource([string] $Version, [string] $Lang) {
+    $calDir = Join-Path $PSScriptRoot 'calendar'
+    $corePath = Join-Path $calDir 'GcalCore.jss'
+    $actionsPath = Join-Path $calDir 'GcalActions.jss'
+    foreach ($p in $corePath, $actionsPath) {
+        if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Required Calendar build file missing: $p" }
+    }
+    $core = (Get-Content -LiteralPath $corePath -Raw).Replace("`r`n", "`n")
+    $actions = (Get-Content -LiteralPath $actionsPath -Raw).Replace("`r`n", "`n")
+    $shims = ""
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetFSXMLDomDocUnrestricted')) {
+        $shims += @"
+
+object function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)
+return GetFSXMLDomDoc(XMLString)
+EndFunction
+"@
+    }
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
+        $shims += @"
+
+string function GetObjectIA2Attribute(string attributeName, optional int level)
+return cscNull
+EndFunction
+"@
+    }
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart())
+}
+
+function Invoke-CalendarInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
+    $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compiler = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe"
+    if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw "JAWS $Version script compiler not found: $compiler"
+    }
+    $receipt = Get-ReceiptPath $Version $Lang 'Calendar'
+    $effectiveMode = $TargetMode
+    if ($TargetMode -eq 'InstallOrUpdate') {
+        $effectiveMode = if (Test-Path -LiteralPath $receipt -PathType Leaf) { 'Update' } else { 'Install' }
+    }
+    if ($effectiveMode -eq 'Install' -and (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+        throw "Google Calendar for JAWS is already installed for JAWS $Version ($Lang). Use -Mode Update or -Mode InstallOrUpdate."
+    }
+    $previous = $null
+    if ($effectiveMode -eq 'Update') {
+        if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) {
+            throw "Install Google Calendar for JAWS for JAWS $Version ($Lang) before updating it."
+        }
+        $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        if (!$Force) {
+            foreach ($file in $previous.Files) {
+                Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
+                if ($file.OriginalHash) {
+                    Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+                }
+            }
+        }
+    }
+    $calDir = Join-Path $PSScriptRoot 'calendar'
+    $keymap = Join-Path $calDir 'calendar.google.com.jkm'
+    if (!(Test-Path -LiteralPath $keymap -PathType Leaf)) { throw "Required Calendar keymap missing: $keymap" }
+
+    New-Item -ItemType Directory -Path $compilerSettings -Force | Out-Null
+    $id = [Guid]::NewGuid().ToString('N')
+    $source = Join-Path $compilerSettings "GcalStandalone$id.jss"
+    $binary = Join-Path $compilerSettings "GcalStandalone$id.jsb"
+    $merged = Build-CalendarSource $Version $Lang
+
+    try {
+        [IO.File]::WriteAllText($source, $merged, [Text.UTF8Encoding]::new($false))
+        & $compiler $source
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath $binary -PathType Leaf)) {
+            throw "JAWS $Version could not compile Google Calendar for JAWS."
+        }
+
+        $build = Join-Path $PSScriptRoot 'build'
+        New-Item -ItemType Directory -Path $build -Force | Out-Null
+        Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'calendar.google.com.jsb') -Force
+        Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'calendar.google.com.jkm') -Force
+        if ($effectiveMode -eq 'Build') {
+            Write-Output "Built Google Calendar for JAWS $scriptVersion for JAWS $Version ($Lang) in $build. Active JAWS scripts were left in place."
+            return
+        }
+
+        New-Item -ItemType Directory -Path $settings -Force | Out-Null
+        $snapshot = Join-Path $stateDirectory ("cal-" + $id)
+        New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+        $backup = $snapshot
+        if ($previous) { $backup = $previous.Backup }
+        $outputs = @{
+            'calendar.google.com.jss' = $source
+            'calendar.google.com.jsb' = $binary
+            'calendar.google.com.jkm' = $keymap
+        }
+        $files = foreach ($name in $calendarNames) {
+            $priorHash = $null
+            $active = Join-Path $settings $name
+            if (Test-Path -LiteralPath $active -PathType Leaf) {
+                $copy = Join-Path $snapshot $name
+                Copy-Item -LiteralPath $active -Destination $copy
+                $priorHash = (Get-FileHash -LiteralPath $copy).Hash
+                Assert-FileHash $active $priorHash
+            }
+            $originalHash = $priorHash
+            $previousStandaloneHash = $null
+            if ($previous) {
+                $priorEntry = $previous.Files | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+                $originalHash = $priorEntry.OriginalHash
+                $previousStandaloneHash = $priorEntry.StandaloneHash
+            }
+            Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
+            [ordered]@{
+                Name = $name
+                OriginalHash = $originalHash
+                PreviousStandaloneHash = $previousStandaloneHash
+                StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
+            }
+        }
+        $record = [ordered]@{
+            Component = 'Calendar'
+            Version = $scriptVersion
+            JawsVersion = $Version
+            Language = $Lang
+            Backup = $backup
+            InstalledAt = (Get-Date).ToString('o')
+            Files = $files
+        }
+        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
+        if ($previous -and (Test-Path -LiteralPath $snapshot)) {
+            Remove-Item -LiteralPath $snapshot -Recurse -Force
+        }
+        Write-Output "Installed Google Calendar for JAWS $scriptVersion for JAWS $Version ($Lang). Previous files are backed up in $backup."
+        Write-Output "Restart JAWS $Version to load the scripts."
+    } finally {
+        foreach ($temp in $source, $binary) {
+            if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force }
+        }
+    }
+}
+
 if ($Mode -eq 'ListVersions') {
     $installed = Get-InstalledJawsVersions
     if ($installed.Count -eq 0) {
@@ -428,17 +576,29 @@ if ($Mode -eq 'ListVersions') {
 if ($Mode -eq 'Restore' -and $All) {
     $restoredAny = $false
     if (Test-Path -LiteralPath $stateDirectory -PathType Container) {
-        $receipts = @(Get-ChildItem -LiteralPath $stateDirectory -Filter 'active*.json' -File -ErrorAction SilentlyContinue)
-        foreach ($rFile in $receipts) {
-            $rec = Get-Content -LiteralPath $rFile.FullName -Raw | ConvertFrom-Json
-            $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
-            $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
-            Invoke-RestoreTarget $ver $lang $rFile.FullName
-            $restoredAny = $true
+        if ($Component -in 'Gmail', 'All') {
+            $receipts = @(Get-ChildItem -LiteralPath $stateDirectory -Filter 'active*.json' -File -ErrorAction SilentlyContinue)
+            foreach ($rFile in $receipts) {
+                $rec = Get-Content -LiteralPath $rFile.FullName -Raw | ConvertFrom-Json
+                $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
+                $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
+                Invoke-RestoreTarget $ver $lang $rFile.FullName 'Gmail'
+                $restoredAny = $true
+            }
+        }
+        if ($Component -in 'Calendar', 'All') {
+            $calReceipts = @(Get-ChildItem -LiteralPath $stateDirectory -Filter 'calendar-active*.json' -File -ErrorAction SilentlyContinue)
+            foreach ($rFile in $calReceipts) {
+                $rec = Get-Content -LiteralPath $rFile.FullName -Raw | ConvertFrom-Json
+                $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
+                $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
+                Invoke-RestoreTarget $ver $lang $rFile.FullName 'Calendar'
+                $restoredAny = $true
+            }
         }
     }
     if (!$restoredAny) {
-        Write-Output 'No active Gmail for JAWS installations were found to restore.'
+        Write-Output "No active $Component for JAWS installations were found to restore."
     }
     return
 }
@@ -470,14 +630,19 @@ if ($JawsVersion.Count -gt 0) {
     }
 }
 
+$targetComponents = if ($Component -eq 'All') { @('Gmail', 'Calendar') } else { @($Component) }
 foreach ($ver in $targetVersions) {
     $langs = Get-JawsLanguages $ver $Language
     foreach ($lang in $langs) {
-        if ($Mode -eq 'Restore') {
-            $rPath = Get-ReceiptPath $ver $lang
-            Invoke-RestoreTarget $ver $lang $rPath
-        } else {
-            Invoke-InstallOrBuildTarget $Mode $ver $lang
+        foreach ($comp in $targetComponents) {
+            if ($Mode -eq 'Restore') {
+                $rPath = Get-ReceiptPath $ver $lang $comp
+                Invoke-RestoreTarget $ver $lang $rPath $comp
+            } elseif ($comp -eq 'Calendar') {
+                Invoke-CalendarInstallOrBuildTarget $Mode $ver $lang
+            } else {
+                Invoke-InstallOrBuildTarget $Mode $ver $lang
+            }
         }
     }
 }

@@ -250,6 +250,76 @@ $nbspChar = [char]160
 Assert-Equal $paragraphBody.SelectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(translate(@fsText,'$nbspChar',' '))!='' or normalize-space(translate(@fsPrompt,'$nbspChar',' '))!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]").GetAttribute('fsID') 'p1' 'Body reader skips leading NBSP nodes and targets Paragraph text nodes'
 Write-Output 'PASS: key bindings and JAWS XML fixtures for threads, sender, return, attachments, selection, toolbar actions, and multiple drafts.'
 
+# Google Calendar for JAWS static, keymap, and XML fixture assertions.
+$calDir = Join-Path $PSScriptRoot 'calendar'
+$calScriptFiles = 'GcalCore.jss', 'GcalActions.jss'
+$calSource = ($calScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $calDir $_) -Raw }) -join "`n"
+$calKeymap = Join-Path $calDir 'calendar.google.com.jkm'
+$calBindings = @(Get-Content -LiteralPath $calKeymap | Where-Object { $_ -match '=' -and $_ -notmatch '^\s*;' })
+foreach ($line in $calBindings) {
+    $script = ($line -split '=', 2)[1]
+    if ($calSource -notmatch ('(?im)^Script\s+' + [regex]::Escape($script) + '\s*\(')) {
+        throw "Unimplemented Calendar key mapping: $line"
+    }
+}
+foreach ($builtinKey in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'RightArrow', 'Escape', 'Delete', 'Enter') {
+    Assert-Equal @($calBindings.Where({ $_.StartsWith("$builtinKey=") })).Count 0 "Calendar JKM omits $builtinKey so Chrome UI never triggers unknown script calls"
+}
+foreach ($override in 'SayPriorLine', 'SayNextLine', 'JAWSHome', 'JAWSEnd', 'JAWSPageUp', 'JAWSPageDown', 'SayNextCharacter', 'UpALevel', 'JAWSDelete', 'Enter') {
+    Assert-Equal ($calSource -match ('(?im)^Script\s+' + $override + '\s*\(')) $true "Calendar overrides built-in script $override"
+}
+Assert-Equal ($calSource.Contains('Action_leftMouseClick') -and ($calSource -notmatch '(?s)Script GcalSearch\b.*?Action_leftMouseClick')) $true 'Calendar Search never sends leftMouseClick to the header'
+Assert-Equal ($calSource -match '(?s)Script GcalSearch\b.*?TypeString\("/"\)') $true 'Calendar Search opens search via native / character'
+Assert-Equal ($calSource -match '(?s)void function GcalHandleCalendarToggle.*?GcalStartJob\(gcalJobRestoreFocus') $true 'Calendar visibility toggle restores focus to the event list'
+Assert-Equal ($calSource -match '(?s)void function GcalHandleEventDetailsOpen.*?GcalStartJob\(gcalJobDetailsPosition') $true 'Event Details positions virtual cursor at title after settling'
+
+function Get-CalSelector([string] $Name) {
+    $match = [regex]::Match($calSource, '(?m)^\s*' + $Name + ' = "([^"]+)"')
+    if (!$match.Success) { throw "Missing Calendar XML selector: $Name" }
+    return $match.Groups[1].Value
+}
+[xml]$calFixture = @'
+<Document>
+  <BannerRegion><Button label="Search" fsID="s1"/></BannerRegion>
+  <MainRegion>
+    <Button class="nUt0vb" label="Sunday, Dec 6" fsID="d1"/>
+    <Button class="URIUGf rFUW1c" label="7am to 8am, Standup" fsID="e1"/>
+    <Button class="GTG3wb rFUW1c" label="2pm to 3pm, Review" fsID="e2"/>
+    <Button class="KF4T6b" label="All day, Holiday" fsID="e3"/>
+    <Button class="rFUW1c" display="none" label="Hidden event" fsID="e4"/>
+  </MainRegion>
+  <CheckBox class="KGC9Kd-muHVFf-bMcfAe" label="Personal" checked="true" fsID="c1"/>
+  <CheckBox class="KGC9Kd-muHVFf-bMcfAe" label="Holidays" checked="false" fsID="c2"/>
+  <Dialog>
+    <Button id="xDetDlgCloseBu" fsID="cl1"/>
+    <Button aria-label="Edit event" fsID="ed1"/>
+    <Button id="xDetDlgDelBu" fsID="dl1"/>
+    <Button id="xRsvpYesBu" fsID="ry1"/>
+    <Button id="xRsvpNoBu" fsID="rn1"/>
+    <Button id="xRsvpMaybeBu" fsID="rm1"/>
+  </Dialog>
+  <Dialog><Static fsText="Delete recurring event"/><Button fsText="Discard" fsID="dc1"/></Dialog>
+  <Edit id="xTiIn" fsID="ti1"/><Button id="xSaveBu" fsID="sv1"/><Button id="xCancelBu" fsID="cn1"/>
+  <Alert><Button fsText="Undo" fsID="u1"/></Alert>
+</Document>
+'@
+Assert-Equal $calFixture.SelectNodes((Get-CalSelector gcalEventChips)).Count 3 'Calendar event chips match Schedule, Week/Day, and Month while skipping hidden chips'
+Assert-Equal $calFixture.SelectNodes((Get-CalSelector gcalDayHeaders)).Count 1 'Calendar day headers match'
+Assert-Equal $calFixture.SelectNodes((Get-CalSelector gcalCalendarCheckboxes)).Count 2 'Calendar sidebar checkboxes match'
+Assert-Equal ($null -ne $calFixture.SelectSingleNode((Get-CalSelector gcalPopupDialog))) $true 'Calendar Event Details dialog matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalPopupCloseBtn)).GetAttribute('fsID') 'cl1' 'Calendar Event Details Close button matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalPopupEditBtn)).GetAttribute('fsID') 'ed1' 'Calendar Event Details Edit button matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalPopupDeleteBtn)).GetAttribute('fsID') 'dl1' 'Calendar Event Details Delete button matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalPopupRsvpYes)).GetAttribute('fsID') 'ry1' 'Calendar RSVP Yes button matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalSearchBtn)).GetAttribute('fsID') 's1' 'Calendar Search button matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalEditorTitle)).GetAttribute('fsID') 'ti1' 'Calendar Editor Title matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalEditorSave)).GetAttribute('fsID') 'sv1' 'Calendar Editor Save matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalEditorCancel)).GetAttribute('fsID') 'cn1' 'Calendar Editor Cancel matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalDiscardConfirmBtn)).GetAttribute('fsID') 'dc1' 'Calendar Discard confirm matches'
+Assert-Equal ($null -ne $calFixture.SelectSingleNode((Get-CalSelector gcalRecurringDeleteDialog))) $true 'Calendar recurring delete dialog matches'
+Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalUndoBtn)).GetAttribute('fsID') 'u1' 'Calendar visible alert Undo matches'
+Write-Output 'PASS: Google Calendar key bindings, Chrome UI safety, and JAWS XML fixtures.'
+
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
 $tempRoot = (Resolve-Path -LiteralPath $env:TEMP).Path
@@ -269,6 +339,11 @@ try {
     New-Item -ItemType Directory -Path $settings, $package -Force | Out-Null
     foreach ($name in ($scriptFiles + @('GmailCompat.jss', 'GmailStandalone.jkm', 'Manage-GmailStandalone.ps1'))) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $package
+    }
+    $pkgCal = Join-Path $package 'calendar'
+    New-Item -ItemType Directory -Path $pkgCal -Force | Out-Null
+    foreach ($name in @('GcalCore.jss', 'GcalActions.jss', 'calendar.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $calDir $name) -Destination $pkgCal
     }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
     $receipt = Join-Path $env:LOCALAPPDATA 'GmailForJAWS/Standalone/active.json'
@@ -335,24 +410,96 @@ try {
     & $installer -Mode Restore
     foreach ($name in $names) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $name)) $false 'Clean-profile rollback' }
 
-    # Multi-version JAWS 2024-2027 verification: test JAWS 2026 compiler (2024-2026 vendor Gmail.jss layout) if installed.
+    # Google Calendar native JAWS 2027 compile, install, update, and clean rollback.
+    $calNames = 'calendar.google.com.jss', 'calendar.google.com.jsb', 'calendar.google.com.jkm'
+    & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion 2027
+    foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $true "JAWS 2027 Calendar installed $cn" }
+    & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion 2027
+    & $installer -Mode Restore -Component Calendar -All
+    foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $false "JAWS 2027 Calendar clean rollback $cn" }
+
+    # Multi-version JAWS 2024-2027 verification: test JAWS 2026 compiler (Gmail + Calendar) if installed.
     $jaws2026Compiler = Join-Path $env:ProgramFiles 'Freedom Scientific\JAWS\2026\scompile.exe'
     if (Test-Path -LiteralPath $jaws2026Compiler -PathType Leaf) {
         $settings26 = Join-Path $env:APPDATA 'Freedom Scientific/JAWS/2026/Settings/enu'
         New-Item -ItemType Directory -Path $settings26 -Force | Out-Null
-        & $installer -Mode InstallOrUpdate -JawsVersion 2026
+        & $installer -Mode InstallOrUpdate -Component All -JawsVersion 2026
         Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'Gmail.jsb')) $true 'JAWS 2026 native scompile produced Gmail.jsb'
+        Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'calendar.google.com.jsb')) $true 'JAWS 2026 native scompile produced calendar.google.com.jsb'
         $merged26 = Get-Content -LiteralPath (Join-Path $settings26 'Gmail.jss') -Raw
         Assert-Equal ([regex]::Matches($merged26, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\(\)[^\r\n]*return').Count) 2 'JAWS 2026 merged source has both quiet announcement hooks'
-        & $installer -Mode InstallOrUpdate -JawsVersion 2026
-        & $installer -Mode Restore -All
-        foreach ($name in $names) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 $name)) $false 'JAWS 2026 Restore -All clean rollback' }
+        & $installer -Mode InstallOrUpdate -Component All -JawsVersion 2026
+        & $installer -Mode Restore -Component All -All
+        foreach ($name in ($names + $calNames)) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 $name)) $false "JAWS 2026 Restore -All clean rollback $name" }
     }
 
     foreach ($name in $liveBefore.Keys) {
         Assert-Equal (Get-FileHash -LiteralPath (Join-Path $liveSettings $name)).Hash $liveBefore[$name] 'Live JAWS profile'
     }
     Write-Output 'PASS: native JAWS compilation (2026 + 2027), isolated install/update/InstallOrUpdate, edit protection, and exact rollback.'
+
+    # Google Workspace Launcher build & keyboard/CLI functional verification.
+    $launcherBuild = Join-Path $PSScriptRoot 'launcher\Build-Launcher.ps1'
+    $launcherExe = Join-Path $trial 'GoogleWorkspaceLauncher.exe'
+    & $launcherBuild -OutputPath $launcherExe | Out-Null
+    Assert-Equal (Test-Path -LiteralPath $launcherExe -PathType Leaf) $true 'GoogleWorkspaceLauncher.exe compiled cleanly'
+    foreach ($flag in @(@('--mail', 'https://mail.google.com'), @('--calendar', 'https://calendar.google.com'))) {
+        $flagLog = Join-Path $trial ('gwl-' + [Guid]::NewGuid().ToString('N') + '.txt')
+        $lp = Start-Process -FilePath $launcherExe -ArgumentList "$($flag[0]) --dry-run-log=`"$flagLog`"" -Wait -PassThru
+        Assert-Equal $lp.ExitCode 0 "Launcher $($flag[0]) exited cleanly"
+        Assert-Equal ((Get-Content -LiteralPath $flagLog -Raw).Trim()) $flag[1] "Launcher $($flag[0]) target URL"
+    }
+    Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class GwlTestWinMsg {
+    public const uint WM_KEYDOWN = 0x0100;
+    public const uint WM_KEYUP = 0x0101;
+    public delegate bool EnumChildProc(IntPtr hwnd, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    public static IntPtr FindListBox(IntPtr parent) {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(parent, (h, l) => {
+            var sb = new StringBuilder(128);
+            GetClassName(h, sb, sb.Capacity);
+            if (sb.ToString().IndexOf("LISTBOX", StringComparison.OrdinalIgnoreCase) >= 0) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+}
+"@ -ErrorAction SilentlyContinue
+    $launcherCases = @(
+        @{ Label = 'M hotkey'; Keys = @(0x4D); Expected = 'https://mail.google.com' },
+        @{ Label = 'C hotkey'; Keys = @(0x43); Expected = 'https://calendar.google.com' },
+        @{ Label = 'Down + Enter'; Keys = @(0x28, 0x0D); Expected = 'https://calendar.google.com' },
+        @{ Label = 'Escape cancel'; Keys = @(0x1B); Expected = '' }
+    )
+    foreach ($tc in $launcherCases) {
+        $kLog = Join-Path $trial ('gwl-k-' + [Guid]::NewGuid().ToString('N') + '.txt')
+        $kp = Start-Process -FilePath $launcherExe -ArgumentList "--dry-run-log=`"$kLog`"" -PassThru
+        try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(3)
+            while ($kp.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 40; $kp.Refresh() }
+            Start-Sleep -Milliseconds 100
+            $lbHwnd = [GwlTestWinMsg]::FindListBox($kp.MainWindowHandle)
+            Assert-Equal ($lbHwnd -ne [IntPtr]::Zero) $true "Launcher exposes native Win32 ListBox for $($tc.Label)"
+            foreach ($vk in $tc.Keys) {
+                [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYDOWN, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
+                [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYUP, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
+                Start-Sleep -Milliseconds 70
+            }
+            Assert-Equal ($kp.WaitForExit(2500)) $true "Launcher exited after $($tc.Label)"
+            $got = if (Test-Path -LiteralPath $kLog) { (Get-Content -LiteralPath $kLog -Raw).Trim() } else { '' }
+            Assert-Equal $got $tc.Expected "Launcher $($tc.Label)"
+        } finally {
+            if (-not $kp.HasExited) { $kp.Kill() }
+        }
+    }
+    Write-Output 'PASS: Google Workspace Launcher compilation, Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal
