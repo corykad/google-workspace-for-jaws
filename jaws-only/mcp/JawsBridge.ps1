@@ -592,10 +592,21 @@ function Invoke-GetInboxRows($ArgsObj) {
 }
 
 function Invoke-RunAudit($ArgsObj) {
-    if (!(Test-Path -LiteralPath $auditScript -PathType Leaf)) {
-        throw "Audit script not found: $auditScript"
+    $targetAudit = $auditScript
+    if (!(Test-Path -LiteralPath $targetAudit -PathType Leaf)) {
+        if ($ArgsObj.auditScriptPath -and (Test-Path -LiteralPath ([string]$ArgsObj.auditScriptPath) -PathType Leaf)) {
+            $targetAudit = [string]$ArgsObj.auditScriptPath
+        } elseif ($env:GFJ_AUDIT_SCRIPT -and (Test-Path -LiteralPath $env:GFJ_AUDIT_SCRIPT -PathType Leaf)) {
+            $targetAudit = $env:GFJ_AUDIT_SCRIPT
+        } elseif (Test-Path -LiteralPath 'H:\My Drive\gmail scripts\jaws-only\Run-GmailAudit.ps1' -PathType Leaf) {
+            $targetAudit = 'H:\My Drive\gmail scripts\jaws-only\Run-GmailAudit.ps1'
+        }
     }
-    $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $auditScript)
+    if (!(Test-Path -LiteralPath $targetAudit -PathType Leaf)) {
+        throw "Audit script not found: $targetAudit"
+    }
+    $targetLog = Join-Path (Split-Path -Parent $targetAudit) 'logs\audit-latest.txt'
+    $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $targetAudit)
     if ($ArgsObj.skipDraftTest) { $psArgs += '-SkipDraftTest' }
     if ($ArgsObj.skipReversibleListActions) { $psArgs += '-SkipReversibleListActions' }
     $tmpOut = [System.IO.Path]::GetTempFileName()
@@ -607,8 +618,8 @@ function Invoke-RunAudit($ArgsObj) {
         Remove-Item -LiteralPath $tmpOut, $tmpErr -Force -ErrorAction SilentlyContinue
     }
     $summary = @()
-    if (Test-Path -LiteralPath $latestLog -PathType Leaf) {
-        $summary = @(Get-Content -LiteralPath $latestLog | Where-Object {
+    if (Test-Path -LiteralPath $targetLog -PathType Leaf) {
+        $summary = @(Get-Content -LiteralPath $targetLog | Where-Object {
             $_ -match 'INSTALLED_SCRIPT:|STEP:|AFTER:|JAWS_SPEECH:|VERIFIED:|FAIL|FATAL|45b_|47b_|48b_|31c_|32c_|33c_|36b_|22_FolderPicker|29b_|30b_'
         } | ForEach-Object {
             if ($_.Length -gt 220) { $_.Substring(0, 220) + '...' } else { $_ }
@@ -617,7 +628,7 @@ function Invoke-RunAudit($ArgsObj) {
     return [ordered]@{
         ok = ($exitCode -eq 0)
         exitCode = $exitCode
-        logPath = $latestLog
+        logPath = $targetLog
         summaryLineCount = $summary.Count
         summary = $summary
     }
