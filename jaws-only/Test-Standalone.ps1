@@ -517,6 +517,15 @@ public static class GwlTestWinMsg {
     Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
     $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
     Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, and F1 Help dialog'
+
+    # Verify 64-bit and 32-bit PowerShell JAWS detection + Inno Setup 64-bit path hygiene.
+    $issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
+    Assert-Equal ($issRaw.Contains('ArchitecturesInstallIn64BitMode=x64compatible') -and $issRaw.Contains('{commonpf64}') -and $issRaw.Contains('HKLM64') -and !$issRaw.Contains('{autopf64}')) $true 'Installer runs in 64-bit mode and locates JAWS via HKLM64 + commonpf64 (never per-user autopf64)'
+    $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
+    if (Test-Path -LiteralPath $ps32 -PathType Leaf) {
+        $ver32 = (& $ps32 -NoProfile -ExecutionPolicy Bypass -File $installer -Mode ListVersions) -join ''
+        Assert-Equal ($ver32 -match '2027') $true "32-bit PowerShell ListVersions still detects 64-bit JAWS 2027 (got '$ver32')"
+    }
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal

@@ -15,6 +15,7 @@ DefaultGroupName={#MyAppName}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
 OutputBaseFilename=GmailForJAWS-{#MyAppVersion}-Setup
 Compression=lzma2/ultra64
@@ -60,7 +61,7 @@ procedure DetectInstalledJawsVersions;
 var
   Candidates: array[0..3] of String;
   I: Integer;
-  CompilerPath: String;
+  CompilerPath, RegTarget, ProgW64: String;
 begin
   Candidates[0] := '2027';
   Candidates[1] := '2026';
@@ -70,9 +71,22 @@ begin
   SetArrayLength(DetectedVersions, 0);
   for I := 0 to 3 do
   begin
-    CompilerPath := ExpandConstant('{autopf64}\Freedom Scientific\JAWS\') + Candidates[I] + '\scompile.exe';
-    if not FileExists(CompilerPath) then
-      CompilerPath := ExpandConstant('{pf}\Freedom Scientific\JAWS\') + Candidates[I] + '\scompile.exe';
+    CompilerPath := '';
+    if IsWin64 and RegQueryStringValue(HKLM64, 'SOFTWARE\Freedom Scientific\JAWS\' + Candidates[I], 'Target', RegTarget) and (RegTarget <> '') then
+      CompilerPath := AddBackslash(RegTarget) + 'scompile.exe';
+    if (CompilerPath = '') or (not FileExists(CompilerPath)) then
+    begin
+      if IsWin64 then
+        CompilerPath := ExpandConstant('{commonpf64}\Freedom Scientific\JAWS\') + Candidates[I] + '\scompile.exe';
+    end;
+    if (CompilerPath = '') or (not FileExists(CompilerPath)) then
+    begin
+      ProgW64 := GetEnv('ProgramW6432');
+      if ProgW64 <> '' then
+        CompilerPath := AddBackslash(ProgW64) + 'Freedom Scientific\JAWS\' + Candidates[I] + '\scompile.exe';
+    end;
+    if (CompilerPath = '') or (not FileExists(CompilerPath)) then
+      CompilerPath := ExpandConstant('{commonpf32}\Freedom Scientific\JAWS\') + Candidates[I] + '\scompile.exe';
     if FileExists(CompilerPath) then
     begin
       DetectedCount := DetectedCount + 1;

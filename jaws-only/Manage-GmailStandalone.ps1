@@ -17,11 +17,40 @@ $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
 $names = @('Gmail.jss', 'Gmail.jsb', 'Gmail.jkm')
 $calendarNames = @('calendar.google.com.jss', 'calendar.google.com.jsb', 'calendar.google.com.jkm')
 
+function Get-JawsProgramDir([string] $Version) {
+    foreach ($view in @([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32)) {
+        try {
+            $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
+            $sub = $base.OpenSubKey("SOFTWARE\Freedom Scientific\JAWS\$Version")
+            if ($sub) {
+                $target = [string]$sub.GetValue('Target')
+                $sub.Close()
+                $base.Close()
+                if ($target) {
+                    $trimmed = $target.TrimEnd('\')
+                    if (Test-Path -LiteralPath (Join-Path $trimmed 'scompile.exe') -PathType Leaf) {
+                        return $trimmed
+                    }
+                }
+            } else {
+                $base.Close()
+            }
+        } catch {}
+    }
+    $roots = @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique
+    foreach ($root in $roots) {
+        $dir = Join-Path $root "Freedom Scientific\JAWS\$Version"
+        if (Test-Path -LiteralPath (Join-Path $dir 'scompile.exe') -PathType Leaf) {
+            return $dir
+        }
+    }
+    return $null
+}
+
 function Get-InstalledJawsVersions {
     $found = New-Object System.Collections.Generic.List[string]
     foreach ($ver in $supportedVersions) {
-        $compilerPath = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$ver\scompile.exe"
-        if (Test-Path -LiteralPath $compilerPath -PathType Leaf) {
+        if (Get-JawsProgramDir $ver) {
             $found.Add($ver)
         }
     }
@@ -62,13 +91,16 @@ function Get-ReceiptPath([string] $Version, [string] $Lang, [string] $Comp = 'Gm
 }
 
 function Get-VendorGmailSource([string] $Version, [string] $Lang) {
+    $jawsDir = Get-JawsProgramDir $Version
     $candidates = @(
         (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Scripts\Gmail.jss"),
         (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\$Lang\Gmail.jss"),
-        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\enu\Gmail.jss"),
-        (Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\Settings\$Lang\Gmail.jss"),
-        (Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\Settings\enu\Gmail.jss")
+        (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$Version\Settings\enu\Gmail.jss")
     )
+    if ($jawsDir) {
+        $candidates += (Join-Path $jawsDir "Settings\$Lang\Gmail.jss")
+        $candidates += (Join-Path $jawsDir 'Settings\enu\Gmail.jss')
+    }
     foreach ($p in $candidates) {
         if (Test-Path -LiteralPath $p -PathType Leaf) {
             return $p
@@ -302,7 +334,8 @@ EndFunction
 function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
     $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
     $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
-    $compiler = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe"
+    $jawsDir = Get-JawsProgramDir $Version
+    $compiler = if ($jawsDir) { Join-Path $jawsDir 'scompile.exe' } else { Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe" }
     if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
         throw "JAWS $Version script compiler not found: $compiler"
     }
@@ -454,7 +487,8 @@ EndFunction
 function Invoke-CalendarInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
     $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
     $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
-    $compiler = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe"
+    $jawsDir = Get-JawsProgramDir $Version
+    $compiler = if ($jawsDir) { Join-Path $jawsDir 'scompile.exe' } else { Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe" }
     if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
         throw "JAWS $Version script compiler not found: $compiler"
     }

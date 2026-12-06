@@ -15,6 +15,7 @@ DefaultGroupName={#MyAppName}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
 OutputBaseFilename=GoogleWorkspaceForJAWS-{#MyAppVersion}-Setup
 Compression=lzma2/ultra64
@@ -80,11 +81,60 @@ var
   DetectedVersions: array of String;
   DetectedCount: Integer;
 
+function FindJawsCompiler(const Ver: String): String;
+var
+  RegTarget, Candidate, ProgW64: String;
+begin
+  Result := '';
+  if IsWin64 then
+  begin
+    if RegQueryStringValue(HKLM64, 'SOFTWARE\Freedom Scientific\JAWS\' + Ver, 'Target', RegTarget) and (RegTarget <> '') then
+    begin
+      Candidate := AddBackslash(RegTarget) + 'scompile.exe';
+      if FileExists(Candidate) then
+      begin
+        Result := Candidate;
+        Exit;
+      end;
+    end;
+    Candidate := ExpandConstant('{commonpf64}\Freedom Scientific\JAWS\') + Ver + '\scompile.exe';
+    if FileExists(Candidate) then
+    begin
+      Result := Candidate;
+      Exit;
+    end;
+  end;
+  if RegQueryStringValue(HKLM32, 'SOFTWARE\Freedom Scientific\JAWS\' + Ver, 'Target', RegTarget) and (RegTarget <> '') then
+  begin
+    Candidate := AddBackslash(RegTarget) + 'scompile.exe';
+    if FileExists(Candidate) then
+    begin
+      Result := Candidate;
+      Exit;
+    end;
+  end;
+  ProgW64 := GetEnv('ProgramW6432');
+  if ProgW64 <> '' then
+  begin
+    Candidate := AddBackslash(ProgW64) + 'Freedom Scientific\JAWS\' + Ver + '\scompile.exe';
+    if FileExists(Candidate) then
+    begin
+      Result := Candidate;
+      Exit;
+    end;
+  end;
+  Candidate := ExpandConstant('{commonpf32}\Freedom Scientific\JAWS\') + Ver + '\scompile.exe';
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+end;
+
 procedure DetectInstalledJawsVersions;
 var
   Candidates: array[0..3] of String;
   I: Integer;
-  CompilerPath: String;
 begin
   Candidates[0] := '2027';
   Candidates[1] := '2026';
@@ -94,10 +144,7 @@ begin
   SetArrayLength(DetectedVersions, 0);
   for I := 0 to 3 do
   begin
-    CompilerPath := ExpandConstant('{autopf64}\Freedom Scientific\JAWS\') + Candidates[I] + '\scompile.exe';
-    if not FileExists(CompilerPath) then
-      CompilerPath := ExpandConstant('{pf}\Freedom Scientific\JAWS\') + Candidates[I] + '\scompile.exe';
-    if FileExists(CompilerPath) then
+    if FindJawsCompiler(Candidates[I]) <> '' then
     begin
       DetectedCount := DetectedCount + 1;
       SetArrayLength(DetectedVersions, DetectedCount);
