@@ -51,6 +51,7 @@ Source: "..\GmailStandalone.jss"; DestDir: "{app}"; Flags: ignoreversion; Compon
 Source: "..\GmailActions.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailList.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailStandalone.jkm"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
+Source: "..\GmailConfirmSend.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\calendar\GcalCore.jss"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\calendar\GcalActions.jss"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar

@@ -1,0 +1,70 @@
+Google Workspace for JAWS 1.1.0 — Portable Package (No Installer Needed)
+Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail & Google Calendar (Chrome / Edge)
+
+This portable ZIP is for computers where you cannot run .exe installers.
+Extract this ZIP to any folder (for example, Documents\GoogleWorkspaceForJAWS), then choose Option 1 or Option 2 below.
+
+======================================================================
+OPTION 1 — MANUAL COPY-AND-PASTE (ZERO SCRIPTS, ZERO INSTALLER)
+======================================================================
+Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 2027).
+
+1. Open your JAWS user settings folder:
+   - Press Windows+R to open the Run dialog.
+   - Type or paste this exact path (change 2027 to 2026 if using JAWS 2026):
+
+       %APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu
+
+     (If your JAWS language is not English, replace "enu" with your 3-letter JAWS language folder.)
+   - Press Enter. File Explorer opens your JAWS user settings folder.
+
+2. Open the matching Prebuilt folder from this ZIP:
+   - For JAWS 2027: open Prebuilt\JAWS-2027\
+   - For JAWS 2026: open Prebuilt\JAWS-2026\
+
+3. Copy the files into your JAWS user settings folder (overwrite if prompted):
+   - For Gmail:
+       Gmail.jsb
+       Gmail.jss
+       Gmail.jkm
+       GmailConfirmSend.ps1
+   - For Google Calendar (optional):
+       calendar.google.com.jsb
+       calendar.google.com.jss
+       calendar.google.com.jkm
+
+4. Restart JAWS.
+
+5. In Gmail (and Google Calendar), make sure Keyboard Shortcuts are turned ON:
+   - Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
+   - Calendar: Settings -> General -> Keyboard shortcuts -> Enable keyboard shortcuts.
+   - Also check JAWS -> Utilities -> Manage Application Settings and make sure Chrome and Gmail are checked (enabled).
+
+Note for JAWS 2024/2025 (or if JAWS says a script needs recompiling):
+- Copy the .jss/.jkm files above, press JAWSKey+0 inside Gmail (or open Script Manager), open Gmail.jss, and press Ctrl+S to compile with your local JAWS compiler.
+- Or use Option 2 below, which compiles automatically for JAWS 2024–2027.
+
+======================================================================
+OPTION 2 — AUTOMATIC PORTABLE INSTALL (JAWS 2024–2027)
+======================================================================
+Use this if the computer allows PowerShell scripts (compiles cleanly against your PC's exact JAWS version and backs up any existing scripts automatically).
+
+1. Extract the entire ZIP to a normal folder (do not run from inside the ZIP preview).
+2. Double-click or press Enter on:  Install-Portable.cmd
+3. Restart JAWS.
+
+To uninstall and restore your original JAWS scripts at any time:
+- Double-click or press Enter on:  Uninstall-Portable.cmd
+
+======================================================================
+OPTIONAL — GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G)
+======================================================================
+- Double-click or press Enter on:  Start-Launcher.cmd
+  (Opens the Gmail / Calendar / Drive / Contacts / Tasks launcher and registers Ctrl+Alt+G for your session.)
+
+======================================================================
+SHORTCUT GUIDES
+======================================================================
+- Gmail shortcuts:           SHORTCUTS.txt (or press JAWSKey+H inside Gmail)
+- Google Calendar shortcuts: CALENDAR_SHORTCUTS.txt (or press JAWSKey+H inside Calendar)
+- Confirm before sending:    Press Ctrl+Enter in a draft to send; check "Do not show this dialog again" to skip future prompts. Press Alt+Shift+C anytime in Gmail to toggle the confirmation prompt back on or off.

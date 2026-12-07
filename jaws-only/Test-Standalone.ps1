@@ -58,7 +58,7 @@ foreach ($section in 'Common Keys','Desktop Keys','Laptop Keys') {
 }
 foreach ($section in 'Common Keys','Laptop Keys','Virtual Keys') {
     $block = ((Get-Content $keymap -Raw) -split ('\[' + $section + '\]'))[1] -split '\['
-    foreach ($binding in 'RightArrow=GfjOpenThread','Alt+Shift+L=GfjToggleStandalone','Alt+Shift+T=GfjThreadChooser','Home=GfjListHome','End=GfjListEnd','PageUp=GfjListPageUp','PageDown=GfjListPageDown','Control+U=GfjMarkUnread','Alt+Shift+U=GfjUndo') {
+    foreach ($binding in 'RightArrow=GfjOpenThread','Alt+Shift+L=GfjToggleStandalone','Alt+Shift+C=GfjToggleConfirmSend','Alt+Shift+T=GfjThreadChooser','Home=GfjListHome','End=GfjListEnd','PageUp=GfjListPageUp','PageDown=GfjListPageDown','Control+U=GfjMarkUnread','Alt+Shift+U=GfjUndo') {
         Assert-Equal (($block[0] -split '\r?\n') -contains $binding) $true "$section $binding"
     }
 }
@@ -82,6 +82,12 @@ $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-Gmail
 Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $source.Contains('int function GfjHandleInlineDraftFocus()') -and $compatSource.Contains('if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf') -and $managerSource.Contains('if GfjHandleInlineDraftFocus() return false endIf')) $true 'Inline Reply/Reply All/Forward controls stay devirtualized with VPC off so Shift+Tab and Tab reach To/CC/BCC cleanly'
 Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\)\s+if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
 Assert-Equal ($source.Contains('if composeThread && composeThread.selectSingleNode(gfjReadingBody)')) $true 'Direct list Reply/Reply All/Forward waits for message body before sending native compose key'
+Assert-Equal ($source.Contains('int function GfjIsSendConfirmSkipped()') -and $source.Contains('int function GfjLaunchSendConfirmDialog(') -and $source.Contains('void function GfjCheckSendConfirmResult()') -and ($source -match '(?im)^Script\s+GfjToggleConfirmSend\s*\(')) $true 'Confirm-send dialog supports persistent Do not show again preference and Alt+Shift+C toggle'
+$confirmPs1 = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
+Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailConfirmSend.ps1 exists'
+$null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
+$issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
+Assert-Equal ($issText.Contains('GmailConfirmSend.ps1')) $true 'GoogleWorkspaceForJAWS.iss packages GmailConfirmSend.ps1'
 Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () delegates row open to GfjHandleEnter, guards JAWS dialogs/VPC with PerformScript Enter, and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'
@@ -459,6 +465,11 @@ try {
     Assert-Equal (Test-Path -LiteralPath $launcherScript -PathType Leaf) $true 'GoogleWorkspaceLauncher.ps1 exists'
     $null = [scriptblock]::Create((Get-Content -LiteralPath $launcherScript -Raw))
     $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $confirmLog = Join-Path $trial 'confirm-send-dryrun.ini'
+    $cp = Start-Process -FilePath $psExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$confirmPs1`" -ResultFile `"$confirmLog`" -DryRun" -Wait -PassThru
+    Assert-Equal $cp.ExitCode 0 'GmailConfirmSend.ps1 -DryRun exited cleanly'
+    $confirmIniText = Get-Content -LiteralPath $confirmLog -Raw
+    Assert-Equal ($confirmIniText.Contains('Send=0') -and $confirmIniText.Contains('DontShowAgain=0')) $true 'GmailConfirmSend.ps1 writes INI result cleanly'
     foreach ($flag in @(@('-Mail', 'https://mail.google.com'), @('-Calendar', 'https://calendar.google.com'))) {
         $flagLog = Join-Path $trial ('gwl-' + [Guid]::NewGuid().ToString('N') + '.txt')
         $lp = Start-Process -FilePath $psExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" $($flag[0]) -DryRun -DryRunLog `"$flagLog`"" -Wait -PassThru

@@ -20,6 +20,7 @@ prototype void function GfjRunFoldersFromList()
 prototype int function GfjTryDraftFieldJump(int fieldNum)
 prototype int function GfjRunDraftFieldJump()
 prototype void function GfjDraftFieldTimedOut()
+prototype void function GfjCheckSendConfirmResult()
 
 const
 	gfjThread = 1,
@@ -40,6 +41,8 @@ const
 	gfjDraftActivate = 17,
 	gfjListCompose = 18,
 	gfjDraftField = 19,
+	gfjSendConfirmWait = 20,
+	gfjConfirmIni = "GmailForJAWS.ini",
 	gfjPromptClose = 0,
 	gfjPromptSend = 1,
 	gfjPromptDiscard = 2,
@@ -110,7 +113,9 @@ globals
 	int giGfjComposeConfirm,
 	int giGfjDraftFieldTarget,
 	int gbGfjDraftFieldExpanded,
-	int gbGfjDraftSubjectStepped
+	int gbGfjDraftSubjectStepped,
+	int giGfjConfirmSeq,
+	string gsGfjConfirmResultFile
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
@@ -843,6 +848,10 @@ EndFunction
 void function GfjRunJob()
 giGfjTimer = 0
 if !giGfjJob return endIf
+if giGfjJob == gfjSendConfirmWait
+	GfjCheckSendConfirmResult()
+	return
+endIf
 if giGfjJob == gfjChooserResult || giGfjJob == gfjAttachmentResult ||
 	giGfjJob == gfjDraftResult || giGfjJob == gfjFolderResult
 	if GfjInGmail() && GetAppMainWindow(GetFocus()) == ghGfjBrowser
@@ -1658,7 +1667,8 @@ UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2 (in list): Folders & Labels | C
 UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward (works in list too)" + nl)
 UserBufferAddText("  Alt+1..Alt+5 (in draft): Jump to To, CC, BCC, Subject, or Message Body (Shift+Tab also reaches To)" + nl)
 UserBufferAddText("  Alt+Shift+A (in compose): Attach files (double-tap lists attached files)" + nl)
-UserBufferAddText("  Ctrl+Enter: Confirm and send draft | Escape (in draft): Keep / Save / Discard" + nl + nl)
+UserBufferAddText("  Ctrl+Enter: Confirm and send draft (check Do not show again to skip) | Alt+Shift+C: Toggle send confirmation" + nl)
+UserBufferAddText("  Escape (in draft): Keep / Save / Discard" + nl + nl)
 UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
 UserBufferAddText("  Ctrl+Alt+G: Google Workspace Launcher | JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
 UserBufferAddText("  Alt+Shift+L: Toggle scripts | Ctrl+Shift+F12: Live diagnostic status" + nl + nl)

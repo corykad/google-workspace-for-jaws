@@ -70,7 +70,8 @@ Ctrl + F                  Forward (works inside a conversation OR directly from 
 Shift + Tab (from Body)   Expand inline reply recipients and focus the To field directly
 Alt + 1 .. Alt + 5 (draft) Jump straight to To, CC, BCC, Subject, or Message Body (auto-expands recipients/CC/BCC)
 Alt + Shift + A           Attach files in open draft/reply (double-tap announces attached filenames)
-Ctrl + Enter              Confirm and send focused draft ("Send this Gmail draft?")
+Ctrl + Enter              Confirm and send focused draft (check "Do not show this dialog again" to skip)
+Alt + Shift + C           Toggle confirm-before-sending prompt on or off
 Escape (in draft)         Open "Close this Gmail draft?" (Keep editing / Save draft / Discard draft)
 
 HELP, LAUNCHER, TOGGLE & UNINSTALL

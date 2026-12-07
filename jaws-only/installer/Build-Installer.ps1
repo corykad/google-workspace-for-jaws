@@ -39,3 +39,101 @@ if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
 $info = Get-Item -LiteralPath $outExe
 $hash = (Get-FileHash -LiteralPath $outExe -Algorithm SHA256).Hash
 Write-Output "PASS: Built $($info.FullName) ($($info.Length) bytes, SHA256=$hash)"
+
+# Also build a portable ZIP package (source + .cmd portable installer + prebuilt JAWS 2026/2027 binaries)
+# for computers that cannot run .exe installers.
+Write-Output 'Building portable ZIP package...'
+$stageRoot = Join-Path ([IO.Path]::GetTempPath()) ('gfj-portable-' + [Guid]::NewGuid().ToString('N'))
+$pkgDir = Join-Path $stageRoot "GoogleWorkspaceForJAWS-$appVer-Portable"
+$isoApp = Join-Path $stageRoot 'IsoAppData'
+$isoLocal = Join-Path $stageRoot 'IsoLocalAppData'
+$prevApp = $env:APPDATA
+$prevLocal = $env:LOCALAPPDATA
+try {
+    New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'launcher'), $isoApp, $isoLocal -Force | Out-Null
+    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'README.md',
+        'Manage-GmailStandalone.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
+        'GmailList.jss', 'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
+        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
+    }
+    foreach ($cf in @('GcalCore.jss', 'GcalActions.jss', 'calendar.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "calendar\$cf") -Destination (Join-Path $pkgDir "calendar\$cf") -Force
+    }
+    Copy-Item -LiteralPath (Join-Path $jawsOnlyDir 'launcher\GoogleWorkspaceLauncher.ps1') -Destination (Join-Path $pkgDir 'launcher\GoogleWorkspaceLauncher.ps1') -Force
+
+    @'
+@echo off
+setlocal
+echo Installing Google Workspace for JAWS (Portable)...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component All -All -Force
+if errorlevel 1 (
+    echo.
+    echo Installation encountered an error. See the message above.
+    pause
+    exit /b 1
+)
+echo.
+echo Done! Please restart JAWS to activate the new scripts.
+pause
+'@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Install-Portable.cmd') -Encoding ASCII
+
+    @'
+@echo off
+setlocal
+echo Restoring previous JAWS scripts...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode Restore -Component All -All -Force
+if errorlevel 1 (
+    echo.
+    echo Restore encountered an error. See the message above.
+    pause
+    exit /b 1
+)
+echo.
+echo Restored! Please restart JAWS.
+pause
+'@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Uninstall-Portable.cmd') -Encoding ASCII
+
+    @'
+@echo off
+setlocal
+start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1" -Listen
+start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1"
+'@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Start-Launcher.cmd') -Encoding ASCII
+
+    # Compile prebuilt ready-to-copy binaries for each installed JAWS version (e.g. 2026 & 2027) in an isolated profile.
+    $env:APPDATA = $isoApp
+    $env:LOCALAPPDATA = $isoLocal
+    $mgr = Join-Path $jawsOnlyDir 'Manage-GmailStandalone.ps1'
+    foreach ($ver in @('2026', '2027')) {
+        $compPath = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$ver\scompile.exe"
+        if (!(Test-Path -LiteralPath $compPath -PathType Leaf)) { continue }
+        $isoSettings = Join-Path $isoApp "Freedom Scientific\JAWS\$ver\Settings\enu"
+        New-Item -ItemType Directory -Path $isoSettings -Force | Out-Null
+        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -Force | Out-Null
+        if ($LASTEXITCODE) { throw "Failed to build Prebuilt\JAWS-$ver binaries." }
+        $prebuiltDir = Join-Path $pkgDir "Prebuilt\JAWS-$ver"
+        New-Item -ItemType Directory -Path $prebuiltDir -Force | Out-Null
+        foreach ($pf in @('Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GmailConfirmSend.ps1',
+            'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm')) {
+            $srcP = Join-Path $isoSettings $pf
+            if (Test-Path -LiteralPath $srcP -PathType Leaf) {
+                Copy-Item -LiteralPath $srcP -Destination (Join-Path $prebuiltDir $pf) -Force
+            }
+        }
+    }
+
+    $outZip = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Portable.zip"
+    if (Test-Path -LiteralPath $outZip -PathType Leaf) {
+        Remove-Item -LiteralPath $outZip -Force
+    }
+    Compress-Archive -Path (Join-Path $pkgDir '*') -DestinationPath $outZip -CompressionLevel Optimal -Force
+    $zipInfo = Get-Item -LiteralPath $outZip
+    $zipHash = (Get-FileHash -LiteralPath $outZip -Algorithm SHA256).Hash
+    Write-Output "PASS: Built $($zipInfo.FullName) ($($zipInfo.Length) bytes, SHA256=$zipHash)"
+} finally {
+    $env:APPDATA = $prevApp
+    $env:LOCALAPPDATA = $prevLocal
+    if (Test-Path -LiteralPath $stageRoot) {
+        Remove-Item -LiteralPath $stageRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

@@ -45,6 +45,7 @@ Alt+DownArrow=GfjNextThreadMessage
 Control+Period=GfjNextConversation
 Control+Comma=GfjPriorConversation
 Alt+Shift+U=GfjUndo
+Alt+Shift+C=GfjToggleConfirmSend
 Alt+Shift+L=GfjToggleStandalone
 
 [Desktop Keys]
@@ -60,6 +61,7 @@ Shift+UpArrow=GfjExtendUp
 Shift+DownArrow=GfjExtendDown
 Control+U=GfjMarkUnread
 Alt+Shift+U=GfjUndo
+Alt+Shift+C=GfjToggleConfirmSend
 RightArrow=GfjOpenThread
 Alt+Shift+L=GfjToggleStandalone
 Alt+Shift+T=GfjThreadChooser
@@ -87,6 +89,7 @@ PageUp=GfjListPageUp
 PageDown=GfjListPageDown
 Control+U=GfjMarkUnread
 Alt+Shift+U=GfjUndo
+Alt+Shift+C=GfjToggleConfirmSend
 RightArrow=GfjOpenThread
 Alt+Shift+L=GfjToggleStandalone
 Alt+Shift+T=GfjThreadChooser

@@ -150,6 +150,12 @@ function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $Recei
         }
     }
     Restore-OriginalFiles $settings $record
+    if ($Comp -eq 'Gmail') {
+        $confirmHelper = Join-Path $settings 'GmailConfirmSend.ps1'
+        if (Test-Path -LiteralPath $confirmHelper -PathType Leaf) {
+            Remove-Item -LiteralPath $confirmHelper -Force -ErrorAction SilentlyContinue
+        }
+    }
     Remove-Item -LiteralPath $ReceiptPath -Force
     Write-Output "Restored the previous $label scripts for JAWS $Version ($Lang). Restart JAWS to load them."
 }
@@ -567,6 +573,10 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
                 PreviousStandaloneHash = $previousStandaloneHash
                 StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
             }
+        }
+        $confirmHelperSrc = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
+        if (Test-Path -LiteralPath $confirmHelperSrc -PathType Leaf) {
+            Copy-Item -LiteralPath $confirmHelperSrc -Destination (Join-Path $settings 'GmailConfirmSend.ps1') -Force
         }
         $record = [ordered]@{
             Version = $scriptVersion

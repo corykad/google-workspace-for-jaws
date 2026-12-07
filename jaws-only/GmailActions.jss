@@ -148,6 +148,78 @@ if !root return cscNull endIf
 return GetGMailNodeAttribute(root.selectSingleNode(gfjDiscardControl), "fsID")
 EndFunction
 
+int function GfjIsSendConfirmSkipped()
+return IniReadInteger("Confirmations", "SkipConfirmSend", 0, gfjConfirmIni) != 0
+EndFunction
+
+void function GfjSetSendConfirmSkipped(int skip)
+IniWriteInteger("Confirmations", "SkipConfirmSend", skip, gfjConfirmIni, true)
+EndFunction
+
+string function GfjConfirmSendScriptPath()
+var string found = FindJAWSSettingsFile("GmailConfirmSend.ps1")
+if found && FileExists(found) return found endIf
+var string localApp = GetEnvironmentVariable("LOCALAPPDATA")
+if localApp
+	var string appPath = localApp + "\\GoogleWorkspaceForJAWS\\App\\GmailConfirmSend.ps1"
+	if FileExists(appPath) return appPath endIf
+endIf
+return cscNull
+EndFunction
+
+int function GfjLaunchSendConfirmDialog(handle browser, string ownerID)
+var string scriptPath = GfjConfirmSendScriptPath()
+if !scriptPath return false endIf
+var string tmpDir = GetEnvironmentVariable("TEMP")
+if !tmpDir return false endIf
+giGfjConfirmSeq = giGfjConfirmSeq + 1
+var string resultPath = tmpDir + "\\gfj-send-confirm-" + IntToString(giGfjConfirmSeq) + ".ini"
+if FileExists(resultPath) DeleteFile(resultPath) endIf
+var object sh = CreateObject("WScript.Shell")
+if !sh return false endIf
+var string cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + scriptPath + "\" -ResultFile \"" + resultPath + "\""
+GfjCancelJob()
+ghGfjBrowser = browser
+gsGfjDraftControlID = ownerID
+giGfjDraftPromptMode = gfjPromptSend
+giGfjDraftChoice = 0
+gsGfjConfirmResultFile = resultPath
+giGfjJob = gfjSendConfirmWait
+giGfjAttempts = 600
+sh.Run(cmd, 0, false)
+giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+return true
+EndFunction
+
+void function GfjCheckSendConfirmResult()
+if gsGfjConfirmResultFile && FileExists(gsGfjConfirmResultFile)
+	var int doSend = IniReadInteger("Result", "Send", 0, gsGfjConfirmResultFile)
+	var int dontShow = IniReadInteger("Result", "DontShowAgain", 0, gsGfjConfirmResultFile)
+	DeleteFile(gsGfjConfirmResultFile)
+	gsGfjConfirmResultFile = cscNull
+	if doSend == 1
+		if dontShow == 1
+			GfjSetSendConfirmSkipped(1)
+		endIf
+		giGfjDraftChoice = 2
+		giGfjDraftPromptMode = gfjPromptSend
+		giGfjJob = gfjDraftResult
+		giGfjAttempts = 20
+		giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+	else
+		GfjCancelJob()
+	endIf
+	return
+endIf
+if giGfjAttempts > 1
+	giGfjAttempts = giGfjAttempts - 1
+	giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+else
+	gsGfjConfirmResultFile = cscNull
+	GfjCancelJob()
+endIf
+EndFunction
+
 int function GfjDraftPrompt(int mode, optional object existingDoc)
 if IsFocusOnMenu() || GetObjectSubtypeCode() == wt_row return false endIf
 var object focused = FSUIAGetFocusedElement()
@@ -166,7 +238,18 @@ if focused && GfjInEditor() gsGfjDraftEditorID = focused.automationId endIf
 var int choice
 var handle browser = GetAppMainWindow(GetFocus())
 if mode == gfjPromptSend
-	choice = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Send message", "Send this Gmail draft?", false, 1)
+	if GfjIsSendConfirmSkipped()
+		choice = 2
+	elif GfjLaunchSendConfirmDialog(browser, ownerID)
+		return true
+	else
+		choice = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Send message" + LIST_ITEM_SEPARATOR +
+			"Send and do not ask again", "Send this Gmail draft?", false, 1)
+		if choice == 3
+			GfjSetSendConfirmSkipped(1)
+			choice = 2
+		endIf
+	endIf
 elif mode == gfjPromptDiscard
 	choice = DlgSelectItemInList("Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft", "Discard this Gmail draft?", false, 1)
 else
@@ -649,6 +732,20 @@ if !gbGfjSuspended && GfjInGmail()
 	endIf
 else
 	TypeKey("Control+Enter")
+endIf
+EndScript
+
+Script GfjToggleConfirmSend ()
+if gbGfjSuspended || !GfjInGmail()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+if GfjIsSendConfirmSkipped()
+	GfjSetSendConfirmSkipped(0)
+	Say("Confirm before sending: on.", ot_screen_message)
+else
+	GfjSetSendConfirmSkipped(1)
+	Say("Confirm before sending: off.", ot_screen_message)
 endIf
 EndScript
 
