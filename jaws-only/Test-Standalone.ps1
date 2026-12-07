@@ -23,7 +23,7 @@ Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past 
 Assert-Equal ($source.Contains('GetObjectIA2UniqueID(0) == giGfjDraftFocusID') -and $source.Contains('editor.automationId == gsGfjDraftEditorID')) $true 'UIA discard requires both original editor identifiers'
 Assert-Equal ($source.Contains('if !doc && giGfjAttempts == 55 && GetFocusedGMailThreadMessageID() && !GfjInEditor()')) $true 'Refresh only once, outside editors'
 Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation\s+if GfjInEditor\(\)') $true 'Cancel conversation reader immediately when opening a draft editor'
-Assert-Equal ($source -match '(?s)Script Enter \(\)\s+if !gbGfjSuspended && !InHJDialog\(\) && !UserBufferIsActive\(\) && GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
+Assert-Equal ($source -match '(?s)Script Enter \(\)\s+if !gbGfjSuspended && !InHJDialog\(\) && !UserBufferIsActive\(\) && IsOnWebPage\(\) && !IsVirtualPCCursor\(\) &&\s+GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
 Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_document') -and $source.Contains('!GfjThreadList(docRoot)')) $true 'Plain list navigation recovers focus when Chrome drops it to the Inbox document'
 Assert-Equal ($source.Contains('if !gbGfjMoveTempSelected && row.selectSingleNode(gfjChecked)')) $true 'Move-to Escape restoration omits misleading Selected prefix while unchecking'
 Assert-Equal ($source.Contains('void function GfjClearQuietList()') -and ($source -match '(?s)int function GfjFastUiaArrow\(int step\).*GfjClearQuietList\(\).*neighbor\.SetFocus\(\)')) $true 'Fast list arrows clear any lingering quiet-list timer before moving focus'
@@ -75,7 +75,7 @@ foreach ($key in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'E
 }
 Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=').Count 0 'The chooser replaces the old thread-movement shortcuts'
 Assert-Equal @($bindings -match '^Enter=Enter$').Count 1 'Enter=Enter is bound in Common Keys so physical Enter triggers Script Enter () on non-btb Gmail rows'
-Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*if InHJDialog\(\) \|\| UserBufferIsActive\(\)\s+PerformScript Enter\(\)\s+else\s+EnterKey\(\)\s+endIf') $true 'Script Enter () guards JAWS dialogs and uses EnterKey/PerformScript Enter so both physical Enter and RunScript(Enter) work everywhere'
+Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () guards JAWS dialogs/VPC with PerformScript Enter and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'
 Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -and $source.Contains('var int hasBtb = gbGfjGmailCursorSynced') -and ($source -match '(?s)elif hasBtb.*if action == gfjActionDelete\s+TypeString\("x#"\)') -and ($source -match '(?s)if onlySingleMsg\s+spoken = "This conversation has only one message\."')) $true 'Delete/Archive skips cross-process UIA when btb cursor is synced, streams x#/# via TypeString without TypeKey pause, and single-message RightArrow speaks only the single-message notice'
@@ -534,6 +534,11 @@ public static class GwlTestWinMsg {
     }
     $gmailStandaloneRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw
     Assert-Equal ($gmailStandaloneRaw.Contains('string function GfjXmlText(object ByRef node)')) $true 'GmailStandalone.jss defines self-contained GfjXmlText helper'
+    $gmailEnter = [regex]::Match($gmailStandaloneRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
+    Assert-Equal ($gmailEnter.Contains('TypeCurrentScriptKey()') -and $gmailEnter.Contains('IsVirtualPCCursor()') -and !$gmailEnter.Contains('EnterKey()')) $true 'Gmail Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off (preserving Chrome Profile dialog)'
+    $calActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
+    $calEnter = [regex]::Match($calActionsRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
+    Assert-Equal ($calEnter.Contains('TypeCurrentScriptKey()') -and $calEnter.Contains('IsVirtualPCCursor()') -and !$calEnter.Contains('EnterKey()')) $true 'Calendar Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off'
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal

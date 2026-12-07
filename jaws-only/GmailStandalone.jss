@@ -1023,17 +1023,20 @@ TypeKey("Enter")
 return true
 EndFunction
 
-; Intercept Enter strictly on focused Gmail message rows; delegate everywhere else (including JAWS/Chrome dialogs and Drafts).
+; Intercept Enter strictly on focused Gmail message rows; pass physical Enter directly to Chrome dialogs (including Chrome's Profile dialog) when VPC is off, and delegate to PerformScript Enter() in VPC/JAWS dialogs.
 Script Enter ()
-if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
+if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && IsOnWebPage() && !IsVirtualPCCursor() &&
+	GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
 	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts") &&
 	GfjOpenInboxRow(gfjReadConversation)
 	return
 endIf
-if InHJDialog() || UserBufferIsActive()
+if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 	PerformScript Enter()
+elif GetCurrentScriptKeyName()
+	TypeCurrentScriptKey()
 else
-	EnterKey()
+	TypeKey("Enter")
 endIf
 EndScript
 

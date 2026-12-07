@@ -333,10 +333,12 @@ if !gbGcalSuspended && !InHJDialog() && !UserBufferIsActive() && GcalInCalendar(
 		endIf
 	endIf
 endIf
-if InHJDialog() || UserBufferIsActive()
+if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 	PerformScript Enter()
+elif GetCurrentScriptKeyName()
+	TypeCurrentScriptKey()
 else
-	EnterKey()
+	TypeKey("Enter")
 endIf
 EndScript
 
