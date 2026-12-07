@@ -91,6 +91,7 @@ globals
 	int gbGfjFolderOpenedFromList,
 	int gbGfjListHasSelection,
 	int gbGfjGmailCursorSynced,
+	int giGfjInstantTimer,
 	int gbGfjAutoRead,
 	handle ghGfjDocument,
 	handle ghGfjBrowser,
@@ -152,6 +153,11 @@ EndFunction
 int function GfjInEditor()
 var int kind = GetObjectSubtypeCode()
 if kind == wt_edit || kind == wt_multiline_edit || kind == wt_editCombo return true endIf
+if kind == wt_row || kind == wt_button || kind == wt_link || kind == wt_checkBox ||
+	kind == wt_document || kind == wt_grid || kind == wt_table || kind == wt_Main_Region ||
+	kind == wt_menu || kind == wt_listboxItem || kind == wt_tabControl || kind == wt_static
+	return false
+endIf
 var object focused = FSUIAGetFocusedElement()
 return focused && (focused.ariaRole == "textbox" || focused.ariaRole == "combobox")
 EndFunction
@@ -202,6 +208,7 @@ return false
 EndFunction
 
 int function GfjHandleInlineDraftFocus()
+if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row return false endIf
 if IsFocusOnMenu() || !GfjInInlineDraft() return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
 	DevirtualizeConversationMessage()
@@ -527,22 +534,28 @@ return true
 EndFunction
 
 int function GfjCheckConversationHeading()
-if GfjConsumePendingSendConfirm() return false endIf
 if GfjHandleInstantDeleteFocus() return true endIf
-if !gbGfjSuspended && GfjInGmail()
-	var handle curVpcDoc = GetFocus()
-	if curVpcDoc != ghGfjLastAutoOffDoc
-		ghGfjLastAutoOffDoc = curVpcDoc
-		GfjScheduleVpcOff()
-	endIf
+var int subtype = GetObjectSubtypeCode()
+if giGfjJob == gfjSendConfirmWait || subtype != wt_row
+	if GfjConsumePendingSendConfirm() return false endIf
 endIf
-if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail() || IsFocusOnMenu() ||
-	GfjInEditor() || GfjHasDialogAncestorFast()
+var handle curVpcDoc = GetFocus()
+if !gbGfjSuspended && curVpcDoc != ghGfjLastAutoOffDoc && GfjInGmail()
+	ghGfjLastAutoOffDoc = curVpcDoc
+	GfjScheduleVpcOff()
+endIf
+if subtype == wt_row return false endIf
+if !giGfjInstantTimer
+	gbGfjGmailCursorSynced = false
+endIf
+if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || !GfjInGmail()
 	return false
 endIf
-var int subtype = GetObjectSubtypeCode()
 if (subtype < WT_HTML_HEADING1 || subtype > WT_HTML_HEADING6) &&
 	!StringContains(GetObjectIA2Attribute("xml-roles"), "heading")
+	return false
+endIf
+if IsFocusOnMenu() || GfjInEditor() || GfjHasDialogAncestorFast()
 	return false
 endIf
 var int i, int depth = GetAncestorCount()
@@ -1533,23 +1546,22 @@ GfjStepConversation(-1)
 EndScript
 
 int function GfjHandleBrailleObjectName(int nSubtypeCode)
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && nSubtypeCode == wt_row
-	var int curRowID = GetObjectIA2UniqueID(0)
-	if curRowID && curRowID == giGfjBrailleRowID && gsGfjBrailleRowText
-		BrailleAddString(gsGfjBrailleRowText, GetCursorCol(), GetCursorRow(), 0)
-		return true
+if nSubtypeCode != wt_row || gbGfjSuspended || IsVirtualPCCursor() || !GfjInGmail()
+	return false
+endIf
+var int curRowID = GetObjectIA2UniqueID(0)
+if curRowID && curRowID == giGfjBrailleRowID && gsGfjBrailleRowText
+	BrailleAddString(gsGfjBrailleRowText, GetCursorCol(), GetCursorRow(), 0)
+	return true
+endIf
+var string cached = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
+if cached
+	if curRowID
+		giGfjBrailleRowID = curRowID
+		gsGfjBrailleRowText = cached
 	endIf
-	var object doc = GetFSXMLDomDocUnrestricted()
-	var object row = GfjFocusedGridRow(doc)
-	if row
-		var string summary = GfjListSummary(row)
-		if summary
-			giGfjBrailleRowID = curRowID
-			gsGfjBrailleRowText = summary
-			BrailleAddString(summary, GetCursorCol(), GetCursorRow(), 0)
-			return true
-		endIf
-	endIf
+	BrailleAddString(cached, GetCursorCol(), GetCursorRow(), 0)
+	return true
 endIf
 return false
 EndFunction
@@ -1582,6 +1594,7 @@ EndScript
 
 int function GfjShouldKeepVirtualCursor()
 if gbGfjSuspended || InHJDialog() || UserBufferIsActive() return true endIf
+if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row return false endIf
 if GfjInEditor() || GfjInInlineDraft() return false endIf
 if giGfjJob == gfjComposeField || giGfjJob == gfjListCompose || giGfjJob == gfjDraftField return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted() return true endIf
@@ -1628,6 +1641,7 @@ EndFunction
 
 void function GfjOnAutoStart()
 ghGfjLastAutoOffDoc = Null()
+gbGfjGmailCursorSynced = false
 if GfjConsumePendingSendConfirm() return endIf
 GfjScheduleVpcOff()
 EndFunction

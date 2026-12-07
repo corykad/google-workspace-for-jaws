@@ -65,7 +65,6 @@ globals
 	int giGfjQuietListTimer,
 	int giGfjFocusVerifyTimer,
 	int giGfjFocusVerifyPasses,
-	int giGfjInstantTimer,
 	int giGfjInstantOldRowID,
 	int giGfjFastRowID,
 	int giGfjDeleteFeedbackTimer,
@@ -206,6 +205,7 @@ gsGfjInstantResult = cscNull
 if !result || gbGfjSuspended || !GfjInGmail() return endIf
 if expectedWin && GetAppMainWindow(GetFocus()) != expectedWin return endIf
 if GetObjectSubtypeCode() == wt_row
+	gbGfjGmailCursorSynced = true
 	var string rowName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
 	if StringLower(StringLeft(rowName, 10)) == "selected, "
 		rowName = StringRight(rowName, StringLength(rowName) - 10)
@@ -348,20 +348,20 @@ giGfjQuietListTimer = ScheduleFunction("GfjEndQuietList", 15)
 EndFunction
 
 int function GfjQuietListSpeech(optional int nLevel)
-var handle browser = GetAppMainWindow(GetFocus())
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && !GfjInEditor() && !GfjInInlineDraft()
-	var int lvlSub = GetObjectSubtypeCode(SOURCE_CACHED_DATA, nLevel)
-	if lvlSub == wt_document
-		if nLevel > 0 && GetObjectSubtypeCode() == wt_row
-			return true
-		endIf
-		if (giGfjFocusVerifyTimer && browser == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback()
-			return true
-		endIf
+var int lvlSub = GetObjectSubtypeCode(SOURCE_CACHED_DATA, nLevel)
+if lvlSub == wt_document && !gbGfjSuspended && !IsVirtualPCCursor()
+	if nLevel > 0 && GetObjectSubtypeCode() == wt_row && GfjInGmail()
+		return true
+	endIf
+	var handle docBrowser = GetAppMainWindow(GetFocus())
+	if ((giGfjFocusVerifyTimer && docBrowser == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback()) && GfjInGmail()
+		return true
 	endIf
 endIf
-var int quietTransaction = (giGfjJob == gfjReturn || giGfjJob == gfjResumeList || giGfjJob == gfjListFocus || giGfjJob == gfjManage) &&
-	browser == ghGfjBrowser
+var int quietTransaction = (giGfjJob == gfjReturn || giGfjJob == gfjResumeList || giGfjJob == gfjListFocus || giGfjJob == gfjManage)
+if !quietTransaction && !giGfjQuietListTimer return false endIf
+var handle browser = GetAppMainWindow(GetFocus())
+if quietTransaction && browser != ghGfjBrowser quietTransaction = false endIf
 if !quietTransaction && (!giGfjQuietListTimer || browser != ghGfjQuietListWindow) return false endIf
 var int subtype = GetObjectSubtypeCode()
 return subtype == wt_row || subtype == wt_checkBox || subtype == wt_document ||
@@ -369,7 +369,6 @@ return subtype == wt_row || subtype == wt_checkBox || subtype == wt_document ||
 EndFunction
 
 void function GfjRestoreManageSpeech()
-gbGfjGmailCursorSynced = false
 if giGfjToggleSpeechTimer
 	UnScheduleFunction(giGfjToggleSpeechTimer)
 	giGfjToggleSpeechTimer = 0
@@ -405,7 +404,7 @@ EndFunction
 
 int function GfjFocusListRow(object ByRef row, optional string prefix)
 if !row return false endIf
-gbGfjGmailCursorSynced = false
+gbGfjGmailCursorSynced = StringContains(" " + GetGMailNodeAttribute(row, "class") + " ", " btb ")
 GfjClearFocusVerify()
 GfjArmQuietList()
 if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
@@ -556,17 +555,32 @@ return StringStartsWith(name, "selected") || StringContains(name, ", selected,")
 EndFunction
 
 int function GfjCanFastNativeArrow()
-return !gbGfjSuspended && !giGfjJob && !gbGfjListHasSelection && !IsVirtualPCCursor() &&
-	GetObjectSubtypeCode() == wt_row && GfjInGmail() && !IsFocusOnMenu() &&
-	!GfjHasDialogAncestorFast() && !GfjCachedRowIsSelected()
+if gbGfjSuspended || giGfjJob || gbGfjListHasSelection || IsVirtualPCCursor() ||
+	GetObjectSubtypeCode() != wt_row || !GfjInGmail() || GfjCachedRowIsSelected()
+	return false
+endIf
+if gbGfjGmailCursorSynced return true endIf
+return !IsFocusOnMenu() && !GfjHasDialogAncestorFast()
 EndFunction
 
 int function GfjFastUiaArrow(int step)
 GfjClearFocusVerify()
 GfjClearInstantDelete()
+; Fast zero-UIA path when Gmail's own row cursor (class "btb") is already synced or present in IA2 cache.
+if gbGfjGmailCursorSynced || StringContains(" " + GetObjectIA2Attribute("class") + " ", " btb ")
+	GfjClearQuietList()
+	GfjRestoreManageSpeech()
+	gbGfjGmailCursorSynced = true
+	if step < 0
+		PerformScript SayPriorLine()
+	else
+		PerformScript SayNextLine()
+	endIf
+	return true
+endIf
 var object uiaRow = FSUIAGetFocusedElement()
 if !uiaRow || uiaRow.ariaRole != "row" return false endIf
-; When Gmail's own row cursor (class "btb") is on this row, native SayPriorLine/SayNextLine is instant (~145ms).
+; When Gmail's own row cursor (class "btb") is on this row, native SayPriorLine/SayNextLine is instant.
 if StringContains(" " + uiaRow.className + " ", " btb ")
 	GfjClearQuietList()
 	GfjRestoreManageSpeech()
@@ -590,6 +604,7 @@ if !neighbor || neighbor.ariaRole != "row"
 	return true
 endIf
 var string neighborName = neighbor.name
+gbGfjGmailCursorSynced = false
 GfjArmQuietList()
 GfjRestoreManageSpeech()
 GfjResetRange()
@@ -1234,22 +1249,22 @@ EndFunction
 
 int function GfjSuppressNameChanged(handle hwnd, int nObjType, string sNewName)
 if GfjQuietRowChange(hwnd, nObjType) return true endIf
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
-	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
-	return true
+if !gbGfjSuspended && !IsVirtualPCCursor()
+	if (nObjType == wt_row || GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW) && GfjInGmail()
+		return true
+	endIf
+	if nObjType == wt_document && (giGfjFocusVerifyTimer || giGfjDeleteFeedbackTimer) && GfjInGmail()
+		return true
+	endIf
 endIf
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && nObjType == wt_document &&
-	(giGfjFocusVerifyTimer || giGfjDeleteFeedbackTimer)
-	return true
-endIf
-if GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sNewName) return true endIf
+if giGfjDeleteFeedbackTimer && GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sNewName) return true endIf
 return false
 EndFunction
 
 int function GfjSuppressDescriptionChanged(handle hwnd, int nObjType)
 if GfjQuietRowChange(hwnd, nObjType) return true endIf
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
-	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
+if !gbGfjSuspended && !IsVirtualPCCursor() &&
+	(nObjType == wt_row || GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW) && GfjInGmail()
 	return true
 endIf
 return false
@@ -1466,7 +1481,7 @@ return false
 EndFunction
 
 int function GfjStartFastUiaDelete(int action)
-if IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() || IsFocusOnMenu()
+if IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail()
 	return false
 endIf
 if (action == gfjActionDelete || action == gfjActionArchive) &&

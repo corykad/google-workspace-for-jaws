@@ -815,8 +815,8 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 
 int function BrailleAddObjectName(int nSubtypeCode)
-if !gbGcalSuspended && GcalInCalendar() && !IsVirtualPCCursor() && !GcalInEditor() && nSubtypeCode == wt_button
-	var string bName = GcalCleanText(GetObjectName())
+if nSubtypeCode == wt_button && !gbGcalSuspended && !IsVirtualPCCursor() && GcalInCalendar()
+	var string bName = GcalCleanText(GetObjectName(SOURCE_CACHED_DATA))
 	if bName
 		BrailleAddString(bName, GetCursorCol(), GetCursorRow(), 0)
 		return true
