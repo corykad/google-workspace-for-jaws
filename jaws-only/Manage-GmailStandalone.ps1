@@ -363,7 +363,7 @@ EndFunction
 "@
     }
 
-    $speechGuard = 'if GfjQuietManagementFocus() || (nLevel == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech() return endIf'
+    $speechGuard = 'if GfjQuietManagementFocus() || (nLevel == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech(nLevel) return endIf'
     $speechHook = 'void function SayObjectTypeAndText(optional int nLevel, int includeContainerName, int drawHighLight)'
     if ($vendor.IndexOf($speechHook) -ge 0 -and $vendor.IndexOf($speechHook) -eq $vendor.LastIndexOf($speechHook)) {
         $vendor = $vendor.Replace($speechHook, "$speechHook`n$speechGuard")
@@ -371,7 +371,7 @@ EndFunction
         $vendor = Inject-JslHookIntoVendor $vendor 'Function' 'SayObjectTypeAndText' 'Start' {
             param($p)
             $lvl = if ($p.Count -ge 1) { $p[0] } else { '0' }
-            "if GfjQuietManagementFocus() || ($lvl == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech() return endIf"
+            "if GfjQuietManagementFocus() || ($lvl == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech($lvl) return endIf"
         }
     } else {
         $vendor = $vendor + @"

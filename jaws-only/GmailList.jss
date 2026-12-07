@@ -239,7 +239,9 @@ endIf
 EndFunction
 
 int function GfjHandleInstantDeleteFocus()
-if giGfjFocusVerifyTimer && GetAppMainWindow(GetFocus()) == ghGfjFocusVerifyWindow && !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor()
+var handle curWin = GetAppMainWindow(GetFocus())
+if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
+	((giGfjFocusVerifyTimer && curWin == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback())
 	var int fsub = GetObjectSubtypeCode()
 	if fsub == wt_document || (fsub == wt_groupBox && StringIsBlank(GetObjectName()))
 		; Chrome dropped focus onto RootWebArea while redrawing the Inbox count after Delete/Archive; silence it and re-attach immediately.
@@ -345,8 +347,19 @@ ghGfjQuietListWindow = GetAppMainWindow(GetFocus())
 giGfjQuietListTimer = ScheduleFunction("GfjEndQuietList", 15)
 EndFunction
 
-int function GfjQuietListSpeech()
+int function GfjQuietListSpeech(optional int nLevel)
 var handle browser = GetAppMainWindow(GetFocus())
+if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && !GfjInEditor() && !GfjInInlineDraft()
+	var int lvlSub = GetObjectSubtypeCode(SOURCE_CACHED_DATA, nLevel)
+	if lvlSub == wt_document
+		if nLevel > 0 && GetObjectSubtypeCode() == wt_row
+			return true
+		endIf
+		if (giGfjFocusVerifyTimer && browser == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback()
+			return true
+		endIf
+	endIf
+endIf
 var int quietTransaction = (giGfjJob == gfjReturn || giGfjJob == gfjResumeList || giGfjJob == gfjListFocus || giGfjJob == gfjManage) &&
 	browser == ghGfjBrowser
 if !quietTransaction && (!giGfjQuietListTimer || browser != ghGfjQuietListWindow) return false endIf
@@ -1223,6 +1236,10 @@ int function GfjSuppressNameChanged(handle hwnd, int nObjType, string sNewName)
 if GfjQuietRowChange(hwnd, nObjType) return true endIf
 if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
 	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
+	return true
+endIf
+if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && nObjType == wt_document &&
+	(giGfjFocusVerifyTimer || giGfjDeleteFeedbackTimer)
 	return true
 endIf
 if GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sNewName) return true endIf

@@ -82,6 +82,7 @@ $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-Gmail
 Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $source.Contains('int function GfjHandleInlineDraftFocus()') -and $compatSource.Contains('if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf') -and $managerSource.Contains('if GfjHandleInlineDraftFocus() return false endIf')) $true 'Inline Reply/Reply All/Forward controls stay devirtualized with VPC off so Shift+Tab and Tab reach To/CC/BCC cleanly'
 Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\)\s+if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
 Assert-Equal ($source.Contains('if composeThread && composeThread.selectSingleNode(gfjReadingBody)')) $true 'Direct list Reply/Reply All/Forward waits for message body before sending native compose key'
+Assert-Equal ($source.Contains('int function GfjQuietListSpeech(optional int nLevel)') -and $source.Contains('lvlSub == wt_document')) $true 'GfjQuietListSpeech silences transient Gmail document title/focus announcements during post-delete redraws and row navigation'
 Assert-Equal ($source.Contains('int function GfjIsSendConfirmSkipped()') -and $source.Contains('int function GfjLaunchSendConfirmDialog(') -and $source.Contains('int function GfjConsumePendingSendConfirm()') -and $source.Contains('int function GfjRunConfirmedSend()') -and $source.Contains('int function GfjShowBuiltinSendPrompt()') -and $source.Contains('gbGfjConfirmPsBlocked') -and $source.Contains('void function GfjCheckSendConfirmResult()') -and ($source -match '(?im)^Script\s+GfjToggleConfirmSend\s*\(')) $true 'Confirm-send dialog supports persistent Do not show again preference, reload-safe result handoff, PowerShell-blocked built-in fallback, and Alt+Shift+C toggle'
 $confirmPs1 = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
 Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailConfirmSend.ps1 exists'
@@ -376,7 +377,7 @@ try {
     & $installer -Mode Install
     $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
     $mergedSource = Get-Content -LiteralPath (Join-Path $settings 'Gmail.jss') -Raw
-    Assert-Equal ([regex]::Matches($mergedSource, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\(\)[^\r\n]*return').Count) 2 'Quiet return and list focus apply to both JAWS announcement hooks'
+    Assert-Equal ([regex]::Matches($mergedSource, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\([^\r\n]*return').Count) 2 'Quiet return and list focus apply to both JAWS announcement hooks'
     Assert-Equal ([regex]::Matches($mergedSource, 'if GfjOpeningReader\(\) return true endIf').Count) 1 'JAWS preserves the custom opening position'
     Assert-Equal ([regex]::Matches($mergedSource, 'if GfjHandleQuickNavKeyMode\(\) return endIf').Count) 1 'Quick Navigation keys remain enabled in virtualized messages'
     $silentVpc = [regex]::Match($mergedSource, '(?ims)^void function SilentlyToggleVPC\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
@@ -449,7 +450,7 @@ try {
         Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'Gmail.jsb')) $true 'JAWS 2026 native scompile produced Gmail.jsb'
         Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'calendar.google.com.jsb')) $true 'JAWS 2026 native scompile produced calendar.google.com.jsb'
         $merged26 = Get-Content -LiteralPath (Join-Path $settings26 'Gmail.jss') -Raw
-        Assert-Equal ([regex]::Matches($merged26, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\(\)[^\r\n]*return').Count) 2 'JAWS 2026 merged source has both quiet announcement hooks'
+        Assert-Equal ([regex]::Matches($merged26, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\([^\r\n]*return').Count) 2 'JAWS 2026 merged source has both quiet announcement hooks'
         & $installer -Mode InstallOrUpdate -Component All -JawsVersion 2026
         & $installer -Mode Restore -Component All -All
         foreach ($name in ($names + $calNames)) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 $name)) $false "JAWS 2026 Restore -All clean rollback $name" }
