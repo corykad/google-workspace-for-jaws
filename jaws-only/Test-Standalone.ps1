@@ -74,7 +74,8 @@ foreach ($key in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'E
     Assert-Equal @($bindings.Where({ $_.StartsWith("$key=") })).Count $expectedCount "Native binding for $key"
 }
 Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=').Count 0 'The chooser replaces the old thread-movement shortcuts'
-Assert-Equal @($bindings -match '^Enter=Enter$').Count 1 'Enter=Enter is bound in Common Keys so physical Enter triggers Script Enter () on non-btb Gmail rows'
+Assert-Equal @($bindings -match '^Enter=').Count 0 'Enter is NEVER bound in GmailStandalone.jkm so Chrome Profile dialog and Chrome UI always receive native Windows Enter'
+Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.jss syncs Gmail btb cursor via GfjMoveByBtb on Home/End/PageUp/PageDown so native Enter opens the exact focused row'
 Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () guards JAWS dialogs/VPC with PerformScript Enter and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'

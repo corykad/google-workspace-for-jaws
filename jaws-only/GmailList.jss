@@ -582,6 +582,62 @@ endIf
 return true
 EndFunction
 
+int function GfjMoveByBtb(object ByRef grid, object ByRef rows, int target, object ByRef destination, optional string prefix)
+if !grid || !rows || !destination || target < 1 || target > rows.length return false endIf
+var object btbRow = grid.selectSingleNode(gfjGridRows + "[contains(concat(' ',@class,' '),' btb ')]")
+if !btbRow return false endIf
+var int btbPos = GfjRowPosition(rows, btbRow)
+if !btbPos return false endIf
+var int delta = target - btbPos
+if delta == 0
+	if GetObjectSubtypeCode() == wt_row && GetObjectIA2UniqueID(0) == hexToDec(GetGMailNodeAttribute(destination, "fsID"))
+		gbGfjGmailCursorSynced = true
+		GfjRestoreManageSpeech()
+		var string sameSpoken = GfjListSummary(destination)
+		if prefix
+			if sameSpoken sameSpoken = prefix + " " + sameSpoken else sameSpoken = prefix endIf
+		endIf
+		if sameSpoken
+			StopSpeech()
+			Say(sameSpoken, ot_screen_message)
+		endIf
+		return true
+	endIf
+	return false
+endIf
+var string moveChar = "j"
+var int count = delta
+if delta < 0
+	moveChar = "k"
+	count = 0 - delta
+endIf
+if count > 60 return false endIf
+var string keys = cscNull
+var int i = 0
+while i < count
+	keys = keys + moveChar
+	i = i + 1
+endWhile
+GfjClearFocusVerify()
+GfjArmQuietList()
+if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+TypeString(keys)
+gbGfjGmailCursorSynced = true
+GfjArmQuietList()
+GfjRestoreManageSpeech()
+var string header = GfjListSummary(destination)
+var string spoken = header
+if prefix
+	spoken = prefix
+	if header spoken = prefix + " " + header endIf
+endIf
+if spoken
+	StopSpeech()
+	Say(spoken, ot_screen_message)
+endIf
+return true
+EndFunction
+
 int function GfjMoveList(int step, int mode)
 if gbGfjSuspended || GfjInConversationReader() || !GfjCanNavigate() return false endIf
 gbGfjGmailCursorSynced = false
@@ -657,7 +713,11 @@ if mode == gfjListPlain
 	var string currentChecked = GfjSelectedRowsInGrid(grid)
 	if !currentChecked
 		gbGfjListHasSelection = false
-		if target != current || step > 1 || step < -1 GfjFocusListRow(destination) endIf
+		if target != current || step > 1 || step < -1
+			if !GfjMoveByBtb(grid, rows, target, destination)
+				GfjFocusListRow(destination)
+			endIf
+		endIf
 		return true
 	endIf
 	gbGfjListHasSelection = false
