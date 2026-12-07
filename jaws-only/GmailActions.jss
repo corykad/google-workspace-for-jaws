@@ -167,17 +167,81 @@ endIf
 return cscNull
 EndFunction
 
+string function GfjConfirmSendResultPath()
+var string tmpDir = GetEnvironmentVariable("TEMP")
+if !tmpDir return cscNull endIf
+return tmpDir + "\\gfj-send-confirm.ini"
+EndFunction
+
+void function GfjStartConfirmedSend()
+GfjCancelJob()
+gbGfjConfirmedSendInvoked = false
+GfjStartJob(gfjSendConfirmed)
+giGfjAttempts = 25
+giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+EndFunction
+
+int function GfjRunConfirmedSend()
+if !gbGfjConfirmedSendInvoked
+	if GfjInvokeUiaDraftButton("Send")
+		gbGfjConfirmedSendInvoked = true
+		return false
+	endIf
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object root = GfjDraftRoot(doc)
+	if root
+		var object sendBtn = root.selectSingleNode(gfjSendControl)
+		if sendBtn && GfjSendOnControl(sendBtn)
+			gbGfjConfirmedSendInvoked = true
+			return false
+		endIf
+	endIf
+	return false
+endIf
+if !GfjUiaDraftContainer()
+	GfjCancelJob()
+	GfjFinishDraftAction(gfjPromptSend, 2)
+	return true
+endIf
+return false
+EndFunction
+
+void function GfjConfirmedSendTimedOut()
+if !gbGfjConfirmedSendInvoked
+	Say("JAWS could not activate the Send button. The draft is still open.", ot_error)
+endIf
+EndFunction
+
+int function GfjConsumePendingSendConfirm()
+var string resultPath = gsGfjConfirmResultFile
+if !resultPath resultPath = GfjConfirmSendResultPath() endIf
+if !resultPath || !FileExists(resultPath) return false endIf
+var int doSend = IniReadInteger("Result", "Send", 0, resultPath)
+var int dontShow = IniReadInteger("Result", "DontShowAgain", 0, resultPath)
+DeleteFile(resultPath)
+gsGfjConfirmResultFile = cscNull
+if doSend == 1
+	if dontShow == 1
+		GfjSetSendConfirmSkipped(1)
+	endIf
+	GfjStartConfirmedSend()
+	return true
+endIf
+if giGfjJob == gfjSendConfirmWait
+	GfjCancelJob()
+endIf
+return false
+EndFunction
+
 int function GfjLaunchSendConfirmDialog(handle browser, string ownerID)
 var string scriptPath = GfjConfirmSendScriptPath()
 if !scriptPath return false endIf
-var string tmpDir = GetEnvironmentVariable("TEMP")
-if !tmpDir return false endIf
-giGfjConfirmSeq = giGfjConfirmSeq + 1
-var string resultPath = tmpDir + "\\gfj-send-confirm-" + IntToString(giGfjConfirmSeq) + ".ini"
+var string resultPath = GfjConfirmSendResultPath()
+if !resultPath return false endIf
 if FileExists(resultPath) DeleteFile(resultPath) endIf
 var object sh = CreateObject("WScript.Shell")
 if !sh return false endIf
-var string cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + scriptPath + "\" -ResultFile \"" + resultPath + "\""
+var string cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + scriptPath + "\" -ResultFile \"" + resultPath + "\" -OwnerHwnd " + IntToString(browser)
 GfjCancelJob()
 ghGfjBrowser = browser
 gsGfjDraftControlID = ownerID
@@ -192,25 +256,8 @@ return true
 EndFunction
 
 void function GfjCheckSendConfirmResult()
-if gsGfjConfirmResultFile && FileExists(gsGfjConfirmResultFile)
-	var int doSend = IniReadInteger("Result", "Send", 0, gsGfjConfirmResultFile)
-	var int dontShow = IniReadInteger("Result", "DontShowAgain", 0, gsGfjConfirmResultFile)
-	DeleteFile(gsGfjConfirmResultFile)
-	gsGfjConfirmResultFile = cscNull
-	if doSend == 1
-		if dontShow == 1
-			GfjSetSendConfirmSkipped(1)
-		endIf
-		giGfjDraftChoice = 2
-		giGfjDraftPromptMode = gfjPromptSend
-		giGfjJob = gfjDraftResult
-		giGfjAttempts = 20
-		giGfjTimer = ScheduleFunction("GfjRunJob", 2)
-	else
-		GfjCancelJob()
-	endIf
-	return
-endIf
+if GfjConsumePendingSendConfirm() return endIf
+if giGfjJob != gfjSendConfirmWait return endIf
 if giGfjAttempts > 1
 	giGfjAttempts = giGfjAttempts - 1
 	giGfjTimer = ScheduleFunction("GfjRunJob", 2)
@@ -228,9 +275,13 @@ if focused
 	if expansion && expansion.ExpandCollapseState == ExpandCollapseState_Expanded return false endIf
 endIf
 var object root = GfjDraftRoot(existingDoc)
-if !root return false endIf
 var string ownerID = GfjDraftKey(root)
-if !ownerID return false endIf
+if !root || !ownerID
+	if mode != gfjPromptSend || !GfjUiaDraftContainer()
+		return false
+	endIf
+	ownerID = "uia-draft"
+endIf
 gsGfjDraftEditorID = cscNull
 giGfjDraftFocusID = GetObjectIA2UniqueID(0)
 giGfjDraftMessageID = GetFocusedGMailThreadMessageID()
@@ -239,7 +290,8 @@ var int choice
 var handle browser = GetAppMainWindow(GetFocus())
 if mode == gfjPromptSend
 	if GfjIsSendConfirmSkipped()
-		choice = 2
+		GfjStartConfirmedSend()
+		return true
 	elif GfjLaunchSendConfirmDialog(browser, ownerID)
 		return true
 	else
@@ -247,8 +299,13 @@ if mode == gfjPromptSend
 			"Send and do not ask again", "Send this Gmail draft?", false, 1)
 		if choice == 3
 			GfjSetSendConfirmSkipped(1)
-			choice = 2
+			GfjStartConfirmedSend()
+			return true
+		elif choice == 2
+			GfjStartConfirmedSend()
+			return true
 		endIf
+		return true
 	endIf
 elif mode == gfjPromptDiscard
 	choice = DlgSelectItemInList("Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft", "Discard this Gmail draft?", false, 1)

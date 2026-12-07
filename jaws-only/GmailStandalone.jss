@@ -21,6 +21,9 @@ prototype int function GfjTryDraftFieldJump(int fieldNum)
 prototype int function GfjRunDraftFieldJump()
 prototype void function GfjDraftFieldTimedOut()
 prototype void function GfjCheckSendConfirmResult()
+prototype int function GfjConsumePendingSendConfirm()
+prototype int function GfjRunConfirmedSend()
+prototype void function GfjConfirmedSendTimedOut()
 
 const
 	gfjThread = 1,
@@ -42,6 +45,7 @@ const
 	gfjListCompose = 18,
 	gfjDraftField = 19,
 	gfjSendConfirmWait = 20,
+	gfjSendConfirmed = 21,
 	gfjConfirmIni = "GmailForJAWS.ini",
 	gfjPromptClose = 0,
 	gfjPromptSend = 1,
@@ -115,7 +119,8 @@ globals
 	int gbGfjDraftFieldExpanded,
 	int gbGfjDraftSubjectStepped,
 	int giGfjConfirmSeq,
-	string gsGfjConfirmResultFile
+	string gsGfjConfirmResultFile,
+	int gbGfjConfirmedSendInvoked
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
@@ -520,6 +525,7 @@ return true
 EndFunction
 
 int function GfjCheckConversationHeading()
+if GfjConsumePendingSendConfirm() return false endIf
 if GfjHandleInstantDeleteFocus() return true endIf
 if !gbGfjSuspended && GfjInGmail()
 	var handle curVpcDoc = GetFocus()
@@ -901,6 +907,8 @@ elif giGfjJob == gfjDraftActivate
 	if GfjRunDraftActivate() return endIf
 elif giGfjJob == gfjDraftField
 	if GfjRunDraftFieldJump() return endIf
+elif giGfjJob == gfjSendConfirmed
+	if GfjRunConfirmedSend() return endIf
 elif giGfjJob == gfjComposeField
 	if GfjInEditor()
 		gbGfjComposeSavedVPC = false
@@ -1063,6 +1071,8 @@ else
 		GfjDraftActivateTimedOut()
 	elif giGfjJob == gfjDraftField
 		GfjDraftFieldTimedOut()
+	elif giGfjJob == gfjSendConfirmed
+		GfjConfirmedSendTimedOut()
 	elif giGfjJob == gfjListFocus
 		GfjListFocusTimedOut()
 	elif giGfjJob == gfjResumeList && gsGfjReturnPrefix
@@ -1611,6 +1621,7 @@ EndFunction
 
 void function GfjOnAutoStart()
 ghGfjLastAutoOffDoc = Null()
+if GfjConsumePendingSendConfirm() return endIf
 GfjScheduleVpcOff()
 EndFunction
 

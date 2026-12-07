@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string] $ResultFile,
+    [long] $OwnerHwnd = 0,
     [switch] $DryRun
 )
 
@@ -104,3 +105,9 @@ $tmp = "$ResultFile.tmp"
 $ini = "[Result]`r`nSend=$send`r`nDontShowAgain=$dontShow`r`n"
 [System.IO.File]::WriteAllText($tmp, $ini, (New-Object System.Text.UTF8Encoding($false)))
 Move-Item -LiteralPath $tmp -Destination $ResultFile -Force
+
+if (!$DryRun -and $OwnerHwnd -ne 0) {
+    try {
+        [GfjConfirmWin32]::SetForegroundWindow([IntPtr]$OwnerHwnd) | Out-Null
+    } catch {}
+}
