@@ -1,7 +1,12 @@
 # Regression tests
 See `jaws-only/LIVE_TESTING.md` for the shared live JAWS testing architecture, `WinSta0\Default` desktop preflight check, and separation between actual JAWS tests, offline `Test-Standalone.ps1` checks, and Chrome DevTools DOM inspection.
 
-From `jaws-only`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Standalone.ps1`. This covers keymap checks, audit-script safety assertions, XML fixtures, native JAWS `scompile.exe` compilation, isolated install/update, edit protection, and exact rollback.
+From `jaws-only`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Standalone.ps1`. This covers keymap checks, audit-script safety assertions, XML fixtures, static JSL call-graph & prototype auditing against the oldest installed JAWS baseline (preventing dangling prototypes from hiding runtime `"unknown function call"` errors), `Script Enter ()` Chrome UI pass-through guards, 32-bit/64-bit installer JAWS detection, native JAWS `scompile.exe` compilation, isolated install/update, edit protection, exact rollback, and Launcher Win32/keyboard checks.
+
+## Pre-release Chrome UI & Installer checks (before distributing a new `.exe`)
+1. **Chrome Profile dialog (`Ctrl+Shift+M` and Toolbar Profile button while Gmail is active):** Confirm `Enter` activates a profile cleanly and `Escape` closes the popup without JAWS errors.
+2. **Chrome Omnibox (`Ctrl+L`) and Toolbar (`Alt+Shift+T`) while Gmail or Calendar is active:** Confirm `Enter`, `Up`/`Down`, `Delete`, and `Escape` behave natively with zero `"unknown script call"` announcements.
+3. **Live Inno Setup wizard smoke test:** Run `jaws-only\dist\GoogleWorkspaceForJAWS-1.0.0-Setup.exe /LOG=...`, confirm `64-bit install mode: Yes` and `Administrative install mode: No`, verify **Select JAWS Versions** lists installed JAWS versions (e.g. `JAWS 2027`, `JAWS 2026`), and cancel cleanly.
 
 After updating and restarting JAWS:
 1. Check `JAWS Key+Q` (or `Ctrl+Shift+F12` in Gmail) for `Gmail standalone 1.0.0`.

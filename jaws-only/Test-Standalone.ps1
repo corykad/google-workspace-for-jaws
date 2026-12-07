@@ -519,8 +519,10 @@ public static class GwlTestWinMsg {
     Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, and F1 Help dialog'
 
     # Verify 64-bit and 32-bit PowerShell JAWS detection + Inno Setup 64-bit path hygiene.
-    $issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
-    Assert-Equal ($issRaw.Contains('ArchitecturesInstallIn64BitMode=x64compatible') -and $issRaw.Contains('{commonpf64}') -and $issRaw.Contains('HKLM64') -and !$issRaw.Contains('{autopf64}')) $true 'Installer runs in 64-bit mode and locates JAWS via HKLM64 + commonpf64 (never per-user autopf64)'
+    foreach ($issName in @('installer\GoogleWorkspaceForJAWS.iss', 'installer\GmailForJAWS.iss')) {
+        $issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot $issName) -Raw
+        Assert-Equal ($issRaw.Contains('ArchitecturesInstallIn64BitMode=x64compatible') -and $issRaw.Contains('{commonpf64}') -and $issRaw.Contains('HKLM64') -and !$issRaw.Contains('{autopf64}')) $true "$issName runs in 64-bit mode and locates JAWS via HKLM64 + commonpf64 (never per-user autopf64)"
+    }
     $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
     if (Test-Path -LiteralPath $ps32 -PathType Leaf) {
         $ver32 = (& $ps32 -NoProfile -ExecutionPolicy Bypass -File $installer -Mode ListVersions) -join ''
@@ -539,6 +541,87 @@ public static class GwlTestWinMsg {
     $calActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
     $calEnter = [regex]::Match($calActionsRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
     Assert-Equal ($calEnter.Contains('TypeCurrentScriptKey()') -and $calEnter.Contains('IsVirtualPCCursor()') -and !$calEnter.Contains('EnterKey()')) $true 'Calendar Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off'
+
+    # Static JSL call-graph & prototype audit against the oldest installed JAWS baseline (prevents dangling prototypes from hiding runtime "unknown function call" errors).
+    $baselineVer = @('2024', '2025', '2026', '2027') | Where-Object {
+        Test-Path -LiteralPath (Join-Path $env:ProgramData "Freedom Scientific\JAWS\$_\Scripts\enu\default.jsd") -PathType Leaf
+    } | Select-Object -First 1
+    if ($baselineVer) {
+        $baseJsdDir = Join-Path $env:ProgramData "Freedom Scientific\JAWS\$baselineVer\Scripts\enu"
+        $baseDefined = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($jsdName in @('default.jsd', 'builtin.jsd', 'UIA.jsd', 'FSXmlDomFunctions.jsd', 'Chrome.jsd')) {
+            $jsdPath = Join-Path $baseJsdDir $jsdName
+            if (Test-Path -LiteralPath $jsdPath -PathType Leaf) {
+                foreach ($m in [regex]::Matches((Get-Content -LiteralPath $jsdPath -Raw), '(?im)^:(?:function|script)\s+([A-Za-z_][A-Za-z0-9_]*)')) {
+                    $null = $baseDefined.Add($m.Groups[1].Value)
+                }
+            }
+        }
+        # Native JAWS engine builtins used in stock Chrome.jss + functions synthesized by Manage-GmailStandalone.ps1.
+        foreach ($builtinFn in @('MoveToElementWithUniqueID', 'RestrictToElementsWithUniqueIDs', 'VirtualFind', 'GMailAppendContextPart', 'SayObjectTypeAndText', 'GetFSXMLDomDocUnrestricted', 'GetObjectIA2Attribute')) {
+            $null = $baseDefined.Add($builtinFn)
+        }
+        $jslKeywords = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($kw in @('if', 'elif', 'else', 'while', 'for', 'foreach', 'return', 'switch', 'case', 'not', 'and', 'or', 'var', 'const', 'globals', 'include', 'import', 'use', 'prototype', 'string', 'int', 'void', 'object', 'handle', 'byref', 'optional', 'collection', 'script', 'function', 'endscript', 'endfunction', 'endif', 'endwhile', 'endfor', 'endforeach', 'endswitch', 'default', 'true', 'false', 'null')) {
+            $null = $jslKeywords.Add($kw)
+        }
+
+        $assertResolvedCalls = {
+            param([string[]] $SourcePaths, [string[]] $ExtraDefPaths, [string] $SuiteName)
+            $suiteDefined = New-Object 'System.Collections.Generic.HashSet[string]' ($baseDefined, [System.StringComparer]::OrdinalIgnoreCase)
+            $varNames = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($p in ($ExtraDefPaths + $SourcePaths)) {
+                if (!(Test-Path -LiteralPath $p -PathType Leaf)) { continue }
+                $raw = Get-Content -LiteralPath $p -Raw
+                foreach ($m in [regex]::Matches($raw, '(?im)^[ \t]*(?:(?:string|int|void|object|handle)\s+)?(?:function|script)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(')) {
+                    $null = $suiteDefined.Add($m.Groups[1].Value)
+                }
+                # Capture object/array variables so COM indexer syntax like buttons(i) is not treated as a function call.
+                foreach ($m in [regex]::Matches($raw, '(?im)\b(?:object|stringArray|intArray|variantArray|collection)\s+([A-Za-z_][A-Za-z0-9_]*)\b')) {
+                    $null = $varNames.Add($m.Groups[1].Value)
+                }
+            }
+            $unresolved = New-Object 'System.Collections.Generic.SortedSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            $danglingProtos = New-Object 'System.Collections.Generic.SortedSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($p in $SourcePaths) {
+                foreach ($line in (Get-Content -LiteralPath $p)) {
+                    $clean = [regex]::Replace($line, '"(?:[^"\\]|\\.)*"', '""')
+                    $clean = [regex]::Replace($clean, ';.*$', '')
+                    if ($clean -match '(?i)^\s*prototype\s+(?:(?:string|int|void|object|handle)\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(') {
+                        $protoFn = $Matches[1]
+                        if (!$suiteDefined.Contains($protoFn)) { $null = $danglingProtos.Add($protoFn) }
+                        continue
+                    }
+                    if ($clean -match '(?i)^\s*(?:include|import|use|const|globals)\b') { continue }
+                    foreach ($m in [regex]::Matches($clean, '(?<![A-Za-z0-9_\.])([A-Za-z_][A-Za-z0-9_]*)\s*\(')) {
+                        $fn = $m.Groups[1].Value
+                        if (!$jslKeywords.Contains($fn) -and !$suiteDefined.Contains($fn) -and !$varNames.Contains($fn)) {
+                            $null = $unresolved.Add($fn)
+                        }
+                    }
+                }
+            }
+            Assert-Equal $danglingProtos.Count 0 "$SuiteName has no dangling prototypes against JAWS $baselineVer baseline (found: $($danglingProtos -join ', '))"
+            Assert-Equal $unresolved.Count 0 "$SuiteName has no unresolved function calls against JAWS $baselineVer baseline (found: $($unresolved -join ', '))"
+        }
+
+        $baseVendorGmail = Join-Path $env:ProgramData "Freedom Scientific\JAWS\$baselineVer\Scripts\Gmail.jss"
+        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        & $assertResolvedCalls $gmailSrcPaths @($baseVendorGmail) 'Gmail'
+
+        $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        & $assertResolvedCalls $calSrcPaths @() 'Google Calendar'
+
+        # Also validate every prototype injected by Manage-GmailStandalone.ps1.
+        $mgrRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
+        $mgrDangling = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($m in [regex]::Matches($mgrRaw, "prototype\s+(?:(?:string|int|void|object|handle)\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(")) {
+            $pf = $m.Groups[1].Value
+            if (!$baseDefined.Contains($pf)) { $mgrDangling.Add($pf) }
+        }
+        Assert-Equal $mgrDangling.Count 0 "Manage-GmailStandalone.ps1 injects no dangling prototypes against JAWS $baselineVer baseline (found: $($mgrDangling -join ', '))"
+        Write-Output "PASS: Static JSL call-graph & prototype audit against minimal JAWS $baselineVer baseline (0 unresolved calls, 0 dangling prototypes)."
+    }
 } finally {
     $env:APPDATA = $liveApp
     $env:LOCALAPPDATA = $liveLocal
