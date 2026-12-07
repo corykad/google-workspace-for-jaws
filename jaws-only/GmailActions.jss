@@ -197,6 +197,7 @@ void function GfjStartConfirmedSend()
 GfjCancelJob()
 gbGfjConfirmedSendInvoked = false
 GfjStartJob(gfjSendConfirmed)
+GfjArmSendFeedback()
 giGfjAttempts = 25
 giGfjTimer = ScheduleFunction("GfjRunJob", 2)
 EndFunction
@@ -227,6 +228,7 @@ return false
 EndFunction
 
 void function GfjConfirmedSendTimedOut()
+GfjEndDeleteFeedback()
 if !gbGfjConfirmedSendInvoked
 	Say("JAWS could not activate the Send button. The draft is still open.", ot_error)
 endIf
@@ -783,6 +785,8 @@ void function GfjFinishDraftAction(int mode, int choice)
 var string status
 if mode == gfjPromptSend
 	status = "Message sent."
+	GfjArmSendFeedback()
+	GfjArmQuietList(6)
 elif mode == gfjPromptClose && choice == 2
 	status = "Draft saved."
 elif mode == gfjPromptDiscard || (mode == gfjPromptClose && choice == 3)
@@ -805,6 +809,7 @@ if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 	endIf
 endIf
 if status
+	StopSpeech()
 	Say(status, ot_screen_message)
 endIf
 EndFunction
@@ -1090,7 +1095,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.1.2 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.1.3 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

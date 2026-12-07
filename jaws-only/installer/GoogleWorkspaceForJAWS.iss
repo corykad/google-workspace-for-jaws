@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.1.2 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
+; Google Workspace for JAWS 1.1.3 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
 ; Installs Gmail for JAWS, Google Calendar for JAWS, and the Ctrl+Alt+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.1.2"
+#define MyAppVersion "1.1.3"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]

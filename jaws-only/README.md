@@ -1,14 +1,14 @@
-# Google Workspace for JAWS 1.1.2 (Gmail + Google Calendar + Launcher)
+# Google Workspace for JAWS 1.1.3 (Gmail + Google Calendar + Launcher)
 
 Supports **JAWS 2024, 2025, 2026, and 2027** with Standard Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) in Google Chrome and Microsoft Edge, plus a native **`Ctrl+Alt+G` Google Workspace Launcher**.
 
-- **Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.2-Setup.exe` (build with `.\installer\Build-Installer.ps1`) to install Gmail for JAWS, Google Calendar for JAWS, and the `Ctrl+Alt+G` Launcher for any selected JAWS 2024–2027 installation.
+- **Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.3-Setup.exe` (build with `.\installer\Build-Installer.ps1`) to install Gmail for JAWS, Google Calendar for JAWS, and the `Ctrl+Alt+G` Launcher for any selected JAWS 2024–2027 installation.
 - **Shortcut Guides:** See `SHORTCUTS.txt` (Gmail) and `CALENDAR_SHORTCUTS.txt` (Google Calendar & `Ctrl+Alt+G` Launcher).
 - **CLI Manager:** `.\Manage-GmailStandalone.ps1 -Mode InstallOrUpdate -Component All -All` installs/updates both Gmail and Calendar across all detected JAWS 2024–2027 versions (`-Component Gmail|Calendar|All`; restore cleanly with `-Mode Restore -Component All -All`).
 
-## Gmail for JAWS 1.1.2
+## Gmail for JAWS 1.1.3
 
-JAWS Key+Q should announce `Gmail standalone 1.1.2` in Gmail and `Google Calendar standalone 1.1.2` in Google Calendar. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings, and verify **Keyboard shortcuts** are turned **On** in Gmail Settings (See all settings -> General -> Keyboard shortcuts) and Google Calendar Settings.
+JAWS Key+Q should announce `Gmail standalone 1.1.3` in Gmail and `Google Calendar standalone 1.1.3` in Google Calendar. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings, and verify **Keyboard shortcuts** are turned **On** in Gmail Settings (See all settings -> General -> Keyboard shortcuts) and Google Calendar Settings.
 
 Enter reads the first line automatically and keeps JAWS Quick Navigation keys (`H` for heading, `B` for button, `K` for link, `T` for table, `L` for list, `1`-`6`, etc.) active while reading a message. Right Arrow on a single message opens it briefly to count the messages, then returns to the list. Gmail may mark it read. Alt+2 tries to expand More before listing folders and works from both the list and open conversations. Escape from the folder picker or search field returns to the starting row when available.
 
@@ -18,7 +18,7 @@ The folder contains the script source and keymap, a compiled trial under `build`
 
 ## Try the standalone profile
 
-Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 1.1.2 diagnostic...`). This check leaves navigation mode unchanged.
+Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 1.1.3 diagnostic...`). This check leaves navigation mode unchanged.
 
 For safe external diagnostics (outside JAWS, zero crash risk), run `.\Watch-GmailSession.ps1` in a regular PowerShell window before switching to Gmail. It logs Chrome window titles, UIA focus changes, and JAWS Speech History to `logs\session-latest.txt`.
 

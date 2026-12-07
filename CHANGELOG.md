@@ -1,5 +1,11 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.3
+
+- **Clean post-send speech (`GmailActions.jss`, `GmailList.jss`, `GmailStandalone.jss`, `Test-Standalone.ps1`):**
+  - Added `gfjSendConfirmed` (and send-mode `gfjDraftActivate`) to `GfjInQuietManagement()` to silence `"Send (Ctrl-Enter) Button"` when activating Send.
+  - Added `GfjArmSendFeedback()` (`gbGfjSendFeedbackQuiet`, 8-second window) invoked on send start and send finish (`GfjStartConfirmedSend`, `GfjFinishDraftAction`) to silence both the post-send `wt_document` redraw (`... - Mail document`) and Gmail's trailing send-toast live regions (`Sending...`, `Sending... Cancel`, `Cancel`, `Undo`, `View message`, duplicate `Message sent`), leaving only a crisp single `"Message sent."` (plus any real Gmail validation errors if sending fails).
+
 ## Google Workspace for JAWS 1.1.2
 
 - **Automatic recipient readout in `To`, `CC`, and `BCC` (`GmailActions.jss`, `Manage-GmailStandalone.ps1`, `SHORTCUTS.txt`, `Test-Standalone.ps1`):**

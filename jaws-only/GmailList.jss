@@ -6,7 +6,7 @@ prototype object function GfjToolbarActions(object ByRef doc)
 prototype int function GfjDispatchManagement(object ByRef doc, object ByRef rows)
 prototype int function GfjManagedListActionXml(int action, string fallback)
 prototype void function GfjRestoreManagementFocus()
-prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection)
+prototype void function GfjArmDeleteFeedback(optional int suppressTempSelection, optional int ticks)
 prototype void function GfjFolderDialog()
 prototype int function GfjInvokeUiaCheckbox(object ByRef cb)
 prototype int function GfjIsUiaRowChecked(object ByRef cb, object ByRef row)
@@ -71,6 +71,7 @@ globals
 	int giGfjFastRowID,
 	int giGfjDeleteFeedbackTimer,
 	int gbGfjDeleteTemporarySpeech,
+	int gbGfjSendFeedbackQuiet,
 	int gbGfjSpeechMutedForManage,
 	int giGfjSpeechFailsafeTimer,
 	int giGfjToggleSpeechTimer,
@@ -1351,15 +1352,23 @@ EndScript
 void function GfjEndDeleteFeedback()
 giGfjDeleteFeedbackTimer = 0
 gbGfjDeleteTemporarySpeech = false
+gbGfjSendFeedbackQuiet = false
 ghGfjDeleteFeedbackDocument = Null()
 EndFunction
 
-void function GfjArmDeleteFeedback(optional int suppressTempSelection)
+void function GfjArmDeleteFeedback(optional int suppressTempSelection, optional int ticks)
 if giGfjDeleteFeedbackTimer UnScheduleFunction(giGfjDeleteFeedbackTimer) endIf
 ghGfjDeleteFeedbackDocument = GetFocus()
 gbGfjDeleteTemporarySpeech = gbGfjManageTemporarySelection || suppressTempSelection
+var int d = ticks
+if d <= 0 d = 50 endIf
 ; Chrome can queue live announcements until the next row has finished speaking.
-giGfjDeleteFeedbackTimer = ScheduleFunction("GfjEndDeleteFeedback", 50)
+giGfjDeleteFeedbackTimer = ScheduleFunction("GfjEndDeleteFeedback", d)
+EndFunction
+
+void function GfjArmSendFeedback()
+gbGfjSendFeedbackQuiet = true
+GfjArmDeleteFeedback(true, 80)
 EndFunction
 
 int function GfjInDeleteFeedback()
@@ -1371,7 +1380,9 @@ int function GfjInQuietManagement(handle hwnd)
 var handle browser = GetAppMainWindow(hwnd)
 if giGfjToggleSpeechTimer && browser == ghGfjQuietListWindow return true endIf
 return (giGfjJob == gfjManage || giGfjJob == gfjFastDelete || giGfjJob == gfjListFocus ||
-	giGfjJob == gfjThread || giGfjJob == gfjListCompose || (giGfjJob == gfjReturn && gbGfjSingleMessage)) && browser == ghGfjBrowser &&
+	giGfjJob == gfjThread || giGfjJob == gfjListCompose || giGfjJob == gfjSendConfirmed ||
+	(giGfjJob == gfjDraftActivate && giGfjDraftPromptMode == gfjPromptSend) ||
+	(giGfjJob == gfjReturn && gbGfjSingleMessage)) && browser == ghGfjBrowser &&
 	!(giGfjListAction == gfjActionMove && gbGfjManageCommitted)
 EndFunction
 
@@ -1379,6 +1390,12 @@ int function GfjMuteDeleteFeedback(string text)
 if !GfjInDeleteFeedback() return false endIf
 text = StringReplaceSubStrings(smmStripMarkup(text), MakeCharacterFromValue(160), " ")
 text = StringLower(StringTrimLeadingAndTrailingBlanks(text))
+if gbGfjSendFeedbackQuiet &&
+	(text == "cancel" || text == "undo" || text == "view message" ||
+	StringStartsWith(text, "sending") || StringStartsWith(text, "message sent") ||
+	StringStartsWith(text, "undo ") || StringStartsWith(text, "cancel "))
+	return true
+endIf
 if gbGfjDeleteTemporarySpeech && (StringStartsWith(text, "selected,") || StringStartsWith(text, "selected ") ||
 	text == "selected" || StringContains(text, ", selected,") || StringContains(text, ", selected ") ||
 	text == "1 selected" || text == "1 selected.")
