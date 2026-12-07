@@ -27,7 +27,9 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
        Gmail.jsb
        Gmail.jss
        Gmail.jkm
-       GmailConfirmSend.ps1
+       GmailConfirmSend.ps1  (optional — omit on computers that block PowerShell; JAWS will
+                              automatically use its built-in "Send this Gmail draft?" dialog
+                              with a "Send and do not ask again" option instead)
    - For Google Calendar (optional):
        calendar.google.com.jsb
        calendar.google.com.jss
@@ -35,7 +37,18 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
 
 4. Restart JAWS.
 
-5. In Gmail (and Google Calendar), make sure Keyboard Shortcuts are turned ON:
+5. Note for computers that block PowerShell scripts completely:
+   - All Gmail and Google Calendar JAWS scripts run 100% natively inside JAWS (zero PowerShell).
+   - You do NOT need Install-Portable.cmd or GmailConfirmSend.ps1; just copy the .jsb, .jss,
+     and .jkm files above from Prebuilt\JAWS-2026\ or Prebuilt\JAWS-2027\ and restart JAWS.
+   - Even if GmailConfirmSend.ps1 is present and blocked by IT policy, Ctrl+Enter detects this
+     automatically and falls back to JAWS's built-in "Send this Gmail draft?" list dialog
+     (Cancel / Send message / Send and do not ask again). Press Alt+Shift+C anytime to toggle
+     send confirmation on or off.
+   - To quick-launch Gmail or Calendar without the PowerShell Launcher, pin Gmail/Calendar to
+     your Windows taskbar (or create Chrome app shortcuts) and use Windows+1, Windows+2, etc.
+
+6. In Gmail (and Google Calendar), make sure Keyboard Shortcuts are turned ON:
    - Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
    - Calendar: Settings -> General -> Keyboard shortcuts -> Enable keyboard shortcuts.
    - Also check JAWS -> Utilities -> Manage Application Settings and make sure Chrome and Gmail are checked (enabled).

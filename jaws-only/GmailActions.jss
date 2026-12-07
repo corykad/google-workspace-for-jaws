@@ -233,7 +233,22 @@ endIf
 return false
 EndFunction
 
+int function GfjShowBuiltinSendPrompt()
+var int choice = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Send message" + LIST_ITEM_SEPARATOR +
+	"Send and do not ask again", "Send this Gmail draft?", false, 1)
+if choice == 3
+	GfjSetSendConfirmSkipped(1)
+	GfjStartConfirmedSend()
+	return true
+elif choice == 2
+	GfjStartConfirmedSend()
+	return true
+endIf
+return true
+EndFunction
+
 int function GfjLaunchSendConfirmDialog(handle browser, string ownerID)
+if gbGfjConfirmPsBlocked return false endIf
 var string scriptPath = GfjConfirmSendScriptPath()
 if !scriptPath return false endIf
 var string resultPath = GfjConfirmSendResultPath()
@@ -248,6 +263,7 @@ gsGfjDraftControlID = ownerID
 giGfjDraftPromptMode = gfjPromptSend
 giGfjDraftChoice = 0
 gsGfjConfirmResultFile = resultPath
+giGfjConfirmWaitSameWin = 0
 giGfjJob = gfjSendConfirmWait
 giGfjAttempts = 600
 sh.Run(cmd, 0, false)
@@ -258,6 +274,19 @@ EndFunction
 void function GfjCheckSendConfirmResult()
 if GfjConsumePendingSendConfirm() return endIf
 if giGfjJob != gfjSendConfirmWait return endIf
+if GetAppMainWindow(GetFocus()) == ghGfjBrowser
+	giGfjConfirmWaitSameWin = giGfjConfirmWaitSameWin + 1
+	if giGfjConfirmWaitSameWin >= 12
+		; PowerShell did not open the dialog (for example, blocked by policy); fall back to the built-in JAWS prompt.
+		gbGfjConfirmPsBlocked = true
+		gsGfjConfirmResultFile = cscNull
+		GfjCancelJob()
+		GfjShowBuiltinSendPrompt()
+		return
+	endIf
+else
+	giGfjConfirmWaitSameWin = 0
+endIf
 if giGfjAttempts > 1
 	giGfjAttempts = giGfjAttempts - 1
 	giGfjTimer = ScheduleFunction("GfjRunJob", 2)
@@ -295,17 +324,7 @@ if mode == gfjPromptSend
 	elif GfjLaunchSendConfirmDialog(browser, ownerID)
 		return true
 	else
-		choice = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Send message" + LIST_ITEM_SEPARATOR +
-			"Send and do not ask again", "Send this Gmail draft?", false, 1)
-		if choice == 3
-			GfjSetSendConfirmSkipped(1)
-			GfjStartConfirmedSend()
-			return true
-		elif choice == 2
-			GfjStartConfirmedSend()
-			return true
-		endIf
-		return true
+		return GfjShowBuiltinSendPrompt()
 	endIf
 elif mode == gfjPromptDiscard
 	choice = DlgSelectItemInList("Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft", "Discard this Gmail draft?", false, 1)

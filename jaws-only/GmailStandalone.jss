@@ -120,7 +120,9 @@ globals
 	int gbGfjDraftSubjectStepped,
 	int giGfjConfirmSeq,
 	string gsGfjConfirmResultFile,
-	int gbGfjConfirmedSendInvoked
+	int gbGfjConfirmedSendInvoked,
+	int giGfjConfirmWaitSameWin,
+	int gbGfjConfirmPsBlocked
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
