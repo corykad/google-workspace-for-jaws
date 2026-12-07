@@ -1219,6 +1219,25 @@ if giGfjQuietListTimer && browser == ghGfjQuietListWindow return true endIf
 return false
 EndFunction
 
+int function GfjSuppressNameChanged(handle hwnd, int nObjType, string sNewName)
+if GfjQuietRowChange(hwnd, nObjType) return true endIf
+if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
+	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
+	return true
+endIf
+if GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sNewName) return true endIf
+return false
+EndFunction
+
+int function GfjSuppressDescriptionChanged(handle hwnd, int nObjType)
+if GfjQuietRowChange(hwnd, nObjType) return true endIf
+if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
+	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
+	return true
+endIf
+return false
+EndFunction
+
 int function ShouldProcessLiveRegion(string text, string attribs)
 if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback(text) return false endIf
 return ShouldProcessLiveRegion(text, attribs)
@@ -1230,21 +1249,12 @@ return SpeakLiveRegionEvent(text, suggestedOutputType, containsSpeechMarkup)
 EndFunction
 
 void function NameChangedEvent(handle hwnd, int objId, int childId, int nObjType, string sOldName, string sNewName)
-if GfjQuietRowChange(hwnd, nObjType) return endIf
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
-	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
-	return
-endIf
-if GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sNewName) return endIf
+if GfjSuppressNameChanged(hwnd, nObjType, sNewName) return endIf
 NameChangedEvent(hwnd, objId, childId, nObjType, sOldName, sNewName)
 EndFunction
 
 void function DescriptionChangedEvent(handle hwnd, int objId, int childId, int nObjType, string sOldDescription, string sNewDescription, optional int bFromFocusObject)
-if GfjQuietRowChange(hwnd, nObjType) return endIf
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
-	(GetObjectSubtypeCode() == wt_row || GetObjectRole() == ROLE_SYSTEM_ROW || nObjType == wt_row)
-	return
-endIf
+if GfjSuppressDescriptionChanged(hwnd, nObjType) return endIf
 DescriptionChangedEvent(hwnd, objId, childId, nObjType, sOldDescription, sNewDescription, bFromFocusObject)
 EndFunction
 

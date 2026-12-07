@@ -23,7 +23,7 @@ Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past 
 Assert-Equal ($source.Contains('GetObjectIA2UniqueID(0) == giGfjDraftFocusID') -and $source.Contains('editor.automationId == gsGfjDraftEditorID')) $true 'UIA discard requires both original editor identifiers'
 Assert-Equal ($source.Contains('if !doc && giGfjAttempts == 55 && GetFocusedGMailThreadMessageID() && !GfjInEditor()')) $true 'Refresh only once, outside editors'
 Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation\s+if GfjInEditor\(\)') $true 'Cancel conversation reader immediately when opening a draft editor'
-Assert-Equal ($source -match '(?s)Script Enter \(\)\s+if !gbGfjSuspended && !InHJDialog\(\) && !UserBufferIsActive\(\) && IsOnWebPage\(\) && !IsVirtualPCCursor\(\) &&\s+GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
+Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\)\s+if !gbGfjSuspended && !InHJDialog\(\) && !UserBufferIsActive\(\) && IsOnWebPage\(\) && !IsVirtualPCCursor\(\) &&\s+GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
 Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_document') -and $source.Contains('!GfjThreadList(docRoot)')) $true 'Plain list navigation recovers focus when Chrome drops it to the Inbox document'
 Assert-Equal ($source.Contains('if !gbGfjMoveTempSelected && row.selectSingleNode(gfjChecked)')) $true 'Move-to Escape restoration omits misleading Selected prefix while unchecking'
 Assert-Equal ($source.Contains('void function GfjClearQuietList()') -and ($source -match '(?s)int function GfjFastUiaArrow\(int step\).*GfjClearQuietList\(\).*neighbor\.SetFocus\(\)')) $true 'Fast list arrows clear any lingering quiet-list timer before moving focus'
@@ -82,7 +82,7 @@ $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-Gmail
 Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $compatSource.Contains('if messageLevel > 0 && GfjInInlineDraft(messageLevel)') -and $managerSource.Contains('if messageLevel > 0 && GfjInInlineDraft(messageLevel)')) $true 'Inline Reply/Reply All/Forward controls stay devirtualized with VPC off so Shift+Tab and Tab reach To/CC/BCC cleanly'
 Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\)\s+if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
 Assert-Equal ($source.Contains('if composeThread && composeThread.selectSingleNode(gfjReadingBody)')) $true 'Direct list Reply/Reply All/Forward waits for message body before sending native compose key'
-Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () guards JAWS dialogs/VPC with PerformScript Enter and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
+Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () delegates row open to GfjHandleEnter, guards JAWS dialogs/VPC with PerformScript Enter, and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'
 Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -and $source.Contains('var int hasBtb = gbGfjGmailCursorSynced') -and ($source -match '(?s)elif hasBtb.*if action == gfjActionDelete\s+TypeString\("x#"\)') -and ($source -match '(?s)if onlySingleMsg\s+spoken = "This conversation has only one message\."')) $true 'Delete/Archive skips cross-process UIA when btb cursor is synced, streams x#/# via TypeString without TypeKey pause, and single-message RightArrow speaks only the single-message notice'
@@ -382,21 +382,23 @@ try {
     Assert-Equal ($quietMgmt.IndexOf('gfjListFocus') -ge 0) $true 'GfjInQuietManagement silences range selection updates'
     Assert-Equal ($mergedSource.IndexOf('int function GfjRunDraftActivate()') -ge 0) $true 'Multi-stage draft button activation is included'
     Assert-Equal ($mergedSource.IndexOf('int function ShouldProcessLiveRegion(') -ge 0) $true 'ShouldProcessLiveRegion filters Gmail live regions before queueing'
+    $suppressName = [regex]::Match($mergedSource, '(?ims)^int function GfjSuppressNameChanged\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
+    $suppressDesc = [regex]::Match($mergedSource, '(?ims)^int function GfjSuppressDescriptionChanged\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
     $nameEv = [regex]::Match($mergedSource, '(?ims)^void function NameChangedEvent\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
-    Assert-Equal ($nameEv.IndexOf('ROLE_SYSTEM_ROW') -ge 0) $true 'NameChangedEvent suppresses transient Gmail row name chatter'
+    $descEv = [regex]::Match($mergedSource, '(?ims)^void function DescriptionChangedEvent\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($suppressName.IndexOf('ROLE_SYSTEM_ROW') -ge 0 -and $suppressName.IndexOf('GfjQuietRowChange(') -ge 0 -and $suppressName.IndexOf('GfjMuteDeleteFeedback(') -ge 0 -and $nameEv.IndexOf('GfjSuppressNameChanged(') -ge 0) $true 'NameChangedEvent delegates to GfjSuppressNameChanged for row chatter, checkbox noise, and delete feedback'
+    Assert-Equal ($suppressDesc.IndexOf('ROLE_SYSTEM_ROW') -ge 0 -and $suppressDesc.IndexOf('GfjQuietRowChange(') -ge 0 -and $descEv.IndexOf('GfjSuppressDescriptionChanged(') -ge 0) $true 'DescriptionChangedEvent delegates to GfjSuppressDescriptionChanged for row chatter and checkbox noise'
     $movePast = [regex]::Match($mergedSource, '(?ims)^void function GfjMovePastMessageHeader\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
     Assert-Equal ($movePast.IndexOf('JAWSTopOfFile') -lt 0) $true 'GfjMovePastMessageHeader steps locally without jumping to top of Gmail page'
     $management = [regex]::Match($mergedSource, '(?ims)^int function GfjRunManagement\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
     Assert-Equal ($management.IndexOf('GfjSelectedRowsInGrid(grid)') -ge 0) $true 'Management checks selected rows with a single XPath query'
-    foreach ($event in 'SpeakLiveRegionEvent', 'NameChangedEvent', 'MSAAAlertEvent', 'UIANotificationEvent') {
+    foreach ($event in 'SpeakLiveRegionEvent', 'MSAAAlertEvent', 'UIANotificationEvent') {
         $body = [regex]::Match($mergedSource, "(?ims)^\w+ function $event\([^\r\n]+\)\s*(.*?)^EndFunction").Groups[1].Value
         Assert-Equal ($body.IndexOf('GfjMuteDeleteFeedback(') -ge 0) $true "$event filters delete feedback"
         Assert-Equal ($body.LastIndexOf("$event(") -gt $body.IndexOf('GfjMuteDeleteFeedback(')) $true "$event forwards other notifications"
     }
-    foreach ($event in 'NameChangedEvent', 'DescriptionChangedEvent', 'ObjStateChangedEvent') {
-        $body = [regex]::Match($mergedSource, "(?ims)^\w+ function $event\([^\r\n]+\)\s*(.*?)^EndFunction").Groups[1].Value
-        Assert-Equal ($body.IndexOf('GfjQuietRowChange(') -ge 0) $true "$event mutes transient row checkbox changes"
-    }
+    $objStateEv = [regex]::Match($mergedSource, '(?ims)^void function ObjStateChangedEvent\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($objStateEv.IndexOf('GfjQuietRowChange(') -ge 0) $true 'ObjStateChangedEvent mutes transient row checkbox changes'
     Add-Content -LiteralPath (Join-Path $package 'GmailStandalone.jkm') -Value '; upgrade fixture'
     & $installer -Mode Update
     $current = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
@@ -631,6 +633,108 @@ public static class GwlTestWinMsg {
         }
         Assert-Equal $mgrDangling.Count 0 "Manage-GmailStandalone.ps1 injects no dangling prototypes against JAWS $baselineVer baseline (found: $($mgrDangling -join ', '))"
         Write-Output "PASS: Static JSL call-graph & prototype audit against minimal JAWS $baselineVer baseline (0 unresolved calls, 0 dangling prototypes)."
+    }
+
+    # Regression test: merge and natively compile against a synthetic newer JAWS 2027 vendor Gmail.jss
+    # that defines AutoStartEvent, AutoFinishEvent, DocumentLoadedEvent, FormsModeEvent, BrailleAddObjectName,
+    # HotKeyHelp, ScreenSensitiveHelp, live-region/name events, and full vendor message-virtualization helpers.
+    $synthVendorPath = Join-Path $trial 'SyntheticNewVendorGmail.jss'
+    $compatRaw = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw)
+    # Strip Gfj* prototype/hook lines from compatRaw so it resembles a pure Freedom Scientific vendor Gmail.jss.
+    $compatPure = [regex]::Replace($compatRaw, '(?im)^[ \t]*prototype\b[^\r\n]*\bGfj[A-Za-z0-9_]+\b[^\r\n]*\r?\n', '')
+    $compatPure = [regex]::Replace($compatPure, '(?im)^[ \t]*if\s+Gfj[A-Za-z0-9_]+\([^\r\n]*\r?\n', '')
+    $compatPure = [regex]::Replace($compatPure, '(?im)^[ \t]*GfjRestoreManageSpeech\(\)\r?\n', '')
+    $compatPure = [regex]::Replace($compatPure, '(?ims)^[ \t]*if\s+messageLevel\s*>\s*0\s*&&\s*GfjInInlineDraft\(messageLevel\).*?^[ \t]*return\s+false\r?\n[ \t]*endIf\r?\n', '')
+    $synthVendor = @"
+include "hjConst.jsh"
+include "common.jsm"
+include "MSAAconst.jsh"
+include "UIA.jsh"
+import "UIA.jsd"
+import "FSXMLDomFunctions.jsd"
+
+script ScriptFileName()
+ScriptAndAppNames(msgGMailAppName)
+EndScript
+
+$compatPure
+
+void function AutoStartEvent()
+AutoStartEvent()
+EndFunction
+
+void function DocumentLoadedEvent()
+DocumentLoadedEvent()
+EndFunction
+
+void function FormsModeEvent(int bEntering, optional int lastMovementUnit)
+FormsModeEvent(bEntering, lastMovementUnit)
+EndFunction
+
+int function BrailleAddObjectName(int nSubtypeCode)
+return BrailleAddObjectName(nSubtypeCode)
+EndFunction
+
+int function ShouldProcessLiveRegion(string text, string attribs)
+return ShouldProcessLiveRegion(text, attribs)
+EndFunction
+
+int function SpeakLiveRegionEvent(string text, int suggestedOutputType, int containsSpeechMarkup)
+return SpeakLiveRegionEvent(text, suggestedOutputType, containsSpeechMarkup)
+EndFunction
+
+void function NameChangedEvent(handle hwnd, int objId, int childId, int nObjType, string sOldName, string sNewName)
+NameChangedEvent(hwnd, objId, childId, nObjType, sOldName, sNewName)
+EndFunction
+
+void function DescriptionChangedEvent(handle hwnd, int objId, int childId, int nObjType, string sOldDescription, string sNewDescription, optional int bFromFocusObject)
+DescriptionChangedEvent(hwnd, objId, childId, nObjType, sOldDescription, sNewDescription, bFromFocusObject)
+EndFunction
+
+void function FocusChangedEvent(handle FocusWindow, handle PrevWindow)
+FocusChangedEvent(FocusWindow, PrevWindow)
+EndFunction
+
+Script HotKeyHelp ()
+PerformScript HotKeyHelp()
+EndScript
+
+Script ScreenSensitiveHelp ()
+PerformScript ScreenSensitiveHelp()
+EndScript
+"@
+    Set-Content -LiteralPath $synthVendorPath -Value $synthVendor -Encoding UTF8
+    $mgrAst = [scriptblock]::Create((Get-Content -LiteralPath $installer -Raw)).Ast
+    $mgrFuncs = @('Get-JawsProgramDir','Test-JawsDefaultJsdHas','Get-JslParamNames','Test-JslHasDefinition','Remove-JslDefinition','Get-JslPrototypeFromSource','Inject-JslHookIntoVendor','Build-MergedSource')
+    $synthMerged = & {
+        $scriptVersion = '1.1.0'
+        foreach ($fnName in $mgrFuncs) {
+            $fAst = $mgrAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fnName }, $true)
+            $fnText = $fAst.Extent.Text.Replace('$PSScriptRoot', ("'" + $PSScriptRoot.Replace("'", "''") + "'"))
+            . ([scriptblock]::Create($fnText))
+        }
+        Build-MergedSource $synthVendorPath '2027' 'enu'
+    }
+    Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*void\s+function\s+AutoStartEvent\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one AutoStartEvent definition'
+    Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*void\s+function\s+DocumentLoadedEvent\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one DocumentLoadedEvent definition'
+    Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*void\s+function\s+FormsModeEvent\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one FormsModeEvent definition'
+    Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*int\s+function\s+BrailleAddObjectName\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one BrailleAddObjectName definition'
+    Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*Script\s+HotKeyHelp\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one HotKeyHelp script'
+    Assert-Equal ($synthMerged.Contains('GfjOnAutoStart()') -and $synthMerged.Contains('GfjInInlineDraft(messageLevel)') -and $synthMerged.Contains('GfjHandleFormsMode(bEntering)')) $true 'Synthetic newer vendor Gmail.jss receives all Gfj hooks'
+    $jaws27Compiler = 'C:\Program Files\Freedom Scientific\JAWS\2027\scompile.exe'
+    if (Test-Path -LiteralPath $jaws27Compiler -PathType Leaf) {
+        $synthStaging = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Freedom Scientific\JAWS\2027\Settings\enu\GfjSynthVendorTest.jss'
+        $synthStagingJsb = [IO.Path]::ChangeExtension($synthStaging, '.jsb')
+        try {
+            [IO.File]::WriteAllText($synthStaging, $synthMerged, (New-Object Text.UTF8Encoding($false)))
+            $synthOut = & $jaws27Compiler $synthStaging 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "Synthetic newer vendor Gmail.jss failed scompile.exe: $($synthOut -join '; ')"
+            }
+            Write-Output 'PASS: Synthetic newer JAWS 2027 vendor Gmail.jss (with AutoStartEvent + 10 overlapping events/scripts) compiled cleanly via scompile.exe.'
+        } finally {
+            Remove-Item -LiteralPath $synthStaging, $synthStagingJsb -Force -ErrorAction SilentlyContinue
+        }
     }
 } finally {
     $env:APPDATA = $liveApp

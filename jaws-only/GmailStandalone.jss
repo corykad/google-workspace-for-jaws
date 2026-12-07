@@ -548,12 +548,17 @@ endIf
 return changed
 EndFunction
 
-void function FormsModeEvent(int bEntering, optional int lastMovementUnit)
+int function GfjHandleFormsMode(int bEntering)
 if bEntering && !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !GfjInInlineDraft() && !IsFocusOnMenu() &&
 	(GfjOpeningReader() || gbConversationMessageIsVirtualized || GetFocusedGMailThreadMessageID())
 	TurnOffFormsMode(FormsModeEventSpeechSilent)
-	return
+	return true
 endIf
+return false
+EndFunction
+
+void function FormsModeEvent(int bEntering, optional int lastMovementUnit)
+if GfjHandleFormsMode(bEntering) return endIf
 FormsModeEvent(bEntering, lastMovementUnit)
 EndFunction
 
@@ -1126,14 +1131,19 @@ TypeKey("Enter")
 return true
 EndFunction
 
-; Intercept Enter strictly on focused Gmail message rows; pass physical Enter directly to Chrome dialogs (including Chrome's Profile dialog) when VPC is off, and delegate to PerformScript Enter() in VPC/JAWS dialogs.
-Script Enter ()
+int function GfjHandleEnter()
 if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && IsOnWebPage() && !IsVirtualPCCursor() &&
 	GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
 	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts") &&
 	GfjOpenInboxRow(gfjReadConversation)
-	return
+	return true
 endIf
+return false
+EndFunction
+
+; Intercept Enter strictly on focused Gmail message rows; pass physical Enter directly to Chrome dialogs (including Chrome's Profile dialog) when VPC is off, and delegate to PerformScript Enter() in VPC/JAWS dialogs.
+Script Enter ()
+if GfjHandleEnter() return endIf
 if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 	PerformScript Enter()
 elif GetCurrentScriptKeyName()
@@ -1490,7 +1500,7 @@ Script GfjPriorConversation ()
 GfjStepConversation(-1)
 EndScript
 
-int function BrailleAddObjectName(int nSubtypeCode)
+int function GfjHandleBrailleObjectName(int nSubtypeCode)
 if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && nSubtypeCode == wt_row
 	var int curRowID = GetObjectIA2UniqueID(0)
 	if curRowID && curRowID == giGfjBrailleRowID && gsGfjBrailleRowText
@@ -1509,6 +1519,11 @@ if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && nSubtypeCode == wt
 		endIf
 	endIf
 endIf
+return false
+EndFunction
+
+int function BrailleAddObjectName(int nSubtypeCode)
+if GfjHandleBrailleObjectName(nSubtypeCode) return true endIf
 return BrailleAddObjectName(nSubtypeCode)
 EndFunction
 
@@ -1574,25 +1589,31 @@ giGfjVpcOffPasses = 6
 giGfjVpcOffTimer = ScheduleFunction("GfjRunVpcOffGuard", 4)
 EndFunction
 
-void function AutoStartEvent()
-AutoStartEvent()
+void function GfjOnAutoStart()
 ghGfjLastAutoOffDoc = Null()
 GfjScheduleVpcOff()
 EndFunction
 
-void function DocumentLoadedEvent()
+void function AutoStartEvent()
+AutoStartEvent()
+GfjOnAutoStart()
+EndFunction
+
+int function GfjHandleDocumentLoaded()
 if !gbGfjSuspended && GfjInGmail() && !GfjShouldKeepVirtualCursor()
 	GfjScheduleVpcOff()
-	return
+	return true
 endIf
+return false
+EndFunction
+
+void function DocumentLoadedEvent()
+if GfjHandleDocumentLoaded() return endIf
 DocumentLoadedEvent()
 EndFunction
 
-Script HotKeyHelp ()
-if gbGfjSuspended || !GfjInGmail()
-	PerformScript HotKeyHelp()
-	return
-endIf
+int function GfjHandleHotKeyHelp()
+if gbGfjSuspended || !GfjInGmail() return false endIf
 if UserBufferIsActive()
 	UserBufferDeactivate()
 endIf
@@ -1634,16 +1655,19 @@ UserBufferAddText("Press Escape to close this help window.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
+return true
+EndFunction
+
+Script HotKeyHelp ()
+if GfjHandleHotKeyHelp() return endIf
+PerformScript HotKeyHelp()
 EndScript
 
-Script ScreenSensitiveHelp ()
-if gbGfjSuspended || !GfjInGmail()
-	PerformScript ScreenSensitiveHelp()
-	return
-endIf
+int function GfjHandleScreenSensitiveHelp()
+if gbGfjSuspended || !GfjInGmail() return false endIf
 if IsSameScript()
 	PerformScript HotKeyHelp()
-	return
+	return true
 endIf
 var string modeMsg = "You are in Gmail for JAWS 1.1.0. "
 if GfjInEditor() || GfjInInlineDraft()
@@ -1659,4 +1683,10 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 SayFormattedMessage(OT_USER_BUFFER, modeMsg + cscBufferNewLine + cscBufferNewLine + "Press Escape to close.")
+return true
+EndFunction
+
+Script ScreenSensitiveHelp ()
+if GfjHandleScreenSensitiveHelp() return endIf
+PerformScript ScreenSensitiveHelp()
 EndScript

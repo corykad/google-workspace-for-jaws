@@ -169,10 +169,68 @@ function Test-JawsDefaultJsdHas([string] $Version, [string] $Lang, [string] $Fun
     return ([int]$Version -ge 2025)
 }
 
+function Get-JslParamNames([string] $ParamList) {
+    $names = New-Object System.Collections.Generic.List[string]
+    if ([string]::IsNullOrWhiteSpace($ParamList)) { return @() }
+    foreach ($part in ($ParamList -split ',')) {
+        $m = [regex]::Match($part.Trim(), '([A-Za-z_][A-Za-z0-9_]*)\s*$')
+        if ($m.Success) { $names.Add($m.Groups[1].Value) }
+    }
+    return $names.ToArray()
+}
+
+function Test-JslHasDefinition([string] $Source, [string] $Kind, [string] $Name) {
+    $esc = [regex]::Escape($Name)
+    if ($Kind -eq 'Script') {
+        return [bool]([regex]::IsMatch($Source, "(?ims)^[ \t]*Script\s+$esc\s*\("))
+    }
+    return [bool]([regex]::IsMatch($Source, "(?ims)^[ \t]*(?:(?:void|int|string|object|handle)\s+)?function\s+$esc\s*\("))
+}
+
+function Remove-JslDefinition([string] $Source, [string] $Kind, [string] $Name) {
+    $esc = [regex]::Escape($Name)
+    if ($Kind -eq 'Script') {
+        return [regex]::Replace($Source, "(?ims)^[ \t]*Script\s+$esc\s*\([^)]*\).*?^[ \t]*EndScript[ \t]*(?:\r?\n)?", '')
+    }
+    return [regex]::Replace($Source, "(?ims)^[ \t]*(?:(?:void|int|string|object|handle)\s+)?function\s+$esc\s*\([^)]*\).*?^[ \t]*EndFunction[ \t]*(?:\r?\n)?", '')
+}
+
+function Get-JslPrototypeFromSource([string] $Source, [string] $Name) {
+    $esc = [regex]::Escape($Name)
+    $m = [regex]::Match($Source, "(?ims)^[ \t]*((?:(?:void|int|string|object|handle)\s+)?function\s+$esc\s*\([^)]*\))")
+    if (!$m.Success) { return $null }
+    $sig = [regex]::Replace($m.Groups[1].Value.Trim(), '\s+', ' ')
+    return "prototype $sig"
+}
+
+function Inject-JslHookIntoVendor([string] $Vendor, [string] $Kind, [string] $Name, [string] $Position, [scriptblock] $HookFactory) {
+    $esc = [regex]::Escape($Name)
+    $pattern = if ($Kind -eq 'Script') {
+        "(?ims)^([ \t]*Script\s+$esc\s*\(([^)]*)\)[ \t]*\r?\n)(.*?)(^[ \t]*EndScript[ \t]*)"
+    } else {
+        "(?ims)^([ \t]*(?:(?:void|int|string|object|handle)\s+)?function\s+$esc\s*\(([^)]*)\)[ \t]*\r?\n)(.*?)(^[ \t]*EndFunction[ \t]*)"
+    }
+    $m = [regex]::Match($Vendor, $pattern)
+    if (!$m.Success) { return $null }
+    $header = $m.Groups[1].Value
+    $params = @(Get-JslParamNames $m.Groups[2].Value)
+    $body = $m.Groups[3].Value
+    $footer = $m.Groups[4].Value
+    $hook = (& $HookFactory $params)
+    if (!$hook) { return $Vendor }
+    if ($Position -eq 'End') {
+        $body = [regex]::Replace($body, '(?im)^([ \t]*)(return\b)', "`$1$hook`n`$1`$2")
+        $replacement = "$header$body$hook`n$footer"
+    } else {
+        $replacement = "$header$hook`n$body$footer"
+    }
+    return $Vendor.Substring(0, $m.Index) + $replacement + $Vendor.Substring($m.Index + $m.Length)
+}
+
 function Build-MergedSource([string] $VendorSourcePath, [string] $Version, [string] $Lang) {
-    $prototype = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`r`n" +
-        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`r`n" +
-        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw)
+    $prototype = ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw)).Replace("`r`n", "`n")
 
     if ($VendorSourcePath) {
         $vendor = [IO.File]::ReadAllText($VendorSourcePath)
@@ -266,6 +324,12 @@ EndFunction
 
     if (!$hasVendorHelpers) {
         $compatSource = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw).Replace("`r`n", "`n")
+        foreach ($compatMatch in [regex]::Matches($compatSource, '(?im)^[ \t]*(?:(?:void|int|string|object|handle)\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(')) {
+            $compatName = $compatMatch.Groups[1].Value
+            if (Test-JslHasDefinition $vendor 'Function' $compatName) {
+                $compatSource = Remove-JslDefinition $compatSource 'Function' $compatName
+            }
+        }
         $vendor = $vendor + "`n" + $compatSource
     }
 
@@ -297,13 +361,12 @@ EndFunction
     $speechHook = 'void function SayObjectTypeAndText(optional int nLevel, int includeContainerName, int drawHighLight)'
     if ($vendor.IndexOf($speechHook) -ge 0 -and $vendor.IndexOf($speechHook) -eq $vendor.LastIndexOf($speechHook)) {
         $vendor = $vendor.Replace($speechHook, "$speechHook`n$speechGuard")
-    } elseif ($vendor -match '(?ims)^[ \t]*void\s+function\s+SayObjectTypeAndText\s*\([^\r\n]*\)\s*\n') {
-        $vendor = [regex]::Replace(
-            $vendor,
-            '(?ims)^([ \t]*void\s+function\s+SayObjectTypeAndText\s*\([^\r\n]*\)\s*\n)',
-            "`$1$speechGuard`n",
-            1
-        )
+    } elseif (Test-JslHasDefinition $vendor 'Function' 'SayObjectTypeAndText') {
+        $vendor = Inject-JslHookIntoVendor $vendor 'Function' 'SayObjectTypeAndText' 'Start' {
+            param($p)
+            $lvl = if ($p.Count -ge 1) { $p[0] } else { '0' }
+            "if GfjQuietManagementFocus() || ($lvl == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech() return endIf"
+        }
     } else {
         $vendor = $vendor + @"
 
@@ -315,9 +378,12 @@ EndFunction
     }
 
     if ($hasVendorHelpers) {
+        $inlineDraftBody = "if messageLevel > 0 && GfjInInlineDraft(messageLevel)`n`tif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()`n`t`tDevirtualizeConversationMessage()`n`tendIf`n`tif IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0`n`t`tSilentlyToggleVPC(0)`n`tendIf`n`treturn false`nendIf"
         $inlineDraftHook = 'if IsFocusOnMenu() return false endIf'
         if ($vendor.IndexOf($inlineDraftHook) -ge 0 -and $vendor.IndexOf($inlineDraftHook) -eq $vendor.LastIndexOf($inlineDraftHook)) {
-            $vendor = $vendor.Replace($inlineDraftHook, "if IsFocusOnMenu() return false endIf`nif messageLevel > 0 && GfjInInlineDraft(messageLevel)`n`tif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()`n`t`tDevirtualizeConversationMessage()`n`tendIf`n`tif IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0`n`t`tSilentlyToggleVPC(0)`n`tendIf`n`treturn false`nendIf")
+            $vendor = $vendor.Replace($inlineDraftHook, "$inlineDraftHook`n$inlineDraftBody")
+        } elseif ($vendor -match '(?m)^[ \t]*if !gbConversationMessageIsVirtualized\b') {
+            $vendor = [regex]::Replace($vendor, '(?m)^([ \t]*if !gbConversationMessageIsVirtualized\b)', "$inlineDraftBody`n`$1", 1)
         }
         $readHook = "if messageLevel == 0`n`t;The focus is on the message itself"
         if ($vendor.IndexOf($readHook) -lt 0 -or $vendor.IndexOf($readHook) -ne $vendor.LastIndexOf($readHook)) {
@@ -329,6 +395,66 @@ EndFunction
             throw 'The installed Gmail Quick Navigation hook differs from the version supported by this build.'
         }
         $vendor = [regex]::Replace($vendor, $quickNavPattern, "`$1if GfjHandleQuickNavKeyMode() return endIf`n", 1)
+    }
+
+    # Merge any standard JAWS event/script overrides that the installed vendor Gmail.jss also defines,
+    # preventing duplicate-definition errors across newer JAWS 2027+ updates while preserving both layers.
+    $vendorHooks = @(
+        @{ Kind = 'Function'; Name = 'AutoStartEvent'; Position = 'End'; Factory = { param($p) 'GfjOnAutoStart()' } },
+        @{ Kind = 'Function'; Name = 'AutoFinishEvent'; Position = 'Start'; Factory = { param($p) 'GfjRestoreManageSpeech()' } },
+        @{ Kind = 'Function'; Name = 'DocumentLoadedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjHandleDocumentLoaded() return endIf' } },
+        @{ Kind = 'Function'; Name = 'FormsModeEvent'; Position = 'Start'; Factory = { param($p) "if GfjHandleFormsMode($($p[0])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'BrailleAddObjectName'; Position = 'Start'; Factory = { param($p) "if GfjHandleBrailleObjectName($($p[0])) return true endIf" } },
+        @{ Kind = 'Script';   Name = 'Enter'; Position = 'Start'; Factory = { param($p) 'if GfjHandleEnter() return endIf' } },
+        @{ Kind = 'Script';   Name = 'HotKeyHelp'; Position = 'Start'; Factory = { param($p) 'if GfjHandleHotKeyHelp() return endIf' } },
+        @{ Kind = 'Script';   Name = 'ScreenSensitiveHelp'; Position = 'Start'; Factory = { param($p) 'if GfjHandleScreenSensitiveHelp() return endIf' } },
+        @{ Kind = 'Function'; Name = 'ShouldProcessLiveRegion'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback($($p[0])) return false endIf" } },
+        @{ Kind = 'Function'; Name = 'SpeakLiveRegionEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback($($p[0])) return true endIf" } },
+        @{ Kind = 'Function'; Name = 'NameChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjSuppressNameChanged($($p[0]), $($p[3]), $($p[5])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'DescriptionChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjSuppressDescriptionChanged($($p[0]), $($p[3])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'ObjStateChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjQuietRowChange($($p[0]), $($p[1])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'ActiveItemChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement($($p[0])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'ValueChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement($($p[0])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'SelectionChangedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjInQuietManagement(GetFocus()) || GfjInDeleteFeedback() return endIf' } },
+        @{ Kind = 'Function'; Name = 'TextSelectedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjInQuietManagement(GetFocus()) || GfjInDeleteFeedback() return endIf' } },
+        @{ Kind = 'Function'; Name = 'FocusChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement($($p[0])) return endIf" } },
+        @{ Kind = 'Function'; Name = 'MSAAAlertEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement($($p[0])) || (GetAppMainWindow($($p[0])) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback($($p[2]))) return endIf" } },
+        @{ Kind = 'Function'; Name = 'UIANotificationEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback($($p[2])) return endIf" } }
+    )
+    foreach ($hookSpec in $vendorHooks) {
+        if (Test-JslHasDefinition $vendor $hookSpec.Kind $hookSpec.Name) {
+            # Avoid double-hooking AutoFinishEvent when GmailCompat.jss was just appended and already calls GfjRestoreManageSpeech.
+            if ($hookSpec.Name -eq 'AutoFinishEvent' -and $vendor -match '(?im)\bGfjRestoreManageSpeech\s*\(') {
+                continue
+            }
+            $updatedVendor = Inject-JslHookIntoVendor $vendor $hookSpec.Kind $hookSpec.Name $hookSpec.Position $hookSpec.Factory
+            if ($null -ne $updatedVendor) {
+                $vendor = $updatedVendor
+                $prototype = Remove-JslDefinition $prototype $hookSpec.Kind $hookSpec.Name
+            }
+        }
+    }
+
+    # Emit forward prototypes for any Gfj* helpers invoked from the vendor section (which precedes $prototype).
+    $gfjForwardProtos = New-Object System.Collections.Generic.List[string]
+    $seenGfjProtos = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($cm in [regex]::Matches($vendor, '\b(Gfj[A-Za-z0-9_]+)\s*\(')) {
+        $fnName = $cm.Groups[1].Value
+        if ($seenGfjProtos.Contains($fnName)) { continue }
+        $null = $seenGfjProtos.Add($fnName)
+        if ($vendor -match "(?im)^[ \t]*prototype\b[^\r\n]*\b$([regex]::Escape($fnName))\s*\(") { continue }
+        $protoLine = Get-JslPrototypeFromSource $prototype $fnName
+        if ($protoLine) { $gfjForwardProtos.Add($protoLine) }
+    }
+    if ($gfjForwardProtos.Count -gt 0) {
+        $fwdBlock = ($gfjForwardProtos -join "`n") + "`n"
+        $dirMatches = [regex]::Matches($vendor, '(?im)^[ \t]*(?:include|import|use)\s+"[^"]+"\s*\n')
+        if ($dirMatches.Count -gt 0) {
+            $lastD = $dirMatches[$dirMatches.Count - 1]
+            $vendor = $vendor.Insert($lastD.Index + $lastD.Length, $fwdBlock)
+        } else {
+            $vendor = $fwdBlock + $vendor
+        }
     }
 
     return ($vendor + "`r`n" + $prototype)
