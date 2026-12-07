@@ -412,7 +412,7 @@ EndFunction
     # preventing duplicate-definition errors across newer JAWS 2027+ updates while preserving both layers.
     $vendorHooks = @(
         @{ Kind = 'Function'; Name = 'AutoStartEvent'; Position = 'End'; Factory = { param($p) 'GfjOnAutoStart()' } },
-        @{ Kind = 'Function'; Name = 'AutoFinishEvent'; Position = 'Start'; Factory = { param($p) 'GfjRestoreManageSpeech()' } },
+        @{ Kind = 'Function'; Name = 'AutoFinishEvent'; Position = 'Start'; Factory = { param($p) 'GfjOnAutoFinish()' } },
         @{ Kind = 'Function'; Name = 'DocumentLoadedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjHandleDocumentLoaded() return endIf' } },
         @{ Kind = 'Function'; Name = 'FormsModeEvent'; Position = 'Start'; Factory = { param($p) "if GfjHandleFormsMode($($p[0])) return endIf" } },
         @{ Kind = 'Function'; Name = 'BrailleAddObjectName'; Position = 'Start'; Factory = { param($p) "if GfjHandleBrailleObjectName($($p[0])) return true endIf" } },
@@ -434,8 +434,8 @@ EndFunction
     )
     foreach ($hookSpec in $vendorHooks) {
         if (Test-JslHasDefinition $vendor $hookSpec.Kind $hookSpec.Name) {
-            # Avoid double-hooking AutoFinishEvent when GmailCompat.jss was just appended and already calls GfjRestoreManageSpeech.
-            if ($hookSpec.Name -eq 'AutoFinishEvent' -and $vendor -match '(?im)\bGfjRestoreManageSpeech\s*\(') {
+            # Avoid double-hooking AutoFinishEvent when GmailCompat.jss was just appended and already calls GfjOnAutoFinish.
+            if ($hookSpec.Name -eq 'AutoFinishEvent' -and $vendor -match '(?im)\bGfjOnAutoFinish\s*\(') {
                 continue
             }
             $updatedVendor = Inject-JslHookIntoVendor $vendor $hookSpec.Kind $hookSpec.Name $hookSpec.Position $hookSpec.Factory

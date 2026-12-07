@@ -24,6 +24,8 @@ prototype void function GfjCheckSendConfirmResult()
 prototype int function GfjConsumePendingSendConfirm()
 prototype int function GfjRunConfirmedSend()
 prototype void function GfjConfirmedSendTimedOut()
+prototype int function GfjHasOpenDraft(object ByRef doc)
+prototype int function GfjFocusOpenDraftBody(object ByRef doc)
 
 const
 	gfjThread = 1,
@@ -123,7 +125,8 @@ globals
 	string gsGfjConfirmResultFile,
 	int gbGfjConfirmedSendInvoked,
 	int giGfjConfirmWaitSameWin,
-	int gbGfjConfirmPsBlocked
+	int gbGfjConfirmPsBlocked,
+	string gsGfjSavedReturnMessage
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
@@ -1009,10 +1012,15 @@ else
 			if thread
 				gsGfjReaderDiag = "no shell"
 				var object initialReader = GfjFocusedMessage(doc)
+				if !initialReader && gsGfjSavedReturnMessage
+					initialReader = GfjMessageByKey(thread.selectNodes(gfjShells), gsGfjSavedReturnMessage)
+				endIf
 				if !initialReader
 					initialReader = thread.selectSingleNode("(" + gfjShells + "[" + gfjBodyMarker + "])[last()]")
 				endIf
 				if initialReader && GfjPositionAtBody(initialReader)
+					gsGfjCurrentMessage = GfjMessageKey(initialReader)
+					gsGfjSavedReturnMessage = cscNull
 					gbGfjAutoRead = false
 					GfjCancelJob()
 					return
@@ -1605,9 +1613,70 @@ if doc && GfjThreadList(doc) return true endIf
 return false
 EndFunction
 
+int function GfjRestoreReturnFocus()
+if gbGfjSuspended || giGfjJob || InHJDialog() || UserBufferIsActive() || IsFocusOnMenu() || !GfjInGmail()
+	return false
+endIf
+var int sub = GetObjectSubtypeCode()
+if sub == wt_row return false endIf
+if GfjInEditor() || GfjInInlineDraft()
+	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+		SilentlyToggleVPC(0)
+	endIf
+	return true
+endIf
+if gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() && IsVirtualPCCursor()
+	return true
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if doc && GfjHasOpenDraft(doc)
+	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+		SilentlyToggleVPC(0)
+	endIf
+	if sub == wt_document || (sub == wt_groupBox && StringIsBlank(GetObjectName()))
+		GfjFocusOpenDraftBody(doc)
+	endIf
+	return true
+endIf
+if GetFocusedGMailThreadMessageID() || (doc && GfjThreadList(doc))
+	var string curTitle = GetWindowName(GetAppMainWindow(GetFocus()))
+	var string savedTitle = IniReadString("Session", "LastWindowTitle", cscNull, gfjConfirmIni)
+	if curTitle && savedTitle && curTitle == savedTitle
+		gsGfjSavedReturnMessage = IniReadString("Session", "LastMessageKey", cscNull, gfjConfirmIni)
+	else
+		gsGfjSavedReturnMessage = cscNull
+	endIf
+	gbGfjAutoRead = false
+	gsGfjReaderDiag = "return"
+	GfjStartJob(gfjReadConversation)
+	giGfjAttempts = 30
+	return true
+endIf
+return false
+EndFunction
+
+void function GfjOnAutoFinish()
+GfjRestoreManageSpeech()
+if !gbGfjSuspended && gbConversationMessageIsVirtualized && gsGfjCurrentMessage
+	var string winTitle = GetWindowName(GetAppMainWindow(GetFocus()))
+	if winTitle
+		IniWriteString("Session", "LastMessageKey", gsGfjCurrentMessage, gfjConfirmIni, false)
+		IniWriteString("Session", "LastWindowTitle", winTitle, gfjConfirmIni, true)
+	endIf
+endIf
+EndFunction
+
 void function GfjRunVpcOffGuard()
 giGfjVpcOffTimer = 0
-if !GfjInGmail() || GfjShouldKeepVirtualCursor()
+if !GfjInGmail()
+	giGfjVpcOffPasses = 0
+	return
+endIf
+if GfjRestoreReturnFocus()
+	giGfjVpcOffPasses = 0
+	return
+endIf
+if GfjShouldKeepVirtualCursor()
 	giGfjVpcOffPasses = 0
 	return
 endIf
@@ -1631,7 +1700,9 @@ if giGfjVpcOffTimer
 	UnScheduleFunction(giGfjVpcOffTimer)
 	giGfjVpcOffTimer = 0
 endIf
-if !GfjInGmail() || GfjShouldKeepVirtualCursor() return endIf
+if !GfjInGmail() return endIf
+if GfjRestoreReturnFocus() return endIf
+if GfjShouldKeepVirtualCursor() return endIf
 if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	SilentlyToggleVPC(0)
 endIf

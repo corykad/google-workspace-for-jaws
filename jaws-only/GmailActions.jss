@@ -143,6 +143,26 @@ endIf
 return root
 EndFunction
 
+int function GfjHasOpenDraft(object ByRef doc)
+if !doc return false endIf
+return doc.selectSingleNode(gfjDiscardControl) != Null()
+EndFunction
+
+int function GfjFocusOpenDraftBody(object ByRef doc)
+if !doc return false endIf
+var object draftBody = doc.selectSingleNode("(//*[self::Edit or @role='textbox'][(@aria-label='Message Body' or @fsPrompt='Message Body' or starts-with(@aria-label,'Message Body') or starts-with(@fsPrompt,'Message Body')) and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[last()]")
+if !draftBody return false endIf
+var string bodyFsId = GetGMailNodeAttribute(draftBody, "fsID")
+if !bodyFsId return false endIf
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+return PerformActionOnElementWithID(Action_setFocus, hexToDec(bodyFsId))
+EndFunction
+
 string function GfjDraftKey(object ByRef root)
 if !root return cscNull endIf
 return GetGMailNodeAttribute(root.selectSingleNode(gfjDiscardControl), "fsID")

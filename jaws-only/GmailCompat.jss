@@ -7,6 +7,7 @@ prototype int function GfjOpeningReader()
 prototype int function GfjBeginAutoBodyRead()
 prototype int function GfjHandleQuickNavKeyMode()
 prototype void function GfjRestoreManageSpeech()
+prototype void function GfjOnAutoFinish()
 prototype int function GfjHandleInlineDraftFocus()
 
 globals
@@ -222,7 +223,7 @@ ProcessEventOnFocusChangedEventEx(hwndFocus, nObject, nChild, hwndPrevFocus, nPr
 EndFunction
 
 void function AutoFinishEvent()
-GfjRestoreManageSpeech()
+GfjOnAutoFinish()
 DevirtualizeConversationMessage()
 AutoFinishEvent()
 EndFunction

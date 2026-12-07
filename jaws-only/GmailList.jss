@@ -302,7 +302,7 @@ if sub != wt_document && !(sub == wt_groupBox && StringIsBlank(GetObjectName()))
 	return
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
-if !doc || GfjThreadList(doc)
+if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)
 	GfjClearFocusVerify()
 	return
 endIf
