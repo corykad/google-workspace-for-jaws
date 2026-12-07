@@ -240,41 +240,46 @@ EndFunction
 
 int function GfjHandleInstantDeleteFocus()
 var handle curWin = GetAppMainWindow(GetFocus())
-if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() &&
-	((giGfjFocusVerifyTimer && curWin == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback())
-	var int fsub = GetObjectSubtypeCode()
+var int fsub = GetObjectSubtypeCode()
+if gsGfjInstantResult
+	if curWin != ghGfjInstantBrowser
+		GfjClearInstantDelete()
+		return false
+	endIf
 	if fsub == wt_document || (fsub == wt_groupBox && StringIsBlank(GetObjectName()))
-		; Chrome dropped focus onto RootWebArea while redrawing the Inbox count after Delete/Archive; silence it and re-attach immediately.
-		GfjScheduleFocusVerify(2, 1)
+		; Chrome briefly flashes RootWebArea as the deleted row leaves the DOM; silence it without running GfjVerifyListFocus or arming quiet-list.
 		return true
 	endIf
-endIf
-if !gsGfjInstantResult return false endIf
-if GetAppMainWindow(GetFocus()) != ghGfjInstantBrowser
+	if fsub != wt_row return false endIf
+	var int curID = GetObjectIA2UniqueID(0)
+	if curID && giGfjInstantOldRowID && curID == giGfjInstantOldRowID
+		return true
+	endIf
+	var string result = gsGfjInstantResult
 	GfjClearInstantDelete()
-	return false
-endIf
-if GetObjectSubtypeCode() != wt_row return false endIf
-var int curID = GetObjectIA2UniqueID(0)
-if curID && giGfjInstantOldRowID && curID == giGfjInstantOldRowID
+	gbGfjGmailCursorSynced = true
+	var string nextName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
+	if StringLower(StringLeft(nextName, 10)) == "selected, "
+		nextName = StringRight(nextName, StringLength(nextName) - 10)
+	endIf
+	StopSpeech()
+	if nextName
+		Say(result + " " + nextName, ot_screen_message)
+	else
+		Say(result, ot_screen_message)
+	endIf
+	; Guard against Gmail dropping focus onto RootWebArea later when updating the Inbox unread count.
+	GfjScheduleFocusVerify(4, 4)
 	return true
 endIf
-var string result = gsGfjInstantResult
-GfjClearInstantDelete()
-gbGfjGmailCursorSynced = true
-var string nextName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
-if StringLower(StringLeft(nextName, 10)) == "selected, "
-	nextName = StringRight(nextName, StringLength(nextName) - 10)
+if !gbGfjSuspended && !IsVirtualPCCursor() &&
+	(fsub == wt_document || (fsub == wt_groupBox && StringIsBlank(GetObjectName()))) &&
+	((giGfjFocusVerifyTimer && curWin == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback()) && GfjInGmail()
+	; Chrome dropped focus onto RootWebArea while redrawing the Inbox count after Delete/Archive; silence it and re-attach immediately.
+	GfjScheduleFocusVerify(2, 1)
+	return true
 endIf
-StopSpeech()
-if nextName
-	Say(result + " " + nextName, ot_screen_message)
-else
-	Say(result, ot_screen_message)
-endIf
-; Guard against Gmail dropping focus onto RootWebArea ~150-1500ms later when updating the Inbox unread count.
-GfjScheduleFocusVerify(6, 3)
-return true
+return false
 EndFunction
 
 void function GfjVerifyListFocus()
@@ -357,6 +362,9 @@ if lvlSub == wt_document && !gbGfjSuspended && !IsVirtualPCCursor()
 	if ((giGfjFocusVerifyTimer && docBrowser == ghGfjFocusVerifyWindow) || GfjInDeleteFeedback()) && GfjInGmail()
 		return true
 	endIf
+endIf
+if gsGfjInstantResult && nLevel == 0 && GetObjectSubtypeCode() == wt_row
+	return false
 endIf
 var int quietTransaction = (giGfjJob == gfjReturn || giGfjJob == gfjResumeList || giGfjJob == gfjListFocus || giGfjJob == gfjManage)
 if !quietTransaction && !giGfjQuietListTimer return false endIf
@@ -1388,7 +1396,7 @@ endIf
 var string title = StringLower(GetWindowName(GetAppMainWindow(GetFocus())))
 if action == gfjActionDelete &&
 	(GfjTitleMatchesFolder(title, "spam") || GfjTitleMatchesFolder(title, "trash") || GfjTitleMatchesFolder(title, "bin") ||
-		doc.selectSingleNode(gfjPermanentControl + gfjToolbarOnly))
+		(!GfjTitleMatchesFolder(title, "inbox") && doc.selectSingleNode(gfjPermanentControl + gfjToolbarOnly)))
 	Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
 	return true
 endIf
@@ -1414,10 +1422,10 @@ if !dispatched
 	if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
 	if action != gfjActionMove GfjArmQuietBack() endIf
 	if action == gfjActionDelete
-		TypeKey("Shift+3")
+		TypeString("#")
 		dispatched = true
 	elif action == gfjActionArchive
-		TypeKey("e")
+		TypeString("e")
 		dispatched = true
 	elif action == gfjActionUnread
 		TypeKey("Shift+U")
@@ -1461,7 +1469,7 @@ EndFunction
 int function GfjIsUiaRowChecked(object ByRef cb, object ByRef row)
 if cb
 	var object tog = cb.GetTogglePattern()
-	if tog && tog.ToggleState == ToggleState_On return true endIf
+	if tog return tog.ToggleState == ToggleState_On endIf
 endIf
 if GfjCachedRowIsSelected() return true endIf
 var object liveFocus = FSUIAGetFocusedElement()
@@ -1552,7 +1560,7 @@ if action == gfjActionDelete || action == gfjActionArchive
 		giGfjInstantOldRowID = GetObjectIA2UniqueID(0)
 		ghGfjInstantBrowser = GetAppMainWindow(GetFocus())
 		gsGfjInstantResult = multiMsg
-		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
 			TypeString("#")
@@ -1578,7 +1586,7 @@ if action == gfjActionDelete || action == gfjActionArchive
 		else
 			gsGfjInstantResult = "Message archived."
 		endIf
-		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
 			TypeString("x#")
@@ -1671,7 +1679,7 @@ if GfjIsUiaRowChecked(cb, uiaRow)
 		else
 			gsGfjInstantResult = "Message archived."
 		endIf
-		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
 			TypeString("#")
@@ -1726,7 +1734,7 @@ if !gbGfjFastDispatched
 			else
 				gsGfjInstantResult = "Message archived."
 			endIf
-			giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 12)
+			giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
 			GfjArmDeleteFeedback(true)
 			if fastAct == gfjActionDelete
 				TypeString("#")
