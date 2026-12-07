@@ -1563,6 +1563,11 @@ Script GfjCompose ()
 GfjComposeShortcut("c", "Control+N", false)
 EndScript
 
+Script GfjNewBrowserWindow ()
+if InHJDialog() || UserBufferIsActive() return endIf
+TypeKey("Control+N")
+EndScript
+
 Script GfjReply ()
 GfjComposeShortcut("r", "Control+R", true)
 EndScript
@@ -1683,7 +1688,8 @@ UserBufferAddText("  Alt+Shift+A (in compose): Attach files (double-tap lists at
 UserBufferAddText("  Ctrl+Enter: Confirm and send draft (check Do not show again to skip) | Alt+Shift+C: Toggle send confirmation" + nl)
 UserBufferAddText("  Escape (in draft): Keep / Save / Discard" + nl + nl)
 UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
-UserBufferAddText("  Ctrl+Alt+G: Google Workspace Launcher | JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
+UserBufferAddText("  Ctrl+Alt+N: Open new browser window | Ctrl+Alt+G: Google Workspace Launcher" + nl)
+UserBufferAddText("  JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
 UserBufferAddText("  Alt+Shift+L: Toggle scripts | Ctrl+Shift+F12: Live diagnostic status" + nl + nl)
 UserBufferAddText("Press Escape to close this help window.")
 UserBufferActivate()

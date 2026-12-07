@@ -62,6 +62,7 @@ HELP, LAUNCHER, TOGGLE & UNINSTALL
 ----------------------------------
 JAWS Key + H              Open this Google Calendar Hot Key Help in JAWS Virtual Viewer (Escape closes)
 JAWS Key + F1             Speak/display context-sensitive Calendar help (press twice for full Hot Key Help)
+Ctrl + Alt + N            Open a new browser window (keeps Ctrl+N for New Event)
 Ctrl + Alt + G            Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks, Profile, F1 Help)
 Alt + Shift + L           Temporarily suspend or re-enable Google Calendar for JAWS scripts
 Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"

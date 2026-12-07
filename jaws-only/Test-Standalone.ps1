@@ -58,7 +58,7 @@ foreach ($section in 'Common Keys','Desktop Keys','Laptop Keys') {
 }
 foreach ($section in 'Common Keys','Laptop Keys','Virtual Keys') {
     $block = ((Get-Content $keymap -Raw) -split ('\[' + $section + '\]'))[1] -split '\['
-    foreach ($binding in 'RightArrow=GfjOpenThread','Alt+Shift+L=GfjToggleStandalone','Alt+Shift+C=GfjToggleConfirmSend','Alt+Shift+T=GfjThreadChooser','Home=GfjListHome','End=GfjListEnd','PageUp=GfjListPageUp','PageDown=GfjListPageDown','Control+U=GfjMarkUnread','Alt+Shift+U=GfjUndo') {
+    foreach ($binding in 'RightArrow=GfjOpenThread','Alt+Shift+L=GfjToggleStandalone','Alt+Shift+C=GfjToggleConfirmSend','Alt+Control+N=GfjNewBrowserWindow','Alt+Shift+T=GfjThreadChooser','Home=GfjListHome','End=GfjListEnd','PageUp=GfjListPageUp','PageDown=GfjListPageDown','Control+U=GfjMarkUnread','Alt+Shift+U=GfjUndo') {
         Assert-Equal (($block[0] -split '\r?\n') -contains $binding) $true "$section $binding"
     }
 }
@@ -95,6 +95,7 @@ Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($sour
 Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -and $source.Contains('var int hasBtb = gbGfjGmailCursorSynced') -and ($source -match '(?s)elif hasBtb.*if action == gfjActionDelete\s+TypeString\("x#"\)') -and ($source -match '(?s)if onlySingleMsg\s+spoken = "This conversation has only one message\."')) $true 'Delete/Archive skips cross-process UIA when btb cursor is synced, streams x#/# via TypeString without TypeKey pause, and single-message RightArrow speaks only the single-message notice'
 Assert-Equal ($source.Contains('void function AutoStartEvent()') -and $source.Contains('void function DocumentLoadedEvent()') -and $source.Contains('void function GfjScheduleVpcOff()')) $true 'Gmail automatically turns Virtual PC Cursor off on launch and tab entry outside open conversations'
 Assert-Equal (($source -match '(?im)^Script\s+HotKeyHelp\s*\(') -and ($source -match '(?im)^Script\s+ScreenSensitiveHelp\s*\(')) $true 'Gmail provides JAWSKey+H HotKeyHelp and JAWSKey+F1 ScreenSensitiveHelp'
+Assert-Equal ($source -match '(?s)Script GfjNewBrowserWindow \(\).*TypeKey\("Control\+N"\)') $true 'Gmail provides Ctrl+Alt+N (GfjNewBrowserWindow) to open a new browser window while keeping Ctrl+N for Compose'
 
 $body = Get-Selector gfjBodyMarker
 $threadList = "(//MainRegion//*[self::ListItem or @role='listitem'][$body and not(ancestor::ListItem or ancestor::*[@role='listitem'])])[1]/parent::*"
@@ -293,6 +294,11 @@ Assert-Equal ($calSource -match '(?s)void function GcalHandleCalendarToggle.*?Gc
 Assert-Equal ($calSource -match '(?s)void function GcalHandleEventDetailsOpen.*?GcalStartJob\(gcalJobDetailsPosition') $true 'Event Details positions virtual cursor at title after settling'
 Assert-Equal ($calSource.Contains('void function AutoStartEvent()') -and $calSource.Contains('void function DocumentLoadedEvent()') -and $calSource.Contains('void function GcalScheduleVpcOff()')) $true 'Google Calendar automatically turns Virtual PC Cursor off on launch and tab entry outside Event Details'
 Assert-Equal (($calSource -match '(?im)^Script\s+HotKeyHelp\s*\(') -and ($calSource -match '(?im)^Script\s+ScreenSensitiveHelp\s*\(')) $true 'Google Calendar provides JAWSKey+H HotKeyHelp and JAWSKey+F1 ScreenSensitiveHelp'
+foreach ($calSection in 'Common Keys','Desktop Keys','Laptop Keys','Virtual Keys') {
+    $calBlock = ((Get-Content $calKeymap -Raw) -split ('\[' + $calSection + '\]'))[1] -split '\['
+    Assert-Equal (($calBlock[0] -split '\r?\n') -contains 'Alt+Control+N=GcalNewBrowserWindow') $true "Calendar $calSection Alt+Control+N=GcalNewBrowserWindow"
+}
+Assert-Equal ($calSource -match '(?s)Script GcalNewBrowserWindow \(\).*TypeKey\("Control\+N"\)') $true 'Google Calendar provides Ctrl+Alt+N (GcalNewBrowserWindow) to open a new browser window while keeping Ctrl+N for New Event'
 
 function Get-CalSelector([string] $Name) {
     $match = [regex]::Match($calSource, '(?m)^\s*' + $Name + ' = "([^"]+)"')

@@ -794,6 +794,11 @@ if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 TypeString("z")
 EndScript
 
+Script GcalNewBrowserWindow ()
+if InHJDialog() || UserBufferIsActive() return endIf
+TypeKey("Control+N")
+EndScript
+
 Script GcalToggleStandalone ()
 if !IsOnWebPage()
 	Say("Google Calendar scripts loaded. Focus is outside the web page.", ot_screen_message)
@@ -856,7 +861,8 @@ UserBufferAddText("INVITATIONS, MEETINGS & CALENDARS" + nl)
 UserBufferAddText("  Alt+Shift+R: RSVP (Yes / No / Maybe) | Alt+Shift+J: Join meeting link" + nl)
 UserBufferAddText("  Alt+Shift+C: Google Calendars visibility picker (Enter toggles Shown/Hidden)" + nl + nl)
 UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
-UserBufferAddText("  Ctrl+Alt+G: Google Workspace Launcher | JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
+UserBufferAddText("  Ctrl+Alt+N: Open new browser window | Ctrl+Alt+G: Google Workspace Launcher" + nl)
+UserBufferAddText("  JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
 UserBufferAddText("  Alt+Shift+L: Toggle scripts | Ctrl+Shift+F12: Live diagnostic status" + nl + nl)
 UserBufferAddText("Press Escape to close this help window.")
 UserBufferActivate()
