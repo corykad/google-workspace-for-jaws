@@ -44,6 +44,9 @@ globals
 	int giGfjRangeStart,
 	int giGfjRangeEnd,
 	int giGfjRangeCount,
+	int gbGfjFastRangeActive,
+	int giGfjFastRangeDir,
+	string gsGfjFastRangeAnchorId,
 	int giGfjManualSelectedCount,
 	intArray gaGfjPriorSelection,
 	stringArray gaGfjRangeKeys,
@@ -515,6 +518,9 @@ void function GfjResetRange()
 giGfjRangeStart = 0
 giGfjRangeEnd = 0
 giGfjRangeCount = 0
+gbGfjFastRangeActive = false
+giGfjFastRangeDir = 0
+gsGfjFastRangeAnchorId = cscNull
 EndFunction
 
 int function GfjRangeMatches(object ByRef rows, int current)
@@ -873,19 +879,180 @@ endIf
 Say("Gmail did not confirm the selection change.", ot_error)
 EndFunction
 
+object function GfjUiaRowSelectBox(object ByRef row)
+if !row return Null() endIf
+var object cbCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_CheckBoxControlTypeId)
+if !cbCond return Null() endIf
+var object cb = row.FindFirst(TreeScope_Descendants, cbCond)
+if cb && !StringContainsCaseInsensitive(cb.name, "star")
+	return cb
+endIf
+return Null()
+EndFunction
+
+int function GfjIsSpecificUiaRowChecked(object ByRef cb, object ByRef row)
+if cb
+	var object tog = cb.GetTogglePattern()
+	if tog return tog.ToggleState == ToggleState_On endIf
+endIf
+if row
+	if StringContains(" " + row.className + " ", " x7 ") return true endIf
+	var string rName = StringLower(StringTrimLeadingBlanks(row.name))
+	if StringStartsWith(rName, "selected,") || StringStartsWith(rName, "selected ") || StringContains(rName, ", selected,")
+		return true
+	endIf
+endIf
+return false
+EndFunction
+
+int function GfjFastExtendArrow(int step)
+if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() || IsFocusOnMenu() || GfjHasDialogAncestorFast()
+	return false
+endIf
+var object uiaRow = FSUIAGetFocusedElement()
+if !uiaRow || uiaRow.ariaRole != "row" return false endIf
+var object neighbor
+if step < 0
+	neighbor = FSUIAGetPriorSiblingOfElement(uiaRow)
+else
+	neighbor = FSUIAGetNextSiblingOfElement(uiaRow)
+endIf
+var object curCb = GfjUiaRowSelectBox(uiaRow)
+if !curCb return false endIf
+var int curChecked = GfjIsSpecificUiaRowChecked(curCb, uiaRow)
+if !neighbor || neighbor.ariaRole != "row"
+	if !curChecked
+		GfjArmQuietList()
+		GfjArmDeleteFeedback(true)
+		gbGfjDeleteTemporarySpeech = true
+		GfjInvokeUiaCheckbox(curCb)
+		gbGfjListHasSelection = true
+		giGfjManualSelectedCount = giGfjManualSelectedCount + 1
+		var string edgeName = uiaRow.name
+		GfjRestoreManageSpeech()
+		StopSpeech()
+		Say("Selected, " + edgeName, ot_screen_message)
+	endIf
+	return true
+endIf
+var object nbCb = GfjUiaRowSelectBox(neighbor)
+if !nbCb return false endIf
+var int nbChecked = GfjIsSpecificUiaRowChecked(nbCb, neighbor)
+var string curId = uiaRow.automationId
+var string nbId = neighbor.automationId
+var string nbName = neighbor.name
+GfjClearFocusVerify()
+GfjClearInstantDelete()
+GfjArmQuietList()
+GfjArmDeleteFeedback(true)
+gbGfjDeleteTemporarySpeech = true
+gbGfjGmailCursorSynced = false
+if !gbGfjFastRangeActive || !giGfjFastRangeDir || (curId && curId == gsGfjFastRangeAnchorId)
+	gbGfjFastRangeActive = true
+	giGfjFastRangeDir = step
+	gsGfjFastRangeAnchorId = curId
+	if !curChecked
+		GfjInvokeUiaCheckbox(curCb)
+		giGfjManualSelectedCount = giGfjManualSelectedCount + 1
+	endIf
+	if !nbChecked
+		GfjInvokeUiaCheckbox(nbCb)
+		giGfjManualSelectedCount = giGfjManualSelectedCount + 1
+		nbChecked = true
+	endIf
+elif step == giGfjFastRangeDir
+	if !nbChecked
+		GfjInvokeUiaCheckbox(nbCb)
+		giGfjManualSelectedCount = giGfjManualSelectedCount + 1
+		nbChecked = true
+	endIf
+else
+	if curChecked
+		GfjInvokeUiaCheckbox(curCb)
+		if giGfjManualSelectedCount > 0 giGfjManualSelectedCount = giGfjManualSelectedCount - 1 endIf
+	endIf
+	if nbId && nbId == gsGfjFastRangeAnchorId
+		giGfjFastRangeDir = 0
+	endIf
+endIf
+gbGfjListHasSelection = true
+neighbor.SetFocus()
+if nbName
+	var string lowNb = StringLower(StringTrimLeadingBlanks(nbName))
+	if StringStartsWith(lowNb, "selected, ")
+		nbName = StringTrimLeadingBlanks(StringRight(nbName, StringLength(nbName) - 10))
+	elif StringStartsWith(lowNb, "selected ")
+		nbName = StringTrimLeadingBlanks(StringRight(nbName, StringLength(nbName) - 9))
+	endIf
+	GfjRestoreManageSpeech()
+	StopSpeech()
+	if nbChecked
+		Say("Selected, " + nbName, ot_screen_message)
+	else
+		Say(nbName, ot_screen_message)
+	endIf
+endIf
+return true
+EndFunction
+
+int function GfjFastKeepArrow(int step)
+if gbGfjSuspended || giGfjJob || IsVirtualPCCursor() || GetObjectSubtypeCode() != wt_row || !GfjInGmail() || IsFocusOnMenu() || GfjHasDialogAncestorFast()
+	return false
+endIf
+var object uiaRow = FSUIAGetFocusedElement()
+if !uiaRow || uiaRow.ariaRole != "row" return false endIf
+var object neighbor
+if step < 0
+	neighbor = FSUIAGetPriorSiblingOfElement(uiaRow)
+else
+	neighbor = FSUIAGetNextSiblingOfElement(uiaRow)
+endIf
+if !neighbor || neighbor.ariaRole != "row" return true endIf
+var object nbCb = GfjUiaRowSelectBox(neighbor)
+var int nbChecked = false
+if nbCb nbChecked = GfjIsSpecificUiaRowChecked(nbCb, neighbor) endIf
+var string nbName = neighbor.name
+GfjResetRange()
+GfjClearFocusVerify()
+GfjClearInstantDelete()
+GfjArmQuietList()
+gbGfjGmailCursorSynced = false
+neighbor.SetFocus()
+if nbName
+	var string lowNb = StringLower(StringTrimLeadingBlanks(nbName))
+	if StringStartsWith(lowNb, "selected, ")
+		nbName = StringTrimLeadingBlanks(StringRight(nbName, StringLength(nbName) - 10))
+	elif StringStartsWith(lowNb, "selected ")
+		nbName = StringTrimLeadingBlanks(StringRight(nbName, StringLength(nbName) - 9))
+	endIf
+	GfjRestoreManageSpeech()
+	StopSpeech()
+	if nbChecked
+		Say("Selected, " + nbName, ot_screen_message)
+	else
+		Say(nbName, ot_screen_message)
+	endIf
+endIf
+return true
+EndFunction
+
 Script GfjExtendUp ()
+if GfjFastExtendArrow(-1) return endIf
 if !GfjMoveList(-1, gfjListExtend) PerformScript SelectPriorLine() endIf
 EndScript
 
 Script GfjExtendDown ()
+if GfjFastExtendArrow(1) return endIf
 if !GfjMoveList(1, gfjListExtend) PerformScript SelectNextLine() endIf
 EndScript
 
 Script GfjListUp ()
+if GfjFastKeepArrow(-1) return endIf
 if !GfjMoveList(-1, gfjListKeep) PerformScript ControlUpArrow() endIf
 EndScript
 
 Script GfjListDown ()
+if GfjFastKeepArrow(1) return endIf
 if !GfjMoveList(1, gfjListKeep) PerformScript ControlDownArrow() endIf
 EndScript
 

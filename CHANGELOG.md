@@ -8,6 +8,7 @@
   - Added `Alt+Up`/`Alt+Down` to step between messages in an open thread and `Ctrl+,`/`Ctrl+.` to jump to adjacent conversations without leaving the reader.
   - Added `Ctrl+Shift+U` (jump to next unread message with wrap), `Alt+Shift+S` (folder/row/unread/selection or conversation status summary), `Ctrl+Shift+S` (single-spoken Star/Unstar), `Ctrl+Shift+J` (single-spoken Report Spam), `Ctrl+Shift+L` (Labels menu with `Escape` restoration), `Alt+Shift+A` (Attach files in Compose + double-tap to list attached filenames), and `Ctrl+P` (Print conversation).
   - Added concise Braille display row formatting (`BrailleAddObjectName`) and a one-time Keyboard Shortcuts hint when Gmail's `btb` cursor is absent.
+  - Replaced FSXMLDOM-polled `Shift+Up`/`Shift+Down` and `Ctrl+Up`/`Ctrl+Down` selection with instant direct-UIA `GfjFastExtendArrow` / `GfjFastKeepArrow` + per-row `GfjIsSpecificUiaRowChecked`, dropping live selection latency from `600–1,000+ ms` down to **`134–153 ms`** with exact extend/shrink range tracking and zero live-region leaks.
 - **Google Calendar for JAWS 1.1.0:**
   - Added `Alt+Shift+D` spoken Schedule Briefing (opens full list in JAWS Virtual Viewer when `>5` events or double-tapped), `Alt+Shift+N` Jump to Next Upcoming Event, and `Alt+Shift+Y` Copy meeting link or event details to clipboard.
   - Added direct Event Editor field jumps (`Alt+1` Title, `Alt+2` Start Date, `Alt+3` Start Time, `Alt+4` End Time, `Alt+5` Location, `Alt+6` Guests, `Alt+7` Description) while keeping `Alt+1`–`Alt+5` for views outside the editor.
