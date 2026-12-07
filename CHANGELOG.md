@@ -1,5 +1,10 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.1
+
+- Bumped release version to **`1.1.1`** across all Gmail, Google Calendar, Launcher, installer (`Setup.exe` + `Portable.zip`), shortcut guides, and added automated cross-file version-consistency checks in `Test-Standalone.ps1` + versioning policy in `AGENTS.md`.
+- Includes all live-verified post-`1.1.0` fixes: sub-200 ms `Delete` (`136–153 ms` with zero-shift `jk`/`kj` `btb` refocus and zero `RootWebArea` chatter), zero-IPC arrowing & Braille hot paths, window-switch message body & draft `Message Body` focus restoration, `Ctrl+Alt+N` new browser window in Gmail & Calendar, native Confirm Send `"Do not show this dialog again"` checkbox with PowerShell-blocked fallback and `Alt+Shift+C` toggle, newer JAWS 2027 vendor override auto-merging, inline Reply/Reply All `To`/`CC`/`BCC` access + `Alt+1`–`Alt+5` draft field jumps, and the portable ZIP package.
+
 ## Google Workspace for JAWS 1.1.0
 
 - **Gmail for JAWS 1.1.0:**

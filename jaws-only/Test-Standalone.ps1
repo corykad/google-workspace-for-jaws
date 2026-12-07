@@ -98,6 +98,14 @@ Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailCon
 $null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
 $issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
 Assert-Equal ($issText.Contains('GmailConfirmSend.ps1')) $true 'GoogleWorkspaceForJAWS.iss packages GmailConfirmSend.ps1'
+$mgrVer = [regex]::Match($managerSource, '\$scriptVersion\s*=\s*''([^'']+)''').Groups[1].Value
+$issVer = [regex]::Match($issText, '#define\s+MyAppVersion\s+"([^"]+)"').Groups[1].Value
+Assert-Equal $issVer $mgrVer 'GoogleWorkspaceForJAWS.iss MyAppVersion matches Manage-GmailStandalone.ps1'
+Assert-Equal ($source.Contains("Gmail standalone $mgrVer diagnostic.") -and $source.Contains("Gmail for JAWS $mgrVer")) $true 'Gmail scripts match Manage-GmailStandalone.ps1 version'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw).Contains("gcalVersion = `"$mgrVer`"")) $true 'Calendar GcalCore.jss matches Manage-GmailStandalone.ps1 version'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw).Contains("Google Calendar for JAWS $mgrVer")) $true 'Calendar GcalActions.jss matches Manage-GmailStandalone.ps1 version'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1') -Raw).Contains("GOOGLE WORKSPACE FOR JAWS $mgrVer")) $true 'Launcher matches Manage-GmailStandalone.ps1 version'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHORTCUTS.txt') -Raw).Contains("Gmail for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CALENDAR_SHORTCUTS.txt') -Raw).Contains("Google Calendar for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PORTABLE_INSTALL.txt') -Raw).Contains("Google Workspace for JAWS $mgrVer")) $true 'Shortcut and portable docs match Manage-GmailStandalone.ps1 version'
 Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () delegates row open to GfjHandleEnter, guards JAWS dialogs/VPC with PerformScript Enter, and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'
@@ -736,7 +744,7 @@ EndScript
     $mgrAst = [scriptblock]::Create((Get-Content -LiteralPath $installer -Raw)).Ast
     $mgrFuncs = @('Get-JawsProgramDir','Test-JawsDefaultJsdHas','Get-JslParamNames','Test-JslHasDefinition','Remove-JslDefinition','Get-JslPrototypeFromSource','Inject-JslHookIntoVendor','Build-MergedSource')
     $synthMerged = & {
-        $scriptVersion = '1.1.0'
+        $scriptVersion = [regex]::Match($managerSource, '\$scriptVersion\s*=\s*''([^'']+)''').Groups[1].Value
         foreach ($fnName in $mgrFuncs) {
             $fAst = $mgrAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fnName }, $true)
             $fnText = $fAst.Extent.Text.Replace('$PSScriptRoot', ("'" + $PSScriptRoot.Replace("'", "''") + "'"))

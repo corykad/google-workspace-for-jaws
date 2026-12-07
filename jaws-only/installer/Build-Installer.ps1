@@ -31,7 +31,7 @@ Write-Output "Compiling unified installer with $iscc ..."
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.1.0' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.1.1' }
 $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"

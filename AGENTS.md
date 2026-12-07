@@ -1,2 +1,2 @@
 # Standalone development
-Read HANDOFF.md, including the latest dated entry. Work in jaws-only for the standalone profile. Keep logs, recovery copies and generated vendor sources private. Run Test-Standalone.ps1 before deployment. The full audit changes mail.
+Read HANDOFF.md, including the latest dated entry. Work in jaws-only for the standalone profile. Keep logs, recovery copies and generated vendor sources private. Run Test-Standalone.ps1 before deployment. The full audit changes mail. Always bump the release version (e.g., patch increment `1.1.1` -> `1.1.2`) across all scripts, installers, shortcut guides, and Test-Standalone.ps1 before rebuilding Setup.exe / Portable.zip or deploying updated builds so every build is traceable via JAWSKey+Q and Ctrl+Shift+F12.
