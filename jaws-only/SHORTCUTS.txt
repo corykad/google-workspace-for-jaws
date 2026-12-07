@@ -1,4 +1,4 @@
-Gmail for JAWS 1.1.1 — Keyboard Shortcuts & Quick Start
+Gmail for JAWS 1.1.2 — Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail (Chrome / Edge)
 
 BEFORE YOU START
@@ -8,7 +8,7 @@ BEFORE YOU START
 3. Make sure Gmail Keyboard Shortcuts are turned ON:
    In Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
 4. Check installation status in Gmail:
-   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.1".
+   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.2".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    If you hear the stock Gmail or Chrome script name, check JAWS Settings -> Manage Application Settings and confirm Chrome and Gmail customizations are enabled.
 
@@ -68,7 +68,7 @@ Ctrl + R                  Reply (works inside a conversation OR directly from a 
 Ctrl + Shift + R          Reply All (works inside a conversation OR directly from a focused Inbox row)
 Ctrl + F                  Forward (works inside a conversation OR directly from a focused Inbox row)
 Shift + Tab (from Body)   Expand inline reply recipients and focus the To field directly
-Alt + 1 .. Alt + 5 (draft) Jump straight to To, CC, BCC, Subject, or Message Body (auto-expands recipients/CC/BCC)
+Alt + 1 .. Alt + 5 (draft) Jump straight to To, CC, BCC, Subject, or Message Body (auto-expands recipients/CC/BCC; focusing To/CC/BCC reads existing recipients automatically)
 Alt + Shift + A           Attach files in open draft/reply (double-tap announces attached filenames)
 Ctrl + Enter              Confirm and send focused draft (check "Do not show this dialog again" to skip)
 Alt + Shift + C           Toggle confirm-before-sending prompt on or off

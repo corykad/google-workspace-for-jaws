@@ -1,5 +1,12 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.2
+
+- **Automatic recipient readout in `To`, `CC`, and `BCC` (`GmailActions.jss`, `Manage-GmailStandalone.ps1`, `SHORTCUTS.txt`, `Test-Standalone.ps1`):**
+  - Added `GfjSpeakDraftRecipientsContext()`, `GfjGetFocusedRecipientChips()`, `GfjCountRecipientInputsInContainer()`, and `GfjCleanRecipientChipName()`, hooked at the end of `SayObjectTypeAndText(nLevel == 0)`.
+  - Focusing `To recipients`, `CC recipients`, or `BCC recipients` via `Tab`, `Shift+Tab`, `Alt+1`–`Alt+3`, or `JAWSKey+Tab` now automatically announces existing recipient chips (e.g., `cory kadlik (ckadlik@gmail.com)` or `2 recipients: Alice; Bob`) with zero Left/Right arrowing, stays silent when empty with zero bleed between `To`/`CC`/`BCC`, leaves Left/Right chip navigation unchanged, and exits in `< 0.01 ms` on all non-recipient controls.
+  - Live-verified on Chrome Gmail + JAWS 2027 (`Shift+Tab` `+140 ms`, `Alt+1` `+138 ms`, empty `CC` `Alt+2` `+159 ms`, `LeftArrow` chip `+140 ms`).
+
 ## Google Workspace for JAWS 1.1.1
 
 - Bumped release version to **`1.1.1`** across all Gmail, Google Calendar, Launcher, installer (`Setup.exe` + `Portable.zip`), shortcut guides, and added automated cross-file version-consistency checks in `Test-Standalone.ps1` + versioning policy in `AGENTS.md`.

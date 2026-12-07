@@ -10,7 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.1.1'
+$scriptVersion = '1.1.2'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
@@ -367,11 +367,21 @@ EndFunction
     $speechHook = 'void function SayObjectTypeAndText(optional int nLevel, int includeContainerName, int drawHighLight)'
     if ($vendor.IndexOf($speechHook) -ge 0 -and $vendor.IndexOf($speechHook) -eq $vendor.LastIndexOf($speechHook)) {
         $vendor = $vendor.Replace($speechHook, "$speechHook`n$speechGuard")
+        $vendor = Inject-JslHookIntoVendor $vendor 'Function' 'SayObjectTypeAndText' 'End' {
+            param($p)
+            $lvl = if ($p.Count -ge 1) { $p[0] } else { '0' }
+            "if $lvl == 0 GfjSpeakDraftRecipientsContext() endIf"
+        }
     } elseif (Test-JslHasDefinition $vendor 'Function' 'SayObjectTypeAndText') {
         $vendor = Inject-JslHookIntoVendor $vendor 'Function' 'SayObjectTypeAndText' 'Start' {
             param($p)
             $lvl = if ($p.Count -ge 1) { $p[0] } else { '0' }
             "if GfjQuietManagementFocus() || ($lvl == 0 && GfjQuietBackSpeech()) || GfjQuietListSpeech($lvl) return endIf"
+        }
+        $vendor = Inject-JslHookIntoVendor $vendor 'Function' 'SayObjectTypeAndText' 'End' {
+            param($p)
+            $lvl = if ($p.Count -ge 1) { $p[0] } else { '0' }
+            "if $lvl == 0 GfjSpeakDraftRecipientsContext() endIf"
         }
     } else {
         $vendor = $vendor + @"
@@ -379,6 +389,7 @@ EndFunction
 $speechHook
 $speechGuard
 SayObjectTypeAndText(nLevel, includeContainerName, drawHighLight)
+if nLevel == 0 GfjSpeakDraftRecipientsContext() endIf
 EndFunction
 "@
     }

@@ -1747,7 +1747,7 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-UserBufferAddText("Gmail for JAWS 1.1.1 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Gmail for JAWS 1.1.2 — Keyboard Shortcuts Help" + nl)
 UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 UserBufferAddText("MESSAGE LIST NAVIGATION" + nl)
 UserBufferAddText("  Up / Down Arrow: Move through messages (single-spoken, clears selection)" + nl)
@@ -1799,7 +1799,7 @@ if IsSameScript()
 	PerformScript HotKeyHelp()
 	return true
 endIf
-var string modeMsg = "You are in Gmail for JAWS 1.1.1. "
+var string modeMsg = "You are in Gmail for JAWS 1.1.2. "
 if GfjInEditor() || GfjInInlineDraft()
 	modeMsg = modeMsg + "You are in a draft, editor, or search field. In a draft or reply, press Alt+1 through Alt+5 to jump to To, CC, BCC, Subject, or Message Body, Shift+Tab to move to recipients, Alt+Shift+A to attach files, Ctrl+Enter to send, or Escape to save, discard, or close. "
 elif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()

@@ -475,6 +475,136 @@ endIf
 return false
 EndFunction
 
+string function GfjCleanRecipientChipName(string raw)
+var string s = StringTrimLeadingAndTrailingBlanks(raw)
+if !s return cscNull endIf
+var string low = StringLower(s)
+var int pressPos = StringContains(low, ", press ")
+if pressPos > 1
+	s = StringTrimLeadingAndTrailingBlanks(StringLeft(s, pressPos - 1))
+	low = StringLower(s)
+endIf
+pressPos = StringContains(low, " press delete")
+if pressPos > 1
+	s = StringTrimLeadingAndTrailingBlanks(StringLeft(s, pressPos - 1))
+	low = StringLower(s)
+endIf
+pressPos = StringContains(low, " press enter")
+if pressPos > 1
+	s = StringTrimLeadingAndTrailingBlanks(StringLeft(s, pressPos - 1))
+endIf
+return s
+EndFunction
+
+int function GfjCountRecipientInputsInContainer(object ByRef container)
+if !container return 0 endIf
+var int count = 0
+var int pass
+for pass = 1 to 2
+	var int ct = UIA_ComboBoxControlTypeId
+	if pass == 2 ct = UIA_EditControlTypeId endIf
+	var object cond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, ct)
+	if cond
+		var object items = container.FindAll(TreeScope_Descendants, cond)
+		if items && items.count > 0
+			var int i
+			for i = 0 to items.count - 1
+				var object el = items(i)
+				if el && !el.isOffscreen
+					var string nm = StringLower(StringTrimLeadingAndTrailingBlanks(el.name))
+					if GfjDraftFieldNameMatches(nm, 1) || GfjDraftFieldNameMatches(nm, 2) || GfjDraftFieldNameMatches(nm, 3)
+						count = count + 1
+						if count > 1 return count endIf
+					endIf
+				endIf
+			endFor
+		endIf
+	endIf
+endFor
+return count
+EndFunction
+
+string function GfjGetFocusedRecipientChips()
+var object focused = FSUIAGetFocusedElement()
+if !focused return cscNull endIf
+var object listItemCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ListItemControlTypeId)
+var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+var object container = FSUIAGetParentOfElement(focused)
+var int depth = 0
+while container && depth < 6
+	if container.controlType == UIA_DocumentControlTypeId || container.controlType == UIA_WindowControlTypeId ||
+		container.ariaRole == "dialog" || container.ariaRole == "form" || container.ariaRole == "region"
+		return cscNull
+	endIf
+	if GfjCountRecipientInputsInContainer(container) > 1
+		return cscNull
+	endIf
+	var string joined = cscNull
+	var int chipCount = 0
+	if listItemCond
+		var object chips = container.FindAll(TreeScope_Descendants, listItemCond)
+		if chips && chips.count > 0
+			var int i
+			for i = 0 to chips.count - 1
+				var object chip = chips(i)
+				if chip && !chip.isOffscreen
+					var string label = GfjCleanRecipientChipName(chip.name)
+					if label && !StringContainsCaseInsensitive("; " + joined + "; ", "; " + label + "; ")
+						chipCount = chipCount + 1
+						if joined joined = joined + "; " endIf
+						joined = joined + label
+					endIf
+				endIf
+			endFor
+		endIf
+	endIf
+	if !chipCount && btnCond
+		var object btns = container.FindAll(TreeScope_Descendants, btnCond)
+		if btns && btns.count > 0
+			var int j
+			for j = 0 to btns.count - 1
+				var object btn = btns(j)
+				if btn && !btn.isOffscreen
+					var string bName = StringTrimLeadingAndTrailingBlanks(btn.name)
+					var string bLow = StringLower(bName)
+					if StringStartsWith(bLow, "remove ") && !StringStartsWith(bLow, "remove formatting")
+						var string remLabel = GfjCleanRecipientChipName(StringRight(bName, StringLength(bName) - 7))
+						if remLabel && !StringContainsCaseInsensitive("; " + joined + "; ", "; " + remLabel + "; ")
+							chipCount = chipCount + 1
+							if joined joined = joined + "; " endIf
+							joined = joined + remLabel
+						endIf
+					endIf
+				endIf
+			endFor
+		endIf
+	endIf
+	if chipCount > 0
+		if chipCount > 1
+			return IntToString(chipCount) + " recipients: " + joined
+		endIf
+		return joined
+	endIf
+	container = FSUIAGetParentOfElement(container)
+	depth = depth + 1
+endWhile
+return cscNull
+EndFunction
+
+void function GfjSpeakDraftRecipientsContext()
+var int sub = GetObjectSubtypeCode()
+if sub != wt_editCombo && sub != wt_edit return endIf
+if gbGfjSuspended || IsVirtualPCCursor() || !GfjInGmail() return endIf
+var string fieldName = StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA)))
+if !GfjDraftFieldNameMatches(fieldName, 1) && !GfjDraftFieldNameMatches(fieldName, 2) && !GfjDraftFieldNameMatches(fieldName, 3)
+	return
+endIf
+var string recipients = GfjGetFocusedRecipientChips()
+if recipients
+	Say(recipients, ot_screen_message)
+endIf
+EndFunction
+
 object function GfjFindUiaDraftFieldByType(object ByRef container, int controlType, int fieldNum)
 if !container return Null() endIf
 var object cond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, controlType)
@@ -960,7 +1090,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.1.1 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.1.2 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

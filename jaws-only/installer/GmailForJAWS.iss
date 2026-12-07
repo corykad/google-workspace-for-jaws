@@ -1,6 +1,6 @@
-; Gmail for JAWS 1.1.1 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
+; Gmail for JAWS 1.1.2 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
 #define MyAppName "Gmail for JAWS"
-#define MyAppVersion "1.1.1"
+#define MyAppVersion "1.1.2"
 #define MyAppPublisher "Gmail for JAWS"
 #define MyAppExeName "SHORTCUTS.txt"
 

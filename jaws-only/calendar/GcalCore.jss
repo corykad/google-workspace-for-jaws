@@ -28,7 +28,7 @@ prototype void function GcalHandleEventChooserResult(object ByRef doc)
 prototype void function GcalHandleRsvpChoiceResult(object ByRef doc)
 
 const
-	gcalVersion = "1.1.1",
+	gcalVersion = "1.1.2",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
