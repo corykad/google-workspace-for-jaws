@@ -513,6 +513,101 @@ endIf
 GcalRunEventChooser()
 EndScript
 
+void function GcalHandleCopyPopup(object ByRef doc)
+var object dlg = doc.selectSingleNode(gcalPopupDialog)
+if !dlg
+	GcalClearQuiet()
+	return
+endIf
+var object linkNode = dlg.selectSingleNode("(.//Link[contains(@href,'meet.google.com') or contains(@href,'zoom.us') or contains(@href,'teams.microsoft.com') or contains(@href,'webex.com')])[1]")
+var string copiedVal = cscNull
+var string copiedKind = "event details"
+if linkNode
+	copiedVal = GcalAttr(linkNode, "href")
+	if copiedVal copiedKind = "meeting link" endIf
+endIf
+if !copiedVal
+	var object titleNode = dlg.selectSingleNode("(.//*[self::Heading or @role='heading'])[1]")
+	var string tTitle = GcalNodeText(titleNode)
+	var string fullTxt = GcalCleanText(dlg.text)
+	if tTitle && fullTxt && !StringContainsCaseInsensitive(fullTxt, tTitle)
+		copiedVal = tTitle + " — " + fullTxt
+	elif fullTxt
+		copiedVal = fullTxt
+	else
+		copiedVal = tTitle
+	endIf
+endIf
+if !copiedVal copiedVal = gsGcalOriginEventText endIf
+if gbGcalOpenedPopupForAction
+	gbGcalOpenedPopupForAction = false
+	GcalArmQuiet(12)
+	var object closeBtn = doc.selectSingleNode(gcalPopupCloseBtn)
+	if closeBtn GcalActivateNodeByID(GcalAttr(closeBtn, "fsID")) endIf
+	if copiedVal
+		CopyToClipboard(copiedVal)
+		gsGcalPendingLabel = "Copied " + copiedKind + "."
+	else
+		gsGcalPendingLabel = "No details found to copy."
+	endIf
+	GcalStartJob(gcalJobRestoreFocus, 15, 2)
+	return
+endIf
+GcalClearQuiet()
+StopSpeech()
+if copiedVal
+	CopyToClipboard(copiedVal)
+	Say("Copied " + copiedKind + ".", ot_screen_message)
+else
+	Say("No details found to copy.", ot_screen_message)
+endIf
+EndFunction
+
+int function GcalJumpEditorField(int fieldNum)
+if gbGcalSuspended || !GcalInCalendar() return false endIf
+var object doc = GcalDoc()
+if !doc || !doc.selectSingleNode(gcalEditorSave) return false endIf
+var string xp = cscNull
+var string label = cscNull
+if fieldNum == 1
+	xp = gcalEditorTitle
+	label = "Title"
+elif fieldNum == 2
+	xp = "(//*[@id='xStDaIn' or (self::Edit and (contains(@aria-label,'Start date') or contains(@fsPrompt,'Start date')))])[1]"
+	label = "Start date"
+elif fieldNum == 3
+	xp = "(//*[@id='xStTiIn' or (self::Edit and (contains(@aria-label,'Start time') or contains(@fsPrompt,'Start time')))])[1]"
+	label = "Start time"
+elif fieldNum == 4
+	xp = "(//*[@id='xEnTiIn' or (self::Edit and (contains(@aria-label,'End time') or contains(@fsPrompt,'End time')))])[1]"
+	label = "End time"
+elif fieldNum == 5
+	xp = "(//*[(self::Edit or self::EditCombo) and (ancestor-or-self::*[@id='xLocIn'] or contains(@label,'Location') or contains(@label,'Add location') or contains(@aria-label,'Location') or contains(@aria-label,'Add location') or contains(@fsPrompt,'Location') or contains(@fsPrompt,'Add location'))])[1]"
+	label = "Location"
+elif fieldNum == 6
+	xp = "(//*[(self::Edit or self::EditCombo) and (contains(@label,'Add guests') or contains(@label,'Guests') or contains(@aria-label,'Add guests') or contains(@aria-label,'Guests') or contains(@fsPrompt,'Add guests') or contains(@fsPrompt,'Guests'))])[1]"
+	label = "Guests"
+elif fieldNum == 7
+	xp = "(//*[(self::Edit or @role='textbox' or @contenteditable='true') and (contains(@label,'Description') or contains(@label,'Add description') or contains(@aria-label,'Description') or contains(@aria-label,'Add description') or contains(@fsPrompt,'Description') or contains(@fsPrompt,'Add description'))])[1]"
+	label = "Description"
+else
+	return false
+endIf
+var object fld = doc.selectSingleNode(xp)
+if !fld
+	Say(label + " field not shown.", ot_screen_message)
+	return true
+endIf
+var string fid = GcalAttr(fld, "fsID")
+if fid && GcalFocusNodeByID(fid)
+	TurnOnFormsMode()
+	Say(label, ot_screen_message)
+	return true
+endIf
+Say("Could not focus " + label + " field.", ot_error)
+return true
+EndFunction
+
 Script GcalRsvp ()
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
 GcalBeginPopupAction(gcalJobRsvpFromList)
@@ -521,6 +616,123 @@ EndScript
 Script GcalJoinMeeting ()
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
 GcalBeginPopupAction(gcalJobJoinFromList)
+EndScript
+
+Script GcalCopyEventOrLink ()
+if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
+var object doc = GcalDoc()
+if doc && doc.selectSingleNode(gcalPopupDialog)
+	gbGcalOpenedPopupForAction = false
+	GcalHandleCopyPopup(doc)
+	return
+endIf
+GcalBeginPopupAction(gcalJobCopyFromList)
+EndScript
+
+Script GcalScheduleBriefing ()
+if gbGcalSuspended || !GcalInCalendar() || GcalInEditor()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GcalDoc()
+if !doc return endIf
+var object events = doc.selectNodes(gcalEventChips)
+var string todayShort = SysGetDate("MMMM d")
+var string headerTitle = GcalCleanText(GetWindowName(GetAppMainWindow(GetFocus())))
+var int dash = StringContains(headerTitle, " - ")
+if dash > 1 headerTitle = StringTrimLeadingAndTrailingBlanks(StringLeft(headerTitle, dash - 1)) endIf
+if !events || !events.length
+	Say(headerTitle + ": no events in this view.", ot_screen_message)
+	return
+endIf
+var int i = 0, int todayCount = 0, object ev
+var string todayLines = cscNull
+var string allLines = cscNull
+var string nl = cscBufferNewLine
+ForEach ev in events
+	var string lbl = GcalNodeText(ev)
+	if lbl
+		i = i + 1
+		allLines = allLines + IntToString(i) + ". " + lbl + nl
+		if todayShort && StringContainsCaseInsensitive(lbl, todayShort)
+			todayCount = todayCount + 1
+			todayLines = todayLines + IntToString(todayCount) + ". " + lbl + nl
+		endIf
+	endIf
+EndForEach
+var int useToday = (todayCount > 0)
+var int shownCount = i
+var string heading = headerTitle + ": " + IntToString(i) + " events"
+var string bodyLines = allLines
+if useToday
+	shownCount = todayCount
+	heading = "Today (" + todayShort + "): " + IntToString(todayCount) + " events"
+	if todayCount == 1 heading = "Today (" + todayShort + "): 1 event" endIf
+	bodyLines = todayLines
+elif i == 1
+	heading = headerTitle + ": 1 event"
+endIf
+if IsSameScript() || shownCount > 5
+	if UserBufferIsActive() UserBufferDeactivate() endIf
+	UserBufferClear()
+	UserBufferAddText(heading + nl + nl)
+	UserBufferAddText(bodyLines + nl)
+	UserBufferAddText("Press Escape to close.")
+	UserBufferActivate()
+	JAWSTopOfFile()
+	SayLine()
+else
+	var string spoken = heading + ". " + StringReplaceSubStrings(bodyLines, nl, " ")
+	StopSpeech()
+	Say(spoken, ot_screen_message)
+endIf
+EndScript
+
+Script GcalNextUpcomingEvent ()
+if gbGcalSuspended || !GcalInCalendar() || GcalInEditor()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GcalDoc()
+if !doc return endIf
+var object events = doc.selectNodes(gcalEventChips)
+if !events || !events.length
+	Say("No events in this view.", ot_screen_message)
+	return
+endIf
+var string todayShort = SysGetDate("MMMM d")
+var int curIdx = GcalFocusedEventIndex(events)
+var int bestIdx = 0
+var int i = 0
+var object ev
+ForEach ev in events
+	i = i + 1
+	var string lbl = GcalNodeText(ev)
+	if todayShort && StringContainsCaseInsensitive(lbl, todayShort)
+		if !bestIdx || (curIdx > 0 && i > curIdx && bestIdx <= curIdx)
+			bestIdx = i
+		endIf
+	endIf
+EndForEach
+if !bestIdx
+	if curIdx > 0 && curIdx < events.length
+		bestIdx = curIdx + 1
+	else
+		bestIdx = 1
+	endIf
+endIf
+var object target = events.item(bestIdx - 1)
+var string targetID = GcalAttr(target, "fsID")
+var string targetLbl = GcalNodeText(target)
+if targetID
+	GcalArmQuiet(10)
+	if GcalFocusNodeByID(targetID)
+		StopSpeech()
+		Say("Next event: " + targetLbl + ", " + IntToString(bestIdx) + " of " + IntToString(events.length) + ".", ot_screen_message)
+		return
+	endIf
+endIf
+Say("Could not focus next upcoming event.", ot_error)
 EndScript
 
 Script GcalCalendars ()
@@ -619,19 +831,24 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-UserBufferAddText("Google Calendar for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Google Calendar for JAWS 1.1.0 — Keyboard Shortcuts Help" + nl)
 UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
-UserBufferAddText("CALENDAR VIEWS (OUTLOOK STYLE)" + nl)
+UserBufferAddText("CALENDAR VIEWS & BRIEFINGS (OUTLOOK STYLE)" + nl)
 UserBufferAddText("  Alt+1: Day | Alt+2: Week | Alt+3: Month | Alt+4: 4-Day | Alt+5: Schedule" + nl)
 UserBufferAddText("  Page Up / Ctrl+Left: Previous period | Page Down / Ctrl+Right: Next period" + nl)
-UserBufferAddText("  Alt+Home or Ctrl+Shift+T: Today | Ctrl+G: Go to Date | Ctrl+E: Search events" + nl + nl)
+UserBufferAddText("  Alt+Home or Ctrl+Shift+T: Today | Ctrl+G: Go to Date | Ctrl+E: Search events" + nl)
+UserBufferAddText("  Alt+Shift+D: Schedule briefing (double-tap opens full list in Virtual Viewer)" + nl)
+UserBufferAddText("  Alt+Shift+N: Jump to next upcoming event (pairs with Alt+Shift+J to join)" + nl + nl)
 UserBufferAddText("EVENT NAVIGATION & READING" + nl)
 UserBufferAddText("  Up / Down / Home / End: Navigate visible events (single-spoken with position)" + nl)
 UserBufferAddText("  Right Arrow or Alt+Shift+E: Open Event Chooser dialog" + nl)
 UserBufferAddText("  Enter: Open Event Details (Up/Down reads date, location, guests, description)" + nl)
+UserBufferAddText("  Alt+Shift+Y: Copy meeting link or event details to clipboard" + nl)
 UserBufferAddText("  Escape: Close Event Details, Search, or Go to Date and return to event" + nl + nl)
 UserBufferAddText("CREATING, EDITING & DELETING EVENTS" + nl)
 UserBufferAddText("  Ctrl+N: New event | Ctrl+Shift+E: Edit event | Ctrl+S / Ctrl+Enter: Save event" + nl)
+UserBufferAddText("  In Event Editor — Alt+1: Title | Alt+2: Start Date | Alt+3: Start Time | Alt+4: End Time" + nl)
+UserBufferAddText("                    Alt+5: Location | Alt+6: Guests | Alt+7: Description" + nl)
 UserBufferAddText("  Escape (in event editor): Keep editing / Save event / Discard event" + nl)
 UserBufferAddText("  Delete or Ctrl+D: Delete event (preserves recurring-event choice dialog)" + nl)
 UserBufferAddText("  Alt+Shift+U: Undo last Calendar action" + nl + nl)
@@ -656,13 +873,13 @@ if IsSameScript()
 	PerformScript HotKeyHelp()
 	return
 endIf
-var string modeMsg = "You are in Google Calendar for JAWS 1.0.0. "
+var string modeMsg = "You are in Google Calendar for JAWS 1.1.0. "
 if GcalInEditor()
-	modeMsg = modeMsg + "You are in an event editor or input field. Press Ctrl+S or Ctrl+Enter to save, or Escape to keep editing, save, or discard. "
+	modeMsg = modeMsg + "You are in an event editor or input field. Use Alt+1 through Alt+7 to jump directly to Title, Start Date, Start Time, End Time, Location, Guests, or Description; press Ctrl+S or Ctrl+Enter to save, or Escape to keep editing, save, or discard. "
 elif gbGcalInDetailsReader || IsVirtualDocumentViewRestricted()
-	modeMsg = modeMsg + "You are reading Event Details with Virtual PC Cursor restricted to the popup. Use Up and Down Arrow to read details, Ctrl+Shift+E to edit, Delete to remove, Alt+Shift+R to RSVP, Alt+Shift+J to join a meeting, or Escape to return to the calendar. "
+	modeMsg = modeMsg + "You are reading Event Details with Virtual PC Cursor restricted to the popup. Use Up and Down Arrow to read details, Alt+Shift+Y to copy meeting link or details, Ctrl+Shift+E to edit, Delete to remove, Alt+Shift+R to RSVP, Alt+Shift+J to join a meeting, or Escape to return to the calendar. "
 else
-	modeMsg = modeMsg + "Virtual PC Cursor is off for Outlook-style calendar navigation. Use Alt+1 through Alt+5 for views, Up and Down Arrow for events, Enter for details, Ctrl+N for a new event, Ctrl+G to go to a date, or Ctrl+E to search. "
+	modeMsg = modeMsg + "Virtual PC Cursor is off for Outlook-style calendar navigation. Use Alt+1 through Alt+5 for views, Alt+Shift+D for a schedule briefing, Alt+Shift+N for next upcoming event, Up and Down Arrow for events, Enter for details, Ctrl+N for a new event, Ctrl+G to go to a date, or Ctrl+E to search. "
 endIf
 modeMsg = modeMsg + "Press JAWSKey+H for the complete keyboard shortcuts guide, Alt+Shift+L to toggle scripts, or Ctrl+Alt+G for the Google Workspace Launcher."
 if UserBufferIsActive()

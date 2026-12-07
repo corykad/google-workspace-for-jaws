@@ -14,7 +14,9 @@ prototype void function GfjDraftActivateTimedOut()
 prototype int function GfjToggleRow(object ByRef row)
 prototype int function GfjTitleMatchesFolder(string title, string folder)
 prototype string function GfjListRowIdentity(object ByRef row)
+prototype string function GfjListSummary(object ByRef row)
 prototype int function GfjDraftPrompt(int mode, optional object existingDoc)
+prototype void function GfjRunFoldersFromList()
 
 const
 	gfjThread = 1,
@@ -33,6 +35,7 @@ const
 	gfjResumeList = 15,
 	gfjFastDelete = 16,
 	gfjDraftActivate = 17,
+	gfjListCompose = 18,
 	gfjPromptClose = 0,
 	gfjPromptSend = 1,
 	gfjPromptDiscard = 2,
@@ -95,7 +98,11 @@ globals
 	int giGfjAttachmentID,
 	int giGfjVpcOffTimer,
 	int giGfjVpcOffPasses,
-	handle ghGfjLastAutoOffDoc
+	handle ghGfjLastAutoOffDoc,
+	string gsGfjPendingComposeKey,
+	int giGfjBrailleRowID,
+	string gsGfjBrailleRowText,
+	int gbGfjShortcutHintShown
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
@@ -859,6 +866,26 @@ else
 					return
 				endIf
 			endIf
+		elif giGfjJob == gfjListCompose
+			var object composeThread = GfjThreadList(doc)
+			if composeThread
+				var string cKey = gsGfjPendingComposeKey
+				gsGfjPendingComposeKey = cscNull
+				gbGfjComposeSavedVPC = false
+				if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+					DevirtualizeConversationMessage()
+				endIf
+				if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+					SilentlyToggleVPC(0)
+				endIf
+				if cKey
+					TypeKey(cKey)
+					GfjStartJob(gfjComposeField)
+				else
+					GfjCancelJob()
+				endIf
+				return
+			endIf
 		elif giGfjJob == gfjReadConversation
 			var object thread = GfjThreadList(doc)
 			if thread
@@ -925,6 +952,9 @@ else
 		Say("JAWS could not find a compose field. Press Tab to reach it.", ot_error)
 	elif giGfjJob == gfjVerifyMessage
 		Say("JAWS could not verify focus on the selected message.", ot_error)
+	elif giGfjJob == gfjListCompose
+		gsGfjPendingComposeKey = cscNull
+		Say("JAWS could not open the reply editor for that message.", ot_error)
 	elif giGfjJob == gfjReadConversation
 		if !gbGfjAutoRead
 			Say("JAWS could not find the message body. Use Tab to reach the message.", ot_error)
@@ -1067,7 +1097,7 @@ if UserBufferIsActive()
 endIf
 if ghGfjMoveDocument && ghGfjMoveDocument == GetFocus() && GfjInGmail() && !gbGfjSuspended
 	var object moveFocus = FSUIAGetFocusedElement()
-	if IsFocusOnMenu() || (moveFocus && StringContainsCaseInsensitive(moveFocus.name, "Move-to"))
+	if IsFocusOnMenu() || (moveFocus && (StringContainsCaseInsensitive(moveFocus.name, "Move-to") || StringContainsCaseInsensitive(moveFocus.name, "Label as")))
 		ghGfjMoveDocument = Null()
 		TypeKey("Escape")
 		GfjStartJob(gfjResumeList)
@@ -1128,15 +1158,280 @@ if GfjCanNavigate() &&
 	endIf
 	TypeKey(nativeKey)
 	GfjStartJob(gfjComposeField)
+elif needsMessage && !gbGfjSuspended && GfjCanNavigate() && !GfjInConversationReader() && !GfjInEditor() &&
+	!IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row &&
+	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts")
+	; Direct Reply / Reply All / Forward from a focused Inbox list row (Outlook-style).
+	gsGfjPendingComposeKey = nativeKey
+	if GfjOpenInboxRow(gfjListCompose)
+		return
+	endIf
+	gsGfjPendingComposeKey = cscNull
 else
 	if original == "Control+F" && IsVirtualPCCursor()
 		PerformScript VirtualFind()
 	elif needsMessage && GfjCanNavigate() && (original == "Control+R" || original == "Control+Shift+R")
-		Say("Open a conversation to reply.", ot_screen_message)
+		Say("Open a conversation to reply or focus a message row.", ot_screen_message)
 	else
 		TypeKey(original)
 	endIf
 endIf
+EndFunction
+
+string function GfjConversationSubject(object ByRef doc)
+if !doc return cscNull endIf
+var object h = doc.selectSingleNode("(//MainRegion//*[self::Heading or self::H2 or @role='heading'][contains(concat(' ',@class,' '),' hP ')])[1]")
+if !h h = doc.selectSingleNode("(//MainRegion//*[self::Heading or @role='heading'][@aria-level='2' or @FSTag='H2' or @FSTag='h2'])[1]") endIf
+var string subj = GfjNodeName(h)
+if subj return subj endIf
+var string title = GetWindowName(GetAppMainWindow(GetFocus()))
+var int dashPos = StringContains(title, " - ")
+if dashPos > 1 return StringTrimLeadingAndTrailingBlanks(StringLeft(title, dashPos - 1)) endIf
+return cscNull
+EndFunction
+
+string function GfjHeaderFieldValue(object ByRef doc, object ByRef shell, int fieldNum)
+if fieldNum == 1
+	; From
+	var object sender = shell.selectSingleNode("(" + gfjSenderSpan + ")[1]")
+	var string sName = GfjNodeName(sender)
+	var string sEmail = GetGMailNodeAttribute(sender, "email")
+	var object sDate = shell.selectSingleNode(gfjDate)
+	if !sName sName = GfjMessageSender(shell, sDate) endIf
+	if sEmail && sName && !StringContainsCaseInsensitive(sName, sEmail)
+		return sName + " <" + sEmail + ">"
+	endIf
+	if sName return sName endIf
+	return sEmail
+elif fieldNum == 2
+	; Date / Time
+	var object dateNode = shell.selectSingleNode(gfjDate)
+	var string dTitle = GetGMailNodeAttribute(dateNode, "title")
+	if dTitle return dTitle endIf
+	return GfjNodeName(dateNode)
+elif fieldNum == 3
+	; To
+	var object toNodes = shell.selectNodes(".//*[contains(concat(' ',@class,' '),' g2 ') and not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])]")
+	var string toList = cscNull
+	if toNodes && toNodes.length
+		var object tn
+		ForEach tn in toNodes
+			var string part = GfjNodeName(tn)
+			var string addr = GetGMailNodeAttribute(tn, "email")
+			if addr && part && !StringContainsCaseInsensitive(part, addr)
+				part = part + " <" + addr + ">"
+			elif !part
+				part = addr
+			endIf
+			if part
+				if toList toList = toList + ", " endIf
+				toList = toList + part
+			endIf
+		EndForEach
+	endIf
+	if toList return toList endIf
+	var object toSpan = shell.selectSingleNode("(.//*[contains(concat(' ',@class,' '),' hb ') and not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])])[1]")
+	var string hbText = GfjNodeName(toSpan)
+	if hbText return hbText endIf
+	var object toFallback = shell.selectSingleNode("(.//*[starts-with(normalize-space(@fsText),'to ') and not(ancestor::*[contains(concat(' ',@class,' '),' a3s ')])])[1]")
+	return GfjNodeName(toFallback)
+elif fieldNum == 4
+	; CC (visible in expanded details table when present)
+	var object ccCell = shell.selectSingleNode("(.//*[(self::TableRow or @role='row') and .//*[contains(translate(@fsText,'CC','cc'),'cc:')]]//*[self::TableCell or @role='cell'][last()])[1]")
+	if ccCell return GfjNodeName(ccCell) endIf
+	return cscNull
+elif fieldNum == 5
+	; Subject
+	return GfjConversationSubject(doc)
+endIf
+return cscNull
+EndFunction
+
+void function GfjSpeakHeaderField(int fieldNum, string label)
+if gbGfjSuspended || !GfjInGmail() || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+var object thread = GfjThreadList(doc)
+if !thread && !GetFocusedGMailThreadMessageID()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object shell = GfjFocusedMessage(doc)
+if !shell && thread
+	shell = thread.selectSingleNode("(" + gfjShells + "[" + gfjBodyMarker + "])[last()]")
+endIf
+if !shell
+	Say("No open message header found.", ot_screen_message)
+	return
+endIf
+var string val = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, fieldNum))
+if !val
+	Say(label + ": not shown.", ot_screen_message)
+	return
+endIf
+if IsSameScript()
+	CopyToClipboard(val)
+	Say("Copied " + label + ": " + val, ot_screen_message)
+else
+	Say(label + ": " + val, ot_screen_message)
+endIf
+EndFunction
+
+Script GfjHeaderFrom ()
+GfjSpeakHeaderField(1, "From")
+EndScript
+
+Script GfjHeaderOrFolders ()
+if !gbGfjSuspended && GfjInGmail() && GfjCanNavigate()
+	var object doc = GetFSXMLDomDocUnrestricted()
+	if GfjThreadList(doc) || GetFocusedGMailThreadMessageID()
+		GfjSpeakHeaderField(2, "Date")
+		return
+	endIf
+	GfjRunFoldersFromList()
+	return
+endIf
+if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+EndScript
+
+Script GfjHeaderTo ()
+GfjSpeakHeaderField(3, "To")
+EndScript
+
+Script GfjHeaderCc ()
+GfjSpeakHeaderField(4, "CC")
+EndScript
+
+Script GfjHeaderSubject ()
+GfjSpeakHeaderField(5, "Subject")
+EndScript
+
+void function GfjStepThreadMessage(int delta)
+if gbGfjSuspended || !GfjInGmail() || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+var object thread = GfjThreadList(doc)
+if !thread
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object shells = thread.selectNodes(gfjShells)
+if !shells || shells.length <= 1
+	Say("This conversation has only one message.", ot_screen_message)
+	return
+endIf
+var object cur = GfjFocusedMessage(doc)
+var string curKey = GfjMessageKey(cur)
+if !curKey curKey = gsGfjCurrentMessage endIf
+var int curIdx = 0, int i = 0, object sh
+ForEach sh in shells
+	i = i + 1
+	if curKey && GfjMessageKey(sh) == curKey
+		curIdx = i
+	endIf
+EndForEach
+if !curIdx curIdx = shells.length endIf
+var int nextIdx = curIdx + delta
+if nextIdx < 1
+	Say("First message in conversation.", ot_screen_message)
+	return
+endIf
+if nextIdx > shells.length
+	Say("Last message in conversation.", ot_screen_message)
+	return
+endIf
+var object targetShell = shells.item(nextIdx - 1)
+var string targetKey = GfjMessageKey(targetShell)
+var object targetDate = targetShell.selectSingleNode(gfjDate)
+var string sender = GfjMessageSender(targetShell, targetDate)
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+gsGfjCurrentMessage = targetKey
+gsGfjRequestedMessage = targetKey
+gsGfjRequestedHeading = GfjMessageHeading(targetShell)
+var string statusPrefix = "Message " + IntToString(nextIdx) + " of " + IntToString(shells.length)
+if sender statusPrefix = statusPrefix + ", " + sender endIf
+Say(statusPrefix, ot_screen_message)
+if targetShell.selectSingleNode(gfjBodyMarker) && GfjPositionAtBody(targetShell)
+	return
+endIf
+var string targetID = GetGMailNodeAttribute(targetShell, "fsID")
+if targetID
+	PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(targetID))
+	SetFocusToGMailXMLDomElement(targetShell)
+endIf
+GfjStartJob(gfjVerifyMessage)
+EndFunction
+
+Script GfjPriorThreadMessage ()
+GfjStepThreadMessage(-1)
+EndScript
+
+Script GfjNextThreadMessage ()
+GfjStepThreadMessage(1)
+EndScript
+
+void function GfjStepConversation(int delta)
+if gbGfjSuspended || !GfjInGmail() || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if !GfjThreadList(doc) && !GetFocusedGMailThreadMessageID()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+gbGfjReadFromChooser = false
+gsGfjCurrentMessage = cscNull
+if delta > 0
+	TypeKey("j")
+else
+	TypeKey("k")
+endIf
+gbGfjAutoRead = false
+GfjStartJob(gfjReadConversation)
+giGfjAttempts = 60
+EndFunction
+
+Script GfjNextConversation ()
+GfjStepConversation(1)
+EndScript
+
+Script GfjPriorConversation ()
+GfjStepConversation(-1)
+EndScript
+
+int function BrailleAddObjectName(int nSubtypeCode)
+if !gbGfjSuspended && GfjInGmail() && !IsVirtualPCCursor() && nSubtypeCode == wt_row
+	var int curRowID = GetObjectIA2UniqueID(0)
+	if curRowID && curRowID == giGfjBrailleRowID && gsGfjBrailleRowText
+		BrailleAddString(gsGfjBrailleRowText, GetCursorCol(), GetCursorRow(), 0)
+		return true
+	endIf
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object row = GfjFocusedGridRow(doc)
+	if row
+		var string summary = GfjListSummary(row)
+		if summary
+			giGfjBrailleRowID = curRowID
+			gsGfjBrailleRowText = summary
+			BrailleAddString(summary, GetCursorCol(), GetCursorRow(), 0)
+			return true
+		endIf
+	endIf
+endIf
+return BrailleAddObjectName(nSubtypeCode)
 EndFunction
 
 Script GfjCompose ()
@@ -1223,27 +1518,33 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-UserBufferAddText("Gmail for JAWS 1.0.0 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Gmail for JAWS 1.1.0 — Keyboard Shortcuts Help" + nl)
 UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 UserBufferAddText("MESSAGE LIST NAVIGATION" + nl)
 UserBufferAddText("  Up / Down Arrow: Move through messages (single-spoken, clears selection)" + nl)
 UserBufferAddText("  Home / End / Page Up / Page Down: Jump to first, last, or move by page" + nl)
+UserBufferAddText("  Ctrl+Shift+U: Jump to next unread message | Alt+Shift+S: Folder & selection status" + nl)
 UserBufferAddText("  Ctrl+Space / Shift+Up / Shift+Down: Toggle or extend selection" + nl)
 UserBufferAddText("  Ctrl+Up / Ctrl+Down: Move without clearing selection" + nl)
 UserBufferAddText("  Enter: Open message at body line 1 (opens Drafts in Compose)" + nl)
 UserBufferAddText("  Right Arrow: Open Thread Chooser on multi-message conversations" + nl + nl)
 UserBufferAddText("READING MESSAGES & THREADS" + nl)
 UserBufferAddText("  Up / Down / SayAll: Read message body (restricted to open message)" + nl)
+UserBufferAddText("  Alt+1..Alt+5: Read From, Date, To, CC, Subject (double-tap copies to clipboard)" + nl)
+UserBufferAddText("  Alt+Up / Alt+Down: Previous or next message in thread" + nl)
+UserBufferAddText("  Ctrl+, / Ctrl+.: Previous or next conversation without leaving reader" + nl)
 UserBufferAddText("  H, B, K, T, L, 1-6: Standard JAWS Quick Navigation inside message" + nl)
-UserBufferAddText("  Alt+Shift+T: Open Thread Chooser | Alt+Shift+H: List attachments" + nl)
+UserBufferAddText("  Alt+Shift+T: Thread Chooser | Alt+Shift+H: Attachments | Ctrl+P: Print" + nl)
 UserBufferAddText("  Escape: Return to Thread Chooser or exact message list row" + nl + nl)
 UserBufferAddText("LIST & MESSAGE ACTIONS" + nl)
 UserBufferAddText("  Delete or Ctrl+D: Delete message(s) (confirms permanent delete in Trash, Spam, Drafts)" + nl)
-UserBufferAddText("  Ctrl+Shift+A: Archive | Ctrl+Q: Mark read | Ctrl+U: Mark unread" + nl)
-UserBufferAddText("  Ctrl+Shift+V: Move to folder/label | Alt+Shift+U: Undo last Gmail action" + nl + nl)
+UserBufferAddText("  Ctrl+Shift+A: Archive | Ctrl+Shift+S: Star/Unstar | Ctrl+Shift+J: Report spam" + nl)
+UserBufferAddText("  Ctrl+Q: Mark read | Ctrl+U: Mark unread | Ctrl+Shift+V: Move to | Ctrl+Shift+L: Labels" + nl)
+UserBufferAddText("  Alt+Shift+U: Undo last Gmail action" + nl + nl)
 UserBufferAddText("FOLDERS, SEARCH & COMPOSE" + nl)
-UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2: Folders & Labels | Ctrl+E: Search Gmail" + nl)
-UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward" + nl)
+UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2 (in list): Folders & Labels | Ctrl+E: Search Gmail" + nl)
+UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward (works in list too)" + nl)
+UserBufferAddText("  Alt+Shift+A (in compose): Attach files (double-tap lists attached files)" + nl)
 UserBufferAddText("  Ctrl+Enter: Confirm and send draft | Escape (in draft): Keep / Save / Discard" + nl + nl)
 UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
 UserBufferAddText("  Ctrl+Alt+G: Google Workspace Launcher | JAWSKey+H: Hot Key Help | JAWSKey+F1: Context help" + nl)
@@ -1263,13 +1564,13 @@ if IsSameScript()
 	PerformScript HotKeyHelp()
 	return
 endIf
-var string modeMsg = "You are in Gmail for JAWS 1.0.0. "
+var string modeMsg = "You are in Gmail for JAWS 1.1.0. "
 if GfjInEditor()
-	modeMsg = modeMsg + "You are in an editor or search field. Press Ctrl+Enter to send a draft, or Escape to save, discard, or return to your message list. "
+	modeMsg = modeMsg + "You are in an editor or search field. Press Alt+Shift+A to attach files, Ctrl+Enter to send a draft, or Escape to save, discard, or return to your message list. "
 elif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
-	modeMsg = modeMsg + "You are reading an open email with Virtual PC Cursor restricted to the message. Use arrows or Quick Navigation keys (H, B, K, T), Ctrl+R to reply, Alt+Shift+T for Thread Chooser, Alt+Shift+H for attachments, or Escape to return to the list. "
+	modeMsg = modeMsg + "You are reading an open email with Virtual PC Cursor restricted to the message. Use Alt+1 through Alt+5 for headers, Alt+Up/Down for thread messages, Ctrl+Comma/Period for adjacent conversations, Ctrl+R to reply, Alt+Shift+H for attachments, or Escape to return to the list. "
 else
-	modeMsg = modeMsg + "Virtual PC Cursor is off for fast Outlook-style message list navigation. Use Up and Down Arrow, Enter to read, Delete or Ctrl+Shift+A to archive, Ctrl+N to compose, Alt+2 for folders, or Ctrl+E to search. "
+	modeMsg = modeMsg + "Virtual PC Cursor is off for fast Outlook-style message list navigation. Use Up and Down Arrow, Ctrl+Shift+U for next unread, Alt+Shift+S for status, Enter to read, Ctrl+R to reply directly, Delete or Ctrl+Shift+A to archive, Ctrl+N to compose, Alt+2 for folders, or Ctrl+E to search. "
 endIf
 modeMsg = modeMsg + "Press JAWSKey+H for the complete keyboard shortcuts guide, Alt+Shift+L to toggle scripts, or Ctrl+Alt+G for the Google Workspace Launcher."
 if UserBufferIsActive()

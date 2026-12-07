@@ -480,8 +480,60 @@ TypeKey("z")
 GfjScheduleFocusVerify(5, 4)
 EndScript
 
+Script GfjAttachFiles ()
+if gbGfjSuspended || !GfjInGmail()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+var object root = GfjDraftRoot(doc)
+if !root
+	Say("Open a draft or reply to attach files.", ot_screen_message)
+	return
+endIf
+if IsSameScript()
+	var object attached = root.selectNodes(".//*[contains(concat(' ',@class,' '),' vI ') or contains(concat(' ',@class,' '),' dO ')]")
+	if attached && attached.length
+		var string names = cscNull, object an
+		ForEach an in attached
+			var string nm = GfjNodeName(an)
+			if nm
+				if names names = names + ", " endIf
+				names = names + nm
+			endIf
+		EndForEach
+		if names
+			Say("Attached files: " + names, ot_screen_message)
+			return
+		endIf
+	endIf
+	Say("No files attached to this draft.", ot_screen_message)
+	return
+endIf
+var object attachBtn = root.selectSingleNode("(.//*[(self::Button or @role='button') and (contains(@aria-label,'Attach files') or contains(@fsPrompt,'Attach files') or contains(@data-tooltip,'Attach files') or contains(@title,'Attach files'))])[1]")
+if attachBtn && GfjSendOnControl(attachBtn)
+	Say("Attach files.", ot_screen_message)
+	return
+endIf
+Say("Gmail did not expose the Attach files button.", ot_error)
+EndScript
+
+Script GfjPrint ()
+if !gbGfjSuspended && GfjInGmail() && GfjCanNavigate()
+	var object doc = GetFSXMLDomDocUnrestricted()
+	if doc && (GfjThreadList(doc) || GetFocusedGMailThreadMessageID())
+		var object printBtn = doc.selectSingleNode("(//MainRegion//*[(self::Button or @role='button') and (contains(@aria-label,'Print all') or contains(@fsPrompt,'Print all') or contains(@data-tooltip,'Print all') or contains(@title,'Print all') or @aria-label='Print')])[1]")
+		if printBtn && GfjSendOnControl(printBtn)
+			Say("Print conversation.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
+if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") endIf
+EndScript
+
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.0.0 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.1.0 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

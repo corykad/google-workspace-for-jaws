@@ -1,5 +1,23 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.0
+
+- **Gmail for JAWS 1.1.0:**
+  - Added Outlook-style header readouts inside open messages (`Alt+1` From, `Alt+2` Date/Time [still opens Folders & Labels in message list], `Alt+3` To, `Alt+4` CC, `Alt+5` Subject) with double-tap to copy to clipboard.
+  - Added direct `Ctrl+R` (Reply), `Ctrl+Shift+R` (Reply All), and `Ctrl+F` (Forward) straight from a focused Inbox list row.
+  - Added `Alt+Up`/`Alt+Down` to step between messages in an open thread and `Ctrl+,`/`Ctrl+.` to jump to adjacent conversations without leaving the reader.
+  - Added `Ctrl+Shift+U` (jump to next unread message with wrap), `Alt+Shift+S` (folder/row/unread/selection or conversation status summary), `Ctrl+Shift+S` (single-spoken Star/Unstar), `Ctrl+Shift+J` (single-spoken Report Spam), `Ctrl+Shift+L` (Labels menu with `Escape` restoration), `Alt+Shift+A` (Attach files in Compose + double-tap to list attached filenames), and `Ctrl+P` (Print conversation).
+  - Added concise Braille display row formatting (`BrailleAddObjectName`) and a one-time Keyboard Shortcuts hint when Gmail's `btb` cursor is absent.
+- **Google Calendar for JAWS 1.1.0:**
+  - Added `Alt+Shift+D` spoken Schedule Briefing (opens full list in JAWS Virtual Viewer when `>5` events or double-tapped), `Alt+Shift+N` Jump to Next Upcoming Event, and `Alt+Shift+Y` Copy meeting link or event details to clipboard.
+  - Added direct Event Editor field jumps (`Alt+1` Title, `Alt+2` Start Date, `Alt+3` Start Time, `Alt+4` End Time, `Alt+5` Location, `Alt+6` Guests, `Alt+7` Description) while keeping `Alt+1`–`Alt+5` for views outside the editor.
+  - Added concise Braille display event formatting (`BrailleAddObjectName`) and Keyboard Shortcuts hint on editor timeout.
+- **Google Workspace Launcher 1.1.0:**
+  - Added existing Chrome/Edge tab focus switching via UIAutomation (switches straight to open Gmail/Calendar/Drive/Contacts/Tasks tabs instead of opening duplicates).
+  - Expanded Launcher to 5 Google Workspace apps: Gmail (`M`), Calendar (`C`), Drive (`D`), Contacts (`O`), and Tasks (`T`).
+  - Added accessible Browser & Chrome Profile picker (`P` / `&Profile...`) reading local Chrome profiles from `Local State` and persisting profile + tab-reuse preferences.
+- **Build & Verification:** Updated `Build-Installer.ps1` to read version dynamically from `GoogleWorkspaceForJAWS.iss` (`GoogleWorkspaceForJAWS-1.1.0-Setup.exe`) and expanded `Test-Standalone.ps1` with `Braille.jsd` call-graph checks and 5-app Launcher keyboard tests.
+
 ## Google Workspace for JAWS 1.0.0 (Gmail + Google Calendar + Launcher)
 
 - Added **Google Calendar for JAWS 1.0.0** (`jaws-only/calendar/GcalCore.jss`, `GcalActions.jss`, `calendar.google.com.jkm`, `CALENDAR_SHORTCUTS.txt`): standalone Outlook-style JAWS domain scripts (`calendar.google.com.jsb`) supporting all 5 views (`Alt+1`–`Alt+5`), period navigation (`PageUp`/`PageDown`/`Ctrl+Left`/`Right`/`Alt+Home`/`Ctrl+Shift+T`), single-spoken event navigation (`Up`/`Down`/`Home`/`End`), restricted Event Details reader (`Enter` + `Down` + `Escape`), Event Chooser (`RightArrow`/`Alt+Shift+E`), Go to Date (`Ctrl+G`), Search (`Ctrl+E`), New/Edit/Save/Discard (`Ctrl+N`/`Ctrl+Shift+E`/`Ctrl+S`/`Escape`), Delete + recurring-event preservation + Undo (`Delete`/`Ctrl+D`/`Alt+Shift+U`), RSVP (`Alt+Shift+R`), Join Meeting (`Alt+Shift+J`), Calendars visibility picker with automatic event-list focus return (`Alt+Shift+C`), and built-in script overrides (`SayPriorLine`, `SayNextLine`, `JAWSHome`, `JAWSEnd`, `JAWSPageUp`, `JAWSPageDown`, `SayNextCharacter`, `UpALevel`, `JAWSDelete`, `Enter`) so Chrome's Omnibox/Tabs/Bookmarks never emit `"unknown script call"`.

@@ -20,13 +20,15 @@ prototype void function GcalHandleEditOpen(object ByRef doc)
 prototype void function GcalHandleDeletePopup(object ByRef doc)
 prototype void function GcalHandleRsvpPopup(object ByRef doc)
 prototype void function GcalHandleJoinPopup(object ByRef doc)
+prototype void function GcalHandleCopyPopup(object ByRef doc)
+prototype int function GcalJumpEditorField(int fieldNum)
 prototype void function GcalHandleEditorAction(object ByRef doc)
 prototype void function GcalHandleCalendarToggle(object ByRef doc)
 prototype void function GcalHandleEventChooserResult(object ByRef doc)
 prototype void function GcalHandleRsvpChoiceResult(object ByRef doc)
 
 const
-	gcalVersion = "1.0.0",
+	gcalVersion = "1.1.0",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
@@ -45,6 +47,7 @@ const
 	gcalJobEditorCloseResult = 15,
 	gcalJobConfirmDeleteDone = 16,
 	gcalJobDetailsPosition = 17,
+	gcalJobCopyFromList = 18,
 	; Event chips across Schedule/Agenda (URIUGf/rFUW1c), Week/Day/4-Day (GTG3wb/rFUW1c), and Month (KF4T6b).
 	gcalEventChips = "//MainRegion//Button[(contains(concat(' ',@class,' '),' rFUW1c ') or contains(concat(' ',@class,' '),' KF4T6b ') or contains(concat(' ',@class,' '),' URIUGf ') or contains(concat(' ',@class,' '),' GTG3wb ')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gcalDayHeaders = "//MainRegion//Button[contains(concat(' ',@class,' '),' nUt0vb ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
@@ -644,6 +647,12 @@ elif giGcalJob == gcalJobJoinFromList
 		GcalHandleJoinPopup(doc)
 		return
 	endIf
+elif giGcalJob == gcalJobCopyFromList
+	if doc && doc.selectSingleNode(gcalPopupDialog)
+		GcalCancelJob()
+		GcalHandleCopyPopup(doc)
+		return
+	endIf
 elif giGcalJob == gcalJobNewEvent
 	if doc && doc.selectSingleNode(gcalEditorTitle)
 		var string titleID = GcalAttr(doc.selectSingleNode(gcalEditorTitle), "fsID")
@@ -728,10 +737,10 @@ else
 	GcalClearQuiet()
 	if timedOutJob == gcalJobOpenDetails || timedOutJob == gcalJobOpenEdit ||
 		timedOutJob == gcalJobDeleteFromList || timedOutJob == gcalJobRsvpFromList ||
-		timedOutJob == gcalJobJoinFromList
+		timedOutJob == gcalJobJoinFromList || timedOutJob == gcalJobCopyFromList
 		Say("Google Calendar did not open the event details dialog.", ot_error)
 	elif timedOutJob == gcalJobNewEvent
-		Say("Google Calendar did not open the event editor.", ot_error)
+		Say("Google Calendar did not open the event editor. Make sure Keyboard Shortcuts are turned on in Google Calendar Settings.", ot_error)
 	elif timedOutJob == gcalJobConfirmDeleteDone
 		Say("Google Calendar did not confirm event deletion.", ot_error)
 	endIf
@@ -771,24 +780,50 @@ GcalSwitchPeriod("n", cscNull, true)
 EndScript
 
 Script GcalViewDay ()
+if GcalJumpEditorField(1) return endIf
 GcalSwitchView("1", "Day view.")
 EndScript
 
 Script GcalViewWeek ()
+if GcalJumpEditorField(2) return endIf
 GcalSwitchView("2", "Week view.")
 EndScript
 
 Script GcalViewMonth ()
+if GcalJumpEditorField(3) return endIf
 GcalSwitchView("3", "Month view.")
 EndScript
 
 Script GcalViewCustom ()
+if GcalJumpEditorField(4) return endIf
 GcalSwitchView("4", "4-day view.")
 EndScript
 
 Script GcalViewSchedule ()
+if GcalJumpEditorField(5) return endIf
 GcalSwitchView("5", "Schedule view.")
 EndScript
+
+Script GcalEditorField6 ()
+if GcalJumpEditorField(6) return endIf
+if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+EndScript
+
+Script GcalEditorField7 ()
+if GcalJumpEditorField(7) return endIf
+if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+EndScript
+
+int function BrailleAddObjectName(int nSubtypeCode)
+if !gbGcalSuspended && GcalInCalendar() && !IsVirtualPCCursor() && !GcalInEditor() && nSubtypeCode == wt_button
+	var string bName = GcalCleanText(GetObjectName())
+	if bName
+		BrailleAddString(bName, GetCursorCol(), GetCursorRow(), 0)
+		return true
+	endIf
+endIf
+return BrailleAddObjectName(nSubtypeCode)
+EndFunction
 
 Script GcalPrevPeriod ()
 GcalSwitchPeriod("p", cscNull, false)

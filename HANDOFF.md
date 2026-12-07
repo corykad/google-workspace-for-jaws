@@ -234,6 +234,29 @@ Deployment after 98894b1 succeeded via Update. Verified installed 0.3.25 source 
     2. Added `GfjMoveByBtb()` in `GmailList.jss` so `Home`, `End`, `PageUp`, and `PageDown` move Gmail's actual `btb` cursor directly (`TypeString` of `j`/`k` under `GfjArmQuietList()`), keeping native `Enter`, `Up`/`Down`, and `Delete`/`Archive` synced on the exact focused row without binding `Enter` in `.jkm`.
     3. Added permanent static JSL call-graph & dangling-prototype verifier (`8ec4238`) plus keymap guard forbidding `Enter=` in `GmailStandalone.jkm`.
   - **Verification:** `Build-Installer.ps1` passed 100% (JAWS 2026 + 2027 native compilation, Launcher, static JSL call-graph audit) and rebuilt `jaws-only/dist/GoogleWorkspaceForJAWS-1.0.0-Setup.exe` (`2,146,879` bytes, `SHA256=7CA7D25E7C54A54EDFCE9264D60D385D2B18910834D8B366D07C077C19F2A684`); updated local JAWS 2027 (`enu`).
+- **2026-12-06 release, Google Workspace for JAWS 1.1.0 (Power-User Suite Upgrade):**
+  - **Gmail for JAWS 1.1.0 (`GmailStandalone.jss`, `GmailActions.jss`, `GmailList.jss`, `GmailStandalone.jkm`, `SHORTCUTS.txt`):**
+    - Outlook-style header readouts inside open messages: `Alt+1` From, `Alt+2` Date/Time (still opens Folders & Labels in the message list!), `Alt+3` To, `Alt+4` CC, `Alt+5` Subject — double-tap copies to clipboard (`CopyToClipboard`).
+    - Direct `Ctrl+R` (Reply), `Ctrl+Shift+R` (Reply All), and `Ctrl+F` (Forward) straight from a focused Inbox list row (`gfjListCompose`).
+    - `Alt+Up`/`Alt+Down` step between messages in a multi-message thread without leaving the reader; `Ctrl+,`/`Ctrl+.` jump to adjacent conversations directly.
+    - `Ctrl+Shift+U` jumps to the next unread message (wrapping to top once, synced with `GfjMoveByBtb`); `Alt+Shift+S` speaks folder/row/unread/selection status (or conversation message `X of Y`).
+    - Single-spoken list & compose actions: `Ctrl+Shift+S` Star/Unstar (uses native `s` on `btb` rows + mutes trailing live-region), `Ctrl+Shift+J` Report Spam, `Ctrl+Shift+L` Labels menu (with `Escape` restoration), `Alt+Shift+A` Attach files in Compose (double-tap lists attached filenames), and `Ctrl+P` Print conversation.
+    - Concise Braille display formatting (`BrailleAddObjectName` cached by IA2 ID) and one-time Keyboard Shortcuts hint if `btb` is missing.
+  - **Google Calendar for JAWS 1.1.0 (`calendar/GcalCore.jss`, `GcalActions.jss`, `calendar.google.com.jkm`, `CALENDAR_SHORTCUTS.txt`):**
+    - `Alt+Shift+D` spoken Schedule Briefing (opens full list in JAWS Virtual Viewer when `>5` events or double-tapped).
+    - `Alt+Shift+N` Jump to Next Upcoming Event (single-spoken, pairs with `Alt+Shift+J` to join meetings).
+    - `Alt+Shift+Y` Copy meeting link (Google Meet/Zoom/Teams/Webex) or full event details to clipboard.
+    - Direct Event Editor field jumps (`Alt+1` Title, `Alt+2` Start Date, `Alt+3` Start Time, `Alt+4` End Time, `Alt+5` Location, `Alt+6` Guests, `Alt+7` Description — `Alt+1`–`Alt+5` remain Day/Week/Month/4-Day/Schedule views outside the editor).
+    - Concise Braille display formatting (`BrailleAddObjectName`) and Keyboard Shortcuts hint on editor timeout.
+  - **Google Workspace Launcher 1.1.0 (`launcher/GoogleWorkspaceLauncher.ps1`):**
+    - Switches straight to an already-open Chrome/Edge tab via UIAutomation instead of opening duplicate tabs (live-verified: 11 tabs -> 11 tabs for both Mail and Calendar!).
+    - Expanded to 5 Workspace apps: Gmail (`M`), Calendar (`C`), Drive (`D`), Contacts (`O`), and Tasks (`T`).
+    - Added accessible Browser & Chrome Profile selector (`P` / `&Profile...`) reading `%LOCALAPPDATA%\Google\Chrome\User Data\Local State` (live-verified discovering all 3 profiles on desktop) and saving choice + tab-reuse toggle to `%LOCALAPPDATA%\GoogleWorkspaceForJAWS\launcher-settings.json`.
+  - **Verification:**
+    - `Build-Installer.ps1` passed 100% (`Test-Standalone.ps1`: JAWS 2026 & 2027 native `scompile.exe`, 0 unresolved calls / 0 dangling prototypes against JAWS 2026 baseline including `Braille.jsd`, `Enter=` keymap ban, and Launcher M/C/D/O/T/Down+Enter/Escape checks).
+    - Built `jaws-only/dist/GoogleWorkspaceForJAWS-1.1.0-Setup.exe` (`2,153,951` bytes, `SHA256=C3DB161DA44A36407E9685071AB1F6BD53F777B18C6EF6CE77E903E719D7D334`).
+    - Deployed v1.1.0 to local desktop JAWS 2027 (`enu`) + restarted Session 1 `Ctrl+Alt+G` listener.
+    - Live-verified on JAWS 2027 + Chrome: Launcher `-Mail`/`-Calendar` zero-duplicate tab focus & 3-profile discovery, Gmail `GfjStatusSummary`, `GfjNextUnread`, `GfjListEnd` (`GfjMoveByBtb`), native `Enter`, `Alt+1`/`Alt+2`/`Alt+5` headers, `Alt+Up` thread stepping, `GfjBack`, `GfjToggleStar`, and Calendar `GcalScheduleBriefing`, `GcalNextUpcomingEvent`, `GcalCopyEventOrLink`, and Event Editor `Ctrl+N` + `Alt+2`/`Alt+3`/`Alt+4`/`Alt+6` field jumps; fixed 4 live polish items (`Alt+3` `To` fallback, Star `btb` native `s` + live-region mute, `Alt+Shift+N` quiet guard, Editor `Alt+5`/`Alt+7` `@label` XPaths) and rebuilt.
 - **Next steps / manual verification:**
-  1. Re-run `jaws-only\dist\GoogleWorkspaceForJAWS-1.0.0-Setup.exe` (`SHA256=7CA7D25E7C54A54EDFCE9264D60D385D2B18910834D8B366D07C077C19F2A684`) on the laptop (JAWS 2026) and restart JAWS on both PCs; verify `Ctrl+Shift+M` → `Enter` works cleanly and `End` → `Up` → `Enter` opens the exact Gmail message.
-  2. Optionally test `Delete` on a recurring Calendar event and `Alt+Shift+J` on a Google Meet event.
+  1. Restart JAWS 2027 on this desktop (and run `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.0-Setup.exe` on your laptop for JAWS 2026 + restart JAWS 2026) so all new `.jkm` shortcuts (`Alt+1`–`Alt+7`, `Ctrl+Shift+U`, `Alt+Shift+S`, `Alt+Shift+D`, `Alt+Shift+N`, `Alt+Shift+Y`, etc.) are active.
+  2. Try `Ctrl+Alt+G` → `P` to optionally pin a default Chrome profile, and test `Ctrl+R` directly from an Inbox row, `Alt+1`–`Alt+5` headers (double-tap to copy), and Calendar `Alt+Shift+D` / `Alt+Shift+N`.

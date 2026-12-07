@@ -1,19 +1,19 @@
-Google Calendar for JAWS 1.0.0 — Keyboard Shortcuts & Quick Start
+Google Calendar for JAWS 1.1.0 — Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Google Calendar (Chrome / Edge)
 
 BEFORE YOU START
 ----------------
 1. Restart JAWS after installing or updating.
-2. Open Google Calendar (https://calendar.google.com) in Chrome or Edge, or press Ctrl + Alt + G to open the Google Workspace Launcher and choose Google Calendar.
+2. Open Google Calendar (https://calendar.google.com) in Chrome or Edge, or press Ctrl + Alt + G and press C.
 3. Make sure Google Calendar Keyboard Shortcuts are turned ON:
    In Google Calendar: Settings (gear icon) -> Settings -> Keyboard shortcuts -> Enable keyboard shortcuts.
 4. Check installation status in Google Calendar:
-   - Press JAWS Key + Q: should announce "Google Calendar standalone 1.0.0".
+   - Press JAWS Key + Q: should announce "Google Calendar standalone 1.1.0".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    No manual ConfigNames.ini changes are needed; JAWS loads calendar.google.com scripts automatically.
 
-CALENDAR VIEWS (OUTLOOK STYLE)
-------------------------------
+CALENDAR VIEWS & BRIEFINGS (OUTLOOK STYLE)
+------------------------------------------
 Alt + 1                   Day view
 Alt + 2                   Week view
 Alt + 3                   Month view
@@ -24,6 +24,8 @@ Page Down / Ctrl + Right  Next day / week / month / period
 Alt + Home / Ctrl+Shift+T Jump to Today
 Ctrl + G                  Go to Date (type a date and press Enter; Escape returns to event list)
 Ctrl + E                  Search events (Escape closes search and returns to event list)
+Alt + Shift + D           Spoken schedule briefing for today / current view (double-tap opens full list in Virtual Viewer)
+Alt + Shift + N           Jump straight to the next upcoming event (pairs with Alt + Shift + J to join)
 
 EVENT NAVIGATION & READING
 --------------------------
@@ -31,12 +33,20 @@ Up Arrow / Down Arrow     Move through visible events in the current view (singl
 Home / End                Jump to first or last visible event in the current view
 Right Arrow / Alt+Shift+E Open the Event Chooser dialog (list and jump to any event in the current view)
 Enter                     Open Event Details and read summary; use Up/Down to read date, location, guests, and description
+Alt + Shift + Y           Copy meeting link (Google Meet/Zoom/Teams/Webex) or event details to clipboard
 Escape                    Close Event Details, Search, or Go to Date and return focus to your event
 
 CREATING, EDITING & DELETING EVENTS
 -----------------------------------
 Ctrl + N                  Create a new event (places focus directly in the Title field)
 Ctrl + Shift + E          Edit the focused event
+Alt + 1 (in editor)       Jump to Title field
+Alt + 2 (in editor)       Jump to Start Date field
+Alt + 3 (in editor)       Jump to Start Time field
+Alt + 4 (in editor)       Jump to End Time field
+Alt + 5 (in editor)       Jump to Location field
+Alt + 6 (in editor)       Jump to Guests field
+Alt + 7 (in editor)       Jump to Description field
 Ctrl + S or Ctrl + Enter  Save the open event and return to the calendar
 Escape (in event editor)  Open "Close this Calendar event?" (Keep editing / Save event / Discard event)
 Delete or Ctrl + D        Delete the focused event (for recurring events, preserves Google Calendar's "Delete recurring event" choice)
@@ -52,7 +62,7 @@ HELP, LAUNCHER, TOGGLE & UNINSTALL
 ----------------------------------
 JAWS Key + H              Open this Google Calendar Hot Key Help in JAWS Virtual Viewer (Escape closes)
 JAWS Key + F1             Speak/display context-sensitive Calendar help (press twice for full Hot Key Help)
-Ctrl + Alt + G            Open the Google Workspace Launcher (choose Gmail [M], Google Calendar [C], or Help [F1])
+Ctrl + Alt + G            Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks, Profile, F1 Help)
 Alt + Shift + L           Temporarily suspend or re-enable Google Calendar for JAWS scripts
 Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"
                           Restores your original JAWS scripts automatically.

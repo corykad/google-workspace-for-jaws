@@ -715,7 +715,12 @@ if mode == gfjListPlain
 		gbGfjListHasSelection = false
 		if target != current || step > 1 || step < -1
 			if !GfjMoveByBtb(grid, rows, target, destination)
-				GfjFocusListRow(destination)
+				if !gbGfjShortcutHintShown && !grid.selectSingleNode(gfjGridRows + "[contains(concat(' ',@class,' '),' btb ')]")
+					gbGfjShortcutHintShown = true
+					GfjFocusListRow(destination, "Tip: turn on Gmail Keyboard Shortcuts in Settings for fastest navigation.")
+				else
+					GfjFocusListRow(destination)
+				endIf
 			endIf
 		endIf
 		return true
@@ -1006,7 +1011,7 @@ int function GfjInQuietManagement(handle hwnd)
 var handle browser = GetAppMainWindow(hwnd)
 if giGfjToggleSpeechTimer && browser == ghGfjQuietListWindow return true endIf
 return (giGfjJob == gfjManage || giGfjJob == gfjFastDelete || giGfjJob == gfjListFocus ||
-	giGfjJob == gfjThread || (giGfjJob == gfjReturn && gbGfjSingleMessage)) && browser == ghGfjBrowser &&
+	giGfjJob == gfjThread || giGfjJob == gfjListCompose || (giGfjJob == gfjReturn && gbGfjSingleMessage)) && browser == ghGfjBrowser &&
 	!(giGfjListAction == gfjActionMove && gbGfjManageCommitted)
 EndFunction
 
@@ -1029,6 +1034,8 @@ if text == "selected" || text == "selected." return true endIf
 if StringStartsWith(text, "conversation marked as read") || StringStartsWith(text, "conversations marked as read") ||
 	StringStartsWith(text, "conversation marked as unread") || StringStartsWith(text, "conversations marked as unread") ||
 	StringStartsWith(text, "conversation archived") || StringStartsWith(text, "conversations archived") ||
+	StringStartsWith(text, "conversation starred") || StringStartsWith(text, "conversation unstarred") ||
+	StringStartsWith(text, "conversation marked as spam") || StringStartsWith(text, "conversations marked as spam") ||
 	StringStartsWith(text, "draft discarded") || StringStartsWith(text, "drafts discarded")
 	return true
 endIf
@@ -2053,7 +2060,241 @@ Script GfjMoveTo ()
 GfjManagedListAction(gfjActionMove, "Control+Shift+V")
 EndScript
 
-Script GfjFolders ()
+Script GfjNextUnread ()
+if gbGfjSuspended || GfjInConversationReader() || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc
+var object grid = GetGMailFocusedMessageGrid(doc)
+if !grid
+	Say("Focus a Gmail message list to jump to unread messages.", ot_screen_message)
+	return
+endIf
+var object rows = grid.selectNodes(gfjGridRows)
+if !rows || !rows.length
+	Say("No messages in this list.", ot_screen_message)
+	return
+endIf
+var object focused = GfjFocusedGridRow(doc)
+var int current = GfjRowPosition(rows, focused)
+var int i = 0, int firstUnread = 0, int nextUnread = 0, object cand
+ForEach cand in rows
+	i = i + 1
+	if StringContains(" " + GetGMailNodeAttribute(cand, "class") + " ", " zE ")
+		if !firstUnread firstUnread = i endIf
+		if i > current && !nextUnread nextUnread = i endIf
+	endIf
+EndForEach
+var int targetIdx = nextUnread
+var string prefix = cscNull
+if !targetIdx && firstUnread && firstUnread != current
+	targetIdx = firstUnread
+	prefix = "Wrapped to top."
+endIf
+if !targetIdx
+	if firstUnread == current
+		Say("Only unread message in this view.", ot_screen_message)
+	else
+		Say("No unread messages in this view.", ot_screen_message)
+	endIf
+	return
+endIf
+var object dest = rows.item(targetIdx - 1)
+GfjResetRange()
+if !GfjMoveByBtb(grid, rows, targetIdx, dest, prefix)
+	GfjFocusListRow(dest, prefix)
+endIf
+EndScript
+
+Script GfjStatusSummary ()
+if gbGfjSuspended || !GfjInGmail()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+var object thread = GfjThreadList(doc)
+if thread
+	var object shells = thread.selectNodes(gfjShells)
+	var object activeMsg = GfjFocusedMessage(doc)
+	var string activeKey = GfjMessageKey(activeMsg)
+	if !activeKey activeKey = gsGfjCurrentMessage endIf
+	var int pos = 0, int k = 0, object s
+	ForEach s in shells
+		k = k + 1
+		if activeKey && GfjMessageKey(s) == activeKey pos = k endIf
+	EndForEach
+	if !pos pos = shells.length endIf
+	var string subj = GfjConversationSubject(doc)
+	var string msgInfo = "Conversation"
+	if subj msgInfo = msgInfo + ": " + subj endIf
+	msgInfo = msgInfo + ", message " + IntToString(pos) + " of " + IntToString(shells.length) + "."
+	Say(msgInfo, ot_screen_message)
+	return
+endIf
+var object grid = GetGMailFocusedMessageGrid(doc)
+var string title = GetWindowName(GetAppMainWindow(GetFocus()))
+var int dashPos = StringContains(title, " - ")
+var string folderLabel = title
+if dashPos > 1 folderLabel = StringTrimLeadingAndTrailingBlanks(StringLeft(title, dashPos - 1)) endIf
+if !grid
+	Say(folderLabel, ot_screen_message)
+	return
+endIf
+var object rows = grid.selectNodes(gfjGridRows)
+var object focused = GfjFocusedGridRow(doc)
+var int cur = GfjRowPosition(rows, focused)
+var int unreadCount = 0, int selCount = 0, object r
+ForEach r in rows
+	if StringContains(" " + GetGMailNodeAttribute(r, "class") + " ", " zE ")
+		unreadCount = unreadCount + 1
+	endIf
+	if r.selectSingleNode(gfjChecked)
+		selCount = selCount + 1
+	endIf
+EndForEach
+var string summary = folderLabel
+if cur > 0 summary = summary + ", row " + IntToString(cur) + " of " + IntToString(rows.length)
+else summary = summary + ", " + IntToString(rows.length) + " messages" endIf
+summary = summary + ", " + IntToString(unreadCount) + " unread"
+if selCount > 0 summary = summary + ", " + IntToString(selCount) + " selected" endIf
+summary = summary + "."
+Say(summary, ot_screen_message)
+EndScript
+
+Script GfjToggleStar ()
+if gbGfjSuspended || GfjInConversationReader() || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc
+var object grid = GetGMailFocusedMessageGrid(doc)
+if !grid
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object row = GfjFocusedGridRow(doc)
+if !row return endIf
+var object star = row.selectSingleNode("(.//*[(self::Button or self::CheckBox or @role='button' or @role='checkbox') and (contains(translate(@aria-label,'STAR','star'),'star') or contains(translate(@fsPrompt,'STAR','star'),'star') or contains(translate(@title,'STAR','star'),'star'))])[1]")
+if !star
+	Say("Star control not found on this row.", ot_screen_message)
+	return
+endIf
+var string starName = StringLower(GfjNodeName(star) + " " + GetGMailNodeAttribute(star, "aria-label") + " " + GetGMailNodeAttribute(star, "title"))
+var int wasStarred = (StringContains(starName, "starred") && !StringContains(starName, "not starred"))
+var string starID = GetGMailNodeAttribute(star, "fsID")
+var int hasBtb = StringContains(" " + GetGMailNodeAttribute(row, "class") + " ", " btb ")
+GfjArmQuietList()
+GfjArmDeleteFeedback(true)
+if hasBtb
+	if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+	TypeKey("s")
+	if wasStarred
+		Say("Unstarred.", ot_screen_message)
+	else
+		Say("Starred.", ot_screen_message)
+	endIf
+	return
+endIf
+if starID && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(starID))
+	GfjScheduleFocusVerify(3, 2)
+	if wasStarred
+		Say("Unstarred.", ot_screen_message)
+	else
+		Say("Starred.", ot_screen_message)
+	endIf
+	return
+endIf
+SilentlyToggleVPC(0)
+TypeKey("s")
+if wasStarred
+	Say("Unstarred.", ot_screen_message)
+else
+	Say("Starred.", ot_screen_message)
+endIf
+EndScript
+
+Script GfjReportSpam ()
+if gbGfjSuspended || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if GfjThreadList(doc) || GetFocusedGMailThreadMessageID()
+	GfjArmDeleteFeedback()
+	if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+		DevirtualizeConversationMessage()
+	endIf
+	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+		SilentlyToggleVPC(0)
+	endIf
+	TypeString("!")
+	Say("Marked as spam.", ot_screen_message)
+	return
+endIf
+var object grid = GetGMailFocusedMessageGrid(doc)
+if !grid
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object row = GfjFocusedGridRow(doc)
+if !row return endIf
+var int hasSelection = (gbGfjListHasSelection || giGfjManualSelectedCount > 0 || (grid.selectSingleNode(gfjGridRows + "[" + gfjChecked + "]") != Null()))
+var int spamCount = 1
+if hasSelection
+	var string selList = GfjSelectedRowsInGrid(grid)
+	if selList && selList != "?"
+		spamCount = StringSegmentCount(selList, LIST_ITEM_SEPARATOR)
+	elif giGfjManualSelectedCount > 1
+		spamCount = giGfjManualSelectedCount
+	endIf
+endIf
+var string resText = "Marked as spam."
+if spamCount > 1 resText = IntToString(spamCount) + " messages marked as spam." endIf
+GfjClearInstantDelete()
+GfjResetRange()
+GfjArmQuietList()
+GfjArmDeleteFeedback(true)
+giGfjManualSelectedCount = 0
+gbGfjListHasSelection = false
+if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+if hasSelection
+	TypeString("!")
+else
+	TypeString("x!")
+endIf
+GfjScheduleFocusVerify(6, 3)
+Say(resText, ot_screen_message)
+EndScript
+
+Script GfjLabelsMenu ()
+if gbGfjSuspended || !GfjCanNavigate()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object origin = GfjRememberRow()
+ghGfjMoveDocument = Null()
+gbGfjMoveTempSelected = false
+if origin
+	ghGfjMoveDocument = GetFocus()
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object grid = GetGMailFocusedMessageGrid(doc)
+	if grid && !grid.selectSingleNode(gfjGridRows + "[" + gfjChecked + "]")
+		gbGfjMoveTempSelected = true
+	endIf
+endIf
+GfjArmDeleteFeedback(true)
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+if gbGfjMoveTempSelected
+	TypeString("xl")
+else
+	TypeKey("l")
+endIf
+EndScript
+
+void function GfjRunFoldersFromList()
 if !GfjCanNavigate() return endIf
 var object origin = GfjRememberRow()
 gbGfjFolderOpenedFromList = (origin != Null())
@@ -2068,6 +2309,10 @@ if doc && !doc.selectSingleNode("//NavigationRegion//Link[contains(@href,'#trash
 	endIf
 endIf
 GfjFolderDialog()
+EndFunction
+
+Script GfjFolders ()
+GfjRunFoldersFromList()
 EndScript
 
 void function GfjFolderDialog()

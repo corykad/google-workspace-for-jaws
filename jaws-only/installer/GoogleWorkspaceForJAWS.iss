@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.0.0 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
+; Google Workspace for JAWS 1.1.0 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
 ; Installs Gmail for JAWS, Google Calendar for JAWS, and the Ctrl+Alt+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -30,7 +30,7 @@ ShowLanguageDialog=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] for JAWS 2024, 2025, 2026, and 2027.%n%nIncludes:%n- Gmail for JAWS (Outlook-style scripts for mail.google.com)%n- Google Calendar for JAWS (Outlook-style scripts for calendar.google.com)%n- Google Workspace Launcher (press Ctrl+Alt+G to open Gmail or Google Calendar in your default browser)%n%nExisting user JAWS scripts are backed up automatically and restored cleanly on uninstall.
+WelcomeLabel2=This will install [name/ver] for JAWS 2024, 2025, 2026, and 2027.%n%nIncludes:%n- Gmail for JAWS (Outlook-style scripts, Alt+1..5 headers, direct list reply, spam/star/labels, next unread, Braille)%n- Google Calendar for JAWS (Outlook-style views, schedule briefing, next event, editor field jumps, RSVP, Join Meeting)%n- Google Workspace Launcher (press Ctrl+Alt+G for Mail, Calendar, Drive, Contacts, Tasks with tab focus & Chrome profile choice)%n%nExisting user JAWS scripts are backed up automatically and restored cleanly on uninstall.
 FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+G anytime to launch Gmail or Google Calendar in your default browser.
 FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+G anytime to launch Gmail or Google Calendar in your default browser.
 

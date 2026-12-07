@@ -4,22 +4,164 @@
     [switch] $DryRun,
     [string] $DryRunLog = '',
     [switch] $Mail,
-    [switch] $Calendar
+    [switch] $Calendar,
+    [switch] $Drive,
+    [switch] $Contacts,
+    [switch] $Tasks
 )
 
 $ErrorActionPreference = 'Stop'
 
-$gmailUrl = 'https://mail.google.com'
+$gmailUrl    = 'https://mail.google.com'
 $calendarUrl = 'https://calendar.google.com'
+$driveUrl    = 'https://drive.google.com'
+$contactsUrl = 'https://contacts.google.com'
+$tasksUrl    = 'https://tasks.google.com'
 $stopEventName = 'Local\GoogleWorkspaceForJAWS_StopListener'
+$settingsPath  = Join-Path $env:LOCALAPPDATA 'GoogleWorkspaceForJAWS\launcher-settings.json'
 
-function Invoke-LaunchTarget([string] $Url) {
+$appEntries = @(
+    [pscustomobject]@{ Key = 'Mail';     Label = 'Gmail (Mail) - M';       Url = $gmailUrl;    TabPatterns = @('- Gmail', 'Gmail - Google Chrome', 'Gmail - Microsoft') },
+    [pscustomobject]@{ Key = 'Calendar'; Label = 'Google Calendar - C';    Url = $calendarUrl; TabPatterns = @('Google Calendar') },
+    [pscustomobject]@{ Key = 'Drive';    Label = 'Google Drive - D';       Url = $driveUrl;    TabPatterns = @('Google Drive') },
+    [pscustomobject]@{ Key = 'Contacts'; Label = 'Google Contacts - O';    Url = $contactsUrl; TabPatterns = @('Google Contacts') },
+    [pscustomobject]@{ Key = 'Tasks';    Label = 'Google Tasks - T';       Url = $tasksUrl;    TabPatterns = @('Google Tasks') }
+)
+
+function Get-LauncherSettings {
+    $defaults = [pscustomobject]@{
+        ChromeProfileDirectory = ''
+        FocusExistingTab       = $true
+    }
+    if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+        try {
+            $raw = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+            if ($null -ne $raw.ChromeProfileDirectory) { $defaults.ChromeProfileDirectory = [string]$raw.ChromeProfileDirectory }
+            if ($null -ne $raw.FocusExistingTab) { $defaults.FocusExistingTab = [bool]$raw.FocusExistingTab }
+        } catch {}
+    }
+    return $defaults
+}
+
+function Save-LauncherSettings([string] $ChromeProfileDirectory, [bool] $FocusExistingTab) {
+    $dir = Split-Path -Parent $settingsPath
+    if (-not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    [pscustomobject]@{
+        ChromeProfileDirectory = $ChromeProfileDirectory
+        FocusExistingTab       = $FocusExistingTab
+    } | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
+}
+
+function Get-ChromeProfiles {
+    $list = New-Object System.Collections.Generic.List[object]
+    $list.Add([pscustomobject]@{ Directory = ''; Display = 'Default browser (Automatic)' })
+    $localState = Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data\Local State'
+    if (Test-Path -LiteralPath $localState -PathType Leaf) {
+        try {
+            $json = Get-Content -LiteralPath $localState -Raw | ConvertFrom-Json
+            $cache = $json.profile.info_cache
+            if ($cache) {
+                foreach ($prop in ($cache.PSObject.Properties | Sort-Object Name)) {
+                    $dir = [string]$prop.Name
+                    $info = $prop.Value
+                    $name = if ($info.name) { [string]$info.name } else { $dir }
+                    $email = if ($info.user_name) { [string]$info.user_name } else { '' }
+                    $display = if ($email) { "Chrome: $name ($email) [$dir]" } else { "Chrome: $name [$dir]" }
+                    $list.Add([pscustomobject]@{ Directory = $dir; Display = $display })
+                }
+            }
+        } catch {}
+    }
+    return $list
+}
+
+function Get-ChromeExePath {
+    foreach ($candidate in @(
+        (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
+    )) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+            return $candidate
+        }
+    }
+    return $null
+}
+
+function Try-FocusExistingBrowserTab([string[]] $Patterns) {
+    if (-not $Patterns -or $Patterns.Count -eq 0) { return $false }
+    try {
+        Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop
+        Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        $winCond = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Window
+        )
+        $tabCond = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::TabItem
+        )
+        $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $winCond)
+        foreach ($win in $windows) {
+            $cls = $win.Current.ClassName
+            if ($cls -ne 'Chrome_WidgetWin_1') { continue }
+            $hwnd = [IntPtr]$win.Current.NativeWindowHandle
+            if ($hwnd -eq [IntPtr]::Zero) { continue }
+            $wName = [string]$win.Current.Name
+            foreach ($pat in $Patterns) {
+                if ($wName.IndexOf($pat, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    [void][GwlNative]::ShowWindow($hwnd, 9)
+                    [void][GwlNative]::SetForegroundWindow($hwnd)
+                    return $true
+                }
+            }
+            $tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+            foreach ($tab in $tabs) {
+                $tName = [string]$tab.Current.Name
+                foreach ($pat in $Patterns) {
+                    if ($tName.IndexOf($pat, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                        $sel = $null
+                        if ($tab.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$sel)) {
+                            $sel.Select()
+                        } else {
+                            $inv = $null
+                            if ($tab.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) {
+                                $inv.Invoke()
+                            }
+                        }
+                        [void][GwlNative]::ShowWindow($hwnd, 9)
+                        [void][GwlNative]::SetForegroundWindow($hwnd)
+                        return $true
+                    }
+                }
+            }
+        }
+    } catch {}
+    return $false
+}
+
+function Invoke-LaunchTarget([string] $Url, [string[]] $TabPatterns = @()) {
     if ($DryRunLog) {
         [System.IO.File]::WriteAllText($DryRunLog, $Url)
     }
-    if (-not $DryRun) {
-        Start-Process -FilePath $Url
+    if ($DryRun) { return }
+    $settings = Get-LauncherSettings
+    if ($settings.FocusExistingTab -and $TabPatterns.Count -gt 0) {
+        if (Try-FocusExistingBrowserTab $TabPatterns) {
+            return
+        }
     }
+    if ($settings.ChromeProfileDirectory) {
+        $chrome = Get-ChromeExePath
+        if ($chrome) {
+            Start-Process -FilePath $chrome -ArgumentList @("--profile-directory=$($settings.ChromeProfileDirectory)", $Url)
+            return
+        }
+    }
+    Start-Process -FilePath $Url
 }
 
 if ($StopListener) {
@@ -28,15 +170,6 @@ if ($StopListener) {
         [void]$ev.Set()
         $ev.Dispose()
     } catch {}
-    return
-}
-
-if ($Mail) {
-    Invoke-LaunchTarget $gmailUrl
-    return
-}
-if ($Calendar) {
-    Invoke-LaunchTarget $calendarUrl
     return
 }
 
@@ -108,9 +241,96 @@ public sealed class GwlHotkeyWindow : NativeWindow {
 "@ -ReferencedAssemblies System.Windows.Forms
 }
 
+if ($Mail)     { Invoke-LaunchTarget $gmailUrl    $appEntries[0].TabPatterns; return }
+if ($Calendar) { Invoke-LaunchTarget $calendarUrl $appEntries[1].TabPatterns; return }
+if ($Drive)    { Invoke-LaunchTarget $driveUrl    $appEntries[2].TabPatterns; return }
+if ($Contacts) { Invoke-LaunchTarget $contactsUrl $appEntries[3].TabPatterns; return }
+if ($Tasks)    { Invoke-LaunchTarget $tasksUrl    $appEntries[4].TabPatterns; return }
+
+function Show-ProfileOptionsDialog([System.Windows.Forms.IWin32Window] $Owner) {
+    $profiles = Get-ChromeProfiles
+    $settings = Get-LauncherSettings
+
+    $dlg = New-Object System.Windows.Forms.Form
+    $dlg.Text = 'Google Workspace Launcher - Browser & Profile Options'
+    $dlg.AccessibleName = 'Browser and Profile Options'
+    $dlg.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+    $dlg.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
+    $dlg.MaximizeBox = $false
+    $dlg.MinimizeBox = $false
+    $dlg.TopMost = $true
+    $dlg.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Font
+    $dlg.Font = [System.Drawing.SystemFonts]::MessageBoxFont
+    $dlg.ClientSize = New-Object System.Drawing.Size(470, 260)
+
+    $lbl = New-Object System.Windows.Forms.Label
+    $lbl.Text = 'Choose which browser profile opens new Google Workspace tabs:'
+    $lbl.Location = New-Object System.Drawing.Point(14, 14)
+    $lbl.Size = New-Object System.Drawing.Size(442, 22)
+    $lbl.TabIndex = 0
+
+    $lb = New-Object System.Windows.Forms.ListBox
+    $lb.Location = New-Object System.Drawing.Point(14, 40)
+    $lb.Size = New-Object System.Drawing.Size(442, 128)
+    $lb.IntegralHeight = $false
+    $lb.TabIndex = 1
+    $lb.AccessibleName = 'Browser profiles'
+    $selIdx = 0
+    for ($i = 0; $i -lt $profiles.Count; $i++) {
+        [void]$lb.Items.Add($profiles[$i].Display)
+        if ($profiles[$i].Directory -eq $settings.ChromeProfileDirectory) {
+            $selIdx = $i
+        }
+    }
+    $lb.SelectedIndex = $selIdx
+
+    $chkReuse = New-Object System.Windows.Forms.CheckBox
+    $chkReuse.Text = '&Switch to existing open tab instead of opening a duplicate'
+    $chkReuse.Checked = $settings.FocusExistingTab
+    $chkReuse.Location = New-Object System.Drawing.Point(14, 178)
+    $chkReuse.Size = New-Object System.Drawing.Size(442, 24)
+    $chkReuse.TabIndex = 2
+
+    $btnSave = New-Object System.Windows.Forms.Button
+    $btnSave.Text = '&Save'
+    $btnSave.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $btnSave.Location = New-Object System.Drawing.Point(258, 214)
+    $btnSave.Size = New-Object System.Drawing.Size(96, 32)
+    $btnSave.TabIndex = 3
+
+    $btnCancel = New-Object System.Windows.Forms.Button
+    $btnCancel.Text = 'Cancel'
+    $btnCancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $btnCancel.Location = New-Object System.Drawing.Point(360, 214)
+    $btnCancel.Size = New-Object System.Drawing.Size(96, 32)
+    $btnCancel.TabIndex = 4
+
+    $dlg.AcceptButton = $btnSave
+    $dlg.CancelButton = $btnCancel
+    $dlg.Controls.Add($lbl)
+    $dlg.Controls.Add($lb)
+    $dlg.Controls.Add($chkReuse)
+    $dlg.Controls.Add($btnSave)
+    $dlg.Controls.Add($btnCancel)
+    $dlg.ActiveControl = $lb
+    $dlg.Add_Shown({
+        $dlg.BringToFront()
+        $dlg.Activate()
+        [void]$lb.Focus()
+    })
+
+    if ($dlg.ShowDialog($Owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+        $chosenDir = if ($lb.SelectedIndex -ge 0 -and $lb.SelectedIndex -lt $profiles.Count) {
+            $profiles[$lb.SelectedIndex].Directory
+        } else { '' }
+        Save-LauncherSettings $chosenDir $chkReuse.Checked
+    }
+    $dlg.Dispose()
+}
+
 function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm = New-Object System.Windows.Forms.Form
-    $helpForm.Text = 'Google Workspace for JAWS — Help'
+    $helpForm.Text = 'Google Workspace for JAWS - Help'
     $helpForm.AccessibleName = 'Google Workspace for JAWS Help'
     $helpForm.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
     $helpForm.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
@@ -119,18 +339,22 @@ function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm.TopMost = $true
     $helpForm.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Font
     $helpForm.Font = [System.Drawing.SystemFonts]::MessageBoxFont
-    $helpForm.ClientSize = New-Object System.Drawing.Size(560, 420)
+    $helpForm.ClientSize = New-Object System.Drawing.Size(580, 440)
 
     $helpText = @"
-GOOGLE WORKSPACE FOR JAWS 1.0.0 — QUICK HELP
+GOOGLE WORKSPACE FOR JAWS 1.1.0 - QUICK HELP
 ============================================
 
 GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G from anywhere in Windows)
-  M, G, or 1       Open Gmail (https://mail.google.com) in your default browser
-  C or 2           Open Google Calendar (https://calendar.google.com) in your default browser
+  M, G, or 1       Focus existing Gmail tab or open Gmail
+  C or 2           Focus existing Calendar tab or open Google Calendar
+  D or 3           Focus existing Drive tab or open Google Drive
+  O or 4           Focus existing Contacts tab or open Google Contacts
+  T or 5           Focus existing Tasks tab or open Google Tasks
+  P                Choose default Chrome Profile & tab-reuse option
   Up/Down + Enter  Choose app from the list and press Enter
   F1               Open this Help window
-  Escape           Close the launcher without opening a browser tab
+  Escape           Close the launcher
 
 IN-APP JAWS HELP (INSIDE GMAIL OR GOOGLE CALENDAR)
   JAWSKey + H      Open the complete Hot Key Help list in JAWS Virtual Viewer
@@ -139,23 +363,26 @@ IN-APP JAWS HELP (INSIDE GMAIL OR GOOGLE CALENDAR)
   Ctrl + Shift + F12  Speak version and live diagnostic status
 
 KEY GMAIL SHORTCUTS (mail.google.com)
-  Up / Down / Home / End / Page Up / Page Down   Navigate messages (Virtual PC Cursor turns off automatically)
-  Enter            Read message starting on body line 1 (Escape returns to exact row)
-  Right Arrow / Alt+Shift+T   Open Thread Chooser
-  Delete / Ctrl+D / Ctrl+Shift+A   Delete or Archive; Alt+Shift+U to Undo
-  Ctrl+N / Ctrl+R / Ctrl+Shift+R / Ctrl+F   Compose, Reply, Reply All, Forward
-  Ctrl+Enter       Confirm and Send draft; Escape in draft to Save or Discard
-  Alt+2 / Ctrl+Shift+I / Ctrl+E   Folders & Labels, Inbox, Search
+  Up / Down / Home / End / Page Up / Page Down   Navigate messages
+  Ctrl+Shift+U / Alt+Shift+S   Jump to next unread / Folder & selection status
+  Enter            Read message on body line 1 (Escape returns to exact row)
+  Alt+1..Alt+5     Read From, Date, To, CC, Subject in open email (double-tap copies)
+  Alt+Up / Down    Previous / Next message in thread; Ctrl+, / . adjacent conversation
+  Right Arrow / Alt+Shift+T / Alt+Shift+H   Thread Chooser / Attachments
+  Delete / Ctrl+D / Ctrl+Shift+A / Ctrl+Shift+J   Delete, Archive, Report Spam
+  Ctrl+Shift+S / Ctrl+Q / Ctrl+U / Ctrl+Shift+V / Ctrl+Shift+L   Star, Read/Unread, Move, Labels
+  Ctrl+N / Ctrl+R / Ctrl+Shift+R / Ctrl+F   Compose, Reply, Reply All, Forward (works in list too)
+  Alt+Shift+A / Ctrl+Enter / Escape   Attach files, Send draft, Save/Discard draft
+  Alt+2 (in list) / Ctrl+Shift+I / Ctrl+E / Alt+Shift+U   Folders, Inbox, Search, Undo
 
 KEY GOOGLE CALENDAR SHORTCUTS (calendar.google.com)
-  Alt+1 / Alt+2 / Alt+3 / Alt+4 / Alt+5   Day, Week, Month, 4-Day, Schedule views
-  Page Up / Page Down / Ctrl+Shift+T      Previous period, Next period, Today
-  Up / Down / Home / End / Right Arrow    Navigate events or open Event Chooser
-  Enter            Read Event Details (Escape closes and returns to event)
-  Ctrl+N / Ctrl+Shift+E / Ctrl+S          New event, Edit event, Save event
-  Delete / Ctrl+D / Alt+Shift+U           Delete event / Undo
-  Ctrl+G / Ctrl+E                         Go to Date / Search events
-  Alt+Shift+R / Alt+Shift+J / Alt+Shift+C RSVP, Join Meeting, Calendars visibility
+  Alt+1..Alt+5     Day, Week, Month, 4-Day, Schedule views (in Event Editor: Alt+1..Alt+7 jump fields)
+  Alt+Shift+D / Alt+Shift+N   Schedule briefing / Jump to next upcoming event
+  Page Up / Page Down / Ctrl+Shift+T / Ctrl+G / Ctrl+E   Period, Today, Go to Date, Search
+  Up / Down / Home / End / Right Arrow   Navigate events or open Event Chooser
+  Enter / Alt+Shift+Y   Read Event Details / Copy meeting link or event details
+  Ctrl+N / Ctrl+Shift+E / Ctrl+S / Delete / Alt+Shift+U   New, Edit, Save, Delete, Undo
+  Alt+Shift+R / Alt+Shift+J / Alt+Shift+C   RSVP, Join Meeting, Calendars visibility
 "@
 
     $box = New-Object System.Windows.Forms.TextBox
@@ -164,7 +391,7 @@ KEY GOOGLE CALENDAR SHORTCUTS (calendar.google.com)
     $box.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
     $box.WordWrap = $true
     $box.Location = New-Object System.Drawing.Point(14, 14)
-    $box.Size = New-Object System.Drawing.Size(532, 348)
+    $box.Size = New-Object System.Drawing.Size(552, 368)
     $box.Text = $helpText
     $box.SelectionStart = 0
     $box.SelectionLength = 0
@@ -177,7 +404,7 @@ KEY GOOGLE CALENDAR SHORTCUTS (calendar.google.com)
 
     $btnGmailGuide = New-Object System.Windows.Forms.Button
     $btnGmailGuide.Text = '&Gmail Guide'
-    $btnGmailGuide.Location = New-Object System.Drawing.Point(14, 372)
+    $btnGmailGuide.Location = New-Object System.Drawing.Point(14, 392)
     $btnGmailGuide.Size = New-Object System.Drawing.Size(130, 34)
     $btnGmailGuide.TabIndex = 1
     $btnGmailGuide.Enabled = (Test-Path -LiteralPath $gmailGuide -PathType Leaf)
@@ -185,7 +412,7 @@ KEY GOOGLE CALENDAR SHORTCUTS (calendar.google.com)
 
     $btnCalGuide = New-Object System.Windows.Forms.Button
     $btnCalGuide.Text = '&Calendar Guide'
-    $btnCalGuide.Location = New-Object System.Drawing.Point(152, 372)
+    $btnCalGuide.Location = New-Object System.Drawing.Point(152, 392)
     $btnCalGuide.Size = New-Object System.Drawing.Size(140, 34)
     $btnCalGuide.TabIndex = 2
     $btnCalGuide.Enabled = (Test-Path -LiteralPath $calGuide -PathType Leaf)
@@ -194,7 +421,7 @@ KEY GOOGLE CALENDAR SHORTCUTS (calendar.google.com)
     $btnClose = New-Object System.Windows.Forms.Button
     $btnClose.Text = 'Close'
     $btnClose.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-    $btnClose.Location = New-Object System.Drawing.Point(430, 372)
+    $btnClose.Location = New-Object System.Drawing.Point(450, 392)
     $btnClose.Size = New-Object System.Drawing.Size(116, 34)
     $btnClose.TabIndex = 3
     $btnClose.Add_Click({ $helpForm.Close() })
@@ -228,7 +455,7 @@ function Show-LauncherDialog {
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'Google Workspace Launcher'
     $form.AccessibleName = 'Google Workspace Launcher'
-    $form.AccessibleDescription = 'Choose Gmail or Google Calendar to open in your default browser.'
+    $form.AccessibleDescription = 'Choose Gmail, Google Calendar, Drive, Contacts, or Tasks.'
     $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $form.MaximizeBox = $false
@@ -238,38 +465,39 @@ function Show-LauncherDialog {
     $form.KeyPreview = $true
     $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Font
     $form.Font = [System.Drawing.SystemFonts]::MessageBoxFont
-    $form.ClientSize = New-Object System.Drawing.Size(486, 214)
+    $form.ClientSize = New-Object System.Drawing.Size(520, 266)
 
     $promptLabel = New-Object System.Windows.Forms.Label
-    $promptLabel.Text = "Choose a Google Workspace app to open in your default browser.`r`nPress M for Gmail, C for Google Calendar, F1 for Help, or Escape to cancel:"
+    $promptLabel.Text = "Choose a Google Workspace app (switches to an open tab if found).`r`nM=Mail, C=Calendar, D=Drive, O=Contacts, T=Tasks, P=Profile, F1=Help:"
     $promptLabel.Location = New-Object System.Drawing.Point(16, 14)
-    $promptLabel.Size = New-Object System.Drawing.Size(454, 36)
+    $promptLabel.Size = New-Object System.Drawing.Size(488, 36)
     $promptLabel.TabIndex = 0
 
     $appList = New-Object System.Windows.Forms.ListBox
     $appList.Location = New-Object System.Drawing.Point(16, 56)
-    $appList.Size = New-Object System.Drawing.Size(454, 94)
+    $appList.Size = New-Object System.Drawing.Size(488, 144)
     $appList.IntegralHeight = $false
     $appList.TabIndex = 1
     $appList.AccessibleName = 'Google Workspace apps'
-    $appList.AccessibleDescription = 'Use Up and Down Arrow then Enter, or press M for Gmail, C for Google Calendar, or F1 for Help.'
-    [void]$appList.Items.Add('Gmail (Mail) - M')
-    [void]$appList.Items.Add('Google Calendar - C')
+    $appList.AccessibleDescription = 'Use Up and Down Arrow then Enter, or press M, C, D, O, T, P for Profile, or F1 for Help.'
+    foreach ($entry in $appEntries) {
+        [void]$appList.Items.Add($entry.Label)
+    }
     $appList.SelectedIndex = 0
 
     $script:launched = $false
-    $launchUrl = {
-        param([string] $Url)
+    $launchEntry = {
+        param($Entry)
         if ($script:launched) { return }
         $script:launched = $true
         try {
-            Invoke-LaunchTarget $Url
+            Invoke-LaunchTarget $Entry.Url $Entry.TabPatterns
             $form.Close()
         } catch {
             $script:launched = $false
             [System.Windows.Forms.MessageBox]::Show(
                 $form,
-                "Could not open $Url in your default browser.`r`n`r`n$($_.Exception.Message)",
+                "Could not open $($Entry.Url).`r`n`r`n$($_.Exception.Message)",
                 'Google Workspace Launcher',
                 [System.Windows.Forms.MessageBoxButtons]::OK,
                 [System.Windows.Forms.MessageBoxIcon]::Error
@@ -278,11 +506,9 @@ function Show-LauncherDialog {
     }
 
     $launchSelected = {
-        if ($appList.SelectedIndex -eq 1) {
-            & $launchUrl $calendarUrl
-        } else {
-            & $launchUrl $gmailUrl
-        }
+        $idx = $appList.SelectedIndex
+        if ($idx -lt 0 -or $idx -ge $appEntries.Count) { $idx = 0 }
+        & $launchEntry $appEntries[$idx]
     }
 
     $appList.Add_DoubleClick({ & $launchSelected })
@@ -290,34 +516,42 @@ function Show-LauncherDialog {
     $mailButton = New-Object System.Windows.Forms.Button
     $mailButton.Text = 'Open &Mail'
     $mailButton.AccessibleName = 'Open Mail (Gmail)'
-    $mailButton.Location = New-Object System.Drawing.Point(16, 162)
-    $mailButton.Size = New-Object System.Drawing.Size(112, 34)
+    $mailButton.Location = New-Object System.Drawing.Point(16, 214)
+    $mailButton.Size = New-Object System.Drawing.Size(96, 34)
     $mailButton.TabIndex = 2
-    $mailButton.Add_Click({ & $launchUrl $gmailUrl })
+    $mailButton.Add_Click({ & $launchEntry $appEntries[0] })
 
     $calendarButton = New-Object System.Windows.Forms.Button
     $calendarButton.Text = 'Open &Calendar'
     $calendarButton.AccessibleName = 'Open Calendar (Google Calendar)'
-    $calendarButton.Location = New-Object System.Drawing.Point(136, 162)
-    $calendarButton.Size = New-Object System.Drawing.Size(124, 34)
+    $calendarButton.Location = New-Object System.Drawing.Point(118, 214)
+    $calendarButton.Size = New-Object System.Drawing.Size(112, 34)
     $calendarButton.TabIndex = 3
-    $calendarButton.Add_Click({ & $launchUrl $calendarUrl })
+    $calendarButton.Add_Click({ & $launchEntry $appEntries[1] })
+
+    $profileButton = New-Object System.Windows.Forms.Button
+    $profileButton.Text = '&Profile...'
+    $profileButton.AccessibleName = 'Browser and Chrome Profile Options'
+    $profileButton.Location = New-Object System.Drawing.Point(236, 214)
+    $profileButton.Size = New-Object System.Drawing.Size(88, 34)
+    $profileButton.TabIndex = 4
+    $profileButton.Add_Click({ Show-ProfileOptionsDialog $form })
 
     $helpButton = New-Object System.Windows.Forms.Button
     $helpButton.Text = '&Help (F1)'
     $helpButton.AccessibleName = 'Help'
-    $helpButton.Location = New-Object System.Drawing.Point(268, 162)
-    $helpButton.Size = New-Object System.Drawing.Size(96, 34)
-    $helpButton.TabIndex = 4
+    $helpButton.Location = New-Object System.Drawing.Point(330, 214)
+    $helpButton.Size = New-Object System.Drawing.Size(84, 34)
+    $helpButton.TabIndex = 5
     $helpButton.Add_Click({ Show-LauncherHelp $form })
 
     $cancelButton = New-Object System.Windows.Forms.Button
     $cancelButton.Text = 'Cancel'
     $cancelButton.AccessibleName = 'Cancel'
     $cancelButton.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-    $cancelButton.Location = New-Object System.Drawing.Point(372, 162)
-    $cancelButton.Size = New-Object System.Drawing.Size(98, 34)
-    $cancelButton.TabIndex = 5
+    $cancelButton.Location = New-Object System.Drawing.Point(420, 214)
+    $cancelButton.Size = New-Object System.Drawing.Size(84, 34)
+    $cancelButton.TabIndex = 6
     $cancelButton.Add_Click({ $form.Close() })
 
     $form.CancelButton = $cancelButton
@@ -325,6 +559,7 @@ function Show-LauncherDialog {
     $form.Controls.Add($appList)
     $form.Controls.Add($mailButton)
     $form.Controls.Add($calendarButton)
+    $form.Controls.Add($profileButton)
     $form.Controls.Add($helpButton)
     $form.Controls.Add($cancelButton)
     $form.ActiveControl = $appList
@@ -353,13 +588,17 @@ function Show-LauncherDialog {
         }
         if ($e.Control -or $e.Alt) { return }
         if ($e.KeyCode -in [System.Windows.Forms.Keys]::M, [System.Windows.Forms.Keys]::G, [System.Windows.Forms.Keys]::D1, [System.Windows.Forms.Keys]::NumPad1) {
-            $e.Handled = $true
-            $e.SuppressKeyPress = $true
-            & $launchUrl $gmailUrl
+            $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[0]
         } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::C, [System.Windows.Forms.Keys]::D2, [System.Windows.Forms.Keys]::NumPad2) {
-            $e.Handled = $true
-            $e.SuppressKeyPress = $true
-            & $launchUrl $calendarUrl
+            $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[1]
+        } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::D, [System.Windows.Forms.Keys]::D3, [System.Windows.Forms.Keys]::NumPad3) {
+            $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[2]
+        } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::O, [System.Windows.Forms.Keys]::D4, [System.Windows.Forms.Keys]::NumPad4) {
+            $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[3]
+        } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::T, [System.Windows.Forms.Keys]::D5, [System.Windows.Forms.Keys]::NumPad5) {
+            $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[4]
+        } elseif ($e.KeyCode -eq [System.Windows.Forms.Keys]::P) {
+            $e.Handled = $true; $e.SuppressKeyPress = $true; Show-ProfileOptionsDialog $form
         }
     })
 

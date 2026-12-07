@@ -73,7 +73,7 @@ foreach ($key in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'E
     $expectedCount = if ($key -in 'Home','End','PageUp','PageDown') { 3 } else { 1 }
     Assert-Equal @($bindings.Where({ $_.StartsWith("$key=") })).Count $expectedCount "Native binding for $key"
 }
-Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=').Count 0 'The chooser replaces the old thread-movement shortcuts'
+Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=Gfj(Prior|Next)ThreadMessage$').Count 6 'Alt+Up/DownArrow navigate messages in an open thread across Common, Laptop, and Virtual Keys'
 Assert-Equal @($bindings -match '^Enter=').Count 0 'Enter is NEVER bound in GmailStandalone.jkm so Chrome Profile dialog and Chrome UI always receive native Windows Enter'
 Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.jss syncs Gmail btb cursor via GfjMoveByBtb on Home/End/PageUp/PageDown so native Enter opens the exact focused row'
 Assert-Equal ($source -match '(?s)Script Enter \(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () guards JAWS dialogs/VPC with PerformScript Enter and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
@@ -484,6 +484,9 @@ public static class GwlTestWinMsg {
     $launcherCases = @(
         @{ Label = 'M hotkey'; Keys = @(0x4D); Expected = 'https://mail.google.com' },
         @{ Label = 'C hotkey'; Keys = @(0x43); Expected = 'https://calendar.google.com' },
+        @{ Label = 'D hotkey (Drive)'; Keys = @(0x44); Expected = 'https://drive.google.com' },
+        @{ Label = 'O hotkey (Contacts)'; Keys = @(0x4F); Expected = 'https://contacts.google.com' },
+        @{ Label = 'T hotkey (Tasks)'; Keys = @(0x54); Expected = 'https://tasks.google.com' },
         @{ Label = 'Down + Enter'; Keys = @(0x28, 0x0D); Expected = 'https://calendar.google.com' },
         @{ Label = 'Escape cancel'; Keys = @(0x1B); Expected = '' }
     )
@@ -517,7 +520,7 @@ public static class GwlTestWinMsg {
     }
     Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
     $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
-    Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, and F1 Help dialog'
+    Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('Show-ProfileOptionsDialog') -and $launcherRaw.Contains('Try-FocusExistingBrowserTab') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, F1 Help, Profile picker, and existing-tab focus switching'
 
     # Verify 64-bit and 32-bit PowerShell JAWS detection + Inno Setup 64-bit path hygiene.
     foreach ($issName in @('installer\GoogleWorkspaceForJAWS.iss', 'installer\GmailForJAWS.iss')) {
@@ -550,7 +553,7 @@ public static class GwlTestWinMsg {
     if ($baselineVer) {
         $baseJsdDir = Join-Path $env:ProgramData "Freedom Scientific\JAWS\$baselineVer\Scripts\enu"
         $baseDefined = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
-        foreach ($jsdName in @('default.jsd', 'builtin.jsd', 'UIA.jsd', 'FSXmlDomFunctions.jsd', 'Chrome.jsd')) {
+        foreach ($jsdName in @('default.jsd', 'builtin.jsd', 'UIA.jsd', 'FSXmlDomFunctions.jsd', 'Chrome.jsd', 'Braille.jsd')) {
             $jsdPath = Join-Path $baseJsdDir $jsdName
             if (Test-Path -LiteralPath $jsdPath -PathType Leaf) {
                 foreach ($m in [regex]::Matches((Get-Content -LiteralPath $jsdPath -Raw), '(?im)^:(?:function|script)\s+([A-Za-z_][A-Za-z0-9_]*)')) {
