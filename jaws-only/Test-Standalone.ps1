@@ -79,7 +79,7 @@ Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.j
 Assert-Equal ($source.Contains('int function GfjFastExtendArrow(int step)') -and $source.Contains('int function GfjFastKeepArrow(int step)')) $true 'Shift+Up/Down and Ctrl+Up/Down use instant direct UIA selection without FSXMLDOM polling'
 $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw
 $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
-Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $compatSource.Contains('if messageLevel > 0 && GfjInInlineDraft(messageLevel)') -and $managerSource.Contains('if messageLevel > 0 && GfjInInlineDraft(messageLevel)')) $true 'Inline Reply/Reply All/Forward controls stay devirtualized with VPC off so Shift+Tab and Tab reach To/CC/BCC cleanly'
+Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $source.Contains('int function GfjHandleInlineDraftFocus()') -and $compatSource.Contains('if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf') -and $managerSource.Contains('if GfjHandleInlineDraftFocus() return false endIf')) $true 'Inline Reply/Reply All/Forward controls stay devirtualized with VPC off so Shift+Tab and Tab reach To/CC/BCC cleanly'
 Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\)\s+if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
 Assert-Equal ($source.Contains('if composeThread && composeThread.selectSingleNode(gfjReadingBody)')) $true 'Direct list Reply/Reply All/Forward waits for message body before sending native compose key'
 Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () delegates row open to GfjHandleEnter, guards JAWS dialogs/VPC with PerformScript Enter, and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
@@ -642,9 +642,11 @@ public static class GwlTestWinMsg {
     $compatRaw = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw)
     # Strip Gfj* prototype/hook lines from compatRaw so it resembles a pure Freedom Scientific vendor Gmail.jss.
     $compatPure = [regex]::Replace($compatRaw, '(?im)^[ \t]*prototype\b[^\r\n]*\bGfj[A-Za-z0-9_]+\b[^\r\n]*\r?\n', '')
-    $compatPure = [regex]::Replace($compatPure, '(?im)^[ \t]*if\s+Gfj[A-Za-z0-9_]+\([^\r\n]*\r?\n', '')
+    $compatPure = [regex]::Replace($compatPure, '(?im)^[ \t]*if\s+[^\r\n]*\bGfj[A-Za-z0-9_]+\([^\r\n]*\bendIf[ \t]*\r?\n', '')
+    $compatPure = $compatPure.Replace(' && !GfjOpeningReader()', '')
     $compatPure = [regex]::Replace($compatPure, '(?im)^[ \t]*GfjRestoreManageSpeech\(\)\r?\n', '')
-    $compatPure = [regex]::Replace($compatPure, '(?ims)^[ \t]*if\s+messageLevel\s*>\s*0\s*&&\s*GfjInInlineDraft\(messageLevel\).*?^[ \t]*return\s+false\r?\n[ \t]*endIf\r?\n', '')
+    # Simulate real JAWS 2027 vendor Gmail.jss where IsFocusOnMenu() is written multi-line instead of one line.
+    $compatPure = $compatPure.Replace('if IsFocusOnMenu() return false endIf', "if IsFocusOnMenu()`n`treturn false`nendIf")
     $synthVendor = @"
 include "hjConst.jsh"
 include "common.jsm"
@@ -720,7 +722,9 @@ EndScript
     Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*void\s+function\s+FormsModeEvent\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one FormsModeEvent definition'
     Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*int\s+function\s+BrailleAddObjectName\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one BrailleAddObjectName definition'
     Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*Script\s+HotKeyHelp\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one HotKeyHelp script'
-    Assert-Equal ($synthMerged.Contains('GfjOnAutoStart()') -and $synthMerged.Contains('GfjInInlineDraft(messageLevel)') -and $synthMerged.Contains('GfjHandleFormsMode(bEntering)')) $true 'Synthetic newer vendor Gmail.jss receives all Gfj hooks'
+    Assert-Equal ($synthMerged.Contains('GfjOnAutoStart()') -and $synthMerged.Contains('if GfjHandleInlineDraftFocus() return false endIf') -and $synthMerged.Contains('GfjHandleFormsMode(bEntering)')) $true 'Synthetic newer vendor Gmail.jss receives all Gfj hooks'
+    $synthVirt = [regex]::Match($synthMerged, '(?ims)^void function VirtualizeConversationMessage\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($synthVirt.IndexOf('GfjHandleInlineDraftFocus') -lt 0 -and $synthVirt.IndexOf('messageLevel') -lt 0) $true 'VirtualizeConversationMessage is never polluted by inline-draft hook injection'
     $jaws27Compiler = 'C:\Program Files\Freedom Scientific\JAWS\2027\scompile.exe'
     if (Test-Path -LiteralPath $jaws27Compiler -PathType Leaf) {
         $synthStaging = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Freedom Scientific\JAWS\2027\Settings\enu\GfjSynthVendorTest.jss'

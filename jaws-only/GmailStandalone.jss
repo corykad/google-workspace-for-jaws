@@ -189,6 +189,17 @@ endWhile
 return false
 EndFunction
 
+int function GfjHandleInlineDraftFocus()
+if IsFocusOnMenu() || !GfjInInlineDraft() return false endIf
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+return true
+EndFunction
+
 int function GfjHasDialogAncestorFast()
 var int i, int depth = GetAncestorCount()
 for i = 0 to depth

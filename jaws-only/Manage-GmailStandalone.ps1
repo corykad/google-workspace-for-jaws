@@ -378,18 +378,23 @@ EndFunction
     }
 
     if ($hasVendorHelpers) {
-        $inlineDraftBody = "if messageLevel > 0 && GfjInInlineDraft(messageLevel)`n`tif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()`n`t`tDevirtualizeConversationMessage()`n`tendIf`n`tif IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0`n`t`tSilentlyToggleVPC(0)`n`tendIf`n`treturn false`nendIf"
-        $inlineDraftHook = 'if IsFocusOnMenu() return false endIf'
-        if ($vendor.IndexOf($inlineDraftHook) -ge 0 -and $vendor.IndexOf($inlineDraftHook) -eq $vendor.LastIndexOf($inlineDraftHook)) {
-            $vendor = $vendor.Replace($inlineDraftHook, "$inlineDraftHook`n$inlineDraftBody")
-        } elseif ($vendor -match '(?m)^[ \t]*if !gbConversationMessageIsVirtualized\b') {
-            $vendor = [regex]::Replace($vendor, '(?m)^([ \t]*if !gbConversationMessageIsVirtualized\b)', "$inlineDraftBody`n`$1", 1)
-        }
         $readHook = "if messageLevel == 0`n`t;The focus is on the message itself"
         if ($vendor.IndexOf($readHook) -lt 0 -or $vendor.IndexOf($readHook) -ne $vendor.LastIndexOf($readHook)) {
             throw 'The installed Gmail reader hook differs from the version supported by this build.'
         }
         $vendor = $vendor.Replace($readHook, "if messageLevel == 0`n`tif GfjOpeningReader() return true endIf`n`tif GfjBeginAutoBodyRead() return true endIf`n`t;The focus is on the message itself")
+        # Inject the inline-draft guard strictly at the start of the conversation-focus function containing $readHook
+        # (never matching VirtualizeConversationMessage, and with zero reliance on vendor local variable names).
+        $readPos = $vendor.IndexOf('if GfjOpeningReader() return true endIf')
+        if ($readPos -gt 0) {
+            $beforeRead = $vendor.Substring(0, $readPos)
+            $fnMatches = [regex]::Matches($beforeRead, '(?ims)^[ \t]*(?:int\s+)?function\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)[ \t]*\n')
+            if ($fnMatches.Count -gt 0) {
+                $targetFn = $fnMatches[$fnMatches.Count - 1]
+                $insertAt = $targetFn.Index + $targetFn.Length
+                $vendor = $vendor.Insert($insertAt, "if GfjHandleInlineDraftFocus() return false endIf`n")
+            }
+        }
         $quickNavPattern = '(?im)^([ \t]*void\s+function\s+SetQuickNavKeyModeForConversationMessage\s*\([^\r\n]*\)\s*\n)'
         if ([regex]::Matches($vendor, $quickNavPattern).Count -ne 1) {
             throw 'The installed Gmail Quick Navigation hook differs from the version supported by this build.'

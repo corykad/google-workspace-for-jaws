@@ -7,7 +7,7 @@ prototype int function GfjOpeningReader()
 prototype int function GfjBeginAutoBodyRead()
 prototype int function GfjHandleQuickNavKeyMode()
 prototype void function GfjRestoreManageSpeech()
-prototype int function GfjInInlineDraft(optional int msgLevel)
+prototype int function GfjHandleInlineDraftFocus()
 
 globals
 	int gbConversationMessageIsVirtualized,
@@ -196,15 +196,7 @@ if !messageID
 	return false
 endIf
 if IsFocusOnMenu() return false endIf
-if messageLevel > 0 && GfjInInlineDraft(messageLevel)
-	if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
-		DevirtualizeConversationMessage()
-	endIf
-	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
-		SilentlyToggleVPC(0)
-	endIf
-	return false
-endIf
+if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf
 if !gbConversationMessageIsVirtualized || giVirtualizedConversationMessageID != messageID
 	VirtualizeConversationMessage(messageID)
 elif !IsVirtualDocumentViewRestricted()
