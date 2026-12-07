@@ -339,7 +339,7 @@ EndFunction
         $vendor = $vendor + "`n" + $compatSource
     }
 
-    $focusGuard = 'if GfjQuietManagementFocus() || GfjQuietBackSpeech() || GfjQuietListSpeech() || GfjCheckConversationHeading() return true endIf'
+    $focusGuard = 'if GfjHandleInstantDeleteFocus() || GfjQuietManagementFocus() || GfjQuietBackSpeech() || GfjQuietListSpeech() || GfjCheckConversationHeading() return true endIf'
     $focusHook = "int nChangeDepth)`nif nChangeDepth == 5"
     if ($vendor.IndexOf($focusHook) -ge 0 -and $vendor.IndexOf($focusHook) -eq $vendor.LastIndexOf($focusHook)) {
         $vendor = $vendor.Replace($focusHook, "int nChangeDepth)`n$focusGuard`nif nChangeDepth == 5")

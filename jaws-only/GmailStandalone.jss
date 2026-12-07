@@ -696,9 +696,10 @@ EndFunction
 
 void function GfjGoBackToList(optional object doc, optional string prefix)
 GfjClearReaderSettling()
-GfjArmDeleteFeedback()
-if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
-	DevirtualizeConversationMessage()
+if giGfjVpcOffTimer
+	UnScheduleFunction(giGfjVpcOffTimer)
+	giGfjVpcOffTimer = 0
+	giGfjVpcOffPasses = 0
 endIf
 gbGfjReadFromChooser = false
 gsGfjCurrentMessage = cscNull
@@ -707,6 +708,10 @@ giGfjBackAttempts = 0
 giGfjReturnListPolls = 0
 gsGfjReturnPrefix = prefix
 GfjStartJob(gfjReturn)
+GfjArmDeleteFeedback()
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
 if doc
 	GfjInvokeBack(doc)
 endIf
