@@ -315,6 +315,10 @@ EndFunction
     }
 
     if ($hasVendorHelpers) {
+        $inlineDraftHook = 'if IsFocusOnMenu() return false endIf'
+        if ($vendor.IndexOf($inlineDraftHook) -ge 0 -and $vendor.IndexOf($inlineDraftHook) -eq $vendor.LastIndexOf($inlineDraftHook)) {
+            $vendor = $vendor.Replace($inlineDraftHook, "if IsFocusOnMenu() return false endIf`nif messageLevel > 0 && GfjInInlineDraft(messageLevel)`n`tif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()`n`t`tDevirtualizeConversationMessage()`n`tendIf`n`tif IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0`n`t`tSilentlyToggleVPC(0)`n`tendIf`n`treturn false`nendIf")
+        }
         $readHook = "if messageLevel == 0`n`t;The focus is on the message itself"
         if ($vendor.IndexOf($readHook) -lt 0 -or $vendor.IndexOf($readHook) -ne $vendor.LastIndexOf($readHook)) {
             throw 'The installed Gmail reader hook differs from the version supported by this build.'

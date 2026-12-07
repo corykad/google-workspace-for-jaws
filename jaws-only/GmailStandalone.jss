@@ -17,6 +17,9 @@ prototype string function GfjListRowIdentity(object ByRef row)
 prototype string function GfjListSummary(object ByRef row)
 prototype int function GfjDraftPrompt(int mode, optional object existingDoc)
 prototype void function GfjRunFoldersFromList()
+prototype int function GfjTryDraftFieldJump(int fieldNum)
+prototype int function GfjRunDraftFieldJump()
+prototype void function GfjDraftFieldTimedOut()
 
 const
 	gfjThread = 1,
@@ -36,6 +39,7 @@ const
 	gfjFastDelete = 16,
 	gfjDraftActivate = 17,
 	gfjListCompose = 18,
+	gfjDraftField = 19,
 	gfjPromptClose = 0,
 	gfjPromptSend = 1,
 	gfjPromptDiscard = 2,
@@ -102,7 +106,11 @@ globals
 	string gsGfjPendingComposeKey,
 	int giGfjBrailleRowID,
 	string gsGfjBrailleRowText,
-	int gbGfjShortcutHintShown
+	int gbGfjShortcutHintShown,
+	int giGfjComposeConfirm,
+	int giGfjDraftFieldTarget,
+	int gbGfjDraftFieldExpanded,
+	int gbGfjDraftSubjectStepped
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
@@ -136,6 +144,51 @@ var object focused = FSUIAGetFocusedElement()
 return focused && (focused.ariaRole == "textbox" || focused.ariaRole == "combobox")
 EndFunction
 
+int function GfjInInlineDraft(optional int msgLevel)
+var int limit = msgLevel
+if limit <= 0
+	var int foundLevel
+	if !GetFocusedGMailThreadMessageID(foundLevel) return false endIf
+	limit = foundLevel
+endIf
+if limit <= 0 return false endIf
+if GfjInEditor() return true endIf
+var int i
+for i = 0 to limit - 1
+	var string cls = " " + GetObjectIA2Attribute("class", i) + " "
+	if StringContains(cls, " aoI ") || StringContains(cls, " M9 ") || StringContains(cls, " aoP ")
+		return true
+	endIf
+	var string xmlRole = GetObjectIA2Attribute("xml-roles", i)
+	if StringContains(xmlRole, "form") || StringContains(xmlRole, "dialog")
+		return true
+	endIf
+	if StringContains(xmlRole, "region")
+		if !StringIsBlank(GetObjectName(SOURCE_CACHED_DATA, i)) return true endIf
+	endIf
+endFor
+var object elem = FSUIAGetFocusedElement()
+var int depth = 0
+while elem && depth < 10
+	if elem.controlType == UIA_ListItemControlTypeId || elem.controlType == UIA_DocumentControlTypeId || elem.controlType == UIA_WindowControlTypeId
+		return false
+	endIf
+	var string uiaCls = " " + elem.className + " "
+	if StringContains(uiaCls, " aoI ") || StringContains(uiaCls, " M9 ") || StringContains(uiaCls, " aoP ")
+		return true
+	endIf
+	if elem.ariaRole == "form" || elem.ariaRole == "dialog"
+		return true
+	endIf
+	if elem.ariaRole == "region" && !StringIsBlank(elem.name)
+		return true
+	endIf
+	elem = FSUIAGetParentOfElement(elem)
+	depth = depth + 1
+endWhile
+return false
+EndFunction
+
 int function GfjHasDialogAncestorFast()
 var int i, int depth = GetAncestorCount()
 for i = 0 to depth
@@ -159,6 +212,7 @@ if kind == wt_edit || kind == wt_multiline_edit || kind == wt_editCombo return f
 if kind == wt_row
 	return !GfjHasDialogAncestorFast()
 endIf
+if GfjInInlineDraft() return false endIf
 var object focused = FSUIAGetFocusedElement()
 if !focused return true endIf
 if focused.ariaRole == "textbox" || focused.ariaRole == "combobox" ||
@@ -495,7 +549,7 @@ return changed
 EndFunction
 
 void function FormsModeEvent(int bEntering, optional int lastMovementUnit)
-if bEntering && !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !IsFocusOnMenu() &&
+if bEntering && !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !GfjInInlineDraft() && !IsFocusOnMenu() &&
 	(GfjOpeningReader() || gbConversationMessageIsVirtualized || GetFocusedGMailThreadMessageID())
 	TurnOffFormsMode(FormsModeEventSpeechSilent)
 	return
@@ -820,12 +874,25 @@ if giGfjJob == gfjFastDelete
 	if GfjRunFastDelete() return endIf
 elif giGfjJob == gfjDraftActivate
 	if GfjRunDraftActivate() return endIf
+elif giGfjJob == gfjDraftField
+	if GfjRunDraftFieldJump() return endIf
 elif giGfjJob == gfjComposeField
 	if GfjInEditor()
 		gbGfjComposeSavedVPC = false
-		TurnOnFormsMode()
-		GfjCancelJob()
-		return
+		if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+			DevirtualizeConversationMessage()
+		endIf
+		if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+			SilentlyToggleVPC(0)
+		endIf
+		giGfjComposeConfirm = giGfjComposeConfirm + 1
+		if giGfjComposeConfirm >= 2
+			giGfjComposeConfirm = 0
+			GfjCancelJob()
+			return
+		endIf
+	else
+		giGfjComposeConfirm = 0
 	endIf
 else
 	var object doc = GetFSXMLDomDocUnrestricted()
@@ -868,23 +935,26 @@ else
 			endIf
 		elif giGfjJob == gfjListCompose
 			var object composeThread = GfjThreadList(doc)
-			if composeThread
-				var string cKey = gsGfjPendingComposeKey
-				gsGfjPendingComposeKey = cscNull
-				gbGfjComposeSavedVPC = false
-				if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
-					DevirtualizeConversationMessage()
+			if composeThread && composeThread.selectSingleNode(gfjReadingBody)
+				giGfjBodySettleWait = giGfjBodySettleWait + 1
+				if GetFocusedGMailThreadMessageID() || giGfjBodySettleWait >= 4
+					var string cKey = gsGfjPendingComposeKey
+					gsGfjPendingComposeKey = cscNull
+					gbGfjComposeSavedVPC = false
+					if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+						DevirtualizeConversationMessage()
+					endIf
+					if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+						SilentlyToggleVPC(0)
+					endIf
+					if cKey
+						TypeKey(cKey)
+						GfjStartJob(gfjComposeField)
+					else
+						GfjCancelJob()
+					endIf
+					return
 				endIf
-				if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
-					SilentlyToggleVPC(0)
-				endIf
-				if cKey
-					TypeKey(cKey)
-					GfjStartJob(gfjComposeField)
-				else
-					GfjCancelJob()
-				endIf
-				return
 			endIf
 		elif giGfjJob == gfjReadConversation
 			var object thread = GfjThreadList(doc)
@@ -966,6 +1036,8 @@ else
 		GfjFastDeleteTimedOut()
 	elif giGfjJob == gfjDraftActivate
 		GfjDraftActivateTimedOut()
+	elif giGfjJob == gfjDraftField
+		GfjDraftFieldTimedOut()
 	elif giGfjJob == gfjListFocus
 		GfjListFocusTimedOut()
 	elif giGfjJob == gfjResumeList && gsGfjReturnPrefix
@@ -988,6 +1060,7 @@ giGfjJob = job
 giGfjAttempts = 50
 giGfjMinimum = 0
 giGfjBodySettleWait = 0
+giGfjComposeConfirm = 0
 gbGfjBodyShellFocused = false
 gbGfjBodyRestricted = false
 gbGfjExpandRequested = false
@@ -1280,10 +1353,12 @@ endIf
 EndFunction
 
 Script GfjHeaderFrom ()
+if GfjTryDraftFieldJump(1) return endIf
 GfjSpeakHeaderField(1, "From")
 EndScript
 
 Script GfjHeaderOrFolders ()
+if GfjTryDraftFieldJump(2) return endIf
 if !gbGfjSuspended && GfjInGmail() && GfjCanNavigate()
 	var object doc = GetFSXMLDomDocUnrestricted()
 	if GfjThreadList(doc) || GetFocusedGMailThreadMessageID()
@@ -1297,14 +1372,17 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 
 Script GfjHeaderTo ()
+if GfjTryDraftFieldJump(3) return endIf
 GfjSpeakHeaderField(3, "To")
 EndScript
 
 Script GfjHeaderCc ()
+if GfjTryDraftFieldJump(4) return endIf
 GfjSpeakHeaderField(4, "CC")
 EndScript
 
 Script GfjHeaderSubject ()
+if GfjTryDraftFieldJump(5) return endIf
 GfjSpeakHeaderField(5, "Subject")
 EndScript
 
@@ -1452,6 +1530,8 @@ EndScript
 
 int function GfjShouldKeepVirtualCursor()
 if gbGfjSuspended || InHJDialog() || UserBufferIsActive() return true endIf
+if GfjInEditor() || GfjInInlineDraft() return false endIf
+if giGfjJob == gfjComposeField || giGfjJob == gfjListCompose || giGfjJob == gfjDraftField return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted() return true endIf
 if giGfjJob == gfjReadConversation || giGfjJob == gfjVerifyMessage || giGfjReaderSettlingTimer return true endIf
 if GetFocusedGMailThreadMessageID() return true endIf
@@ -1544,6 +1624,7 @@ UserBufferAddText("  Alt+Shift+U: Undo last Gmail action" + nl + nl)
 UserBufferAddText("FOLDERS, SEARCH & COMPOSE" + nl)
 UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2 (in list): Folders & Labels | Ctrl+E: Search Gmail" + nl)
 UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward (works in list too)" + nl)
+UserBufferAddText("  Alt+1..Alt+5 (in draft): Jump to To, CC, BCC, Subject, or Message Body (Shift+Tab also reaches To)" + nl)
 UserBufferAddText("  Alt+Shift+A (in compose): Attach files (double-tap lists attached files)" + nl)
 UserBufferAddText("  Ctrl+Enter: Confirm and send draft | Escape (in draft): Keep / Save / Discard" + nl + nl)
 UserBufferAddText("WORKSPACE LAUNCHER, HELP & TOGGLE" + nl)
@@ -1565,8 +1646,8 @@ if IsSameScript()
 	return
 endIf
 var string modeMsg = "You are in Gmail for JAWS 1.1.0. "
-if GfjInEditor()
-	modeMsg = modeMsg + "You are in an editor or search field. Press Alt+Shift+A to attach files, Ctrl+Enter to send a draft, or Escape to save, discard, or return to your message list. "
+if GfjInEditor() || GfjInInlineDraft()
+	modeMsg = modeMsg + "You are in a draft, editor, or search field. In a draft or reply, press Alt+1 through Alt+5 to jump to To, CC, BCC, Subject, or Message Body, Shift+Tab to move to recipients, Alt+Shift+A to attach files, Ctrl+Enter to send, or Escape to save, discard, or close. "
 elif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
 	modeMsg = modeMsg + "You are reading an open email with Virtual PC Cursor restricted to the message. Use Alt+1 through Alt+5 for headers, Alt+Up/Down for thread messages, Ctrl+Comma/Period for adjacent conversations, Ctrl+R to reply, Alt+Shift+H for attachments, or Escape to return to the list. "
 else

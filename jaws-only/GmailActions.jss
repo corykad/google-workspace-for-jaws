@@ -236,6 +236,240 @@ endWhile
 return false
 EndFunction
 
+object function GfjUiaDraftContainer()
+var object focused = FSUIAGetFocusedElement()
+if !focused return Null() endIf
+var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+if !btnCond return Null() endIf
+var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
+var object container = focused
+var int depth = 0
+while container && depth < 14
+	if container.controlType == UIA_DocumentControlTypeId || container.controlType == UIA_WindowControlTypeId
+		return Null()
+	endIf
+	if gridCond && container.FindFirst(TreeScope_Descendants, gridCond)
+		return Null()
+	endIf
+	var object buttons = container.FindAll(TreeScope_Descendants, btnCond)
+	if buttons && buttons.count > 0
+		var int i, int hasSend = 0, int hasDiscard = 0
+		for i = 0 to buttons.count - 1
+			var object btn = buttons(i)
+			if btn
+				var string bName = StringLower(StringTrimLeadingAndTrailingBlanks(btn.name))
+				if StringStartsWith(bName, "send")
+					hasSend = hasSend + 1
+				elif StringStartsWith(bName, "discard draft")
+					hasDiscard = hasDiscard + 1
+				endIf
+			endIf
+		endFor
+		if hasSend == 1 && hasDiscard == 1
+			return container
+		elif hasSend > 1 || hasDiscard > 1
+			return Null()
+		endIf
+	endIf
+	if container.ariaRole == "dialog"
+		return Null()
+	endIf
+	container = FSUIAGetParentOfElement(container)
+	depth = depth + 1
+endWhile
+return Null()
+EndFunction
+
+int function GfjDraftFieldNameMatches(string lowerName, int fieldNum)
+if !lowerName return false endIf
+if fieldNum == 1
+	return lowerName == "to" || StringStartsWith(lowerName, "to recipients") || StringStartsWith(lowerName, "to ")
+elif fieldNum == 2
+	return lowerName == "cc" || StringStartsWith(lowerName, "cc recipients") || StringStartsWith(lowerName, "cc ")
+elif fieldNum == 3
+	return lowerName == "bcc" || StringStartsWith(lowerName, "bcc recipients") || StringStartsWith(lowerName, "bcc ")
+elif fieldNum == 4
+	return lowerName == "subject" || StringStartsWith(lowerName, "subject ")
+elif fieldNum == 5
+	return lowerName == "message body" || StringStartsWith(lowerName, "message body")
+endIf
+return false
+EndFunction
+
+object function GfjFindUiaDraftFieldByType(object ByRef container, int controlType, int fieldNum)
+if !container return Null() endIf
+var object cond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, controlType)
+if !cond return Null() endIf
+var object items = container.FindAll(TreeScope_Descendants, cond)
+if !items || items.count <= 0 return Null() endIf
+var int i
+for i = 0 to items.count - 1
+	var object el = items(i)
+	if el && el.isEnabled && el.isKeyboardFocusable && !el.isOffscreen &&
+		GfjDraftFieldNameMatches(StringLower(StringTrimLeadingAndTrailingBlanks(el.name)), fieldNum)
+		return el
+	endIf
+endFor
+return Null()
+EndFunction
+
+object function GfjFindUiaDraftField(object ByRef container, int fieldNum)
+if !container return Null() endIf
+if fieldNum <= 3
+	var object combo = GfjFindUiaDraftFieldByType(container, UIA_ComboBoxControlTypeId, fieldNum)
+	if combo return combo endIf
+endIf
+return GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, fieldNum)
+EndFunction
+
+object function GfjFindUiaDraftLinkByType(object ByRef container, int controlType, string prefix)
+if !container || !prefix return Null() endIf
+var object cond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, controlType)
+if !cond return Null() endIf
+var object items = container.FindAll(TreeScope_Descendants, cond)
+if !items || items.count <= 0 return Null() endIf
+var int i
+for i = 0 to items.count - 1
+	var object el = items(i)
+	if el && el.isEnabled && !el.isOffscreen &&
+		StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(el.name)), prefix)
+		return el
+	endIf
+endFor
+return Null()
+EndFunction
+
+object function GfjFindUiaDraftLink(object ByRef container, string prefix)
+var object lnk = GfjFindUiaDraftLinkByType(container, UIA_HyperlinkControlTypeId, prefix)
+if lnk return lnk endIf
+return GfjFindUiaDraftLinkByType(container, UIA_ButtonControlTypeId, prefix)
+EndFunction
+
+int function GfjActivateUiaElem(object ByRef el)
+if !el return false endIf
+var object inv = el.GetInvokePattern()
+if inv
+	inv.Invoke()
+	return true
+endIf
+el.SetFocus()
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+TypeKey("Enter")
+return true
+EndFunction
+
+int function GfjFocusUiaFieldNow(object ByRef target, int announceIfFocused, optional int fieldNum)
+if !target return false endIf
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+var object cur = FSUIAGetFocusedElement()
+if cur && cur.controlType == target.controlType && cur.name == target.name &&
+	(!target.automationId || cur.automationId == target.automationId)
+	if announceIfFocused SayObjectTypeAndText() endIf
+	return true
+endIf
+target.SetFocus()
+return true
+EndFunction
+
+int function GfjTryDraftFieldJump(int fieldNum)
+if gbGfjSuspended || !GfjInGmail() || IsFocusOnMenu() return false endIf
+var object container = GfjUiaDraftContainer()
+if !container return false endIf
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+var object target = GfjFindUiaDraftField(container, fieldNum)
+if target
+	GfjFocusUiaFieldNow(target, true, fieldNum)
+	return true
+endIf
+if fieldNum == 4
+	Say("No subject field in inline reply. Open Type of response to edit subject.", ot_screen_message)
+	return true
+endIf
+if fieldNum == 2 || fieldNum == 3
+	var string addPrefix = "add cc"
+	if fieldNum == 3 addPrefix = "add bcc" endIf
+	var object addLink = GfjFindUiaDraftLink(container, addPrefix)
+	if addLink
+		giGfjDraftFieldTarget = fieldNum
+		gbGfjDraftFieldExpanded = true
+		gbGfjDraftSubjectStepped = true
+		GfjStartJob(gfjDraftField)
+		giGfjAttempts = 16
+		GfjActivateUiaElem(addLink)
+		return true
+	endIf
+endIf
+if fieldNum <= 3
+	var object cur = FSUIAGetFocusedElement()
+	var int onSubject = (cur && cur.controlType == UIA_EditControlTypeId &&
+		GfjDraftFieldNameMatches(StringLower(StringTrimLeadingAndTrailingBlanks(cur.name)), 4))
+	var int onBody = (cur && cur.controlType == UIA_EditControlTypeId &&
+		GfjDraftFieldNameMatches(StringLower(StringTrimLeadingAndTrailingBlanks(cur.name)), 5))
+	if !onSubject && !onBody
+		var object body = GfjFindUiaDraftField(container, 5)
+		if body body.SetFocus() endIf
+	endIf
+	giGfjDraftFieldTarget = fieldNum
+	gbGfjDraftFieldExpanded = false
+	gbGfjDraftSubjectStepped = onSubject
+	GfjStartJob(gfjDraftField)
+	giGfjAttempts = 20
+	TypeKey("Shift+Tab")
+	return true
+endIf
+Say("That draft field is not currently available.", ot_screen_message)
+return true
+EndFunction
+
+int function GfjRunDraftFieldJump()
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+var object container = GfjUiaDraftContainer()
+if !container return false endIf
+var object target = GfjFindUiaDraftField(container, giGfjDraftFieldTarget)
+if target
+	GfjFocusUiaFieldNow(target, false, giGfjDraftFieldTarget)
+	GfjCancelJob()
+	return true
+endIf
+if !gbGfjDraftSubjectStepped
+	var object cur = FSUIAGetFocusedElement()
+	if cur && cur.controlType == UIA_EditControlTypeId &&
+		GfjDraftFieldNameMatches(StringLower(StringTrimLeadingAndTrailingBlanks(cur.name)), 4)
+		gbGfjDraftSubjectStepped = true
+		TypeKey("Shift+Tab")
+		return false
+	endIf
+endIf
+if (giGfjDraftFieldTarget == 2 || giGfjDraftFieldTarget == 3) && !gbGfjDraftFieldExpanded
+	var string addPrefix = "add cc"
+	if giGfjDraftFieldTarget == 3 addPrefix = "add bcc" endIf
+	var object addLink = GfjFindUiaDraftLink(container, addPrefix)
+	if addLink
+		gbGfjDraftFieldExpanded = true
+		GfjActivateUiaElem(addLink)
+	endIf
+endIf
+return false
+EndFunction
+
+void function GfjDraftFieldTimedOut()
+Say("Could not open that recipient field. Press Shift+Tab from Message Body to reach recipients.", ot_error)
+EndFunction
+
 void function GfjFinishDraftAction(int mode, int choice)
 var string status
 if mode == gfjPromptSend
