@@ -7,3 +7,5 @@
 
 ## Release stabilization baseline
 See RELEASE_PLAN.md, TEST_RESULTS.md and BUG_TRACKER.md. The installed Gmail profile identifies as 1.1.5 on disk. Loaded identity and post-send focus are pending live verification.
+
+Gmail 1.1.11 is the current live development candidate. SEND-02 fails after external confirmation. See latest TEST_RESULTS.md. Release remains blocked.
