@@ -7,3 +7,5 @@
   3. Recurring Google Calendar event deletion (`Delete` on a recurring event -> confirm `"Delete recurring event"` dialog stays open) and `Alt+Shift+J` on a live Google Meet event.
 - **Testing infrastructure (`JawsLiveTestMcp`):** Kept untouched as requested; `Invoke-GetInboxRows` in `JawsBridge.ps1` still has a PowerShell 5.1 UIA typing error (`Argument types do not match`).
 - Private XML dumps and speech logs under `jaws-only/logs/` are gitignored; the full Gmail audit (`Run-Audit.cmd`) temporarily modifies mail state (with Undo verification).
+
+Release blocker SEND-01 tracks incorrect post-send reply focus. See BUG_TRACKER.md. Current runtime identity and test account availability must be established before a successful-send verdict.

@@ -1,0 +1,7 @@
+# Baseline test results
+
+December 10, 2026. Source is working tree 1.1.5 over 6629f54 (1.1.3). Local edits predate this phase. The standalone suite completed with six PASS groups: Gmail fixtures and source checks, Calendar fixtures and source checks, native 2026/2027 compile and isolated install lifecycle, launcher native Windows control behavior, static call graph, synthetic newer vendor compile. Evidence: private jaws-only/logs/release-baseline.txt. These are suite groups rather than individual pass counts.
+
+The standalone live environment has Windows 11 Home build 26300, Chrome 158.0.8127.108, Edge 158.0.4370.61 and JAWS 2027.2609.227.400. JAWS 2026 and 2027 compilers were exercised. The JAWS 2027 enu user Gmail source identifies 1.1.5, installed JSB SHA256 5360E035CB7C7CA6F113C0D3E17CED29071A4B58F83272FC9C73BCD5B83A6D7A. Bridge preflight confirmed interactive desktop and JAWS COM access. GfjProfileCheck returned unknown script call, so active Gmail build remains unverified. This provides zero live feature passes on the current build. Keyboard layout, Gmail settings and Calendar loaded build are unverified.
+
+Matrix seeds: 195 rows, 0 passed, 0 failed, 8 blocked on approved send test data, 187 not tested. The standalone suite and observation checker self-tests are recorded separately. PostSendObservation self-test passed one valid record and rejected nine faulty synthetic observations. No messages or events were modified to gather this evidence.

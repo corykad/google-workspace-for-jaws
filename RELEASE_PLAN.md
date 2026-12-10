@@ -1,0 +1,17 @@
+# Release stabilization plan
+
+Feature freeze. Initial baseline is 6629f54 plus existing local 1.1.5 edits. Preserve those edits. Keep private logs out of source control. Follow MASTER_TEST_PROMPT.md and ACCESSIBILITY_CONTRACT.md.
+
+| Phase | Priority and dependency | Acceptance gate | Recommended model |
+| --- | --- | --- | --- |
+| 1. Baseline and harness audit | First | Establish source, installed and loaded identity, run suite, inventory source and bindings, prove whether tests detect post-send regressions | Sol High for analysis, Sol Medium for inventory maintenance |
+| 2. Shared state and post-send focus | Release blocker, after 1 | Reproduce with approved disposable account and recipient. Verify transaction identity, success evidence, exact return target, VPC, Forms Mode, speech, next command and Escape. Add a behavioral regression that fails a representative mutation | Sol High. Escalate to Astra High after two evidenced failed repairs |
+| 3. Gmail workflows | After shared state changes stabilize | Verify documented list, reader, drafts, management, attachments and search transitions in TEST_MATRIX.csv | Sol Medium, High for state defects |
+| 4. Calendar and launcher | After baseline, recheck integration after 2 | Verify event workflows in a disposable calendar, launch, switching and state recovery | Sol Medium |
+| 5. Timing and mutation | After relevant per-feature tests | Run interruption, overlap and long-session scenarios. Prove detection of representative regressions | Sol Medium or High for races |
+| 6. Independent review | After initial verification | Independent reviewer challenges evidence and identifies release blockers | Gemini Carbon High or another independent capable reviewer |
+| 7. Resolve review findings | After 6 | Reproduce, fix and retest blockers, then rerun affected suites | Sol High, Astra only where justified |
+| 8. Compatibility and packaging | After blockers clear | Test available OS/browser/JAWS/layout combinations, actual installer and portable artifacts, rollback, version and privacy | Sol Medium, High for merge failures |
+| 9. Release decision | After 8 | Review checklist, actual counts, user usage and beta evidence. Document unsupported configurations and open defects | Independent capable model |
+
+Use native JAWS for live assertions. A matched build label alone does not identify a dirty source tree. Record source and installed hashes. Do not send or modify personal data. Use the test matrix to track evidence and the handoff to resume without repeating baseline work.
