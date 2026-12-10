@@ -289,3 +289,6 @@ Retry draft lookup after dialogs, check identity before fallback activation, pri
 - Added `GfjFocusedGridRow()` resolving live UIA focused row `@id` first (bypassing stale vendor FSXMLDOM row focus after UIA `SetFocus()`), and updated `GfjOpenInboxRow()` to click `.bog` / `gridcell` on non-`btb` rows without ever falling back to native `Enter`.
 - Updated `GfjFinishDraftAction()` to schedule `gfjResumeList` with `gsGfjReturnPrefix = status` when `docRoot` is null during Compose teardown, restoring Inbox Row 1 focus + status speech once Chrome's DOM settles (with clean status speech fallback in empty folders).
 - Fixed `Invoke-GetInboxRows` in `jaws-only/mcp/JawsBridge.ps1` using `TreeWalker` child iteration.
+
+## Standalone 1.1.6 candidate
+Capture the originating message and reading anchor before Compose changes VPC, then request restoration after Send in the same script session. Live verification found a remaining next-line failure. See TEST_RESULTS.md.
