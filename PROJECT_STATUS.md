@@ -5,7 +5,6 @@
 - **Google Workspace Launcher 1.1.0 (`jaws-only/launcher/GoogleWorkspaceLauncher.ps1`):** AV-safe WinForms PowerShell launcher hosted by Microsoft-signed `powershell.exe` with Win32 `RegisterHotKey` (`Ctrl+Alt+G`), UIAutomation existing-tab focus switching (zero duplicate tabs), 5 apps (`M` Mail, `C` Calendar, `D` Drive, `O` Contacts, `T` Tasks), accessible Chrome Profile selector (`P`), and `F1` Help.
 - **Unified Manager & Installer (`jaws-only/Manage-GmailStandalone.ps1`, `jaws-only/installer/GoogleWorkspaceForJAWS.iss`, `Build-Installer.ps1`):** 64-bit per-user Inno Setup 6 installer (`ArchitecturesInstallIn64BitMode=x64compatible`, `HKLM64` + `{commonpf64}` JAWS detection), component checkboxes, JAWS 2024–2027 CheckListBox, local `scompile.exe` compilation, Start Menu shortcut guides, and clean uninstall restoration. See `HANDOFF.md` for details.
 
-## Release stabilization baseline
-See RELEASE_PLAN.md, TEST_RESULTS.md and BUG_TRACKER.md. The installed Gmail profile identifies as 1.1.5 on disk. Loaded identity and post-send focus are pending live verification.
+## Release stabilization
 
-Gmail 1.1.11 is the current live development candidate. SEND-02 fails after external confirmation. See latest TEST_RESULTS.md. Release remains blocked.
+Phase 2 is active. See HANDOFF.md for the current development version, build, and next task. SEND-02 remains a release blocker after failures in keyboard-only live trials. SEND-03 reproduced on a blocked send. See BUG_TRACKER.md and TEST_RESULTS.md for the scope and verification of the candidate fix.
