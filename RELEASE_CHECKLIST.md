@@ -6,3 +6,4 @@
 - [ ] Supported environments and layouts verified, with limitations published.
 - [ ] Setup and portable packages tested, with upgrade, rollback and privacy checks.
 - [ ] Real usage and external beta evidence reviewed.
+- [ ] Run the live SEND-02 gate in tests/POST_SEND_OBSERVATION.md. Record the immediate and settled physical-key trials separately from offline suite results.

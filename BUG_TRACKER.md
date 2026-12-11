@@ -12,3 +12,9 @@ Candidate 1.1.6 captures the reader before devirtualization and requests exact-m
 
 ## Reader verification follow-up
 1.1.11 remains a development candidate. See TEST_RESULTS.md for a successful multiline navigation run and two failed external confirmation runs. Investigate GfjRunJob gfjVerifyMessage, GfjFocusedMessage and GfjMessageKey across the Gmail redraw. The IA2 ID remained stable while the XML-based verification timed out. Instrument document presence, requested and actual key equality, and shell/body presence separately. Check for stale target capture and use real send success evidence before claiming completion. Do not infer an XML mismatch from the timeout alone.
+
+## SEND-02 · Durable virtual position · Open
+The same native shell can coexist with unrelated virtual text. See STATE_TRANSITIONS.md and TEST_RESULTS.md. Capture after unrestricted XML and deriving shell identity from the virtual cursor both failed in live traces. Correcting those faults did not establish durable restoration.
+
+## SEND-03 · False success on draft focus loss · Open
+GfjRunConfirmedSend treats a null focus-relative GfjUiaDraftContainer after invocation as completion. That helper also returns null on a missing focused element, unavailable UIA condition, document/window ancestor or data grid. GfjFinishDraftAction announces success and the feedback filters mute native status. A positive Gmail success signal correlated to the invoked draft is needed. No false delivery was deliberately induced. Test focus leaving an open editor, blocked send, multiple drafts, cancellation, and stale confirmation before accepting this path.
