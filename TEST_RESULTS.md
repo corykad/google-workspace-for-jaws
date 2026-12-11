@@ -31,3 +31,17 @@ All test sends were replies to the authorized self address on the existing dispo
 - 1.1.15, external. A body-local unique text match positioned BRAVO MIDDLE. SayLine confirmed BRAVO, then the settled SayLine was Print all despite restored-line, job 0 and restricted 1. Down speech and Send feedback were missing from this capture. Do not infer silence or an announcement count. This trial included speech history and COM calls. The precise trigger remains unknown.
 - tests/Test-Send02Reader.ps1 rejected both r14.json (wrong actual line) and r15.json (wrong settled line). No repaired live pass. All six groups passed on each 1.1.12 through 1.1.15 deployment. Rechecked 1.1.15 with clearer reporting in structural-115.txt. The groups cover Gmail and Calendar source/bindings/fixtures, native compilation and isolated deployment, launcher integration, static call graph, and synthetic vendor compile. None drives the live Gmail reader.
 - Rechecked 1.1.15 via GfjProfileCheck after JAWS restarted. SHA256 for GmailStandalone.jss is 975209DBDF45FEC4B3A1969BC36CB907B8A0AAA13566DCCD74FA9F43E10DD995. Installed Gmail.jss is F4F898CA37CCAC3F943D49E3BDF2BDE6508C93E2C8D1CBEFA4766630D3BF98FC and Gmail.jsb is 3D320CF5C673D2B01110E53DD53DD7CF2592075CD48C9546AB489250B957F880.
+
+## December 11, 2026 - controlled 1.1.15 observations
+Loaded 1.1.15 verified on JAWS 2027 in Chrome. Private result JSON under jaws-only/logs. External confirmation used the established older multiline self-thread. After the short post-focus interval in A and the equal delayed interval in B through F, physical Down was sent before any additional post-probe calls. Times below are from observed UIA focus on the original message. These are individual observations and do not establish reliability across repetitions.
+
+| Case | Interval | First Down | Physical Up | Later current line | First profile restriction after Down |
+| --- | --- | --- | --- | --- | --- |
+| A, no probe | 0.72 s | CHARLIE LAST | BRAVO MIDDLE | BRAVO MIDDLE | 1 |
+| B, no probe | 7.57 s | CHARLIE LAST | BRAVO MIDDLE | BRAVO MIDDLE | 0 |
+| C, SayLine | 7.58 s | BRAVO MIDDLE | ALPHA FIRST | Conversation heading | 1 |
+| D, GfjProfileCheck | 7.56 s | BRAVO MIDDLE | ALPHA FIRST | ALPHA FIRST | 1 |
+
+A through D showed the same original chooser entry, one explicit success announcement in the captured speech, and the matching search row after cancellation of the chooser. The second Escape action used JAWS UpALevel dispatch, as physical keys to the chooser were unreliable in prior runs. The starting message ID was unique per opened document and matched the ending focus within each trial. The OBS15A token was confirmed on its own expanded delivered message. For B, the in-process trace recorded line1 and restriction 0 already inside job 4, before the first Down or any inspection. The same-control restriction flag does not prove stable range. C and D show an association with COM inspection in these samples. Separate sends do not establish causality. The full gate remains open.
+
+The enhanced verdict rejects an incomplete observation, wrong Escape identity and missing independent delivery even with matching line and speech. Synthetic complete matching input passes. Private observations r14 and r15 still fail the reader assertion.

@@ -1,4 +1,7 @@
-param([Parameter(Mandatory)][string]$ObservationPath)
+param(
+    [Parameter(Mandatory)][string]$ObservationPath,
+    [switch]$ReaderOnly
+)
 $ErrorActionPreference = 'Stop'
 $run = Get-Content -LiteralPath $ObservationPath -Raw | ConvertFrom-Json
 # Consume actual speech, not script flags or a caller-provided expected result.
@@ -21,4 +24,23 @@ if (!$run.feedback -or $run.feedback -like '<*') { throw 'Inconclusive: missing 
 if ([regex]::Matches([string]$run.feedback, '(?i)\bMessage sent\b').Count -ne 1) {
     throw 'Expected one success announcement.'
 }
-Write-Output 'PASS: instrumented SEND-02 reader, speech, Down Arrow and settled position. Run unprobed trials and verify Up, delivery and both Escape levels separately.'
+if ($ReaderOnly) {
+    Write-Output 'PARTIAL: reader observations match. No full SEND-02 verdict.'
+    return
+}
+if ($run.status -ne 'complete') { throw 'Incomplete: no completed observation.' }
+foreach ($field in 'deliveryVerified','noManualCursorToggle','noUnexpectedFocusChange','compiledBuildVerified') {
+    if ($run.$field -isnot [bool] -or !$run.$field) { throw "Missing live verification for $field." }
+}
+if ($run.confirmation -notin 'external','builtin','disabled') { throw 'Missing confirmation path.' }
+if ($run.up -ne 'BRAVO MIDDLE' -or $run.afterUpWaitLine -ne 'BRAVO MIDDLE') {
+    throw 'Physical Up Arrow did not return to BRAVO MIDDLE and stay there.'
+}
+foreach ($pair in @(@('chooserBefore','chooserAfter'), @('rowBefore','rowAfter'))) {
+    $before = $run.($pair[0])
+    $after = $run.($pair[1])
+    if ($before -isnot [string] -or !$before.Trim() -or $before -cne $after) {
+        throw "Missing or mismatched Escape target $($pair[1])."
+    }
+}
+Write-Output 'PASS: one completed instrumented SEND-02 trial. Repeat across confirmation paths and run unprobed trials for release acceptance.'

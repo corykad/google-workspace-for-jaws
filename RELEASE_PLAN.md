@@ -15,3 +15,5 @@ Feature freeze. Initial baseline is 6629f54 plus existing local 1.1.5 edits. Pre
 | 9. Release decision | After 8 | Review checklist, actual counts, user usage and beta evidence. Document unsupported configurations and open defects | Independent capable model |
 
 Use native JAWS for live assertions. A matched build label alone does not identify a dirty source tree. Record source and installed hashes. Do not send or modify personal data. Use the test matrix to track evidence and the handoff to resume without repeating baseline work.
+
+Phase 2 remains active. SEND-02 requires the live gate in tests/POST_SEND_OBSERVATION.md, including both Escape transitions, independent delivery evidence, and repeated immediate and delayed runs on each confirmation path. Track individual runs in TEST_MATRIX.csv. Investigate SEND-03 independently as an unverified send-completion risk. Use Sol High for the remaining investigation and Sol Medium for established test procedures and later stabilization.

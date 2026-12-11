@@ -1,2 +1,3 @@
-# Gemini handoff
-Follow AGENTS.md, RELEASE_PLAN.md, MASTER_TEST_PROMPT.md and ACCESSIBILITY_CONTRACT.md. Read the latest HANDOFF.md entry first. For independent review, challenge the implementation and evidence before changing source. Examine wrong-target actions, stale timers, post-send focus and false-positive tests first. Keep existing local edits and private data intact.
+# Gemini project entry point
+
+Follow AGENTS.md and start with the concise HANDOFF.md. Use RELEASE_PLAN.md to locate the active phase and ACCESSIBILITY_CONTRACT.md for behavior. Retrieve only the relevant defect, tests and specification sections. For independent review, challenge the evidence and test verdicts before editing. Preserve local work and keep raw evidence private.
