@@ -19,3 +19,5 @@ For every trial require exactly one Message sent, original native message, restr
 ## SEND-03 blocked-send check
 
 In the verified disposable account, open an empty compose and verify that no recipient is present. Invoke Send with confirmation disabled and capture the editor before, Gmail error window after, and isolated JAWS speech using the bridge. Run `powershell -NoProfile -File tests/Test-Send03Blocked.ps1 -ObservationPath <private-json>`. The check requires an error dialog and error feedback without a success announcement. Also test a valid self-reply and independently verify its unique token in a delivered message.
+
+For status-only verification, run tests/Test-SendStatusObservation.ps1 with the private result JSON containing isolated speech history in the speech field. The result is independent of the full delivery, reader and Escape verdict. Use SEND-03 scenario EmptyContent when testing dismissal of Gmail's missing-subject-or-body warning.
