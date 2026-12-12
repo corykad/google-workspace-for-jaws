@@ -1,0 +1,89 @@
+{
+  "text": "ALPHA HEADING BRAVO PARAGRAPH FIRST ITEM SECOND ITEM SAMPLE TABLE COLUMN ONE COLUMN TWO FIRST CELL SECOND CELL LOCAL LINK and REFERENCE LINK SAMPLE IMAGE CHARLIE TARGET",
+  "elements": [
+    {
+      "tag": "h1",
+      "parent": null,
+      "text": "ALPHA HEADING"
+    },
+    {
+      "tag": "ul",
+      "parent": null
+    },
+    {
+      "tag": "li",
+      "parent": 1,
+      "text": "FIRST ITEM"
+    },
+    {
+      "tag": "li",
+      "parent": 1,
+      "text": "SECOND ITEM"
+    },
+    {
+      "tag": "table",
+      "parent": null
+    },
+    {
+      "tag": "caption",
+      "parent": 4,
+      "text": "SAMPLE TABLE"
+    },
+    {
+      "tag": "tbody",
+      "parent": 4
+    },
+    {
+      "tag": "tr",
+      "parent": 6
+    },
+    {
+      "tag": "th",
+      "parent": 7,
+      "text": "COLUMN ONE",
+      "scope": "col"
+    },
+    {
+      "tag": "th",
+      "parent": 7,
+      "text": "COLUMN TWO",
+      "scope": "col"
+    },
+    {
+      "tag": "tr",
+      "parent": 6
+    },
+    {
+      "tag": "td",
+      "parent": 10,
+      "text": "FIRST CELL"
+    },
+    {
+      "tag": "td",
+      "parent": 10,
+      "text": "SECOND CELL"
+    },
+    {
+      "tag": "a",
+      "parent": null,
+      "text": "LOCAL LINK",
+      "href": "#target"
+    },
+    {
+      "tag": "a",
+      "parent": null,
+      "text": "REFERENCE LINK",
+      "href": "https://example.invalid/reference?edition=2&part=1"
+    },
+    {
+      "tag": "img",
+      "parent": null,
+      "alt": "SAMPLE IMAGE"
+    },
+    {
+      "tag": "h2",
+      "parent": null,
+      "text": "CHARLIE TARGET"
+    }
+  ]
+}

@@ -2,12 +2,8 @@ param([switch]$SelfTest)
 
 # Use the registered-format bytes and independently observed body text in memory.
 # This checks the two clipboard formats. It does not sanitize HTML or identify Gmail objects.
-function Read-VerifiedClipboardFragment {
-    param(
-        [Parameter(Mandatory)][byte[]]$HtmlBytes,
-        [Parameter(Mandatory)][string]$ClipboardText,
-        [Parameter(Mandatory)][string]$ExpectedBodyText
-    )
+function Read-ClipboardHtmlFragment {
+    param([Parameter(Mandatory)][byte[]]$HtmlBytes)
 
     $utf8 = [Text.UTF8Encoding]::new($false, $true)
     $header = [Text.Encoding]::ASCII.GetString($HtmlBytes, 0, [Math]::Min(8192, $HtmlBytes.Length))
@@ -29,10 +25,20 @@ function Read-VerifiedClipboardFragment {
     if (!$prefix.EndsWith('<!--StartFragment-->') -or !$suffix.StartsWith('<!--EndFragment-->')) {
         throw 'Clipboard fragment markers do not match the byte offsets.'
     }
+    $utf8.GetString($HtmlBytes, $offsets.StartFragment, $offsets.EndFragment - $offsets.StartFragment)
+}
+
+function Read-VerifiedClipboardFragment {
+    param(
+        [Parameter(Mandatory)][byte[]]$HtmlBytes,
+        [Parameter(Mandatory)][string]$ClipboardText,
+        [Parameter(Mandatory)][string]$ExpectedBodyText
+    )
+
     if (($ClipboardText -replace '\r\n?', "`n") -cne ($ExpectedBodyText -replace '\r\n?', "`n")) {
         throw 'Clipboard text differs from the independently verified body.'
     }
-    $utf8.GetString($HtmlBytes, $offsets.StartFragment, $offsets.EndFragment - $offsets.StartFragment)
+    Read-ClipboardHtmlFragment $HtmlBytes
 }
 
 if ($SelfTest) {
