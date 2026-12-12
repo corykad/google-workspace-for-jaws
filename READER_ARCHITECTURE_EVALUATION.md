@@ -1,6 +1,10 @@
 # Extension-free reader evaluation
 
-## Decision checkpoint
+## 1.1.31 decision checkpoint
+
+Keep the isolated Results Viewer experiment and the existing production reader separate. The 1.1.31 matched-table trial confirmed cell movement in Chrome and reproduced the failure in Results Viewer with identical markup and script order. A trusted callback link could not resolve the Gmail-only function in the viewer context. The current automation cannot establish hardware Escape, table keyboard behavior or cursor persistence across a focus change. The pilot has no authenticated message command route and cannot establish SEND-02. See RESULTS_VIEWER_API_REFERENCE.md and TEST_RESULTS.md before choosing a dispatch strategy or accepting a comparison with the browser control.
+
+## 1.1.29 feasibility checkpoint
 
 Prioritize a limited JAWS Results Viewer pilot. It rendered semantic HTML without a browser extension or a new executable in the live control. Use Gmail's per-message Download action as the first complete-source acquisition candidate. A rich clipboard selection works for a verified range, but the trial did not establish a general way to identify the whole body. Keep the existing production path while vetting complete extraction, table-cell navigation, hardware Escape and command return. Production migration requires approval.
 

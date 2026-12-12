@@ -11,6 +11,12 @@
 
 Source trace for post-send completion is in BUG_TRACKER.md. These are target contracts and require live evidence.
 
+## Native Results Viewer pilot
+
+The Gmail side owns the origin snapshot and authorizes actions. A future snapshot must independently bind the account, browser document, conversation, stable message identity, chooser selection and return row. Acquisition is allowed to return a complete verified body or a visible failure. The verifier must reject a stale or incomplete result before handing sanitized content to the viewer.
+
+The viewer owns display and native reading. Its title and Results Viewer activity flag are observations. They cannot verify a session or distinguish replacement by a different JAWS feature. A viewer action needs a trusted dispatcher and a one-time request bound to the origin snapshot. Return to Gmail must revalidate the origin before focus, reply, forward or attachment actions. Timeout, ambiguity, account change, replacement or deliberate dismissal invalidate pending actions. No authenticated action handoff or composition transition is enabled in 1.1.31. See RESULTS_VIEWER_API_REFERENCE.md.
+
 ## Reader boundary evidence in 1.1.27
 
 | State | Evidence |
