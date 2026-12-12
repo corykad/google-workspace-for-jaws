@@ -1,6 +1,14 @@
 # Extension-free reader evaluation
 
-## 1.1.31 decision checkpoint
+## Clipboard acquisition decision
+
+Normal reading must avoid per-message downloads. Prefer an in-memory browser-native CF_HTML copy scoped to the independently verified Gmail message body. When a unique complete body cannot be verified, use the existing Gmail reader. The earlier EML is a comparison oracle for disposable fixtures, outside the normal reading flow.
+
+The UI Automation Raw View exposes Gmail's `a3s` body element below the selected message shell even where the usual descendant query omits it. `TextPattern.RangeFromChild` on that element yielded the entire rendered rich fixture from its previously omitted leading line to the final heading. The CF_HTML included both endpoints, headings, list, table, image alt text and the exact reference URL. No message-header controls appeared. A second live trial on the first message of a five-message thread produced the exact three-line body and excluded all reply tokens. Neither trial downloaded mail.
+
+UIA text and Chromium's clipboard plain text differ legitimately for rich content. In the observed fixture, UIA included generated list bullets and an embedded-object placeholder. Chrome supplied unbulleted list text and the image alt text. Keep the strict text comparison for plain controls. Rich verification needs an independent structural comparison and an explicit response to trimmed, hidden or ambiguous content. The raw body scope probe rejects an English trimmed-content control where exposed. A live positive rejection of that control and complete rendered-versus-source parity across representative Gmail fixtures remain open.
+
+## 1.1.31 viewer checkpoint
 
 Keep the isolated Results Viewer experiment and the existing production reader separate. The 1.1.31 matched-table trial confirmed cell movement in Chrome and reproduced the failure in Results Viewer with identical markup and script order. A trusted callback link could not resolve the Gmail-only function in the viewer context. The user reported that the physical table-and-Escape test worked as expected. Escape dismissed the viewer and focus went to the most recently opened window. The hardware report does not include individual cell utterances or a direct return to the original Gmail context. Cursor persistence across a focus change is still unverified. The pilot has no authenticated message command route and cannot establish SEND-02. See RESULTS_VIEWER_API_REFERENCE.md and TEST_RESULTS.md before choosing a dispatch strategy or accepting a comparison with the browser control.
 
