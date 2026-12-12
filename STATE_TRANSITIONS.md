@@ -19,6 +19,8 @@ The viewer owns display and native reading. Its title and Results Viewer activit
 
 In the 1.1.33 diagnostic, the trusted link schedules a Gmail callback on the origin document. The callback rejects a changed document. An active reader restoration job defers the read-only action to that job's confirmed body-ready transition. After matching the original message key and the native focus ID, the diagnostic consumes the request and speaks the existing header value. The prototype does not yet bind its pending flag to an authenticated viewer generation or cancel it on every abandoned reentry. No compose or send action uses it. See RESULTS_VIEWER_API_REFERENCE.md.
 
+The newer diagnostic clears a deferred command if the existing reader job is canceled and bounds the command lifetime after the focus callback. It re-resolves the origin message in the ready document when the virtual-reader shell and native focus disagree. The active-marker requirement now fails closed. Accepting a previous viewer marker allowed a stale callback after dismissal. Requiring an active marker also blocks the legitimate handoff. Authenticate activation before the viewer loses focus before considering Reply integration.
+
 ## Reader boundary evidence in 1.1.27
 
 | State | Evidence |
