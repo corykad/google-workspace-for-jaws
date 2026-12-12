@@ -28,6 +28,24 @@ for (const altered of [
   assert.equal(verdict.eligible, false);
 }
 
+const source = "https://mail.example.invalid/thread?account=1#mail-route";
+const copiedLocal = withoutImage.replace('href="#target"', 'href="https://mail.example.invalid/thread?account=1#target"');
+const normalized = verifyReaderFragment(copiedLocal, textOnly, source);
+assert.equal(normalized.normalizedLinks, 1);
+assert.match(normalized.html, /href="#target"/u);
+assert.throws(() => verifyReaderFragment(copiedLocal, textOnly));
+assert.throws(() => verifyReaderFragment(copiedLocal, textOnly, source.replace("account=1", "account=2")));
+assert.throws(() => verifyReaderFragment(copiedLocal.replace(' id="target"', ""), textOnly, source));
+const externalHref = "https://example.invalid/reference?edition=2&part=1#target";
+const external = withoutImage.replace("part=1", "part=1#target");
+const externalExpected = {
+  ...textOnly,
+  elements: textOnly.elements.map((entry) => entry.text === "REFERENCE LINK" ? { ...entry, href: externalHref } : entry),
+};
+const notRewritten = verifyReaderFragment(external, externalExpected, source);
+assert.equal(notRewritten.normalizedLinks, 0);
+assert.match(notRewritten.html, /part=1#target/u);
+
 const mutations = [
   fragment.replace("<h1>ALPHA HEADING</h1>", ""),
   fragment.replace('<h2 id="target">CHARLIE TARGET</h2>', ""),

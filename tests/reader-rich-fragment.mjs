@@ -33,7 +33,7 @@ function safeLink(value) {
   return value;
 }
 
-export function analyzeFragment(fragment) {
+export function analyzeFragment(fragment, { expectedLocalLinks, sourceDocumentUrl } = {}) {
   if (typeof fragment !== "string" || fragment.length > 512 * 1024) {
     throw new Error("Clipboard fragment exceeds the diagnostic limit.");
   }
@@ -43,6 +43,9 @@ export function analyzeFragment(fragment) {
 
   const elements = [];
   const anchors = new Map();
+  const normalizedTargets = [];
+  const source = sourceDocumentUrl ? new URL(safeLink(sourceDocumentUrl)) : null;
+  if (source) source.hash = "";
   let blockedImages = 0;
   let visited = 0;
   function render(node, depth = 0, parent = null) {
@@ -78,6 +81,17 @@ export function analyzeFragment(fragment) {
     const out = [];
     if (tag === "a") {
       entry.href = safeLink(attrs.get("href"));
+      const expectedHref = expectedLocalLinks?.[childParent]?.href;
+      if (source && expectedHref?.startsWith("#") && !entry.href.startsWith("#")) {
+        const copied = new URL(entry.href);
+        if (copied.hash === expectedHref) {
+          copied.hash = "";
+          if (copied.href === source.href) {
+            entry.href = expectedHref;
+            normalizedTargets.push(expectedHref.slice(1));
+          }
+        }
+      }
       out.push(`href="${escape(entry.href)}"`);
     }
     const id = attrs.get("id");
@@ -106,15 +120,19 @@ export function analyzeFragment(fragment) {
     };
   }
   const output = render(document);
+  if (normalizedTargets.some((id) => anchors.get(id) !== 1)) {
+    throw new Error("A normalized fragment does not resolve to exactly one target.");
+  }
   const unresolvedLinks = elements.filter(({ href }) => href?.startsWith("#") && anchors.get(href.slice(1)) !== 1).length;
-  return { html: output.html, text: compact(output.text), elements, blockedImages, unresolvedLinks };
+  return { html: output.html, text: compact(output.text), elements, blockedImages, unresolvedLinks,
+    normalizedLinks: normalizedTargets.length };
 }
 
-export function verifyReaderFragment(fragment, expected) {
-  const candidate = analyzeFragment(fragment);
-  const { text, elements } = candidate;
+export function verifyReaderFragment(fragment, expected, sourceDocumentUrl) {
   assert.ok(expected && typeof expected.text === "string" && Array.isArray(expected.elements),
     "An independent content and structure reference is required.");
+  const candidate = analyzeFragment(fragment, { expectedLocalLinks: expected.elements, sourceDocumentUrl });
+  const { text, elements } = candidate;
   if (text !== compact(expected.text) || !isDeepStrictEqual(elements, expected.elements)) {
     throw new Error("Clipboard rich content differs from its independent reference.");
   }
@@ -125,10 +143,11 @@ export function verifyReaderFragment(fragment, expected) {
 if (process.argv.includes("--stdin")) {
   try {
     const input = JSON.parse(readFileSync(0, "utf8"));
-    const result = verifyReaderFragment(input.fragment, input.expected);
+    const result = verifyReaderFragment(input.fragment, input.expected, input.sourceDocumentUrl);
     // Keep the mail body and URLs out of the diagnostic output.
     process.stdout.write(JSON.stringify({
       verified: true, eligible: result.eligible, blockedImages: result.blockedImages, unresolvedLinks: result.unresolvedLinks,
+      normalizedLinks: result.normalizedLinks,
     }));
   } catch {
     process.stdout.write(JSON.stringify({ verified: false, eligible: false }));
