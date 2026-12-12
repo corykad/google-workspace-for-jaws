@@ -26,6 +26,8 @@ Reader-only trials now reproduce the drift with no composition or send. During t
 
 The 1.1.24 candidate indexes unique short line anchors from the already loaded body and caches the title in Gmail. A matching application return uses job 4. The same-document, same-shell restore helper prefers the body and restores a matching line after reapplication. It falls back to the start of the body for an unavailable exact anchor. Application return, body restoration, and idle passed one trial each. The original idle defect is intermittent. The candidate leaves the same-shell focus shortcut unchanged and does not attempt periodic recovery. Exact stability across redraws, wrapped lines, and the complete SEND-02 workflow still needs verification.
 
+The 1.1.26 arrow recovery covers a reported loss of restriction with a verifiable same-body anchor. 1.1.27 preserves eligibility when the current line temporarily fails that anchor check. The isolated eligibility test passed after the change. The clean Inbox external-send trial still failed physical reading navigation with the restriction flag on. Its effective boundary was unobserved. Both physical Escape levels and the exact or documented body-start outcome remain release gates. See TEST_RESULTS.md.
+
 ## SEND-03 · False success on draft focus loss · Candidate verified for missing recipient
 On 1.1.16, invoke Send on an empty compose with no recipients. Gmail opens an Error dialog and JAWS says Message sent. GfjRunConfirmedSend had inferred success from a null focus-relative GfjUiaDraftContainer after activation. The lookup can also return null on a missing focused element, unavailable UIA condition, document/window ancestor or data grid.
 

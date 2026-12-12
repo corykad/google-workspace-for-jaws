@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.26–1.1.27 development candidates
+
+- 1.1.26 restores a lost Gmail message-body restriction on Up or Down when the live reader still matches its saved body line.
+- 1.1.27 keeps that recovery available after navigation temporarily leaves the matching body line. SEND-02 remains open.
+
 ## Google Workspace for JAWS 1.1.3
 
 - **Clean post-send speech (`GmailActions.jss`, `GmailList.jss`, `GmailStandalone.jss`, `Test-Standalone.ps1`):**

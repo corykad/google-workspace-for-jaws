@@ -11,6 +11,18 @@
 
 Source trace for post-send completion is in BUG_TRACKER.md. These are target contracts and require live evidence.
 
+## Reader boundary evidence in 1.1.27
+
+| State | Evidence |
+| --- | --- |
+| No reported restriction | `IsVirtualDocumentViewRestricted()` returns false. The explicit refresh trial established this with native focus on the original message. |
+| Correct message-body restriction | Verified shell and body IDs, followed by a body restriction request and physical reading inside the original body. The flag alone identifies no element. |
+| Incorrect restriction | Content outside the intended body is reachable while the flag is true. Explicit shell restriction that exposed the sender and timestamp reproduced this case. |
+| Stale internal virtualization | Script state continues to name the old shell after explicit refresh while the JAWS restriction flag is false. |
+| Correct boundary, incorrect position | Requires independent verification that the reader stays inside the intended body and that its initial line or adjacent key result differs. AUD26ext establishes the position error. Its boundary remains unverified. |
+
+On physical Up or Down, 1.1.27 can recover when the flag is false, the script still owns the idle reader, and the live line matches its saved body anchor. An unavailable line leaves recovery eligible. An attempted validation of the live shell, body and node consumes eligibility. A verified reapplication or reader initialization re-arms it. Native reading commands can expose other content before the next arrow after a refresh.
+
 ## SEND-02 reader ownership in 1.1.15
 
 - GfjRememberComposeOrigin captures the line before unrestricted XML removes restriction. GfjRestoreComposeOrigin consumes the message key, calls GfjReadMessage (which clears the session position), then populates the shared return fields for job 4. The document handle and an fsID are session-local. Neither authenticates a rebuilt message by itself.
