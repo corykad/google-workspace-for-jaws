@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>JAWS boundary architecture control</title>
+<button id="open-reader" type="button">Open test reader</button>
+<h1>OUTSIDE HEADING</h1>
+<a href="#outside">OUTSIDE LINK</a>
+<p id="outside">OUTSIDE PARAGRAPH</p>
+<dialog id="message-reader" aria-label="Test message reader">
+  <h1 tabindex="-1" autofocus>ALPHA FIRST</h1>
+  <p>BRAVO MIDDLE</p>
+  <a href="#message-end">INSIDE LINK</a>
+  <p id="message-end">CHARLIE LAST</p>
+</dialog>
+<script>
+  const reader = document.querySelector('#message-reader');
+  document.querySelector('#open-reader').addEventListener('click', () => reader.showModal());
+</script>
+</html>
