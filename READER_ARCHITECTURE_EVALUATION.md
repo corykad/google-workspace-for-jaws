@@ -2,7 +2,7 @@
 
 ## 1.1.31 decision checkpoint
 
-Keep the isolated Results Viewer experiment and the existing production reader separate. The 1.1.31 matched-table trial confirmed cell movement in Chrome and reproduced the failure in Results Viewer with identical markup and script order. A trusted callback link could not resolve the Gmail-only function in the viewer context. The current automation cannot establish hardware Escape, table keyboard behavior or cursor persistence across a focus change. The pilot has no authenticated message command route and cannot establish SEND-02. See RESULTS_VIEWER_API_REFERENCE.md and TEST_RESULTS.md before choosing a dispatch strategy or accepting a comparison with the browser control.
+Keep the isolated Results Viewer experiment and the existing production reader separate. The 1.1.31 matched-table trial confirmed cell movement in Chrome and reproduced the failure in Results Viewer with identical markup and script order. A trusted callback link could not resolve the Gmail-only function in the viewer context. The user reported that the physical table-and-Escape test worked as expected. Escape dismissed the viewer and focus went to the most recently opened window. The hardware report does not include individual cell utterances or a direct return to the original Gmail context. Cursor persistence across a focus change is still unverified. The pilot has no authenticated message command route and cannot establish SEND-02. See RESULTS_VIEWER_API_REFERENCE.md and TEST_RESULTS.md before choosing a dispatch strategy or accepting a comparison with the browser control.
 
 ## 1.1.29 feasibility checkpoint
 
