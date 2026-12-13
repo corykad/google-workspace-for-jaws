@@ -1,6 +1,6 @@
 # Codex Operational Handoff — Google Workspace for JAWS
 
-**Current Release Candidate: `1.1.39`** (synchronized across Gmail, Google Calendar, Launcher, Installer, and Docs; `TEST_MATRIX.csv`: **239 cases — 155 Pass, 1 Fail [`SRCH-03`], 83 Not tested**; `Test-Standalone.ps1`: 6/6 groups PASS). Read [HANDOFF.md](HANDOFF.md) for exact `1.1.39` binary/package SHA256 hashes and live verification results (`SEND-01`–`SEND-10`, `SEARCH-01`/`SRCH-04`, `SEARCH-02`, `SEARCH-03` preview snippets, `SRCH-09`, `SRCH-10`). The operational commands and JAWS MCP / freeze-avoidance instructions below remain valid for `1.1.39`.
+**Current Release Candidate: `1.1.39`** (feature-frozen, synchronized across Gmail, Google Calendar, Launcher, Installer, and Docs; `TEST_MATRIX.csv`: **239 cases — 188 Pass, 1 Fail [`SRCH-03`], 50 Not tested**; `Test-Standalone.ps1`: 6/6 groups PASS). Read [HANDOFF.md](HANDOFF.md) for exact `1.1.39` binary/package SHA256 hashes and complete live verification results. The operational commands and JAWS MCP / freeze-avoidance instructions below remain valid for `1.1.39`.
 
 ## 1. Current Baseline (Dec 13, 2026)
 
