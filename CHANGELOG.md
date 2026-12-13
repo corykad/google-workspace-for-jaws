@@ -1,5 +1,20 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.38 (Release Candidate)
+
+- **Outlook-style Google Calendar Appointment Editor & Responsiveness (`calendar/GcalCore.jss`, `calendar/GcalActions.jss`, `calendar/calendar.google.com.jkm`, `CALENDAR_SHORTCUTS.txt`, `Test-Standalone.ps1`):**
+  - Implemented streamlined Outlook-style `Tab` / `Shift+Tab` field navigation (`GcalEditorTabStep`, mapped via built-in `Tab`/`ShiftTab` so Chrome UI never triggers unknown script calls): `Title -> Start date -> Start time -> End date -> End time -> All day -> Location -> Guests -> Description -> Save -> Title`, skipping Start/End time automatically when `All day` is checked, ignoring Google Calendar's auto-expanded empty `Guests` combobox unless typed/highlighted, and passing native `Tab` through on active menus, popups, dialogs, or advanced controls (zero keyboard traps).
+  - Added `Alt+Shift+T` (`GcalToggleEditorTabMode`) to toggle between Streamlined Outlook Tab order and Full Google Calendar Tab order, plus `Alt+0` / `Alt+Shift+O` (`GcalAdvancedOptions`) opening an accessible chooser for all available advanced controls (Recurrence, Time zone, Google Meet, Calendar, Event color, Notifications, Availability, Visibility, Attachments, Guest permissions, Find a time).
+  - Added dedicated `Alt+8` (End date) and `Alt+9` (All day) direct editor shortcuts alongside preserved `Alt+1`–`Alt+7`.
+  - Upgraded `Escape` in Event Editor (`GcalCaptureEditorSnapshot`, `GcalEditorHasUnsavedChanges`): closes immediately with zero confirmation dialog when untouched, and prompts `Keep editing / Save event / Discard event` only when modified (suppressing duplicate discard confirmations).
+  - Upgraded `Ctrl+S` / `Ctrl+Enter` (`gcalJobConfirmSaveDone`): requires positive completion evidence (editor closed + calendar active or save live-region confirmed), surfaces guest-invitation (`Send`/`Don't send`), recurring-edit, and validation/error alerts without false `"Event saved."` announcements, and focuses the saved event on return (`+460 ms` live).
+  - Fixed physical `Enter` on Calendar events (`Enter=Enter` mapped to built-in `Enter` in `calendar.google.com.jkm`) and silenced trailing modal chatter on native restricted Event Details open (`+341 ms` live, `Down` reads next line cleanly, `Escape` restores originating event in `+428 ms`).
+  - Added live-ID-validated event-chip and editor-slot caches (`GcalTryCachedMoveEvent`, `GcalPopulateEditorSlotCache`) and eliminated redundant full-DOM XML extractions in `GcalShouldKeepVirtualCursor()` / `GcalFocusedEventIndex()` / `GcalMoveEvent()` — speeding Calendar `Down`/`Up` from `313 ms` to `127–128 ms` (2.5× faster) and `Ctrl+N` to `263–392 ms` with crisp single speech (`New event. Title edit.`).
+- **Gmail Compose Reliability (`GmailActions.jss`):**
+  - Fixed `GfjUiaDraftContainer()` and `GfjFindUiaDraftFieldByType()` so `Alt+4` (Subject) and `Alt+5` (Message Body) resolve reliably even when focus is on the bottom compose toolbar (`Send (Ctrl-Enter)`) or when a field is scrolled offscreen.
+- **Verification & Packaging:**
+  - `TEST_MATRIX.csv` expanded to **219 cases: 137 Pass, 0 Fail, 82 Not tested** (all 6 groups of `Test-Standalone.ps1` passing across JAWS 2026 + 2027, strict script-only deployment preserved).
+
 The 1.1.37 architectural investigation added a zero-effect viewer dispatch witness and regression controls for a replacement viewer and an older receiver arriving during a new grant. See TEST_RESULTS.md for the observed failures.
 
 

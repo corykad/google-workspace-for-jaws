@@ -1184,7 +1184,7 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-UserBufferAddText("Google Calendar for JAWS 1.1.37 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Google Calendar for JAWS 1.1.38 — Keyboard Shortcuts Help" + nl)
 UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 UserBufferAddText("CALENDAR VIEWS & BRIEFINGS (OUTLOOK STYLE)" + nl)
 UserBufferAddText("  Alt+1: Day | Alt+2: Week | Alt+3: Month | Alt+4: 4-Day | Alt+5: Schedule" + nl)
@@ -1229,7 +1229,7 @@ if IsSameScript()
 	PerformScript HotKeyHelp()
 	return
 endIf
-var string modeMsg = "You are in Google Calendar for JAWS 1.1.37. "
+var string modeMsg = "You are in Google Calendar for JAWS 1.1.38. "
 if GcalInEditor()
 	modeMsg = modeMsg + "You are in an event editor or input field. Use Tab and Shift+Tab for streamlined Outlook field order (Alt+Shift+T toggles full order), Alt+1 through Alt+9 for Title, Start Date, Start Time, End Time, Location, Guests, Description, End Date, or All Day, Alt+0 or Alt+Shift+O for Advanced Options, Ctrl+S or Ctrl+Enter to save, or Escape to close. "
 elif gbGcalInDetailsReader || IsVirtualDocumentViewRestricted()

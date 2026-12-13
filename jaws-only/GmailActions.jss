@@ -454,6 +454,8 @@ endWhile
 return false
 EndFunction
 
+prototype object function GfjFindUiaDraftFieldByType(object ByRef container, int controlType, int fieldNum)
+
 object function GfjUiaDraftContainer()
 var object focused = FSUIAGetFocusedElement()
 if !focused return Null() endIf
@@ -484,7 +486,11 @@ while container && depth < 14
 			endIf
 		endFor
 		if hasSend == 1 && hasDiscard == 1
-			return container
+			var int hasBody = (GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 5) != Null())
+			var int hasSubj = (GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 4) != Null())
+			if hasSubj || (hasBody && (container.ariaRole == "region" || container.ariaRole == "dialog" || container.ariaRole == "form"))
+				return container
+			endIf
 		elif hasSend > 1 || hasDiscard > 1
 			return Null()
 		endIf
@@ -651,14 +657,19 @@ if !cond return Null() endIf
 var object items = container.FindAll(TreeScope_Descendants, cond)
 if !items || items.count <= 0 return Null() endIf
 var int i
+var object offscreenMatch = Null()
 for i = 0 to items.count - 1
 	var object el = items(i)
-	if el && el.isEnabled && el.isKeyboardFocusable && !el.isOffscreen &&
+	if el && el.isEnabled && el.isKeyboardFocusable &&
 		GfjDraftFieldNameMatches(StringLower(StringTrimLeadingAndTrailingBlanks(el.name)), fieldNum)
-		return el
+		if !el.isOffscreen
+			return el
+		elif !offscreenMatch
+			offscreenMatch = el
+		endIf
 	endIf
 endFor
-return Null()
+return offscreenMatch
 EndFunction
 
 object function GfjFindUiaDraftField(object ByRef container, int fieldNum)
@@ -1217,7 +1228,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.1.37 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.1.38 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

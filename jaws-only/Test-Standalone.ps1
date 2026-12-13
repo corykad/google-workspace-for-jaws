@@ -54,7 +54,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 1.1.37 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.1.38 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+GfjRememberComposeOrigin\(\)') $true 'Structural - compose shortcut begins with the capture helper'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
