@@ -182,6 +182,7 @@ globals
 	stringArray gaGfjReaderLineIDs,
 	int giGfjReaderLineCount,
 	int gbGfjCanRecoverRestriction,
+	int gbGfjReaderDocDirty,
 	string gsGfjReaderAnchorMessage,
 	string gsGfjReaderAnchorNode,
 	string gsGfjReaderAnchorText,
@@ -313,6 +314,9 @@ EndFunction
 
 void function DocumentUpdated(int nLineNumberOfChange, int bUserInvoked)
 GfjTraceDocumentUpdated(nLineNumberOfChange, bUserInvoked)
+if gbConversationMessageIsVirtualized && !gbGfjSuspended && !giGfjJob && !GfjInEditor()
+	gbGfjReaderDocDirty = true
+endIf
 DocumentUpdated(nLineNumberOfChange, bUserInvoked)
 EndFunction
 
@@ -502,6 +506,8 @@ EndFunction
 void function GfjForgetConversation()
 GfjClearReaderSettling()
 GfjClearHeaderCache()
+GfjClearPersistedComposeOrigin()
+gbGfjReaderDocDirty = false
 if giGfjNativeVerifyTimer
 	UnScheduleFunction(giGfjNativeVerifyTimer)
 	giGfjNativeVerifyTimer = 0
@@ -1039,6 +1045,7 @@ endIf
 if !targetBodyID || !GfjIsNativeRestrictionHolding()
 	return false
 endIf
+gbGfjReaderDocDirty = false
 if snapToAnchor
 	if freshBody && gsGfjReaderAnchorText && GfjRestoreBodyAnchor(freshBody, gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
 		return true
@@ -1065,10 +1072,13 @@ if GetFocus() != ghGfjReaderBodyDocument ||
 	return
 endIf
 var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
-if IsVirtualDocumentViewRestricted() && !GfjLooksLikeGmailChromeLine(line)
+var int focusedMsgID = GetFocusedGMailThreadMessageID()
+var int msgShifted = (giGfjReaderShellID && focusedMsgID && focusedMsgID != giGfjReaderShellID)
+if IsVirtualDocumentViewRestricted() && !gbGfjReaderDocDirty && !msgShifted && !GfjLooksLikeGmailChromeLine(line)
 	return
 endIf
-if IsVirtualDocumentViewRestricted() && GfjIsNativeRestrictionHolding()
+gbGfjReaderDocDirty = false
+if IsVirtualDocumentViewRestricted() && !msgShifted && GfjIsNativeRestrictionHolding()
 	return
 endIf
 GfjSendTrace("arrow-recover-body")
@@ -1083,11 +1093,14 @@ if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
 	return
 endIf
 var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
-; Fast path: 0 ms when restricted and not on Gmail header/sidebar chrome.
-if IsVirtualDocumentViewRestricted() && !GfjLooksLikeGmailChromeLine(line)
+var int focusedMsgID = GetFocusedGMailThreadMessageID()
+var int msgShifted = (giGfjReaderShellID && focusedMsgID && focusedMsgID != giGfjReaderShellID)
+; Fast path: 0 ms when restricted, document clean, same message, and not on Gmail header/sidebar chrome.
+if IsVirtualDocumentViewRestricted() && !gbGfjReaderDocDirty && !msgShifted && !GfjLooksLikeGmailChromeLine(line)
 	return
 endIf
-if IsVirtualDocumentViewRestricted() && GfjIsNativeRestrictionHolding()
+gbGfjReaderDocDirty = false
+if IsVirtualDocumentViewRestricted() && !msgShifted && GfjIsNativeRestrictionHolding()
 	return
 endIf
 GfjSendTrace("post-move-relock")
@@ -1272,6 +1285,7 @@ gsGfjNativeReaderBodySnippet = GfjRvBodySnippet(shell)
 GfjCacheMessageHeaders(fpDoc, shell)
 GfjIndexReaderBody(body)
 gbGfjCanRecoverRestriction = true
+gbGfjReaderDocDirty = false
 giGfjReaderBodyID = 0
 if bodyID giGfjReaderBodyID = hexToDec(bodyID) endIf
 GfjSendTrace("targets:" + IntToString(giGfjReaderShellID) + ":" + IntToString(giGfjReaderBodyID))
@@ -1971,6 +1985,7 @@ gsGfjComposeOriginLineText = cscNull
 gsGfjComposeOriginNode = cscNull
 giGfjComposeOriginLine = 0
 ghGfjComposeOriginDocument = Null()
+GfjClearPersistedComposeOrigin()
 if (!GfjInConversationReader() && !GetFocusedGMailThreadMessageID()) || GfjInEditor() return endIf
 if IsVirtualDocumentViewRestricted()
 	gsGfjComposeOriginLineText = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
@@ -1990,14 +2005,16 @@ ghGfjComposeOriginDocument = GetFocus()
 gsGfjComposeOriginAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(ghGfjComposeOriginDocument)))
 gsGfjComposeOriginPath = GfjNormalizeConversationPath(GetDocumentPath())
 gbGfjComposeOriginChooser = gbGfjReadFromChooser
-; Persist minimal origin identity across external modal transitions (e.g. GmailConfirmSend.ps1)
-; so JAWS re-entering Gmail.jsb from another process does not lose the originating message.
+; Persist minimal window/TTL-bound origin identity across external modal transitions
+; (e.g. GmailConfirmSend.ps1) without writing email body text to disk.
 IniWriteString("NativeOrigin", "Fp", gsGfjComposeOriginFingerprint, "GmailForJAWS.ini")
 IniWriteString("NativeOrigin", "Account", gsGfjComposeOriginAccount, "GmailForJAWS.ini")
 IniWriteString("NativeOrigin", "Path", gsGfjComposeOriginPath, "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Line", giGfjComposeOriginLine, "GmailForJAWS.ini")
-IniWriteString("NativeOrigin", "LineText", gsGfjComposeOriginLineText, "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Chooser", gbGfjComposeOriginChooser, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "BrowserHwnd", IntToString(GetAppMainWindow(ghGfjComposeOriginDocument)), "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "DocHwnd", IntToString(ghGfjComposeOriginDocument), "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "SavedAt", GetTickCount(), "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Pending", 1, "GmailForJAWS.ini")
 EndFunction
 
@@ -2009,6 +2026,9 @@ IniWriteString("NativeOrigin", "Path", cscNull, "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Line", 0, "GmailForJAWS.ini")
 IniWriteString("NativeOrigin", "LineText", cscNull, "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Chooser", 0, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "BrowserHwnd", cscNull, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "DocHwnd", cscNull, "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "SavedAt", 0, "GmailForJAWS.ini")
 EndFunction
 
 int function GfjRestoreComposeOrigin()
@@ -2027,13 +2047,22 @@ gsGfjComposeOriginAccount = cscNull
 gsGfjComposeOriginPath = cscNull
 var int usedPersisted = false
 if StringIsBlank(originFp) && IniReadInteger("NativeOrigin", "Pending", 0, "GmailForJAWS.ini") == 1
-	originFp = IniReadString("NativeOrigin", "Fp", cscNull, "GmailForJAWS.ini")
-	originAccount = IniReadString("NativeOrigin", "Account", cscNull, "GmailForJAWS.ini")
-	originPath = IniReadString("NativeOrigin", "Path", cscNull, "GmailForJAWS.ini")
-	originLine = IniReadInteger("NativeOrigin", "Line", 0, "GmailForJAWS.ini")
-	originLineText = IniReadString("NativeOrigin", "LineText", cscNull, "GmailForJAWS.ini")
-	originChooser = IniReadInteger("NativeOrigin", "Chooser", 0, "GmailForJAWS.ini")
-	usedPersisted = true
+	var string savedBrowser = IniReadString("NativeOrigin", "BrowserHwnd", cscNull, "GmailForJAWS.ini")
+	var string savedDoc = IniReadString("NativeOrigin", "DocHwnd", cscNull, "GmailForJAWS.ini")
+	var int savedAt = IniReadInteger("NativeOrigin", "SavedAt", 0, "GmailForJAWS.ini")
+	var int age = GetTickCount() - savedAt
+	if savedBrowser && savedBrowser == IntToString(GetAppMainWindow(GetFocus())) &&
+		savedDoc && savedDoc == IntToString(GetFocus()) &&
+		savedAt > 0 && age >= 0 && age <= 300000
+		originFp = IniReadString("NativeOrigin", "Fp", cscNull, "GmailForJAWS.ini")
+		originAccount = IniReadString("NativeOrigin", "Account", cscNull, "GmailForJAWS.ini")
+		originPath = IniReadString("NativeOrigin", "Path", cscNull, "GmailForJAWS.ini")
+		originLine = IniReadInteger("NativeOrigin", "Line", 0, "GmailForJAWS.ini")
+		originChooser = IniReadInteger("NativeOrigin", "Chooser", 0, "GmailForJAWS.ini")
+		usedPersisted = true
+	else
+		GfjSendTrace("origin-persisted-stale-or-hwnd-mismatch")
+	endIf
 endIf
 GfjClearPersistedComposeOrigin()
 if (!origin && !originFp) || (!usedPersisted && GetFocus() != originDoc) || GfjInEditor() || IsFocusOnMenu()
@@ -2491,6 +2520,7 @@ if nextIdx > shells.length
 	return
 endIf
 GfjClearSavedReturnPosition(true)
+GfjClearHeaderCache()
 var object targetShell = shells.item(nextIdx - 1)
 var string targetKey = GfjMessageKey(targetShell)
 var object targetDate = targetShell.selectSingleNode(gfjDate)

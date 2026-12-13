@@ -228,3 +228,13 @@ The revised ownership gate rejected both live adverse controls. The historical R
     - `jaws-only/dist/GoogleWorkspaceForJAWS-1.1.37-Setup.exe`: `2,179,349` bytes, SHA256 `8F26C1544BAB6519C30371BDED4FEFC692128309C177A710658948C097423E82`.
     - `jaws-only/dist/GoogleWorkspaceForJAWS-1.1.37-Portable.zip`: `409,123` bytes, SHA256 `8C5E180E24FA821BB35609D71F2DEC5A42940C97BDAF20E8C333490D8F23C469`.
   - `TEST_MATRIX.csv` updated to **211 cases: 34 Pass, 0 Fail, 177 Not tested**.
+- **2026-12-13 Header cache, body-lock hardening, `[NativeOrigin]` lifecycle/privacy hardening, and Phase 3–5 live Gmail + Calendar stabilization (`Gmail.jsb` `6752AEDB...`)**:
+  - **Cached `Alt+1`–`Alt+5` headers**: Live JAWS 2027 benchmark measured `From=0ms Date=0ms To=0ms Cc=0ms Subject=0ms` on `RICH29`.
+  - **Strict body-lock & cross-app stress test**: Direct `bodyID` restriction on open, `DocumentUpdated` (`gbGfjReaderDocDirty`) + message-shift verification, and `GfjEnforceBodyLockAfterMove` held 100% locked on 1-line `SEND02 NAT37builtPass` across 12× `GfjPlainDown`, 12× `GfjPlainUp`, and a 1.5s cross-app switch away and back.
+  - **`[NativeOrigin]` lifecycle & privacy**: Bound to `BrowserHwnd` + `DocHwnd` + 5-min `SavedAt` TTL with zero email body text (`LineText`) persisted on disk; verified `Pending=0` after abandoning draft and leaving conversation.
+  - **Phase 3–5 live Gmail management & compose (disposable `RICH29` & `STAB37`)**: Verified `GfjSearch`, `GfjMarkUnread`/`GfjMarkRead`, `GfjToggleStar`, `GfjLabelsMenu` + Escape, `GfjArchive` + `GfjUndo` + `GfjDelete`, `GfjNextUnread`, `GfjStatusSummary`, `GfjCompose`, `GfjReplyAll`, `GfjForward` + `Alt+5` Body jump.
+  - **Live non-mutating Google Calendar (`calendar.google.com.jsb` `1777A111...`)**: Verified `GcalProfileCheck`, `GcalToday`, `GcalNextPeriod` (Dec 13 → Dec 14, 2026), and `GcalPriorPeriod`, returning cleanly to Gmail Inbox.
+  - **Rebuilt packages (`Build-Installer.ps1`, all 6 `Test-Standalone.ps1` groups PASS)**:
+    - `jaws-only/dist/GoogleWorkspaceForJAWS-1.1.37-Setup.exe`: `2,180,299` bytes, SHA256 `5738289844BB2C48FCB76DB35D476673D0570AD9191D1015B9AF2A60D645D92C`.
+    - `jaws-only/dist/GoogleWorkspaceForJAWS-1.1.37-Portable.zip`: `415,730` bytes, SHA256 `219475139C0D07566F8D1D64EEDF7D2F7EF9F5427ABE9ABFD46946494084A65E`.
+  - `TEST_MATRIX.csv` updated to **211 cases: 53 Pass, 0 Fail, 158 Not tested**.
