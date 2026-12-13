@@ -184,11 +184,11 @@ if !gbConversationMessageIsVirtualized
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
 	return
 endIf
+gbConversationMessageIsVirtualized = false
+giVirtualizedConversationMessageID = 0
 SetQuickNavKeyModeForConversationMessage(2)
 if IsVirtualDocumentViewRestricted() Refresh() endIf
 SilentlyToggleVPC(giSavedVPCMode)
-gbConversationMessageIsVirtualized = false
-giVirtualizedConversationMessageID = 0
 EndFunction
 
 int function HandleConversationMessageFocus()

@@ -1245,7 +1245,10 @@ GfjSendTrace("up")
 if !GfjMoveList(-1, gfjListPlain)
 	GfjRecoverReaderRestriction()
 	PerformScript SayPriorLine()
-	if GfjInConversationReader() GfjRememberReaderAnchor() endIf
+	if GfjInConversationReader()
+		GfjEnforceBodyLockAfterMove()
+		GfjRememberReaderAnchor()
+	endIf
 endIf
 EndScript
 
@@ -1272,7 +1275,10 @@ GfjSendTrace("down")
 if !GfjMoveList(1, gfjListPlain)
 	GfjRecoverReaderRestriction()
 	PerformScript SayNextLine()
-	if GfjInConversationReader() GfjRememberReaderAnchor() endIf
+	if GfjInConversationReader()
+		GfjEnforceBodyLockAfterMove()
+		GfjRememberReaderAnchor()
+	endIf
 endIf
 EndScript
 

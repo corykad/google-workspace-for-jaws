@@ -198,6 +198,14 @@ globals
 	string gsGfjProbeFixtureHtml,
 	string gsGfjProbeViewerOriginKey,
 	string gsGfjProbeViewerOriginTitle,
+	handle ghGfjHdrCacheDoc,
+	int giGfjHdrCacheShellID,
+	string gsGfjHdrCacheKey,
+	string gsGfjHdrCacheFrom,
+	string gsGfjHdrCacheDate,
+	string gsGfjHdrCacheTo,
+	string gsGfjHdrCacheCc,
+	string gsGfjHdrCacheSubject,
 	int giGfjSendTraceStart,
 	string gsGfjSendTrace
 
@@ -315,6 +323,11 @@ if gbGfjSendTraceEnabled && gbGfjProbeBypassRestrictionHandler
 	return
 endIf
 virtualCursorRestrictedEvent(window, restrictionChange)
+if restrictionChange == 0 && !gbGfjSuspended && !giGfjJob && gbConversationMessageIsVirtualized &&
+	gsGfjNativeReaderFingerprint && !GfjInEditor() && !IsFocusOnMenu() &&
+	!UserBufferIsActive() && !UserBufferIsActiveResultsViewer() && !giGfjNativeVerifyTimer
+	GfjScheduleNativeBoundaryVerify(1)
+endIf
 EndFunction
 
 int function GfjInGmail()
@@ -475,8 +488,20 @@ giGfjPositionedMessageID = messageID
 giGfjReaderSettlingTimer = ScheduleFunction("GfjClearReaderSettling", 8)
 EndFunction
 
+void function GfjClearHeaderCache()
+ghGfjHdrCacheDoc = Null()
+giGfjHdrCacheShellID = 0
+gsGfjHdrCacheKey = cscNull
+gsGfjHdrCacheFrom = cscNull
+gsGfjHdrCacheDate = cscNull
+gsGfjHdrCacheTo = cscNull
+gsGfjHdrCacheCc = cscNull
+gsGfjHdrCacheSubject = cscNull
+EndFunction
+
 void function GfjForgetConversation()
 GfjClearReaderSettling()
+GfjClearHeaderCache()
 if giGfjNativeVerifyTimer
 	UnScheduleFunction(giGfjNativeVerifyTimer)
 	giGfjNativeVerifyTimer = 0
@@ -931,39 +956,6 @@ if giGfjReaderAnchorRow < 1 giGfjReaderAnchorRow = 1 endIf
 GfjSendTrace("app-anchor-saved")
 EndFunction
 
-void function GfjRecoverReaderRestriction()
-; Recover a lost boundary once on user navigation from a verified body line.
-if !gbGfjCanRecoverRestriction || gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
-	!IsVirtualPCCursor() || IsFormsModeActive() || IsVirtualDocumentViewRestricted()
-	return
-endIf
-if GetFocus() != ghGfjReaderBodyDocument || GetFocusedGMailThreadMessageID() != giGfjReaderShellID ||
-	GetWindowName(GetAppMainWindow(GetFocus())) != gsGfjReaderBodyTitle || !gsGfjReaderAnchorMessage ||
-	gsGfjReaderAnchorMessage != gsGfjCurrentMessage
-	return
-endIf
-var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
-; A heading or another non-body line can be temporary. Wait for a verified body anchor.
-if !line || line != gsGfjReaderAnchorText return endIf
-gbGfjCanRecoverRestriction = false
-var object doc = GetFSXMLDomDoc()
-var object shell = GfjFocusedMessage(doc)
-if !shell || GfjMessageKey(shell) != gsGfjReaderAnchorMessage ||
-	hexToDec(GetGMailNodeAttribute(shell, "fsID")) != giGfjReaderShellID
-	return
-endIf
-var object body = shell.selectSingleNode(gfjReadingBody)
-if !body || !giGfjReaderBodyID || hexToDec(GetGMailNodeAttribute(body, "fsID")) != giGfjReaderBodyID return endIf
-var object node = body.selectSingleNode(".//*[@fsID='" + gsGfjReaderAnchorNode + "']")
-if !node || StringTrimLeadingAndTrailingBlanks(GfjNodeName(node)) != line return endIf
-GfjSendTrace("arrow-recover-body")
-RestrictToConversationMessage(giGfjReaderBodyID)
-MoveToElementWithUniqueID(hexToDec(gsGfjReaderAnchorNode))
-if IsVirtualDocumentViewRestricted() && StringTrimLeadingAndTrailingBlanks(GetLine()) == line
-	gbGfjCanRecoverRestriction = true
-endIf
-EndFunction
-
 string function GfjNormalizeConversationPath(string rawPath)
 var string p = StringTrimLeadingAndTrailingBlanks(rawPath)
 var int qPos = StringContains(p, "?")
@@ -979,6 +971,9 @@ var object rDoc = GetFSXMLDomDoc()
 if !rDoc return false endIf
 if rDoc.selectSingleNode("//MainRegion") return false endIf
 if rDoc.selectSingleNode("//Button[@aria-label='Compose' or @fsPrompt='Compose']") return false endIf
+; Reject shell-level restriction (message header buttons) or right-rail sidebar tabs.
+if rDoc.selectSingleNode("//Button[@aria-label='More message options' or @fsPrompt='More message options' or @aria-label='Add reaction' or @fsPrompt='Add reaction']") return false endIf
+if rDoc.selectSingleNode("//Tab[@aria-label='Calendar' or @fsPrompt='Calendar']") return false endIf
 var object rShells = rDoc.selectNodes("//ListItem[contains(concat(' ',@class,' '),' h7 ')]")
 if rShells && rShells.length > 1 return false endIf
 ; Positively verify that the restricted virtual document matches the expected message body.
@@ -993,6 +988,113 @@ if gsGfjNativeReaderBodySnippet
 	endIf
 endIf
 return true
+EndFunction
+
+int function GfjLooksLikeGmailChromeLine(string rawLine)
+var string l = StringLower(StringTrimLeadingAndTrailingBlanks(rawLine))
+if !l return false endIf
+if StringContains(l, "more message options") || StringContains(l, "not starred") ||
+	StringContains(l, "add reaction") || StringContains(l, "show details") ||
+	StringContains(l, "hide details") || StringContains(l, "show trimmed content") ||
+	StringContains(l, "react with an emoji") || StringContains(l, "main region end") ||
+	StringContains(l, "list end") || StringContains(l, "ago)") ||
+	l == "to me" || l == "calendar" || l == "keep" || l == "tasks" || l == "contacts"
+	return true
+endIf
+return false
+EndFunction
+
+int function GfjRelockNativeReaderBody(int snapToAnchor)
+if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
+	!IsVirtualPCCursor() || IsFormsModeActive() || GetFocus() != ghGfjReaderBodyDocument
+	return false
+endIf
+var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
+var string curPath = GfjNormalizeConversationPath(GetDocumentPath())
+if StringIsBlank(gsGfjNativeReaderAccount) || curAccount != gsGfjNativeReaderAccount ||
+	StringIsBlank(gsGfjNativeReaderPath) || curPath != gsGfjNativeReaderPath
+	return false
+endIf
+var int targetBodyID = giGfjReaderBodyID
+var object freshBody = Null()
+if targetBodyID
+	RestrictToConversationMessage(targetBodyID)
+endIf
+if !GfjIsNativeRestrictionHolding() && gsGfjNativeReaderFingerprint
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object freshShell = GfjRvResolveVerifiedShell(doc, 0, gsGfjNativeReaderFingerprint)
+	if freshShell
+		freshBody = freshShell.selectSingleNode(gfjReadingBody)
+		var string fbID = GetGMailNodeAttribute(freshBody, "fsID")
+		var string fsID = GetGMailNodeAttribute(freshShell, "fsID")
+		if fbID
+			targetBodyID = hexToDec(fbID)
+			giGfjReaderBodyID = targetBodyID
+			if fsID giGfjReaderShellID = hexToDec(fsID) endIf
+			GfjIndexReaderBody(freshBody)
+			RestrictToConversationMessage(targetBodyID)
+		endIf
+	endIf
+endIf
+if !targetBodyID || !GfjIsNativeRestrictionHolding()
+	return false
+endIf
+if snapToAnchor
+	if freshBody && gsGfjReaderAnchorText && GfjRestoreBodyAnchor(freshBody, gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
+		return true
+	endIf
+	if gsGfjReaderAnchorNode
+		MoveToElementWithUniqueID(hexToDec(gsGfjReaderAnchorNode))
+		if !gsGfjReaderAnchorText || StringTrimLeadingAndTrailingBlanks(GetLine()) == gsGfjReaderAnchorText
+			return true
+		endIf
+	endIf
+	MoveToElementWithUniqueID(targetBodyID)
+endIf
+return true
+EndFunction
+
+void function GfjRecoverReaderRestriction()
+; Fast path: if restriction flag is on and we are not on Gmail chrome, zero overhead.
+if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
+	!IsVirtualPCCursor() || IsFormsModeActive()
+	return
+endIf
+if GetFocus() != ghGfjReaderBodyDocument ||
+	GetWindowName(GetAppMainWindow(GetFocus())) != gsGfjReaderBodyTitle
+	return
+endIf
+var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
+if IsVirtualDocumentViewRestricted() && !GfjLooksLikeGmailChromeLine(line)
+	return
+endIf
+if IsVirtualDocumentViewRestricted() && GfjIsNativeRestrictionHolding()
+	return
+endIf
+GfjSendTrace("arrow-recover-body")
+if GfjRelockNativeReaderBody(true)
+	gbGfjCanRecoverRestriction = true
+endIf
+EndFunction
+
+void function GfjEnforceBodyLockAfterMove()
+if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
+	!IsVirtualPCCursor() || IsFormsModeActive() || GetFocus() != ghGfjReaderBodyDocument
+	return
+endIf
+var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
+; Fast path: 0 ms when restricted and not on Gmail header/sidebar chrome.
+if IsVirtualDocumentViewRestricted() && !GfjLooksLikeGmailChromeLine(line)
+	return
+endIf
+if IsVirtualDocumentViewRestricted() && GfjIsNativeRestrictionHolding()
+	return
+endIf
+GfjSendTrace("post-move-relock")
+if GfjRelockNativeReaderBody(true)
+	StopSpeech()
+	SayLine()
+endIf
 EndFunction
 
 void function GfjScheduleNativeBoundaryVerify(int passCount)
@@ -1125,9 +1227,25 @@ if GfjRvIsPrimaryReader() && giGfjBodySettleWait == 0 && !gbGfjProbeViewerReadPe
 	endIf
 endIf
 gsGfjReaderDiag = "settling"
+var string bodyID = GetGMailNodeAttribute(body, "fsID")
 var int needSettle
 if messageID && (!gbConversationMessageIsVirtualized || giVirtualizedConversationMessageID != messageID)
-	VirtualizeConversationMessage(messageID)
+	if !gbConversationMessageIsVirtualized
+		giSavedVPCMode = GetJcfOption(OPT_VIRTUAL_PC_CURSOR)
+	endIf
+	if IsFormsModeActive()
+		TurnOffFormsMode(FormsModeEventSpeechSilent)
+	endIf
+	if GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 1 || !IsVirtualPCCursor()
+		SilentlyToggleVPC(1)
+	endIf
+	var int initRestrictID = messageID
+	if bodyID initRestrictID = hexToDec(bodyID) endIf
+	if RestrictToConversationMessage(initRestrictID)
+		gbConversationMessageIsVirtualized = true
+		giVirtualizedConversationMessageID = messageID
+		SetQuickNavKeyModeForConversationMessage(1)
+	endIf
 	needSettle = true
 endIf
 if GfjEnsureVirtualCursor()
@@ -1142,7 +1260,6 @@ if (needSettle || !IsVirtualPCCursor() || IsFormsModeActive()) && giGfjBodySettl
 	return false
 endIf
 ; Constrain the virtual buffer to the body. A shell-level restriction includes the header.
-var string bodyID = GetGMailNodeAttribute(body, "fsID")
 giGfjReaderShellID = messageID
 ghGfjReaderBodyDocument = GetFocus()
 gsGfjReaderBodyTitle = GetWindowName(GetAppMainWindow(ghGfjReaderBodyDocument))
@@ -1152,6 +1269,7 @@ var object fpDoc = doc
 if !fpDoc fpDoc = GetFSXMLDomDocUnrestricted() endIf
 gsGfjNativeReaderFingerprint = GfjRvMessageFingerprint(fpDoc, shell)
 gsGfjNativeReaderBodySnippet = GfjRvBodySnippet(shell)
+GfjCacheMessageHeaders(fpDoc, shell)
 GfjIndexReaderBody(body)
 gbGfjCanRecoverRestriction = true
 giGfjReaderBodyID = 0
@@ -1193,11 +1311,7 @@ if StringLength(hint) > 24 hint = StringLeft(hint, 24) endIf
 GfjMovePastMessageHeader(hint)
 if giGfjSavedReturnLineNum GfjClearSavedReturnPosition() endIf
 GfjRememberReaderAnchor()
-if wasRestoringReturn
-	GfjScheduleNativeBoundaryVerify(2)
-else
-	GfjScheduleNativeBoundaryVerify(1)
-endIf
+GfjScheduleNativeBoundaryVerify(2)
 gsGfjReaderDiag = "positioned"
 GfjSendTrace("body-start:" + IntToString(IsVirtualDocumentViewRestricted()))
 StopSpeech()
@@ -2084,29 +2198,72 @@ endIf
 return cscNull
 EndFunction
 
+void function GfjCacheMessageHeaders(object ByRef doc, object ByRef shell)
+if !doc || !shell return endIf
+ghGfjHdrCacheDoc = GetFocus()
+var string sId = GetGMailNodeAttribute(shell, "fsID")
+giGfjHdrCacheShellID = 0
+if sId giGfjHdrCacheShellID = hexToDec(sId) endIf
+gsGfjHdrCacheKey = GfjMessageKey(shell)
+gsGfjHdrCacheFrom = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, 1))
+gsGfjHdrCacheDate = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, 2))
+gsGfjHdrCacheTo = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, 3))
+gsGfjHdrCacheCc = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, 4))
+gsGfjHdrCacheSubject = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, 5))
+EndFunction
+
+int function GfjHasValidHeaderCache()
+if !ghGfjHdrCacheDoc || GetFocus() != ghGfjHdrCacheDoc return false endIf
+var int focusedID = GetFocusedGMailThreadMessageID()
+if focusedID && giGfjHdrCacheShellID && focusedID == giGfjHdrCacheShellID
+	return true
+endIf
+if gbConversationMessageIsVirtualized && gsGfjHdrCacheKey && gsGfjCurrentMessage &&
+	gsGfjHdrCacheKey == gsGfjCurrentMessage
+	return true
+endIf
+return false
+EndFunction
+
+string function GfjCachedHeaderValue(int fieldNum)
+if fieldNum == 1 return gsGfjHdrCacheFrom
+elif fieldNum == 2 return gsGfjHdrCacheDate
+elif fieldNum == 3 return gsGfjHdrCacheTo
+elif fieldNum == 4 return gsGfjHdrCacheCc
+elif fieldNum == 5 return gsGfjHdrCacheSubject
+endIf
+return cscNull
+EndFunction
+
 void function GfjSpeakHeaderField(int fieldNum, string label)
 if gbGfjSuspended || !GfjInGmail() || !GfjCanNavigate()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
 endIf
-var object doc = GetFSXMLDomDocUnrestricted()
-var object thread = GfjThreadList(doc)
-if !thread && !GetFocusedGMailThreadMessageID()
-	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
-	return
-endIf
-var object shell = GfjFocusedMessage(doc)
-if !shell && thread && !GetFocusedGMailThreadMessageID()
-	var object expanded = thread.selectNodes(gfjShells + "[" + gfjBodyMarker + "]")
-	if expanded && expanded.length == 1
-		shell = expanded.item(0)
+var string val
+if GfjHasValidHeaderCache()
+	val = GfjCachedHeaderValue(fieldNum)
+else
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object thread = GfjThreadList(doc)
+	if !thread && !GetFocusedGMailThreadMessageID()
+		if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+		return
 	endIf
+	var object shell = GfjFocusedMessage(doc)
+	if !shell && thread && !GetFocusedGMailThreadMessageID()
+		var object expanded = thread.selectNodes(gfjShells + "[" + gfjBodyMarker + "]")
+		if expanded && expanded.length == 1
+			shell = expanded.item(0)
+		endIf
+	endIf
+	if !shell
+		Say("No open message header found.", ot_screen_message)
+		return
+	endIf
+	GfjCacheMessageHeaders(doc, shell)
+	val = GfjCachedHeaderValue(fieldNum)
 endIf
-if !shell
-	Say("No open message header found.", ot_screen_message)
-	return
-endIf
-var string val = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, fieldNum))
 if !val
 	Say(label + ": not shown.", ot_screen_message)
 	return
@@ -2267,8 +2424,12 @@ EndScript
 Script GfjHeaderOrFolders ()
 if GfjTryDraftFieldJump(2) return endIf
 if !gbGfjSuspended && GfjInGmail() && GfjCanNavigate()
+	if gbConversationMessageIsVirtualized || GetFocusedGMailThreadMessageID()
+		GfjSpeakHeaderField(2, "Date")
+		return
+	endIf
 	var object doc = GetFSXMLDomDocUnrestricted()
-	if GfjThreadList(doc) || GetFocusedGMailThreadMessageID()
+	if GfjThreadList(doc)
 		GfjSpeakHeaderField(2, "Date")
 		return
 	endIf
