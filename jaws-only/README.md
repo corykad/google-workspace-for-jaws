@@ -1,14 +1,14 @@
-# Google Workspace for JAWS 1.1.38 (Gmail + Google Calendar + Launcher)
+# Google Workspace for JAWS 1.1.39 (Gmail + Google Calendar + Launcher)
 
 Supports **JAWS 2024, 2025, 2026, and 2027** with Standard Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) in Google Chrome and Microsoft Edge, plus a native **`Ctrl+Alt+G` Google Workspace Launcher**.
 
-- **Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.38-Setup.exe` (build with `.\installer\Build-Installer.ps1`) to install Gmail for JAWS, Google Calendar for JAWS, and the `Ctrl+Alt+G` Launcher for any selected JAWS 2024–2027 installation.
+- **Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.39-Setup.exe` (build with `.\installer\Build-Installer.ps1`) to install Gmail for JAWS, Google Calendar for JAWS, and the `Ctrl+Alt+G` Launcher for any selected JAWS 2024–2027 installation.
 - **Shortcut Guides:** See `SHORTCUTS.txt` (Gmail) and `CALENDAR_SHORTCUTS.txt` (Google Calendar & `Ctrl+Alt+G` Launcher).
 - **CLI Manager:** `.\Manage-GmailStandalone.ps1 -Mode InstallOrUpdate -Component All -All` installs/updates both Gmail and Calendar across all detected JAWS 2024–2027 versions (`-Component Gmail|Calendar|All`; restore cleanly with `-Mode Restore -Component All -All`).
 
-## Gmail for JAWS 1.1.38
+## Gmail for JAWS 1.1.39
 
-JAWS Key+Q should announce `Gmail standalone 1.1.38` in Gmail and `Google Calendar standalone 1.1.38` in Google Calendar. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings, and verify **Keyboard shortcuts** are turned **On** in Gmail Settings (See all settings -> General -> Keyboard shortcuts) and Google Calendar Settings.
+JAWS Key+Q should announce `Gmail standalone 1.1.39` in Gmail and `Google Calendar standalone 1.1.39` in Google Calendar. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings, and verify **Keyboard shortcuts** are turned **On** in Gmail Settings (See all settings -> General -> Keyboard shortcuts) and Google Calendar Settings.
 
 Enter reads the first line automatically and keeps JAWS Quick Navigation keys (`H` for heading, `B` for button, `K` for link, `T` for table, `L` for list, `1`-`6`, etc.) active while reading a message. Right Arrow on a single message opens it briefly to count the messages, then returns to the list. Gmail may mark it read. Alt+2 tries to expand More before listing folders and works from both the list and open conversations. Escape from the folder picker or search field returns to the starting row when available.
 
@@ -18,7 +18,17 @@ The folder contains the script source and keymap, a compiled trial under `build`
 
 ## Try the standalone profile
 
-Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 1.1.38 diagnostic...`). This check leaves navigation mode unchanged.
+Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 1.1.39 diagnostic...`). This check leaves navigation mode unchanged.
+
+### Search mail
+
+Press Ctrl+E from a message list, type a new query, and press Enter. Ctrl+E selects the existing query when the search field is available. Press Right Arrow after selection to edit the existing query from the end. Gmail interprets the text and any search operators directly.
+
+Gmail exposes Most recent and Most relevant on supported search-result pages. The script preference starts at Most recent. Press Alt+Shift+E from a result row to switch to the other mode. The script remembers the choice when Gmail confirms it. The native bypass is to Tab or Shift+Tab to the button named Showing most recent or Showing most relevant, press Enter, use the arrow keys to select a mode, then press Enter.
+
+Press Alt+Shift+O to open Gmail's Advanced search options. Tab and Shift+Tab move through Gmail's fields, and Escape closes the form. Use Has the words for a phrase in quotes, Doesn't have for excluded words, and Search for scope. Use Gmail's Has attachment checkbox or type a filename operator such as `filename:report.pdf` in Search mail. The Search button applies the criteria. The same form is available by tabbing from Search mail to Advanced search options and pressing Enter. From a results page, Gmail also provides filter chips such as Any time and Is unread where available.
+
+Use the usual list keys to move through results. Gmail can return a conversation because one of its messages matched. If Gmail opens a conversation without placing focus on a specific message, use Alt+Shift+T to choose a message and verify its sender, date and body. The chooser lists messages in the conversation. Escape from the conversation returns to the results. From a search started on a folder row, Escape from the results can restore that folder and row when the original folder link and row are available. Alt+2 opens Folders and Labels whenever you need to choose a different folder.
 
 For safe external diagnostics (outside JAWS, zero crash risk), run `.\Watch-GmailSession.ps1` in a regular PowerShell window before switching to Gmail. It logs Chrome window titles, UIA focus changes, and JAWS Speech History to `logs\session-latest.txt`.
 

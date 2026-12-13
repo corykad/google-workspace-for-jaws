@@ -3,6 +3,22 @@ See `jaws-only/LIVE_TESTING.md` for the shared live JAWS testing architecture, `
 
 From `jaws-only`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Standalone.ps1`. This covers keymap checks, audit-script safety assertions, XML fixtures, static JSL call-graph & prototype auditing against the oldest installed JAWS baseline (preventing dangling prototypes from hiding runtime `"unknown function call"` errors), `Script Enter ()` Chrome UI pass-through guards, 32-bit/64-bit installer JAWS detection, native JAWS `scompile.exe` compilation, isolated install/update, edit protection, exact rollback, and Launcher Win32/keyboard checks.
 
+## Gmail search fixtures and live evidence
+
+Use the approved self-addressed mailbox and a unique batch marker. Record sent message identifiers, timestamps and expected membership before searching. Existing RICH29 and AUD26 threads cover navigation and opening only. Seed a new corpus with the following cases to isolate the reported behavior.
+
+| Fixture | Independently expected check |
+| --- | --- |
+| Two separate matching subjects with different delivered times | Each matches the term. In Most recent, the newer match is encountered first when the results arrive. |
+| A body-only match and a nonmatching control with a similar subject and timestamp | The marker plus the body term finds the former. The control remains available by its unique identifier. |
+| Approved self addresses or aliases in From and To | Compare explicit `from:` and `to:` searches with the known headers. Record any native alias expansion. |
+| Exact phrase, separated words, words in parentheses and Unicode | Compare the native exact phrase, multi-word query and explicit operators with each known body. |
+| Read, unread, attached, and archived copies | Isolate each attribute using native status and scope. Record attachment filenames independently. |
+| Older matching message with a newer nonmatching reply | Verify the older message by timestamp and body. Record which message Gmail actually opens or expands. |
+| New match after an initial search, plus a unique query with zero expected exact matches | Record delivery, wait for native indexing, and separate related suggestions from exact results. |
+
+Test both native modes with the standalone shortcuts enabled and suspended. Compare the query shown in the native field, results page count and paging buttons, first useful speech, visible rows, VPC and Forms Mode, and both Escape transitions. Use `SRCH-01` through `SRCH-16` for results. Store raw focus and speech logs privately.
+
 ## Pre-release Chrome UI & Installer checks (before distributing a new `.exe`)
 1. **Chrome Profile dialog (`Ctrl+Shift+M` and Toolbar Profile button while Gmail is active):** Confirm `Enter` activates a profile cleanly and `Escape` closes the popup without JAWS errors.
 2. **Chrome Omnibox (`Ctrl+L`) and Toolbar (`Alt+Shift+T`) while Gmail or Calendar is active:** Confirm `Enter`, `Up`/`Down`, `Delete`, and `Escape` behave natively with zero `"unknown script call"` announcements.

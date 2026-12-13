@@ -37,7 +37,6 @@ const
 	gfjReadControl = "//*[(self::Button or @role='button') and (@aria-label='Mark as read' or @fsPrompt='Mark as read' or @title='Mark as read' or @data-tooltip='Mark as read')]",
 	gfjUnreadControl = "//*[(self::Button or @role='button') and (@aria-label='Mark as unread' or @fsPrompt='Mark as unread' or @title='Mark as unread' or @data-tooltip='Mark as unread')]",
 	gfjMoveControl = "//*[(self::Button or @role='button') and (@aria-label='Move to' or @fsPrompt='Move to' or @title='Move to' or @data-tooltip='Move to')]",
-	gfjFolderLinks = "//Link[@href and not(ancestor::MainRegion or ancestor::Row or ancestor::ListItem or ancestor::*[@role='main' or @role='row' or @role='listitem' or @role='dialog']) and (contains(@href,'#inbox') or contains(@href,'#sent') or contains(@href,'#drafts') or contains(@href,'#starred') or contains(@href,'#snoozed') or contains(@href,'#scheduled') or contains(@href,'#imp') or contains(@href,'#spam') or contains(@href,'#trash') or contains(@href,'#all') or contains(@href,'#category/') or contains(@href,'#label/'))]",
 	gfjMoreLabelsButton = "(//*[(self::Button or @role='button') and not(ancestor::MainRegion or ancestor::Row or ancestor::ListItem or ancestor::*[@role='main' or @role='row' or @role='listitem']) and (@fsPrompt='More' or @aria-label='More' or @fsText='More' or @aria-label='More labels' or @fsPrompt='More labels' or @fsText='More labels' or @aria-label='Show more labels' or @fsPrompt='Show more labels') and not(@aria-expanded='true')])[1]"
 
 globals
@@ -2573,10 +2572,14 @@ if thread
 		k = k + 1
 		if activeKey && GfjMessageKey(s) == activeKey pos = k endIf
 	EndForEach
-	if !pos pos = shells.length endIf
 	var string subj = GfjConversationSubject(doc)
 	var string msgInfo = "Conversation"
 	if subj msgInfo = msgInfo + ": " + subj endIf
+	if !pos && gbGfjReadingSearchResult
+		Say(msgInfo + ", " + IntToString(shells.length) + " messages. Use Alt Shift T to choose a message.", ot_screen_message)
+		return
+	endIf
+	if !pos pos = shells.length endIf
 	msgInfo = msgInfo + ", message " + IntToString(pos) + " of " + IntToString(shells.length) + "."
 	Say(msgInfo, ot_screen_message)
 	return
@@ -2586,7 +2589,12 @@ var string title = GetWindowName(GetAppMainWindow(GetFocus()))
 var int dashPos = StringContains(title, " - ")
 var string folderLabel = title
 if dashPos > 1 folderLabel = StringTrimLeadingAndTrailingBlanks(StringLeft(title, dashPos - 1)) endIf
+var int searchResults = GfjSearchResultsTitle()
 if !grid
+	if searchResults && doc && doc.selectSingleNode(gfjEmptyList)
+		Say("No messages matched your search.", ot_screen_message)
+		return
+	endIf
 	Say(folderLabel, ot_screen_message)
 	return
 endIf
@@ -2605,8 +2613,16 @@ EndForEach
 var string summary = folderLabel
 if cur > 0 summary = summary + ", row " + IntToString(cur) + " of " + IntToString(rows.length)
 else summary = summary + ", " + IntToString(rows.length) + " messages" endIf
+if searchResults summary = summary + " on this page" endIf
 summary = summary + ", " + IntToString(unreadCount) + " unread"
 if selCount > 0 summary = summary + ", " + IntToString(selCount) + " selected" endIf
+if searchResults
+	var int recent, object sortButton = GfjSearchSortButton(recent)
+	if sortButton
+		if recent summary = summary + ", showing most recent"
+		else summary = summary + ", showing most relevant" endIf
+	endIf
+endIf
 summary = summary + "."
 Say(summary, ot_screen_message)
 EndScript

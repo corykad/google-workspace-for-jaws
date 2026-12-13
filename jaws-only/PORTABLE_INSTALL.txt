@@ -1,4 +1,4 @@
-Google Workspace for JAWS 1.1.38 — Portable Package (No Installer Needed)
+Google Workspace for JAWS 1.1.39 — Portable Package (No Installer Needed)
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail & Google Calendar (Chrome / Edge)
 
 This portable ZIP is for computers where you cannot run .exe installers.

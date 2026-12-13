@@ -1,5 +1,11 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.39 (acceptance in progress)
+
+- Retained Ctrl+E and Gmail's native query text. Added Alt+Shift+O for Gmail's native advanced form and Alt+Shift+E for its two search orders. Most recent is the initial script preference, and the INI stores a changed mode after native confirmation.
+- Added search-origin row tracking, page-local result status, and a conversation-opening guard that uses the native focused message or asks the reader to choose when the result is ambiguous.
+- Added search acceptance cases and updated keyboard help. The offline suite passes on JAWS 2026 and 2027. The final live search build and production packages are pending.
+
 ## Google Workspace for JAWS 1.1.38 (Release Candidate)
 
 - **Outlook-style Google Calendar Appointment Editor & Responsiveness (`calendar/GcalCore.jss`, `calendar/GcalActions.jss`, `calendar/calendar.google.com.jkm`, `CALENDAR_SHORTCUTS.txt`, `Test-Standalone.ps1`):**

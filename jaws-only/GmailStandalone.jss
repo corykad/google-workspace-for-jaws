@@ -19,6 +19,12 @@ prototype int function GfjTitleMatchesFolder(string title, string folder)
 prototype string function GfjListRowIdentity(object ByRef row)
 prototype string function GfjListSummary(object ByRef row)
 prototype int function GfjDraftPrompt(int mode, optional object existingDoc)
+prototype void function GfjObserveSearchSubmit()
+prototype void function GfjCancelSearchSort()
+prototype void function GfjClearSearchEntry()
+prototype void function GfjCheckSearchResultFocus()
+prototype int function GfjSearchResultsTitle()
+prototype int function GfjExitSearchResults(object ByRef doc)
 prototype void function GfjRunFoldersFromList()
 prototype int function GfjRvIsPrimaryReader()
 prototype int function GfjRvOpenMessageShell(object ByRef doc, object ByRef shell, int msgID)
@@ -47,6 +53,7 @@ prototype void function GfjRunReturnRestore()
 prototype void function GfjScheduleReturnRestore(optional int ticks)
 
 const
+	gfjFolderLinks = "//Link[@href and not(ancestor::MainRegion or ancestor::Row or ancestor::ListItem or ancestor::*[@role='main' or @role='row' or @role='listitem' or @role='dialog']) and (contains(@href,'#inbox') or contains(@href,'#sent') or contains(@href,'#drafts') or contains(@href,'#starred') or contains(@href,'#snoozed') or contains(@href,'#scheduled') or contains(@href,'#imp') or contains(@href,'#spam') or contains(@href,'#trash') or contains(@href,'#all') or contains(@href,'#category/') or contains(@href,'#label/'))]",
 	gfjThread = 1,
 	gfjReturn = 2,
 	gfjComposeField = 3,
@@ -89,6 +96,9 @@ const
 globals
 	int giGfjJob,
 	handle ghGfjSearchDocument,
+	handle ghGfjSearchEntryWindow,
+	int gbGfjReadingSearchResult,
+	string gsGfjSearchReturningPath,
 	int gbGfjSingleMessage,
 	int giGfjTimer,
 	int giGfjAttempts,
@@ -462,6 +472,7 @@ return !FSUIAGetAncestorOfAriaRole(focused, "dialog") && !FSUIAGetAncestorOfAria
 EndFunction
 
 void function GfjCancelJob()
+gsGfjSearchReturningPath = cscNull
 if gbGfjProbeViewerReadPending
 	gbGfjProbeViewerReadPending = false
 	giGfjProbeViewerStarted = 0
@@ -520,6 +531,7 @@ gsGfjNativeReaderAccount = cscNull
 gsGfjNativeReaderPath = cscNull
 gbGfjSingleMessage = false
 ghGfjSearchDocument = Null()
+gbGfjReadingSearchResult = false
 gbGfjReadFromChooser = false
 gbGfjFolderOpenedFromList = false
 giGfjReturnListPolls = 0
@@ -802,6 +814,7 @@ if !gbGfjSuspended && curVpcDoc != ghGfjLastAutoOffDoc && GfjInGmail()
 	ghGfjLastAutoOffDoc = curVpcDoc
 	GfjScheduleVpcOff()
 endIf
+if subtype == wt_row && ghGfjSearchEntryWindow GfjCheckSearchResultFocus() endIf
 if subtype == wt_row return false endIf
 if !giGfjInstantTimer
 	gbGfjGmailCursorSynced = false
@@ -1704,7 +1717,18 @@ else
 				if !initialReader && gsGfjSavedReturnMessage
 					initialReader = GfjMessageByKey(thread.selectNodes(gfjShells), gsGfjSavedReturnMessage)
 				endIf
-				if !initialReader
+				if !initialReader && gbGfjReadingSearchResult
+					var object resultShells = thread.selectNodes(gfjShells)
+					if resultShells.length == 1
+						initialReader = resultShells.item(0)
+					else
+						gbGfjAutoRead = false
+						GfjCancelJob()
+						Say("Gmail opened a conversation. Use Alt Shift T to choose a message.", ot_screen_message)
+						return
+					endIf
+				endIf
+				if !initialReader && !gbGfjReadingSearchResult
 					initialReader = thread.selectSingleNode("(" + gfjShells + "[" + gfjBodyMarker + "])[last()]")
 				endIf
 				if initialReader && GfjPositionAtBody(initialReader, doc)
@@ -1729,7 +1753,8 @@ else
 				return
 			endIf
 		elif giGfjJob == gfjResumeList
-			if GetFocus() == ghGfjOriginDocument && GfjRestoreRow(doc)
+			if GetFocus() == ghGfjOriginDocument &&
+				(!gsGfjSearchReturningPath || GetDocumentPath() == gsGfjSearchReturningPath) && GfjRestoreRow(doc)
 				if gbGfjMoveTempSelected
 					gbGfjMoveTempSelected = false
 					gbGfjListHasSelection = false
@@ -1803,6 +1828,7 @@ endIf
 EndFunction
 
 void function GfjStartJob(int job)
+GfjCancelSearchSort()
 GfjCancelJob()
 ghGfjDocument = GetFocus()
 ghGfjBrowser = GetAppMainWindow(ghGfjDocument)
@@ -1838,6 +1864,7 @@ if !subjectCell subjectCell = row.selectSingleNode("(TableCell[@role='gridcell']
 var string cellID = GetGMailNodeAttribute(subjectCell, "fsID")
 GfjStartJob(job)
 if job == gfjReadConversation
+	gbGfjReadingSearchResult = GfjSearchResultsTitle()
 	giGfjAttempts = 60
 	gsGfjReaderDiag = "row"
 endIf
@@ -1893,6 +1920,7 @@ if GfjHandleEnter() return endIf
 if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 	PerformScript Enter()
 elif GetCurrentScriptKeyName()
+	GfjObserveSearchSubmit()
 	TypeCurrentScriptKey()
 else
 	TypeKey("Enter")
@@ -1920,6 +1948,8 @@ endIf
 EndScript
 
 Script GfjBack ()
+GfjCancelSearchSort()
+GfjClearSearchEntry()
 if UserBufferIsActive()
 	PerformScript UpALevel()
 	return
@@ -1936,10 +1966,10 @@ if ghGfjMoveDocument && ghGfjMoveDocument == GetFocus() && GfjInGmail() && !gbGf
 	gbGfjMoveTempSelected = false
 endIf
 if ghGfjSearchDocument && ghGfjSearchDocument == GetFocus() && GfjInGmail() && !gbGfjSuspended
-	ghGfjSearchDocument = Null()
 	var object searchFocus = FSUIAGetFocusedElement()
 	if searchFocus && GfjInEditor() &&
 		(StringContainsCaseInsensitive(searchFocus.name, "Search") || StringContainsCaseInsensitive(searchFocus.name, "Ask Gmail"))
+		ghGfjSearchDocument = Null()
 		TypeKey("Escape")
 		GfjStartJob(gfjResumeList)
 		return
@@ -1971,6 +2001,7 @@ if GetFocusedGMailThreadMessageID() || thread
 		GfjGoBackToList(doc)
 	endIf
 else
+	if GfjExitSearchResults(doc) return endIf
 	PerformScript UpALevel()
 endIf
 EndScript
@@ -2141,6 +2172,10 @@ if GfjCanNavigate() &&
 elif needsMessage && !gbGfjSuspended && GfjCanNavigate() && !GfjInConversationReader() && !GfjInEditor() &&
 	!IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row &&
 	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts")
+	if GfjSearchResultsTitle()
+		Say("Open the search result and verify the message before replying or forwarding.", ot_screen_message)
+		return
+	endIf
 	; Direct Reply / Reply All / Forward from a focused Inbox list row (Outlook-style).
 	gsGfjPendingComposeKey = nativeKey
 	if GfjOpenInboxRow(gfjListCompose)
@@ -2906,7 +2941,7 @@ if UserBufferIsActive()
 endIf
 UserBufferClear()
 var string nl = cscBufferNewLine
-UserBufferAddText("Gmail for JAWS 1.1.38 — Keyboard Shortcuts Help" + nl)
+UserBufferAddText("Gmail for JAWS 1.1.39 — Keyboard Shortcuts Help" + nl)
 UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 UserBufferAddText("MESSAGE LIST NAVIGATION" + nl)
 UserBufferAddText("  Up / Down Arrow: Move through messages (single-spoken, clears selection)" + nl)
@@ -2931,6 +2966,7 @@ UserBufferAddText("  Ctrl+Q: Mark read | Ctrl+U: Mark unread | Ctrl+Shift+V: Mov
 UserBufferAddText("  Alt+Shift+U: Undo last Gmail action" + nl + nl)
 UserBufferAddText("FOLDERS, SEARCH & COMPOSE" + nl)
 UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2 (in list): Folders & Labels | Ctrl+E: Search Gmail" + nl)
+UserBufferAddText("  Alt+Shift+O: Advanced search options | Alt+Shift+E: Switch search result sort order" + nl)
 UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward (works in list too)" + nl)
 UserBufferAddText("  Alt+1..Alt+5 (in draft): Jump to To, CC, BCC, Subject, or Message Body (Shift+Tab also reaches To)" + nl)
 UserBufferAddText("  Alt+Shift+A (in compose): Attach files (double-tap lists attached files)" + nl)
@@ -2958,7 +2994,7 @@ if IsSameScript()
 	PerformScript HotKeyHelp()
 	return true
 endIf
-var string modeMsg = "You are in Gmail for JAWS 1.1.38. "
+var string modeMsg = "You are in Gmail for JAWS 1.1.39. "
 if GfjInEditor() || GfjInInlineDraft()
 	modeMsg = modeMsg + "You are in a draft, editor, or search field. In a draft or reply, press Alt+1 through Alt+5 to jump to To, CC, BCC, Subject, or Message Body, Shift+Tab to move to recipients, Alt+Shift+A to attach files, Ctrl+Enter to send, or Escape to save, discard, or close. "
 elif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()

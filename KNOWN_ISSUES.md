@@ -9,3 +9,6 @@
 - Private XML dumps and speech logs under `jaws-only/logs/` are gitignored; the full Gmail audit (`Run-Audit.cmd`) temporarily modifies mail state (with Undo verification).
 
 Release blocker SEND-01 tracks incorrect post-send reply focus. See BUG_TRACKER.md. Current runtime identity and test account availability must be established before a successful-send verdict.
+## Gmail search acceptance in 1.1.39
+
+Gmail presents conversation results and can expose a focused message without identifying each exact match accessibly. When the standalone reader cannot identify a specific focused message in a multi-message result, Alt+Shift+T opens the conversation message chooser. Check the sender, date and body before replying or forwarding. Gmail's visible count can be exposed only as a named paging control, so the status shortcut reports the position and count on the loaded page. The active sort and exact folder return still require live acceptance. See [SEARCH-01](BUG_TRACKER.md) and [TEST_MATRIX.csv](TEST_MATRIX.csv).

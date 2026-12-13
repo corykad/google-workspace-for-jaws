@@ -1,5 +1,7 @@
 # Codex Operational Handoff — Google Workspace for JAWS
 
+Read the 1.1.39 section of [HANDOFF.md](HANDOFF.md) for current installed hashes, live evidence and the remaining search tests. The instructions below describe the 1.1.38 baseline and the existing live test infrastructure.
+
 ## 1. Current Baseline (Dec 13, 2026)
 
 - **Workspace:** `h:\My Drive\gmail scripts` (standalone scripts live in `jaws-only/`).

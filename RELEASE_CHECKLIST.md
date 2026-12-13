@@ -1,9 +1,11 @@
 # Release checklist
-- [x] Current source, installer, shortcut references, runtime diagnostics and package hashes agree (1.1.38 RC, verified by `Test-Standalone.ps1`).
-- [ ] Gmail, Calendar and launcher workflow matrix complete, including focus, cursor, Forms Mode and next commands (137/219 Pass, 0 Fail; 82 remaining — mainly Laptop/Virtual/Desktop key-layout duplicates and physical-hardware checks).
-- [x] SEND-02/SEND-03/SEND-09 and Calendar Outlook editor/save/escape/details workflows verified on JAWS 2027 enu (Improved Native Gmail Reader default + optional Results Viewer fallback; no false success announcements).
+- [x] The 1.1.38 RC package hashes match the recorded baseline. The 1.1.39 source, shortcuts and installer inputs use synchronized version identities verified by `Test-Standalone.ps1`.
+- [ ] Verify the exact 1.1.39 installed and loaded builds, and reconcile the candidate package hashes after live acceptance.
+- [ ] Complete Gmail search cases SRCH-03 through SRCH-16, with disposable fixtures, positive sort evidence, exact result and folder return, scope, failure handling and timings.
+- [ ] Complete the Gmail, Calendar and Launcher workflow matrix, including focus, cursor, Forms Mode and next commands (139 of 235 Pass, 96 remaining).
+- [x] Historical 1.1.38 baseline includes SEND-02, SEND-03, SEND-09 and Calendar editor, save, Escape and details evidence on JAWS 2027 English. Current candidate release verification is pending.
 - [x] Offline regression, static JSL call-graph, and synthetic JAWS 2027 vendor-merge checks passing (`jaws-only/Test-Standalone.ps1` 6/6 groups PASS).
 - [ ] Supported environments and layouts verified, with limitations published (Chrome + JAWS 2027 live verified; JAWS 2026 compiles/installs/rolls back cleanly; live JAWS 2026, Edge, Braille display, and physical keyboard feel awaiting user hardware verification).
-- [x] Setup (`GoogleWorkspaceForJAWS-1.1.38-Setup.exe`) and portable (`GoogleWorkspaceForJAWS-1.1.38-Portable.zip`) packages built and verified with clean-profile install, upgrade, rollback, and privacy checks (strict script-only deployment; zero readable email prose in INI).
+- [ ] Build 1.1.39 Setup and Portable after live acceptance. Verify extraction-only install, upgrade, rollback, privacy and package hashes. The existing 1.1.38 packages are retained as the prior release candidate.
 - [ ] Real daily usage and external beta evidence reviewed (user final release decision).
 - [x] Live SEND-02 gate passed across all 3 confirmation modes (disabled, external, built-in JAWS) on Improved Native Reader (Outcome B body-start recovery) and Results Viewer fallback.

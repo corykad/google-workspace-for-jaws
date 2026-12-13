@@ -54,7 +54,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 1.1.38 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.1.39 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+GfjRememberComposeOrigin\(\)') $true 'Structural - compose shortcut begins with the capture helper'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -85,6 +85,13 @@ foreach ($key in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'E
 }
 Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=Gfj(Prior|Next)ThreadMessage$').Count 6 'Alt+Up/DownArrow navigate messages in an open thread across Common, Laptop, and Virtual Keys'
 Assert-Equal @($bindings -match '^Enter=').Count 0 'Enter is NEVER bound in GmailStandalone.jkm so Chrome Profile dialog and Chrome UI always receive native Windows Enter'
+foreach ($searchBinding in 'Control+E=GfjSearch','Alt+Shift+O=GfjAdvancedSearch','Alt+Shift+E=GfjToggleSearchSort') {
+    $commonKeys = ((Get-Content -LiteralPath $keymap -Raw) -split '\[Common Keys\]')[1] -split '\['
+    Assert-Equal (($commonKeys[0] -split '\r?\n') -contains $searchBinding) $true "Gmail search binding $searchBinding"
+}
+Assert-Equal ($source -match '(?s)if !initialReader && !gbGfjReadingSearchResult\s+initialReader = thread.selectSingleNode\(') $true 'Search conversation opening cannot use the last-message fallback'
+Assert-Equal ($source -match 'if button && recent == gbGfjSearchWantRecent\s+gsGfjSearchDiagnostic = "native order confirmed"\s+if gbGfjSearchExplicitSort\s+IniWriteInteger\("Search", "MostRecent"') $true 'Search order preference is saved only after native confirmation'
+Assert-Equal ($source -match '(?s)\(!gsGfjSearchReturningPath \|\| GetDocumentPath\(\) == gsGfjSearchReturningPath\) && GfjRestoreRow\(doc\)') $true 'Search exit requires the originating path before restoring the saved row'
 Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.jss syncs Gmail btb cursor via GfjMoveByBtb on Home/End/PageUp/PageDown so native Enter opens the exact focused row'
 Assert-Equal ($source.Contains('int function GfjFastExtendArrow(int step)') -and $source.Contains('int function GfjFastKeepArrow(int step)')) $true 'Shift+Up/Down and Ctrl+Up/Down use instant direct UIA selection without FSXMLDOM polling'
 $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw
@@ -113,7 +120,7 @@ Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalC
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw).Contains("Google Calendar for JAWS $mgrVer")) $true 'Calendar GcalActions.jss matches Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1') -Raw).Contains("GOOGLE WORKSPACE FOR JAWS $mgrVer")) $true 'Launcher matches Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHORTCUTS.txt') -Raw).Contains("Gmail for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CALENDAR_SHORTCUTS.txt') -Raw).Contains("Google Calendar for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PORTABLE_INSTALL.txt') -Raw).Contains("Google Workspace for JAWS $mgrVer")) $true 'Shortcut and portable docs match Manage-GmailStandalone.ps1 version'
-Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Script Enter () delegates row open to GfjHandleEnter, guards JAWS dialogs/VPC with PerformScript Enter, and passes non-VPC physical Enter via TypeCurrentScriptKey (preserving Chrome Profile dialog)'
+Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+GfjObserveSearchSubmit\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Enter observes Gmail search before native submission and preserves the JAWS dialog and Chrome Profile dialog routes'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
 Assert-Equal ($source.Contains('void function GfjVerifyListFocus()') -and ($source -match '(?s)void function GfjVerifyListFocus\(\).*wt_document.*TypeKey\("k"\)') -and $source.Contains('ScheduleFunction("GfjVerifyListFocus",')) $true 'GfjFocusListRow and post-delete verify focus did not drop to RootWebArea and recover onto the active btb row or via native k'
 Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -and $source.Contains('var int hasBtb = gbGfjGmailCursorSynced') -and ($source -match '(?s)elif hasBtb.*if action == gfjActionDelete\s+TypeString\("x#"\)') -and ($source -match '(?s)if onlySingleMsg\s+spoken = "This conversation has only one message\."')) $true 'Delete/Archive skips cross-process UIA when btb cursor is synced, streams x#/# via TypeString without TypeKey pause, and single-message RightArrow speaks only the single-message notice'
