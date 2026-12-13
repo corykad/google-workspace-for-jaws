@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.1.40'
+$scriptVersion = '1.1.41'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
@@ -238,7 +238,8 @@ function Build-MergedSource([string] $VendorSourcePath, [string] $Version, [stri
     $prototype = ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`n" +
         (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`n" +
         (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw) + "`n" +
-        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailReaderRv.jss') -Raw)).Replace("`r`n", "`n")
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailReaderRv.jss') -Raw) + "`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailHelp.jss') -Raw)).Replace("`r`n", "`n")
 
     if ($VendorSourcePath) {
         $vendor = [IO.File]::ReadAllText($VendorSourcePath)
@@ -590,7 +591,7 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
         }
     }
 
-    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailStandalone.jkm'
+    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailStandalone.jkm'
     foreach ($file in @($scriptingFiles | ForEach-Object { Join-Path $PSScriptRoot $_ })) {
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required build file missing: $file" }
     }
@@ -736,11 +737,13 @@ function Build-CalendarSource([string] $Version, [string] $Lang) {
     $calDir = Join-Path $PSScriptRoot 'calendar'
     $corePath = Join-Path $calDir 'GcalCore.jss'
     $actionsPath = Join-Path $calDir 'GcalActions.jss'
-    foreach ($p in $corePath, $actionsPath) {
+    $helpPath = Join-Path $calDir 'GcalHelp.jss'
+    foreach ($p in $corePath, $actionsPath, $helpPath) {
         if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Required Calendar build file missing: $p" }
     }
     $core = (Get-Content -LiteralPath $corePath -Raw).Replace("`r`n", "`n")
     $actions = (Get-Content -LiteralPath $actionsPath -Raw).Replace("`r`n", "`n")
+    $help = (Get-Content -LiteralPath $helpPath -Raw).Replace("`r`n", "`n")
     $shims = ""
     if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetFSXMLDomDocUnrestricted')) {
         $shims += @"
@@ -758,7 +761,7 @@ return cscNull
 EndFunction
 "@
     }
-    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart())
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart())
 }
 
 function Invoke-CalendarInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {

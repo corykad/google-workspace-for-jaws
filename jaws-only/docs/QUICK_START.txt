@@ -1,4 +1,4 @@
-Google Workspace for JAWS 1.1.40 — Quick-Start Guide
+Google Workspace for JAWS 1.1.41 — Quick-Start Guide
 ====================================================
 
 Welcome to Google Workspace for JAWS! This script-only JAWS enhancement gives
@@ -16,9 +16,9 @@ project and is not affiliated with Google, Microsoft, or Freedom Scientific.
   -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes) and in Google
   Calendar (Settings -> General -> Keyboard shortcuts -> Enable).
 - Open Gmail (https://mail.google.com) and press JAWS Key + Q. You should hear:
-  "Gmail standalone 1.1.40".
+  "Gmail standalone 1.1.41".
 - Open Google Calendar (https://calendar.google.com) and press JAWS Key + Q.
-  You should hear: "Google Calendar standalone 1.1.40".
+  You should hear: "Google Calendar standalone 1.1.41".
 - Optional: Press Ctrl + Alt + G anytime to open the Google Workspace Launcher
   (M for Mail, C for Calendar, D for Drive, O for Contacts, T for Tasks).
 

@@ -10,7 +10,7 @@ function Get-Selector([string] $Name) {
     return $match.Groups[1].Value
 }
 
-$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss'
+$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss'
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
 $audit = Get-Content (Join-Path $PSScriptRoot 'Run-GmailAudit.ps1') -Raw
 $null = [scriptblock]::Create($audit)
@@ -54,7 +54,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 1.1.40 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.1.41 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -119,7 +119,7 @@ $issVer = [regex]::Match($issText, '#define\s+MyAppVersion\s+"([^"]+)"').Groups[
 Assert-Equal $issVer $mgrVer 'GoogleWorkspaceForJAWS.iss MyAppVersion matches Manage-GmailStandalone.ps1'
 Assert-Equal ($source.Contains("Gmail standalone $mgrVer diagnostic.") -and $source.Contains("Google Workspace for JAWS $mgrVer")) $true 'Gmail scripts match Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw).Contains("gcalVersion = `"$mgrVer`"")) $true 'Calendar GcalCore.jss matches Manage-GmailStandalone.ps1 version'
-Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw).Contains('Google Calendar for JAWS " + gcalVersion')) $true 'Calendar GcalActions.jss references gcalVersion'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalHelp.jss') -Raw).Contains('Google Workspace for JAWS " + gcalVersion')) $true 'Calendar GcalHelp.jss references gcalVersion'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1') -Raw).Contains("GOOGLE WORKSPACE FOR JAWS $mgrVer")) $true 'Launcher matches Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHORTCUTS.txt') -Raw).Contains("Gmail for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CALENDAR_SHORTCUTS.txt') -Raw).Contains("Google Calendar for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PORTABLE_INSTALL.txt') -Raw).Contains("Google Workspace for JAWS $mgrVer")) $true 'Shortcut and portable docs match Manage-GmailStandalone.ps1 version'
 Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+GfjObserveSearchSubmit\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Enter observes Gmail search before native submission and preserves the JAWS dialog and Chrome Profile dialog routes'
@@ -401,7 +401,7 @@ Write-Output 'PASS: Gmail structural source checks, key bindings and offline JAW
 
 # Google Calendar for JAWS static, keymap, and XML fixture assertions.
 $calDir = Join-Path $PSScriptRoot 'calendar'
-$calScriptFiles = 'GcalCore.jss', 'GcalActions.jss'
+$calScriptFiles = 'GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss'
 $calSource = ($calScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $calDir $_) -Raw }) -join "`n"
 $calKeymap = Join-Path $calDir 'calendar.google.com.jkm'
 $calBindings = @(Get-Content -LiteralPath $calKeymap | Where-Object { $_ -match '=' -and $_ -notmatch '^\s*;' })
@@ -506,11 +506,11 @@ $guideHtml = Get-Content -LiteralPath $guideHtmlPath -Raw
 $quickTxt = Get-Content -LiteralPath $quickTxtPath -Raw
 Assert-Equal ($guideHtml.Contains($expectedVer) -and $guideHtml.Contains('<!DOCTYPE html>') -and $guideHtml.Contains('<nav') -and ($guideHtml -notmatch '<script\b')) $true 'docs/USER_GUIDE.html matches version, has semantic nav, and uses zero JavaScript'
 Assert-Equal ($quickTxt.Contains($expectedVer)) $true 'docs/QUICK_START.txt matches version'
-Assert-Equal ($source.Contains('void function GfjShowHelpCenter')) $true 'GmailStandalone.jss implements GfjShowHelpCenter'
-Assert-Equal ($calSource.Contains('void function GcalShowHelpCenter')) $true 'GcalActions.jss implements GcalShowHelpCenter'
+Assert-Equal ($source.Contains('void function GfjShowHelpCenter') -and $source.Contains('UserBufferAddTextResultsViewer(docHtml)') -and $source.Contains('Table of Contents') -and $source.Contains('<h1>Gmail Keyboard Command Reference')) $true 'GmailHelp.jss implements semantic HTML Help Center, TOC, and headings via Results Viewer'
+Assert-Equal ($calSource.Contains('void function GcalShowHelpCenter') -and $calSource.Contains('UserBufferAddTextResultsViewer(docHtml)') -and $calSource.Contains('Table of Contents') -and $calSource.Contains('<h1>Google Calendar Keyboard Command Reference')) $true 'GcalHelp.jss implements semantic HTML Help Center, TOC, and headings via Results Viewer'
 Assert-Equal ($source.IndexOf([char]0x2014) -lt 0 -and $calSource.IndexOf([char]0x2014) -lt 0) $true 'JSL source files contain zero UTF-8 em-dashes (scompile.exe ANSI mojibake guard)'
-Assert-Equal ($source.Contains('gbGfjHelpViewerActive') -and $source.Contains('if UserBufferIsActive() && gbGfjHelpViewerActive && IsSameScript()') -and $source.Contains('Script GfjHelpCenter ()') -and $source.Contains('StringContains(fldName, "search mail")') -and $source.Contains('elif !hasDraftBox && !GfjInInlineDraft()')) $true 'Gmail Help handles double-tap inside UserBuffer, Alt+Shift+F1, Escape list-focus recovery, and Search field detection'
-Assert-Equal ($calSource.Contains('gbGcalHelpViewerActive') -and $calSource.Contains('if UserBufferIsActive() && gbGcalHelpViewerActive && IsSameScript()') -and $calSource.Contains('Script GcalHelpCenter ()')) $true 'Calendar Help handles double-tap inside UserBuffer, Alt+Shift+F1, and Escape VPC restoration'
+Assert-Equal ($source.Contains('gbGfjHelpViewerActive') -and $source.Contains('if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGfjHelpViewerActive && IsSameScript()') -and $source.Contains('Script GfjHelpCenter ()') -and $source.Contains('StringContains(fldName, "search mail")') -and $source.Contains('elif !hasDraftBox && !GfjInInlineDraft()')) $true 'Gmail Help handles double-tap inside ResultsViewer/UserBuffer, Alt+Shift+F1, Escape list-focus recovery, and Search field detection'
+Assert-Equal ($calSource.Contains('gbGcalHelpViewerActive') -and $calSource.Contains('if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGcalHelpViewerActive && IsSameScript()') -and $calSource.Contains('Script GcalHelpCenter ()')) $true 'Calendar Help handles double-tap inside ResultsViewer/UserBuffer, Alt+Shift+F1, and Escape VPC restoration'
 $gmailBoundScripts = @($bindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
 foreach ($cmd in $cmdInv.gmail) {
     $sc = [string]$cmd.script
@@ -551,7 +551,7 @@ try {
     }
     $pkgCal = Join-Path $package 'calendar'
     New-Item -ItemType Directory -Path $pkgCal -Force | Out-Null
-    foreach ($name in @('GcalCore.jss', 'GcalActions.jss', 'calendar.google.com.jkm')) {
+    foreach ($name in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'calendar.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $calDir $name) -Destination $pkgCal
     }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'

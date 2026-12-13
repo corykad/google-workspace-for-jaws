@@ -1,4 +1,4 @@
-# Google Workspace for JAWS 1.1.40
+# Google Workspace for JAWS 1.1.41
 
 **Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
 
@@ -23,8 +23,8 @@
 
 ## Installation
 
-1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.40-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
-2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.40-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
+1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.41-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
+2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.41-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
 3. **Prerequisites:** Turn **Keyboard shortcuts ON** in Gmail Settings (*See all settings -> General -> Keyboard shortcuts*) and Google Calendar Settings (*Settings -> Keyboard shortcuts*). Restart JAWS after installing.
 
 ## Supported Environments (Honest Verification Matrix)

@@ -1,5 +1,17 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.41 (Final Release Candidate)
+
+- **Genuine Semantic HTML5 Integrated Help System (`GmailHelp.jss`, `calendar/GcalHelp.jss`, `GmailStandalone.jkm`, `calendar.google.com.jkm`):**
+  - Replaced plain-text virtual help buffers with structured semantic HTML5 documents rendered via JAWS's built-in Results Viewer HTML APIs (`UserBufferAddTextResultsViewer`, `UpdateResultsViewerTitle`, `UserBufferActivate`) — works on minimal native script-only installs without requiring `myExtensions.jss` or `ResultsViewer.jkm`.
+  - Exposes real `<h1>`/`<h2>` headings (`H`, `Shift+H`, `JAWSKey+F6` Headings List), `<nav aria-label="Table of Contents">` with internal `<a href="#...">` anchor links, `Ctrl+F` find, `Say All`, Braille support, and native `Escape` closing/focus restoration.
+  - Upgraded the interactive **Help Center** to 12 structured semantic HTML chapters reachable directly via **`Alt+Shift+F1`** (or double-pressing `JAWSKey+H`/`JAWSKey+F1`, now intercepted cleanly even while the help viewer is open).
+  - Fixed all four `1.1.40` physical-test Help defects: eliminated `â€”` ANSI mojibake (pure ASCII dashes enforced in `Test-Standalone.ps1`), fixed Gmail Search field context detection (never mislabels Search or non-draft inputs as Compose), fixed `Escape` focus recovery from Help back to the message list, and fixed double-tap Help Center interception.
+- **Documentation & Acceptance Reconciliation (`RELEASE_CHECKLIST.md`, `SHORTCUTS.txt`, `CALENDAR_SHORTCUTS.txt`, `docs/commands.json`, `TEST_MATRIX.csv`):**
+  - Reconciled stale `1.1.39` checklist entries to `1.1.41` (7/7 offline groups PASS, 53 Gmail + 35 Calendar = 88 commands verified in `docs/commands.json`).
+  - Added `SRCH-21` (`Pass`, formally documenting persistent native `Most recent` via `Alt+Shift+E` while preserving `SRCH-03` as historical evidence) and `HELP-09`. Corrected outdated Results Viewer default wording in `SHORTCUTS.txt`.
+  - Rebuilt synchronized `GoogleWorkspaceForJAWS-1.1.41-Setup.exe` and `GoogleWorkspaceForJAWS-1.1.41-Portable.zip`.
+
 ## Google Workspace for JAWS 1.1.40 (Final Release Candidate)
 
 - **Integrated JAWS Help Center & Context-Sensitive Help (`GmailStandalone.jss`, `calendar/GcalActions.jss`):**

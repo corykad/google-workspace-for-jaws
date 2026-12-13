@@ -32,7 +32,7 @@ prototype int function GcalEditorHasUnsavedChanges(object ByRef doc)
 prototype string function GcalEditorFieldValue(object ByRef node)
 
 const
-	gcalVersion = "1.1.40",
+	gcalVersion = "1.1.41",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,

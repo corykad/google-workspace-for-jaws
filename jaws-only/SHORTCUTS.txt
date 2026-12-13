@@ -1,4 +1,4 @@
-Gmail for JAWS 1.1.40 â€” Keyboard Shortcuts & Quick Start
+Gmail for JAWS 1.1.41 â€” Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail (Chrome / Edge)
 
 BEFORE YOU START
@@ -8,7 +8,7 @@ BEFORE YOU START
 3. Make sure Gmail Keyboard Shortcuts are turned ON:
    In Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
 4. Check installation status in Gmail:
-   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.40".
+   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.41".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    If you hear the stock Gmail or Chrome script name, check JAWS Settings -> Manage Application Settings and confirm Chrome and Gmail customizations are enabled.
 
@@ -78,21 +78,21 @@ Escape (in draft)         Open "Close this Gmail draft?" (Keep editing / Save dr
 
 HELP, LAUNCHER, TOGGLE & UNINSTALL
 ----------------------------------
-JAWS Key + H              Open this Gmail Hot Key Help in JAWS Virtual Viewer (Escape closes)
-JAWS Key + F1             Speak/display context-sensitive Gmail help (press twice for full Hot Key Help)
+JAWS Key + H              Open structured HTML Gmail Keyboard Command Reference (H / Shift+H / JAWS Key+F6 headings; Escape closes)
+JAWS Key + F1             Open structured HTML Context-Sensitive Help for your exact current area (press twice for Help Center)
+Alt + Shift + F1          Open the interactive 12-chapter Google Workspace for JAWS Help Center directly
 Ctrl + Alt + N            Open a new browser window (keeps Ctrl+N for Compose)
 Ctrl + Alt + G            Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks, Profile, F1 Help)
 Alt + Shift + L           Temporarily suspend or re-enable Gmail for JAWS scripts
-Alt + Shift + R           Toggle message reader mode: Native Gmail reader (default) or JAWS Results Viewer
+Alt + Shift + R           Toggle message reader mode: Improved Native Gmail Reader (default) or optional Results Viewer
 Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"
                           Restores your original JAWS scripts automatically.
 
-NATIVE RESULTS VIEWER MESSAGE READER (AUTOMATIC ON ENTER)
----------------------------------------------------------
-Eligible messages open automatically in the JAWS Results Viewer (with automatic fallback to the
-built-in Gmail reader when a message has trimmed content or cannot be verified). Inside the
-reader, standard JAWS reading commands work normally (arrows, Say All, H, L, T, Ctrl+Alt+Arrows,
-Ctrl+F Find, Links List), alongside Gmail commands:
+OPTIONAL RESULTS VIEWER MESSAGE READER (TOGGLE WITH ALT+SHIFT+R)
+----------------------------------------------------------------
+The Improved Native Gmail Reader is the primary default (faster, live HTML, strict body lock).
+If you opt in to the optional JAWS Results Viewer message reader via Alt+Shift+R (and installed
+ResultsViewer.jkm / myExtensions.jsb), standard JAWS reading commands work normally alongside:
   Alt + 1..5              Speak From, Date, To, CC, Subject in place (press twice to copy)
   Ctrl + R                Reply (returns automatically to the message after send or cancel)
   Ctrl + Shift + R        Reply All

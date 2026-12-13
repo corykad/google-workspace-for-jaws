@@ -1,4 +1,4 @@
-Google Calendar for JAWS 1.1.40 â€” Keyboard Shortcuts & Quick Start
+Google Calendar for JAWS 1.1.41 â€” Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Google Calendar (Chrome / Edge)
 
 BEFORE YOU START
@@ -8,7 +8,7 @@ BEFORE YOU START
 3. Make sure Google Calendar Keyboard Shortcuts are turned ON:
    In Google Calendar: Settings (gear icon) -> Settings -> Keyboard shortcuts -> Enable keyboard shortcuts.
 4. Check installation status in Google Calendar:
-   - Press JAWS Key + Q: should announce "Google Calendar standalone 1.1.40".
+   - Press JAWS Key + Q: should announce "Google Calendar standalone 1.1.41".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    No manual ConfigNames.ini changes are needed; JAWS loads calendar.google.com scripts automatically.
 
@@ -72,6 +72,7 @@ JAWS Key + H              Open this Google Calendar Hot Key Help in JAWS Virtual
 JAWS Key + F1             Speak/display context-sensitive Calendar help (press twice for full Hot Key Help)
 Ctrl + Alt + N            Open a new browser window (keeps Ctrl+N for New Event)
 Ctrl + Alt + G            Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks, Profile, F1 Help)
+Alt + Shift + F1          Open the interactive 12-chapter Google Workspace for JAWS Help Center directly
 Alt + Shift + L           Temporarily suspend or re-enable Google Calendar for JAWS scripts
 Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"
                           Restores your original JAWS scripts automatically.

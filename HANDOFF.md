@@ -1,37 +1,26 @@
 # Current handoff
 
-## Final Release Candidate 1.1.40 — Help Center, Offline User Documentation & Production Acceptance (Dec 13, 2026)
+## Final Release Candidate 1.1.41 — Semantic HTML Help Center & Production Acceptance (Dec 13, 2026)
 
-**Google Workspace for JAWS 1.1.40 (Release Candidate)** is complete, synchronized across Gmail, Google Calendar, Help Center, Offline Documentation, Launcher, Installer, and Tests, offline-verified across JAWS 2026 & 2027 (`jaws-only/Test-Standalone.ps1` 7/7 groups PASS, including automated `docs/commands.json` drift checks for all 52 Gmail + 34 Calendar commands), installed into JAWS 2027 `enu`, and packaged as both Setup and Portable builds. Strict script-only ordinary production deployment is preserved (zero companion executables, WebView2, browser extensions, Leasey, or mandatory PowerShell).
+**Google Workspace for JAWS 1.1.41 (Final Release Candidate)** upgrades `JAWSKey+H`, `JAWSKey+F1`, and the 12-chapter interactive **Help Center** (`Alt+Shift+F1` or double-press `JAWSKey+H`/`JAWSKey+F1`) in both Gmail and Google Calendar to **genuine semantic HTML5 documents** rendered via JAWS's built-in Results Viewer HTML APIs (`UserBufferAddTextResultsViewer`, `UpdateResultsViewerTitle`, `UserBufferActivate`). This provides real `<h1>`/`<h2>` headings (`H`, `Shift+H`, `JAWSKey+F6` Headings List), internal `<nav>` TOC anchor links, `Ctrl+F` find, `Say All`, Braille support, and native `Escape` return — working on **minimal native script-only installations with zero `myExtensions.jss` or `ResultsViewer.jkm` required**.
 
 ### Build Identity & Verified SHA256 Checksums
 
-- **Installed JAWS 2027 `enu` binaries** (includes Help Center fixes: pure ASCII dashes, Search context fix, Escape list-focus recovery, double-tap UserBuffer fix + `Alt+Shift+F1`):
-  - `Gmail.jsb`: SHA256 `C17322301E45C3BB9C8DA5E757D348F8514E78468DBAD48F3F5C14D862C1BEF4`
-  - `calendar.google.com.jsb`: SHA256 `701C562C2EBD511C02A109F77CA0D8E7461A4454A8A97F4774D4736D990C6744`
+- **Git Checkpoint:** Pending commit right after this handoff update (preserve untracked root `Test-Standalone.ps1`).
+- **Installed JAWS 2027 `enu` binaries** (clean JAWS 2027 restart required — do **not** use COM `ReloadAllConfigs` which wedges `jfw.exe`):
+  - `Gmail.jsb`: SHA256 `4E4193C9DC121D9BD111D7D97191C9B921324FC60544A34699F379B130AEC152`
+  - `calendar.google.com.jsb`: SHA256 `128ACE829E6D1CD6B64BC9E592575D4F4F40F280F8CE4A00F8054A97C4ECF857`
   - `myExtensions.jsb`: SHA256 `7CB85495BB9A0595D4C531DF8E7BC15293982DFEF86792D4FA4BB03B8D5C7170`
-- **Packaged 1.1.40 RC artifacts (`jaws-only/dist/`)**:
-  - `GoogleWorkspaceForJAWS-1.1.40-Setup.exe`: `2,208,942` bytes, SHA256 `4B769D698031209944EECB9B8E168DBD2F2C0A964D0D6D15C08873368F09BF33` (includes Start Menu shortcuts for User Guide & Quick-Start Guide)
-  - `GoogleWorkspaceForJAWS-1.1.40-Portable.zip`: `524,601` bytes, SHA256 `1575F96B705EDB684475BBCEA701A8B539C1A36A757025B661CDB46E8C9DF4A7` (includes `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027` binaries)
-- **Test Matrix (`TEST_MATRIX.csv`)**: **247 cases — 190 Pass, 1 Fail (`SRCH-03`), 56 Not tested** (remaining 56 are Laptop-layout duplicates, `SRCH-11`, `HELP-01`–`HELP-06` live interactive Help Center checks awaiting physical Alt+Tab from JAWS Home Use, and physical-hardware checks). Preserve untracked root `Test-Standalone.ps1`.
+- **Packaged `1.1.41` Final RC artifacts (`jaws-only/dist/`):**
+  - `GoogleWorkspaceForJAWS-1.1.41-Setup.exe`: `2,215,170` bytes, SHA256 `504487EBF05FE4CEC4BBACDD297E61EB5DE8B2360D6BEFC1B19A362F5DCEB57A`
+  - `GoogleWorkspaceForJAWS-1.1.41-Portable.zip`: `566,897` bytes, SHA256 `7FBF6B77721FDD434BA434A801A81E9F05237FD61378573AA5CC7B55AD1ECB2F` (includes `GmailHelp.jss`, `calendar/GcalHelp.jss`, `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027`)
+- **Offline Regression Suite (`jaws-only/Test-Standalone.ps1`):** **7 / 7 groups PASS** across JAWS 2026 & 2027 (including 53 Gmail + 35 Calendar = 88 commands verified in `docs/commands.json`, zero UTF-8 em-dashes in `.jss`, minimal native install without `myExtensions`, and 0 unresolved JSL calls against JAWS 2026 baseline).
+- **Test Matrix (`TEST_MATRIX.csv`):** **249 cases — 191 Pass, 1 historical Fail (`SRCH-03`, superseded by `SRCH-21` Pass), 57 Not tested.**
 
-### What's New in 1.1.40
+### Physical Verification Required After Clean JAWS 2027 Restart
 
-- **Integrated JAWS Help Center (`GmailStandalone.jss`, `calendar/GcalActions.jss`):**
-  - `JAWSKey+H` (`HotKeyHelp`): structured single-command-per-line Keyboard Reference with explicit context-dependent shortcut callouts (no `|` cramming).
-  - `JAWSKey+F1` (`ScreenSensitiveHelp`): granular context-sensitive help (Gmail: Search field, Advanced Search, Recipient, Subject, Body, Compose toolbar, Ambiguous search conversation, Native Reader, Search Results, Drafts/Trash/Spam/Inbox; Calendar: Title, Start/End Date, Start/End Time, All Day, Location, Guests, Description, Save, Search, Go to Date, Event Details, Main View).
-  - Double-press `JAWSKey+H` or `JAWSKey+F1`: interactive 8-chapter **Help Center** (`DlgSelectItemInList` -> Virtual Viewer). All output uses safe line-by-line `UserBufferAddText` calls (zero JSL string-buffer risk).
-- **Offline User Documentation & Drift Protection (`jaws-only/docs/`):**
-  - `USER_GUIDE.html` (`57,909` bytes): self-contained semantic HTML5 manual (skip link, TOC, 12 chapters, 12 Gmail + 12 Calendar tutorials, 22 FAQs, honest compatibility table, zero JS/external assets).
-  - `QUICK_START.txt` (`5,070` bytes): concise everyday plain-text guide.
-  - `commands.json` (`19,129` bytes): canonical 52 Gmail + 34 Calendar command inventory validated automatically in `Test-Standalone.ps1`.
-  - Replaced obsolete `0.5.4` extension root `README.md` and cleaned up `jaws-only/README.md`.
-
-### Physical Tests Required from User Before Public Release
-
-1. Restart JAWS 2027 (or Alt+Tab away from `JAWS Home Use` after clean restart) and confirm `Gmail standalone 1.1.40` / `Google Calendar standalone 1.1.40` via `JAWSKey+Q` or `Ctrl+Shift+F12`.
-2. Verify **Help Center (`HELP-01`–`HELP-06`)**: `JAWSKey+H`, `JAWSKey+F1` (in Gmail Inbox, Search field, Compose, Reader; Calendar Grid, Event Editor Title/Date), and double-press `JAWSKey+H` / `JAWSKey+F1` Help Center + `Escape` focus/draft preservation.
-3. Open `jaws-only/docs/USER_GUIDE.html` in Chrome/Edge to verify heading/landmark navigation and readability.
-4. Physical keyboard feel on Improved Native Gmail Reader, `Alt+Shift+T` search-thread snippets, `Alt+Shift+E` Most recent sort, and Outlook-style Calendar editor (`Ctrl+N`, `Tab`/`Shift+Tab`, `Alt+1..9`, `Escape`, `Ctrl+S`, `Enter`).
-5. Physical `Alt+Shift+A` native file-picker attachment flow and real attachment download/open (`gfj-attach-test.txt`).
-6. Braille display output & cursor routing, Laptop keyboard layout spot check, live JAWS 2026 runtime check, Microsoft Edge check, and final public-release approval.
+1. Restart JAWS 2027 cleanly and verify `JAWSKey+Q` / `Ctrl+Shift+F12` announces `Gmail standalone 1.1.41` and `Google Calendar standalone 1.1.41`.
+2. Verify **Semantic HTML Help (`HELP-01`–`HELP-06`, `HELP-09`)** in Gmail (Inbox, Search field `Ctrl+E`, Compose `Ctrl+N`, Native Reader) and Google Calendar (Grid, `Ctrl+N` Event Editor Title & Start Date):
+   - Press `JAWSKey+H` and `JAWSKey+F1`: verify clean ASCII `-` (zero `â€”`), `H` / `Shift+H` heading navigation, `JAWSKey+F6` Headings List, internal Table of Contents `<a href="#...">` links, `Say All`, and `Escape` returning cleanly to your exact message row / draft / Calendar field.
+   - Press `Alt+Shift+F1` (and double-press `JAWSKey+H` / `JAWSKey+F1`): verify the 12-chapter Help Center opens cleanly with semantic HTML chapters.
+3. Verify offline [USER_GUIDE.html](file:///h:/My%20Drive/gmail%20scripts/jaws-only/docs/USER_GUIDE.html), physical `Alt+Shift+A` file picker & attachment download, Braille display, Laptop layout, live JAWS 2026 runtime, and Microsoft Edge before final public-release approval.

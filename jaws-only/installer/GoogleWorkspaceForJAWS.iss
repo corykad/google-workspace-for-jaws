@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.1.40 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
+; Google Workspace for JAWS 1.1.41 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
 ; Installs Gmail for JAWS, Google Calendar for JAWS, offline documentation, and the Ctrl+Alt+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.1.40"
+#define MyAppVersion "1.1.41"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -51,6 +51,7 @@ Source: "..\GmailStandalone.jss"; DestDir: "{app}"; Flags: ignoreversion; Compon
 Source: "..\GmailActions.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailList.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailReaderRv.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
+Source: "..\GmailHelp.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GfjRvShared.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\ResultsViewer.jkm"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailStandalone.jkm"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
@@ -58,6 +59,7 @@ Source: "..\GmailConfirmSend.ps1"; DestDir: "{app}"; Flags: ignoreversion; Compo
 Source: "..\SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\calendar\GcalCore.jss"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\calendar\GcalActions.jss"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
+Source: "..\calendar\GcalHelp.jss"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\calendar\calendar.google.com.jkm"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\CALENDAR_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: calendar
 Source: "..\Manage-GmailStandalone.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail or calendar
