@@ -1,5 +1,19 @@
 # Changelog
 
+## Google Workspace for JAWS 1.1.40 (Final Release Candidate)
+
+- **Integrated JAWS Help Center & Context-Sensitive Help (`GmailStandalone.jss`, `calendar/GcalActions.jss`):**
+  - Upgraded `JAWSKey+H` (`HotKeyHelp`) in both Gmail and Google Calendar to a clean, single-command-per-line Keyboard Reference with explicit context-dependent shortcut sections (`Alt+1`–`Alt+5` in Gmail list vs reader vs compose; `Alt+1`–`Alt+9` in Calendar grid vs Event Editor).
+  - Upgraded `JAWSKey+F1` (`ScreenSensitiveHelp`) to granular context-sensitive help covering Search field, Advanced Search, Recipients, Subject, Message Body, Ambiguous search conversations, Native Reader, Search Results, Drafts/Trash/Spam/Inbox in Gmail, and every Event Editor field (Title, Start/End Date, Start/End Time, All Day, Location, Guests, Description, Save), Search, Go to Date, Event Details, and Calendar Grid in Google Calendar.
+  - Added an interactive 8-chapter **Help Center** (`GfjShowHelpCenter` / `GcalShowHelpCenter` via `DlgSelectItemInList`) reachable by double-pressing `JAWSKey+H` or `JAWSKey+F1`. Uses safe line-by-line `UserBufferAddText` output and zero navigation overhead.
+- **Comprehensive Offline Documentation & Automated Drift Protection (`jaws-only/docs/`, `Test-Standalone.ps1`, `README.md`, `jaws-only/README.md`):**
+  - Added self-contained semantic HTML5 manual `jaws-only/docs/USER_GUIDE.html` (12 chapters, 24 step-by-step tutorials [12 Gmail + 12 Calendar], 22 troubleshooting FAQs, honest compatibility matrix, zero JavaScript or external assets) and plain-text `jaws-only/docs/QUICK_START.txt`.
+  - Added canonical command inventory `jaws-only/docs/commands.json` (52 Gmail + 34 Calendar commands) with automated drift assertions in `jaws-only/Test-Standalone.ps1` (7/7 groups PASS across JAWS 2026 & 2027).
+  - Replaced obsolete `0.5.4` browser-extension root `README.md` and cleaned up `jaws-only/README.md`.
+- **Packaging & Release Candidate 1.1.40 (`installer/GoogleWorkspaceForJAWS.iss`, `installer/Build-Installer.ps1`):**
+  - Bundled `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, and `docs/commands.json` into both `GoogleWorkspaceForJAWS-1.1.40-Setup.exe` (with Start Menu icons and optional post-install launch) and `GoogleWorkspaceForJAWS-1.1.40-Portable.zip`.
+  - `TEST_MATRIX.csv`: **247 cases — 190 Pass, 1 Fail (`SRCH-03`), 56 Not tested**.
+
 ## Google Workspace for JAWS 1.1.39 (Release Candidate)
 
 - **Gmail Search & Matching-Message Discovery (`GmailActions.jss`, `GmailStandalone.jss`, `GmailStandalone.jkm`, `SHORTCUTS.txt`):**

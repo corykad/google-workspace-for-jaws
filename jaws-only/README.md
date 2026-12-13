@@ -1,87 +1,46 @@
-# Google Workspace for JAWS 1.1.39 (Gmail + Google Calendar + Launcher)
+# Google Workspace for JAWS 1.1.40 (Standalone JAWS Scripts)
 
-Supports **JAWS 2024, 2025, 2026, and 2027** with Standard Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) in Google Chrome and Microsoft Edge, plus a native **`Ctrl+Alt+G` Google Workspace Launcher**.
+Pure JAWS script-only productivity suite for Standard Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) in Google Chrome and Microsoft Edge, plus an optional `Ctrl+Alt+G` Google Workspace Launcher and optional Results Viewer fallback.
 
-- **Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.39-Setup.exe` (build with `.\installer\Build-Installer.ps1`) to install Gmail for JAWS, Google Calendar for JAWS, and the `Ctrl+Alt+G` Launcher for any selected JAWS 2024–2027 installation.
-- **Shortcut Guides:** See `SHORTCUTS.txt` (Gmail) and `CALENDAR_SHORTCUTS.txt` (Google Calendar & `Ctrl+Alt+G` Launcher).
-- **CLI Manager:** `.\Manage-GmailStandalone.ps1 -Mode InstallOrUpdate -Component All -All` installs/updates both Gmail and Calendar across all detected JAWS 2024–2027 versions (`-Component Gmail|Calendar|All`; restore cleanly with `-Mode Restore -Component All -All`).
+## Documentation
 
-## Gmail for JAWS 1.1.39
+- **Complete Offline User Manual:** [docs/USER_GUIDE.html](docs/USER_GUIDE.html) (semantic HTML5, 12 chapters, 24 step-by-step tutorials, 22 FAQs, zero external assets or JavaScript)
+- **Quick-Start Guide:** [docs/QUICK_START.txt](docs/QUICK_START.txt)
+- **Gmail Keyboard Reference:** [SHORTCUTS.txt](SHORTCUTS.txt)
+- **Google Calendar Keyboard Reference:** [CALENDAR_SHORTCUTS.txt](CALENDAR_SHORTCUTS.txt)
+- **Portable Extraction Guide:** [PORTABLE_INSTALL.txt](PORTABLE_INSTALL.txt)
+- **Integrated Help:** Press `JAWSKey+H` (Keyboard Reference), `JAWSKey+F1` (Context Help), or double-press either key for the interactive **Help Center** inside Gmail or Google Calendar.
 
-JAWS Key+Q should announce `Gmail standalone 1.1.39` in Gmail and `Google Calendar standalone 1.1.39` in Google Calendar. If you hear the stock Gmail or Chrome announcement, check that Chrome and Gmail customizations are enabled in JAWS Manage Application Settings, and verify **Keyboard shortcuts** are turned **On** in Gmail Settings (See all settings -> General -> Keyboard shortcuts) and Google Calendar Settings.
+## Installation & Rollback
 
-Enter reads the first line automatically and keeps JAWS Quick Navigation keys (`H` for heading, `B` for button, `K` for link, `T` for table, `L` for list, `1`-`6`, etc.) active while reading a message. Right Arrow on a single message opens it briefly to count the messages, then returns to the list. Gmail may mark it read. Alt+2 tries to expand More before listing folders and works from both the list and open conversations. Escape from the folder picker or search field returns to the starting row when available.
+- **Setup Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.40-Setup.exe` (build with `.\installer\Build-Installer.ps1`). Installs Gmail, Calendar, documentation, and optional Launcher without administrator rights and backs up existing user scripts automatically.
+- **Portable ZIP:** Extract `dist\GoogleWorkspaceForJAWS-1.1.40-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes ready-to-copy `Prebuilt\JAWS-2026` and `Prebuilt\JAWS-2027` folders for restricted workplace computers).
+- **CLI Manager (Developer / PowerShell):**
+  - Install/Update: `.\Manage-GmailStandalone.ps1 -Mode InstallOrUpdate -Component All -All`
+  - Build only: `.\Manage-GmailStandalone.ps1 -Mode Build -Component All`
+  - Clean Restore / Rollback: `.\Manage-GmailStandalone.ps1 -Mode Restore -Component All -All`
+- **Verification:** Restart JAWS, enable **Keyboard shortcuts** in Gmail Settings and Google Calendar Settings, and press `JAWSKey+Q` or `Ctrl+Shift+F12` (`Gmail standalone 1.1.40` / `Google Calendar standalone 1.1.40`).
 
-This is a JAWS 2027 trial for Standard Gmail in Chrome on Windows. It uses Gmail's built-in controls and JAWS domain scripting. The trial runs from JAWS script files. It uses Gmail's keyboard shortcuts, so enable those in Gmail before testing.
+## Gmail for JAWS 1.1.40
 
-The folder contains the script source and keymap, a compiled trial under `build`, and a PowerShell script for installing and restoring the Gmail profile. The PowerShell script builds against the Freedom Scientific Gmail scripts installed on the computer that will run it.
+- **Navigation:** `Up`/`Down`, `Home`/`End`, `Page Up`/`Page Down` clear selection and announce each conversation header cleanly. `Shift+Up`/`Down`, `Ctrl+Up`/`Down`, and `Ctrl+Space` support multi-message selection.
+- **Improved Native Reader (Default):** `Enter` opens the conversation and restricts Virtual PC Cursor to the message body while keeping JAWS Quick Navigation (`H`, `K`, `T`, `L`, `1`–`6`) active. `Alt+1`–`Alt+5` announce cached From, To, Cc, Date, and Subject headers (double-press copies to clipboard). `Escape` returns to the originating conversation row.
+- **Conversations & Threads:** `Right Arrow` (from list) or `Alt+Shift+T` (in an open conversation) opens the Thread Chooser with message senders, dates, and body previews.
+- **Composition & Sending:** `Ctrl+N`, `Ctrl+R`, `Ctrl+Shift+R`, `Ctrl+F` open compose/reply/forward in Forms Mode with streamlined `Tab`/`Shift+Tab` and direct jumps (`Alt+1`–`Alt+5`). `Ctrl+Enter` confirms and verifies positive Gmail send completion. `Escape` prompts `Save / Discard / Keep editing` when modified.
+- **Search:** `Ctrl+E` focuses and selects Search mail. `Alt+Shift+E` opens Gmail's native Sort menu (`Most recent` / `Most relevant`, which Gmail persists across searches). `Alt+Shift+O` opens Advanced Search. On multi-message search results, ambiguous replies are blocked until you choose the matching message with `Alt+Shift+T`.
+- **Management & Attachments:** `Delete`/`Ctrl+D`, `Ctrl+Shift+A` (Archive), `Ctrl+Q`/`Ctrl+U` (Read/Unread), `Ctrl+Shift+V` (Move to), `Alt+2` (Folders/Labels), `Alt+Shift+H` (Attachments), `Alt+Shift+U` (Undo), `Alt+Shift+R` (toggle optional Results Viewer fallback), `Alt+Shift+L` (Suspend/Resume scripts).
 
-## Try the standalone profile
+## Google Calendar for JAWS 1.1.40
 
-Press Ctrl+Shift+F12 in Gmail to hear the version and live state diagnostic (`Gmail standalone 1.1.39 diagnostic...`). This check leaves navigation mode unchanged.
+- **Views & Navigation:** `Alt+1`–`Alt+5` switch Day, Week, Month, 4-Day, and Schedule views. `Up`/`Down`/`Home`/`End` browse visible events with single-spoken titles and positions. `Page Up`/`Page Down` move periods, `Alt+Home` jumps to Today, `Ctrl+G` goes to Date, `Ctrl+E` searches, `Alt+Shift+D` reads a Schedule Briefing, `Alt+Shift+N` jumps to the next upcoming event, and `Alt+Shift+C` toggles calendar visibility.
+- **Event Details:** `Enter` opens Event Details in a fast native restricted Virtual Cursor reader. `Alt+Shift+Y` copies meeting links or details; `Alt+Shift+R` opens RSVP; `Alt+Shift+J` joins online meetings.
+- **Outlook-Style Event Editor:** `Ctrl+N` creates a new event focused in Title; `Ctrl+Shift+E` edits the selected event. `Tab`/`Shift+Tab` moves in streamlined Outlook order (`Title -> Start Date -> Start Time -> End Date -> End Time -> All Day -> Location -> Guests -> Description -> Save`, skipping times for All Day; `Alt+Shift+T` toggles full native order). `Alt+1`–`Alt+9` jump directly to fields, and `Alt+0`/`Alt+Shift+O` open Advanced Options. `Ctrl+S`/`Ctrl+Enter` verifies save completion; `Escape` closes immediately if untouched or prompts `Keep / Save / Discard` if modified.
 
-### Search mail
+## Automated Offline Regression Suite
 
-Press Ctrl+E from a message list, type a new query, and press Enter. Ctrl+E selects the existing query when the search field is available. Press Right Arrow after selection to edit the existing query from the end. Gmail interprets the text and any search operators directly.
-
-Gmail exposes Most recent and Most relevant on supported search-result pages. Press Alt+Shift+E from a result row to open Sort options, then use the arrow keys and Enter. Gmail applies the order. The script announces the active mode and points to the menu when Gmail's mode differs from the preference, which starts at Most recent. You can also Tab or Shift+Tab to the button named Showing most recent or Showing most relevant and press Enter to open the same menu.
-
-Press Alt+Shift+O to open Gmail's Advanced search options. Tab and Shift+Tab move through Gmail's fields, and Escape closes the form. Use Has the words for a phrase in quotes, Doesn't have for excluded words, and Search for scope. Use Gmail's Has attachment checkbox or type a filename operator such as `filename:report.pdf` in Search mail. The Search button applies the criteria. The same form is available by tabbing from Search mail to Advanced search options and pressing Enter. From a results page, Gmail also provides filter chips such as Any time and Is unread where available.
-
-Use the usual list keys to move through results. Gmail can return a conversation because an earlier message matched. For a search result with multiple messages, use Alt+Shift+T to choose a message and verify its sender, date and body. The chooser lists messages in the conversation. Escape from the conversation returns to the results. From a search started on a folder row, Escape from the results can restore that folder and row when the original folder link and row are available. Alt+2 opens Folders and Labels whenever you need to choose a different folder.
-
-For safe external diagnostics (outside JAWS, zero crash risk), run `.\Watch-GmailSession.ps1` in a regular PowerShell window before switching to Gmail. It logs Chrome window titles, UIA focus changes, and JAWS Speech History to `logs\session-latest.txt`.
-
-Run the installer from this folder in PowerShell.
-
-```powershell
-.\Manage-GmailStandalone.ps1 -Mode Install
-```
-
-The installer saves the existing Gmail script files under `%LOCALAPPDATA%\GmailForJAWS\Standalone` before replacing them. Restart JAWS and use a Chrome profile where Gmail for JAWS is disabled or absent. Refresh Gmail if it was already open. In the Inbox, use Gmail's usual arrow-key list navigation. If JAWS starts in the Virtual PC Cursor, use JAWS Key+Z to switch to focus mode in the list. The vendor Gmail script takes care of virtual reading when focus enters a message.
-
-For an existing standalone installation, run `.\Manage-GmailStandalone.ps1 -Mode Update` and restart JAWS. Updating retains the original pre-trial backup.
-
-| Key | Trial behavior |
-| --- | --- |
-| Up/Down, Home/End, Page Up/Down | Clear selection and move by a row, to the first or last row, or by ten rows in the current Gmail page |
-| Enter on a conversation row | Open the conversation and put the JAWS reading cursor at the message body |
-| Right Arrow on a conversation row | Open the thread chooser with each message's sender and available date |
-| Alt+Shift+T in an open conversation | Reopen the thread chooser |
-| Up/Down, then Enter in the thread chooser | Choose a message and place the reading cursor at its body |
-| Escape from a message opened through the chooser | Return to the chooser on that message |
-| Escape from the chooser or from a regular message | Return to the original conversation row when it can be identified and announce its header |
-| Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+F | Compose, Reply, Reply All, or Forward, then request JAWS Forms Mode in the focused editor field |
-| Alt+2, Ctrl+Shift+I, Ctrl+E | Folders, Inbox, or search |
-| Shift+Up/Down, Ctrl+Up/Down, Ctrl+Space | Extend or shrink a range, move focus while keeping the selection, or toggle the focused row |
-| Delete or Ctrl+D, Ctrl+Shift+A | Move verified selected conversations (or the open conversation) to Trash or archive them |
-| Ctrl+Q, Ctrl+U, Ctrl+Shift+V | Mark read, mark unread, or open Move to for verified selections (or the open conversation) |
-| Alt+Shift+H | List attachments across the conversation |
-| Escape in a supported draft, Ctrl+Enter | Review Save, Discard, or Keep editing, or confirm Send |
-| Delete or Ctrl+D on a focused or selected draft in Drafts | Confirm directly in the Drafts list (without opening the draft) before discarding via Gmail's Discard drafts toolbar button |
-| Alt+Shift+U, Alt+Shift+L | Gmail Undo or switch between the standalone shortcuts and standard Gmail |
-
-In ordinary mail folders, Delete moves the verified selection or focused conversation to Trash. In Spam and Trash, the script asks for confirmation when Gmail exposes a single Delete forever control. Cancel is the default. Attachment preview, draft prompts, and management depend on the controls Gmail exposes to JAWS.
-
-## Retest
-
-1. In the Inbox, try Home, End, Page Up, Page Down, and the plain arrows. Confirm that each move reads the conversation header. Select rows with Shift+Arrow and confirm that a plain arrow clears the selection.
-2. On the known nine-message thread, press Right Arrow. Confirm that all nine messages appear and hear the sender on each entry. Select an older message and press Enter. Use Say All to check that reading starts at the body. Press Escape to return to that chooser entry, then Escape again to return to the original conversation row.
-3. From the Inbox, press Enter on a regular message and use Say All to check that reading starts at the body. Press Escape and listen for the original row's header once.
-4. Try Ctrl+N, Ctrl+R, and Ctrl+F. Check where focus lands and whether you can type immediately.
-5. From the newest message in a conversation with an attachment on an older reply, press Alt+Shift+H. Check the filename and preview. Close the preview and check reader focus.
-6. On disposable Inbox messages, test range selection in both directions and two consecutive Deletes. Check which messages move to Trash and whether each press announces the next header once. Try Archive, Mark Read, Mark Unread, and Move to separately.
-7. In a disposable draft, try Escape in To and in the body. Try Save, Discard, and Keep editing. From the Drafts list, try Delete and keep one draft, then confirm discard on a disposable draft. Cancel the Ctrl+Enter Send prompt and verify the draft stays open.
-8. Open a conversation from a folder, label, and search. Check the exact return row. Switch between two Gmail tabs and verify the focus stays with the current tab.
-
-Run `.\Test-Standalone.ps1` to compile the scripts and check the accessibility XML fixtures, update, and rollback in an isolated settings directory. The fixture results complement the live JAWS checks above.
-
-## Restore the previous profile
-
-```powershell
-.\Manage-GmailStandalone.ps1 -Mode Restore
-```
-
-Restart JAWS. If you disabled the original Chrome extension to run the trial, re-enable it and refresh Gmail to return to that workflow.
-
-To compile or refresh the separate `build` directory without switching profiles, run `.\Manage-GmailStandalone.ps1 -Mode Build`.
+Run `.\Test-Standalone.ps1` to verify:
+1. Version synchronization and documentation drift checks (`docs/commands.json`, `USER_GUIDE.html`, `QUICK_START.txt`, `.jkm`, `.jss`)
+2. Static JSL call-graph and JAWS 2026 compatibility audit
+3. Compilation against installed JAWS versions (JAWS 2026 & JAWS 2027)
+4. Isolated clean install, upgrade, and rollback verification
+5. Accessibility XML fixture assertions

@@ -1,4 +1,4 @@
-Gmail for JAWS 1.1.39 — Keyboard Shortcuts & Quick Start
+Gmail for JAWS 1.1.40 â€” Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail (Chrome / Edge)
 
 BEFORE YOU START
@@ -8,7 +8,7 @@ BEFORE YOU START
 3. Make sure Gmail Keyboard Shortcuts are turned ON:
    In Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
 4. Check installation status in Gmail:
-   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.39".
+   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.40".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    If you hear the stock Gmail or Chrome script name, check JAWS Settings -> Manage Application Settings and confirm Chrome and Gmail customizations are enabled.
 

@@ -1,11 +1,11 @@
-Google Workspace for JAWS 1.1.39 — Portable Package (No Installer Needed)
+Google Workspace for JAWS 1.1.40 â€” Portable Package (No Installer Needed)
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail & Google Calendar (Chrome / Edge)
 
 This portable ZIP is for computers where you cannot run .exe installers.
 Extract this ZIP to any folder (for example, Documents\GoogleWorkspaceForJAWS), then choose Option 1 or Option 2 below.
 
 ======================================================================
-OPTION 1 — MANUAL COPY-AND-PASTE (ZERO SCRIPTS, ZERO INSTALLER)
+OPTION 1 â€” MANUAL COPY-AND-PASTE (ZERO SCRIPTS, ZERO INSTALLER)
 ======================================================================
 Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 2027).
 
@@ -22,7 +22,7 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
    - For JAWS 2027: open Prebuilt\JAWS-2027\
    - For JAWS 2026: open Prebuilt\JAWS-2026\
 
-3. IMPORTANT — BACK UP EXISTING FILES FIRST:
+3. IMPORTANT â€” BACK UP EXISTING FILES FIRST:
    Before copying or editing any files in your JAWS user settings folder, create a backup folder
    (for example, Documents\JAWS-Scripts-Backup) and copy any existing versions of these files
    into it if they are present:
@@ -32,12 +32,12 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
        ResultsViewer.jkm
 
 4. Copy the files into your JAWS user settings folder:
-   - For Gmail (default Improved Native Gmail Reader — minimal deployment, zero shared JAWS
+   - For Gmail (default Improved Native Gmail Reader â€” minimal deployment, zero shared JAWS
      files modified, zero PowerShell, zero Leasey):
        Gmail.jsb
        Gmail.jss
        Gmail.jkm
-       GmailConfirmSend.ps1  (optional — omit on computers that block PowerShell; JAWS will
+       GmailConfirmSend.ps1  (optional â€” omit on computers that block PowerShell; JAWS will
                               automatically use its built-in "Send this Gmail draft?" dialog
                               with a "Send and do not ask again" option instead)
      NOTE: Ordinary production use with the default Improved Native Gmail Reader does NOT
@@ -97,10 +97,10 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
 
 Note for JAWS 2024/2025 (or if JAWS says a script needs recompiling):
 - Copy the .jss/.jkm files above, press JAWSKey+0 inside Gmail (or open Script Manager), open Gmail.jss, and press Ctrl+S to compile with your local JAWS compiler.
-- Or use Option 2 below, which compiles automatically for JAWS 2024–2027.
+- Or use Option 2 below, which compiles automatically for JAWS 2024â€“2027.
 
 ======================================================================
-OPTION 2 — AUTOMATIC PORTABLE INSTALL (JAWS 2024–2027)
+OPTION 2 â€” AUTOMATIC PORTABLE INSTALL (JAWS 2024â€“2027)
 ======================================================================
 Use this if the computer allows PowerShell scripts (compiles cleanly against your PC's exact JAWS version and backs up any existing scripts automatically).
 
@@ -112,7 +112,7 @@ To uninstall and restore your original JAWS scripts at any time:
 - Double-click or press Enter on:  Uninstall-Portable.cmd
 
 ======================================================================
-OPTIONAL — GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G)
+OPTIONAL â€” GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G)
 ======================================================================
 - Double-click or press Enter on:  Start-Launcher.cmd
   (Opens the Gmail / Calendar / Drive / Contacts / Tasks launcher and registers Ctrl+Alt+G for your session.)

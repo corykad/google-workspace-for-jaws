@@ -54,7 +54,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 1.1.39 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.1.40 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -117,9 +117,9 @@ Assert-Equal ($issText.Contains('GmailConfirmSend.ps1')) $true 'GoogleWorkspaceF
 $mgrVer = [regex]::Match($managerSource, '\$scriptVersion\s*=\s*''([^'']+)''').Groups[1].Value
 $issVer = [regex]::Match($issText, '#define\s+MyAppVersion\s+"([^"]+)"').Groups[1].Value
 Assert-Equal $issVer $mgrVer 'GoogleWorkspaceForJAWS.iss MyAppVersion matches Manage-GmailStandalone.ps1'
-Assert-Equal ($source.Contains("Gmail standalone $mgrVer diagnostic.") -and $source.Contains("Gmail for JAWS $mgrVer")) $true 'Gmail scripts match Manage-GmailStandalone.ps1 version'
+Assert-Equal ($source.Contains("Gmail standalone $mgrVer diagnostic.") -and $source.Contains("Google Workspace for JAWS $mgrVer")) $true 'Gmail scripts match Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw).Contains("gcalVersion = `"$mgrVer`"")) $true 'Calendar GcalCore.jss matches Manage-GmailStandalone.ps1 version'
-Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw).Contains("Google Calendar for JAWS $mgrVer")) $true 'Calendar GcalActions.jss matches Manage-GmailStandalone.ps1 version'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw).Contains('Google Calendar for JAWS " + gcalVersion')) $true 'Calendar GcalActions.jss references gcalVersion'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1') -Raw).Contains("GOOGLE WORKSPACE FOR JAWS $mgrVer")) $true 'Launcher matches Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHORTCUTS.txt') -Raw).Contains("Gmail for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CALENDAR_SHORTCUTS.txt') -Raw).Contains("Google Calendar for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PORTABLE_INSTALL.txt') -Raw).Contains("Google Workspace for JAWS $mgrVer")) $true 'Shortcut and portable docs match Manage-GmailStandalone.ps1 version'
 Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+GfjObserveSearchSubmit\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Enter observes Gmail search before native submission and preserves the JAWS dialog and Chrome Profile dialog routes'
@@ -488,6 +488,43 @@ Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalDiscardConfirmBtn
 Assert-Equal ($null -ne $calFixture.SelectSingleNode((Get-CalSelector gcalRecurringDeleteDialog))) $true 'Calendar recurring delete dialog matches'
 Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalUndoBtn)).GetAttribute('fsID') 'u1' 'Calendar visible alert Undo matches'
 Write-Output 'PASS: Google Calendar structural source checks, key bindings and offline JAWS XML fixtures.'
+
+# Automated Documentation & Help Center drift validation (commands.json vs .jkm/.jss + offline docs)
+$docsDir = Join-Path $PSScriptRoot 'docs'
+$cmdJsonPath = Join-Path $docsDir 'commands.json'
+$guideHtmlPath = Join-Path $docsDir 'USER_GUIDE.html'
+$quickTxtPath = Join-Path $docsDir 'QUICK_START.txt'
+Assert-Equal (Test-Path -LiteralPath $cmdJsonPath -PathType Leaf) $true 'docs/commands.json exists'
+Assert-Equal (Test-Path -LiteralPath $guideHtmlPath -PathType Leaf) $true 'docs/USER_GUIDE.html exists'
+Assert-Equal (Test-Path -LiteralPath $quickTxtPath -PathType Leaf) $true 'docs/QUICK_START.txt exists'
+$mgrVerMatch = [regex]::Match($managerSource, '\$scriptVersion\s*=\s*''([^'']+)''')
+Assert-Equal $mgrVerMatch.Success $true 'Manage-GmailStandalone.ps1 exposes $scriptVersion'
+$expectedVer = $mgrVerMatch.Groups[1].Value
+$cmdInv = Get-Content -LiteralPath $cmdJsonPath -Raw | ConvertFrom-Json
+Assert-Equal $cmdInv.version $expectedVer 'docs/commands.json version matches Manage-GmailStandalone.ps1'
+$guideHtml = Get-Content -LiteralPath $guideHtmlPath -Raw
+$quickTxt = Get-Content -LiteralPath $quickTxtPath -Raw
+Assert-Equal ($guideHtml.Contains($expectedVer) -and $guideHtml.Contains('<!DOCTYPE html>') -and $guideHtml.Contains('<nav') -and ($guideHtml -notmatch '<script\b')) $true 'docs/USER_GUIDE.html matches version, has semantic nav, and uses zero JavaScript'
+Assert-Equal ($quickTxt.Contains($expectedVer)) $true 'docs/QUICK_START.txt matches version'
+Assert-Equal ($source.Contains('void function GfjShowHelpCenter')) $true 'GmailStandalone.jss implements GfjShowHelpCenter'
+Assert-Equal ($calSource.Contains('void function GcalShowHelpCenter')) $true 'GcalActions.jss implements GcalShowHelpCenter'
+$gmailBoundScripts = @($bindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
+foreach ($cmd in $cmdInv.gmail) {
+    $sc = [string]$cmd.script
+    if ($sc -and $sc -like 'Gfj*') {
+        Assert-Equal ($source -match ('(?im)^Script\s+' + [regex]::Escape($sc) + '\s*\(')) $true "commands.json Gmail script $sc exists in source"
+        Assert-Equal ($gmailBoundScripts -contains $sc) $true "commands.json Gmail script $sc is bound in GmailStandalone.jkm"
+    }
+}
+$calBoundScripts = @($calBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
+foreach ($cmd in $cmdInv.calendar) {
+    $sc = [string]$cmd.script
+    if ($sc -and $sc -like 'Gcal*') {
+        Assert-Equal ($calSource -match ('(?im)^Script\s+' + [regex]::Escape($sc) + '\s*\(')) $true "commands.json Calendar script $sc exists in source"
+        Assert-Equal ($calBoundScripts -contains $sc) $true "commands.json Calendar script $sc is bound in calendar.google.com.jkm"
+    }
+}
+Write-Output "PASS: Help Center and documentation drift checks ($($cmdInv.gmail.Count) Gmail + $($cmdInv.calendar.Count) Calendar commands verified)."
 
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA

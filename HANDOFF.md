@@ -1,30 +1,37 @@
 # Current handoff
 
-## Final Release Candidate 1.1.39 — Production Acceptance Complete (Dec 13, 2026)
+## Final Release Candidate 1.1.40 — Help Center, Offline User Documentation & Production Acceptance (Dec 13, 2026)
 
-**Google Workspace for JAWS 1.1.39 (Release Candidate)** is feature-frozen, synchronized across Gmail, Google Calendar, Launcher, Installer, and Docs, offline-verified across JAWS 2026 & 2027 (`jaws-only/Test-Standalone.ps1` 6/6 groups PASS), installed into JAWS 2027 `enu`, and packaged as both Setup and Portable builds. Strict script-only ordinary production deployment is preserved (no companion executables, WebView2, browser extensions, Leasey, or mandatory PowerShell).
+**Google Workspace for JAWS 1.1.40 (Release Candidate)** is complete, synchronized across Gmail, Google Calendar, Help Center, Offline Documentation, Launcher, Installer, and Tests, offline-verified across JAWS 2026 & 2027 (`jaws-only/Test-Standalone.ps1` 7/7 groups PASS, including automated `docs/commands.json` drift checks for all 52 Gmail + 34 Calendar commands), installed into JAWS 2027 `enu`, and packaged as both Setup and Portable builds. Strict script-only ordinary production deployment is preserved (zero companion executables, WebView2, browser extensions, Leasey, or mandatory PowerShell).
 
 ### Build Identity & Verified SHA256 Checksums
 
-- **Installed JAWS 2027 `enu` binaries** (restart JAWS 2027 cleanly if not yet restarted since install):
-  - `Gmail.jsb`: `324,036` bytes, SHA256 `C4BB2003E981CD9A7E5D1DE231176B9826FCAFBA397A279637F56CCE7FD983BC`
-  - `calendar.google.com.jsb`: `90,800` bytes, SHA256 `8AD37A2D1CCB43140E394F8E7F2C67B8E330ED9B712DADB1EF93780FEBED3228`
-  - `myExtensions.jsb`: `14,280` bytes, SHA256 `7CB85495BB9A0595D4C531DF8E7BC15293982DFEF86792D4FA4BB03B8D5C7170`
-- **Packaged 1.1.39 RC artifacts (`jaws-only/dist/`)**:
-  - `GoogleWorkspaceForJAWS-1.1.39-Setup.exe`: `2,187,690` bytes, SHA256 `260086DD9C98BDF15172F65B2A8F3E227EAFCA1BAECC3ECA66E2902DB42FE6DD`
-  - `GoogleWorkspaceForJAWS-1.1.39-Portable.zip`: `457,895` bytes, SHA256 `CA7CE74114452AAC8E501F6C8B4A0069A97CAF72105E0A8FD7C1CC48ACFA1767` (includes prebuilt JAWS 2026 & 2027 binaries)
-- **Test Matrix (`TEST_MATRIX.csv`)**: **239 cases — 188 Pass, 1 Fail (`SRCH-03`), 50 Not tested** (remaining 50 are Laptop-layout duplicates, `SRCH-11` network-failure simulation, and physical-hardware checks). Preserve untracked root `Test-Standalone.ps1`.
+- **Installed JAWS 2027 `enu` binaries** (line-by-line `UserBufferAddText` Help Center fix compiled & installed):
+  - `Gmail.jsb`: SHA256 `C4C61D0B33C134D68EE57DB4D73E30A8BDB24D863BAF4D8F021A0031FDFF02A4`
+  - `calendar.google.com.jsb`: SHA256 `5BA65403F43B592B0ED93834D260D1D0633D24A91FC6C2C18FC4BA843DD39A59`
+  - `myExtensions.jsb`: SHA256 `7CB85495BB9A0595D4C531DF8E7BC15293982DFEF86792D4FA4BB03B8D5C7170`
+- **Packaged 1.1.40 RC artifacts (`jaws-only/dist/`)**:
+  - `GoogleWorkspaceForJAWS-1.1.40-Setup.exe`: `2,208,591` bytes, SHA256 `A078120C26F3BBA474E73AA8430773D9EB8B66D0EF57518D74007A5149A17C5B` (includes Start Menu shortcuts for User Guide & Quick-Start Guide)
+  - `GoogleWorkspaceForJAWS-1.1.40-Portable.zip`: `522,053` bytes, SHA256 `A3E3E2F678358672C4F084DD5FE0DAE884B4AE136FF5DF90A89A9E6E519C6BB7` (includes `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027` binaries)
+- **Test Matrix (`TEST_MATRIX.csv`)**: **247 cases — 190 Pass, 1 Fail (`SRCH-03`), 56 Not tested** (remaining 56 are Laptop-layout duplicates, `SRCH-11`, `HELP-01`–`HELP-06` live interactive Help Center checks awaiting physical Alt+Tab from JAWS Home Use, and physical-hardware checks). Preserve untracked root `Test-Standalone.ps1`.
 
-### Live Verification Summary (JAWS 2027 `enu` + Chrome)
+### What's New in 1.1.40
 
-- **Gmail Sending (`SEND-01`–`SEND-09` + `SEND-10` ALL PASS):** `GfjUiaDraftContainer` JSL `!= Null()` bug fixed (`Alt+5` `+144 ms`), `Control+Enter=GfjSend` added to `[Virtual Keys]`/`[Laptop Keys]`, positive Gmail send-status verification preserved, single `"Message sent."` announcement and exact focus restoration verified across Reply from reader, Reply to older message (all 3 confirm modes), Reply from list, New compose from list/search/reader, Reply All, Forward, Send from Drafts, and empty-recipient failed send.
-- **Gmail Search (`SRCH-01`, `02`, `04`–`10`, `12`–`20` PASS; `SRCH-03` Fail documented):** `Ctrl+E` (`+129–138 ms`, stray `/` fixed), `Alt+Shift+O` Advanced search (`+492 ms`, `Escape` cancels cleanly), `Alt+Shift+E` native Sort options (`+255 ms`, Gmail persists `Most recent` across Inbox navigation and subsequent searches; recommends formally adopting one-time `Alt+Shift+E` + persistence + reminder announcement in place of `SRCH-03` automatic silent radio click), `after:2026/12/10 has:attachment` date/attachment operators, 50-row search paging (`Down` `+128 ms`, `Alt+Shift+S` status), `Escape` return to exact originating Inbox row (`+252 ms`), `SEARCH-02` (`Enter` on `RICH29` `+326 ms`), `SEARCH-03` search-thread chooser with ~72-char preview snippets, cross-tab/cross-account isolation (`SRCH-12`), and INI privacy verified (zero email prose or search queries in `GmailForJAWS.ini`).
-- **Outlook-Style Google Calendar & Workspace Launcher:** Streamlined `Tab`/`Shift+Tab` editor (`125–133 ms/Tab`, All-Day time skip, `Alt+Shift+T` full-order toggle, `Alt+0`/`Alt+Shift+O` Advanced Options), `Alt+1`–`Alt+9` direct field jumps, smart `Escape`, positive-evidence `Ctrl+S`, native restricted `Enter` Event Details (`+341 ms`), cached `Down`/`Up` (`127–128 ms`), all 5 views (`Alt+1`–`Alt+5`), `Ctrl+Left`/`Right`, `Alt+Home`, `Alt+Shift+D`/`N`/`J`/`R`/`Y`/`C`/`E`/`L`, and `GoogleWorkspaceLauncher.ps1 -Calendar`/`-Mail` existing-tab switching live-verified.
+- **Integrated JAWS Help Center (`GmailStandalone.jss`, `calendar/GcalActions.jss`):**
+  - `JAWSKey+H` (`HotKeyHelp`): structured single-command-per-line Keyboard Reference with explicit context-dependent shortcut callouts (no `|` cramming).
+  - `JAWSKey+F1` (`ScreenSensitiveHelp`): granular context-sensitive help (Gmail: Search field, Advanced Search, Recipient, Subject, Body, Compose toolbar, Ambiguous search conversation, Native Reader, Search Results, Drafts/Trash/Spam/Inbox; Calendar: Title, Start/End Date, Start/End Time, All Day, Location, Guests, Description, Save, Search, Go to Date, Event Details, Main View).
+  - Double-press `JAWSKey+H` or `JAWSKey+F1`: interactive 8-chapter **Help Center** (`DlgSelectItemInList` -> Virtual Viewer). All output uses safe line-by-line `UserBufferAddText` calls (zero JSL string-buffer risk).
+- **Offline User Documentation & Drift Protection (`jaws-only/docs/`):**
+  - `USER_GUIDE.html` (`57,909` bytes): self-contained semantic HTML5 manual (skip link, TOC, 12 chapters, 12 Gmail + 12 Calendar tutorials, 22 FAQs, honest compatibility table, zero JS/external assets).
+  - `QUICK_START.txt` (`5,070` bytes): concise everyday plain-text guide.
+  - `commands.json` (`19,129` bytes): canonical 52 Gmail + 34 Calendar command inventory validated automatically in `Test-Standalone.ps1`.
+  - Replaced obsolete `0.5.4` extension root `README.md` and cleaned up `jaws-only/README.md`.
 
 ### Physical Tests Required from User Before Public Release
 
-1. Restart JAWS 2027 and confirm `Gmail standalone 1.1.39` and `Google Calendar standalone 1.1.39` via `JAWSKey+Q` / `Ctrl+Shift+F12`.
-2. Physical keyboard feel on Improved Native Gmail Reader, `Alt+Shift+T` search-thread snippets, `Alt+Shift+E` Most recent sort, and Outlook-style Calendar editor (`Ctrl+N`, `Tab`/`Shift+Tab`, `Alt+1..9`, `Escape`, `Ctrl+S`, `Enter`).
-3. Physical `Alt+Shift+A` native file-picker attachment flow and real attachment download/open (`gfj-attach-test.txt`).
-4. Braille display output and cursor routing.
-5. Laptop keyboard layout spot check, live JAWS 2026 runtime check, Microsoft Edge check, and final public-release approval.
+1. Restart JAWS 2027 (or Alt+Tab away from `JAWS Home Use` after clean restart) and confirm `Gmail standalone 1.1.40` / `Google Calendar standalone 1.1.40` via `JAWSKey+Q` or `Ctrl+Shift+F12`.
+2. Verify **Help Center (`HELP-01`–`HELP-06`)**: `JAWSKey+H`, `JAWSKey+F1` (in Gmail Inbox, Search field, Compose, Reader; Calendar Grid, Event Editor Title/Date), and double-press `JAWSKey+H` / `JAWSKey+F1` Help Center + `Escape` focus/draft preservation.
+3. Open `jaws-only/docs/USER_GUIDE.html` in Chrome/Edge to verify heading/landmark navigation and readability.
+4. Physical keyboard feel on Improved Native Gmail Reader, `Alt+Shift+T` search-thread snippets, `Alt+Shift+E` Most recent sort, and Outlook-style Calendar editor (`Ctrl+N`, `Tab`/`Shift+Tab`, `Alt+1..9`, `Escape`, `Ctrl+S`, `Enter`).
+5. Physical `Alt+Shift+A` native file-picker attachment flow and real attachment download/open (`gfj-attach-test.txt`).
+6. Braille display output & cursor routing, Laptop keyboard layout spot check, live JAWS 2026 runtime check, Microsoft Edge check, and final public-release approval.

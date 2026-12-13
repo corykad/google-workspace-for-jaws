@@ -1,5 +1,5 @@
-; Google Calendar for JAWS 1.0.0 — Core navigation, view switching, and speech hygiene.
-; Compiled standalone for JAWS 2024–2027 as calendar.google.com.jsb.
+; Google Calendar for JAWS 1.0.0 â€” Core navigation, view switching, and speech hygiene.
+; Compiled standalone for JAWS 2024â€“2027 as calendar.google.com.jsb.
 
 include "hjConst.jsh"
 include "common.jsm"
@@ -32,7 +32,7 @@ prototype int function GcalEditorHasUnsavedChanges(object ByRef doc)
 prototype string function GcalEditorFieldValue(object ByRef node)
 
 const
-	gcalVersion = "1.1.39",
+	gcalVersion = "1.1.40",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
