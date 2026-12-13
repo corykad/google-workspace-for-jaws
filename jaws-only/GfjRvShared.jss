@@ -1,4 +1,4 @@
-; Google Workspace for JAWS — Cooperative Results Viewer Shared Module
+; Google Workspace for JAWS - Cooperative Results Viewer Shared Module
 ; Included via `include "GfjRvShared.jss"` in myExtensions.jss (compiled into myExtensions.jsb).
 ; Preserves existing user ResultsViewer.jsb and DEFAULT.jss (e.g. Leasey) without overwriting them.
 

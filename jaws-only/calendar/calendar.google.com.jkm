@@ -37,6 +37,7 @@ Alt+Shift+N=GcalNextUpcomingEvent
 Alt+Shift+C=GcalCalendars
 Alt+Shift+U=GcalUndo
 Alt+Shift+L=GcalToggleStandalone
+Alt+Shift+F1=GcalHelpCenter
 Control+Shift+F12=GcalProfileCheck
 
 [Desktop Keys]
@@ -49,6 +50,7 @@ ExtendedDelete=JAWSDelete
 Tab=Tab
 Shift+Tab=ShiftTab
 Enter=Enter
+Alt+Shift+F1=GcalHelpCenter
 Control+Shift+F12=GcalProfileCheck
 
 [Laptop Keys]
@@ -72,6 +74,7 @@ Alt+Shift+O=GcalAdvancedOptions
 Alt+Shift+T=GcalToggleEditorTabMode
 Alt+Shift+U=GcalUndo
 Alt+Shift+L=GcalToggleStandalone
+Alt+Shift+F1=GcalHelpCenter
 Control+Shift+F12=GcalProfileCheck
 
 [Virtual Keys]
@@ -111,4 +114,5 @@ Alt+Shift+N=GcalNextUpcomingEvent
 Alt+Shift+C=GcalCalendars
 Alt+Shift+U=GcalUndo
 Alt+Shift+L=GcalToggleStandalone
+Alt+Shift+F1=GcalHelpCenter
 Control+Shift+F12=GcalProfileCheck

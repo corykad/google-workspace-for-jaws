@@ -137,7 +137,9 @@ globals
 	int giGcalEdAllDay,
 	handle ghGcalEdDoc,
 	int giGcalEdStamp,
-	string gsGcalDiag
+	string gsGcalDiag,
+	int gbGcalHelpViewerActive,
+	int gbGcalHelpPrevVpc
 
 script ScriptFileName()
 ScriptAndAppNames("Google Calendar standalone " + gcalVersion)

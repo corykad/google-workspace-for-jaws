@@ -508,6 +508,9 @@ Assert-Equal ($guideHtml.Contains($expectedVer) -and $guideHtml.Contains('<!DOCT
 Assert-Equal ($quickTxt.Contains($expectedVer)) $true 'docs/QUICK_START.txt matches version'
 Assert-Equal ($source.Contains('void function GfjShowHelpCenter')) $true 'GmailStandalone.jss implements GfjShowHelpCenter'
 Assert-Equal ($calSource.Contains('void function GcalShowHelpCenter')) $true 'GcalActions.jss implements GcalShowHelpCenter'
+Assert-Equal ($source.IndexOf([char]0x2014) -lt 0 -and $calSource.IndexOf([char]0x2014) -lt 0) $true 'JSL source files contain zero UTF-8 em-dashes (scompile.exe ANSI mojibake guard)'
+Assert-Equal ($source.Contains('gbGfjHelpViewerActive') -and $source.Contains('if UserBufferIsActive() && gbGfjHelpViewerActive && IsSameScript()') -and $source.Contains('Script GfjHelpCenter ()') -and $source.Contains('StringContains(fldName, "search mail")') -and $source.Contains('elif !hasDraftBox && !GfjInInlineDraft()')) $true 'Gmail Help handles double-tap inside UserBuffer, Alt+Shift+F1, Escape list-focus recovery, and Search field detection'
+Assert-Equal ($calSource.Contains('gbGcalHelpViewerActive') -and $calSource.Contains('if UserBufferIsActive() && gbGcalHelpViewerActive && IsSameScript()') -and $calSource.Contains('Script GcalHelpCenter ()')) $true 'Calendar Help handles double-tap inside UserBuffer, Alt+Shift+F1, and Escape VPC restoration'
 $gmailBoundScripts = @($bindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
 foreach ($cmd in $cmdInv.gmail) {
     $sc = [string]$cmd.script

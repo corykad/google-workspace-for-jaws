@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.0.0 — Event details, creation, editing, deletion, RSVP, meeting links, and calendars.
+; Google Calendar for JAWS 1.0.0 - Event details, creation, editing, deletion, RSVP, meeting links, and calendars.
 
 string function GcalBuildEventSummary(object ByRef dlg)
 if !dlg return cscNull endIf
@@ -344,6 +344,14 @@ endIf
 EndScript
 
 Script UpALevel ()
+if UserBufferIsActive() && gbGcalHelpViewerActive
+	gbGcalHelpViewerActive = false
+	UserBufferDeactivate()
+	if !gbGcalHelpPrevVpc && IsVirtualPCCursor()
+		GcalSilentlyToggleVPC(0)
+	endIf
+	return
+endIf
 if UserBufferIsActive() || InHJDialog()
 	PerformScript UpALevel()
 	return
@@ -551,7 +559,7 @@ if !copiedVal
 	var string tTitle = GcalNodeText(titleNode)
 	var string fullTxt = GcalCleanText(dlg.text)
 	if tTitle && fullTxt && !StringContainsCaseInsensitive(fullTxt, tTitle)
-		copiedVal = tTitle + " — " + fullTxt
+		copiedVal = tTitle + " - " + fullTxt
 	elif fullTxt
 		copiedVal = fullTxt
 	else
@@ -769,7 +777,7 @@ if !doc || !doc.selectSingleNode(gcalEditorSave) return false endIf
 GcalPopulateEditorSlotCache(doc, docHwnd)
 var int curSlot = GcalFindFocusedPrimarySlot(doc)
 if curSlot < 1
-	; Focus is on an advanced option or toolbar control — let native Tab operate without trapping.
+	; Focus is on an advanced option or toolbar control - let native Tab operate without trapping.
 	return false
 endIf
 var int allDay = giGcalEdAllDay
@@ -1175,9 +1183,12 @@ Say("Google Calendar standalone " + gcalVersion + " diagnostic. Class " + GetWin
 EndScript
 
 void function GcalBeginVirtualHelp ()
-if UserBufferIsActive()
+if !UserBufferIsActive()
+	gbGcalHelpPrevVpc = IsVirtualPCCursor()
+else
 	UserBufferDeactivate()
 endIf
+gbGcalHelpViewerActive = true
 UserBufferClear()
 EndFunction
 
@@ -1188,6 +1199,10 @@ SayLine()
 EndFunction
 
 void function GcalShowHelpCenter ()
+if UserBufferIsActive()
+	gbGcalHelpViewerActive = false
+	UserBufferDeactivate()
+endIf
 var string nl = cscBufferNewLine
 var string items =
 	"1. Welcome & Product Overview|" +
@@ -1198,8 +1213,11 @@ var string items =
 	"6. Invitations, RSVP & Online Meetings|" +
 	"7. Troubleshooting & FAQ|" +
 	"8. Complete Keyboard Reference"
-var int choice = DlgSelectItemInList(items, "Google Calendar for JAWS " + gcalVersion + " — Help Center", false)
+var int choice = DlgSelectItemInList(items, "Google Calendar for JAWS " + gcalVersion + " - Help Center", false)
 if choice <= 0
+	if !gbGcalHelpPrevVpc && IsVirtualPCCursor()
+		GcalSilentlyToggleVPC(0)
+	endIf
 	return
 endIf
 if choice == 8
@@ -1208,7 +1226,7 @@ if choice == 8
 endIf
 GcalBeginVirtualHelp()
 if choice == 1
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — WELCOME & OVERVIEW" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - WELCOME & OVERVIEW" + nl)
 	UserBufferAddText("================================================================" + nl + nl)
 	UserBufferAddText("Google Workspace for JAWS enhances the native Google Calendar web interface" + nl)
 	UserBufferAddText("using pure JAWS scripts to deliver an Outlook-inspired desktop calendar experience." + nl + nl)
@@ -1223,7 +1241,7 @@ if choice == 1
 	UserBufferAddText("Offline Manual: Open docs\\USER_GUIDE.html from your installation or portable folder." + nl + nl)
 	UserBufferAddText("Press Escape to close this help window.")
 elif choice == 2
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — QUICK-START GUIDE" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - QUICK-START GUIDE" + nl)
 	UserBufferAddText("===============================================================" + nl + nl)
 	UserBufferAddText("1. Verify scripts: Press Ctrl+Shift+F12 (announces Google Calendar standalone " + gcalVersion + ")." + nl)
 	UserBufferAddText("2. Switch views: Alt+1 Day, Alt+2 Week, Alt+3 Month, Alt+4 4-Day, Alt+5 Schedule." + nl)
@@ -1233,10 +1251,10 @@ elif choice == 2
 	UserBufferAddText("6. Create an event: Press Ctrl+N, type Title, then Tab through Dates, Times, All Day, Location, Guests, Description, Save." + nl)
 	UserBufferAddText("7. Save or cancel: Press Ctrl+S or Ctrl+Enter to save; press Escape to close." + nl)
 	UserBufferAddText("8. Jump to next meeting: Press Alt+Shift+N, then Alt+Shift+J to join its meeting link." + nl)
-	UserBufferAddText("9. Pause enhancements: Press Alt+Shift+L to suspend or resume scripts at any time." + nl + nl)
+	UserBufferAddText("9. Open Help Center anytime: Press Alt+Shift+F1 (or pause scripts with Alt+Shift+L)." + nl + nl)
 	UserBufferAddText("Press Escape to close this help window.")
 elif choice == 3
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — VIEWS & NAVIGATION" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - VIEWS & NAVIGATION" + nl)
 	UserBufferAddText("================================================================" + nl + nl)
 	UserBufferAddText("Switching Views (when on the Calendar grid):" + nl)
 	UserBufferAddText("  Alt+1 : Day view   |   Alt+2 : Week view   |   Alt+3 : Month view" + nl)
@@ -1250,7 +1268,7 @@ elif choice == 3
 	UserBufferAddText("  Alt+Shift+N : Next upcoming event   |   Alt+Shift+C : Show/Hide Google Calendars" + nl + nl)
 	UserBufferAddText("Press Escape to close this help window.")
 elif choice == 4
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — CREATING & EDITING EVENTS" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - CREATING & EDITING EVENTS" + nl)
 	UserBufferAddText("=======================================================================" + nl + nl)
 	UserBufferAddText("Starting an Event:" + nl)
 	UserBufferAddText("  Ctrl+N : Create a new event (focuses Title immediately)   |   Ctrl+Shift+E : Edit selected event" + nl + nl)
@@ -1264,7 +1282,7 @@ elif choice == 4
 	UserBufferAddText("  Delete or Ctrl+D : Delete selected event   |   Alt+Shift+U : Undo last Calendar action" + nl + nl)
 	UserBufferAddText("Press Escape to close this help window.")
 elif choice == 5
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — DIRECT FIELD JUMPS & ADVANCED OPTIONS" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - DIRECT FIELD JUMPS & ADVANCED OPTIONS" + nl)
 	UserBufferAddText("=================================================================================" + nl + nl)
 	UserBufferAddText("Direct Field Shortcuts (inside the Event Editor):" + nl)
 	UserBufferAddText("  Alt+1 : Title   |   Alt+2 : Start Date   |   Alt+3 : Start Time   |   Alt+4 : End Time" + nl)
@@ -1274,7 +1292,7 @@ elif choice == 5
 	UserBufferAddText("  Alt+Shift+T : Toggle Full Native Tab Order to reach any other Calendar control." + nl + nl)
 	UserBufferAddText("Press Escape to close this help window.")
 elif choice == 6
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — INVITATIONS, RSVP & MEETINGS" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - INVITATIONS, RSVP & MEETINGS" + nl)
 	UserBufferAddText("=========================================================================" + nl + nl)
 	UserBufferAddText("Reading Event Details:" + nl)
 	UserBufferAddText("  Enter : Opens Event Details in a restricted Virtual Cursor reader. Read with Up/Down; Escape closes." + nl + nl)
@@ -1283,7 +1301,7 @@ elif choice == 6
 	UserBufferAddText("  Alt+Shift+Y : Copy meeting link or details   |   Alt+Shift+N : Next upcoming event" + nl + nl)
 	UserBufferAddText("Press Escape to close this help window.")
 else
-	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " — TROUBLESHOOTING & FAQ" + nl)
+	UserBufferAddText("GOOGLE CALENDAR FOR JAWS " + gcalVersion + " - TROUBLESHOOTING & FAQ" + nl)
 	UserBufferAddText("==================================================================" + nl + nl)
 	UserBufferAddText("Q: How do I know the scripts are active?  A: Press Ctrl+Shift+F12 (Google Calendar standalone " + gcalVersion + ")." + nl)
 	UserBufferAddText("Q: Why does Tab skip some controls?  A: Streamlined Outlook order; press Alt+0 for Advanced Options or Alt+Shift+T for Full Order." + nl)
@@ -1295,7 +1313,19 @@ endIf
 GcalFinishVirtualHelp()
 EndFunction
 
+Script GcalHelpCenter ()
+if gbGcalSuspended || (!GcalInCalendar() && !(UserBufferIsActive() && gbGcalHelpViewerActive))
+	TypeCurrentScriptKey()
+	return
+endIf
+GcalShowHelpCenter()
+EndScript
+
 Script HotKeyHelp ()
+if UserBufferIsActive() && gbGcalHelpViewerActive && IsSameScript()
+	GcalShowHelpCenter()
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar()
 	PerformScript HotKeyHelp()
 	return
@@ -1306,8 +1336,8 @@ if IsSameScript()
 endIf
 var string nl = cscBufferNewLine
 GcalBeginVirtualHelp()
-UserBufferAddText("Google Calendar for JAWS " + gcalVersion + " — Keyboard Shortcuts Reference" + nl)
-UserBufferAddText("Press Up and Down Arrow to read, Escape to close, or press JAWSKey+H twice for the Help Center." + nl + nl)
+UserBufferAddText("Google Calendar for JAWS " + gcalVersion + " - Keyboard Shortcuts Reference" + nl)
+UserBufferAddText("Press Up and Down Arrow to read, Escape to close, or press Alt+Shift+F1 (or JAWSKey+H twice) for the Help Center." + nl + nl)
 UserBufferAddText("IMPORTANT: Context-Dependent Shortcuts" + nl)
 UserBufferAddText("  Alt+1 through Alt+5 switch Calendar views on the grid, but jump to appointment fields inside the Event Editor." + nl + nl)
 UserBufferAddText("CALENDAR VIEWS (WHEN ON THE CALENDAR GRID)" + nl)
@@ -1355,6 +1385,7 @@ UserBufferAddText("  Alt+Shift+R : RSVP to invitation (Yes / No / Maybe)" + nl)
 UserBufferAddText("  Alt+Shift+J : Join online meeting link for selected or open event" + nl)
 UserBufferAddText("  Alt+Shift+C : Open Google Calendars visibility picker (Enter toggles Shown/Hidden)" + nl + nl)
 UserBufferAddText("WORKSPACE LAUNCHER, HELP & DIAGNOSTICS" + nl)
+UserBufferAddText("  Alt+Shift+F1 : Open interactive Help Center directly" + nl)
 UserBufferAddText("  Ctrl+Alt+G : Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks)" + nl)
 UserBufferAddText("  Ctrl+Alt+N : Open a new browser window" + nl)
 UserBufferAddText("  JAWSKey+H : Keyboard Shortcuts Reference (press twice for Help Center)" + nl)
@@ -1366,6 +1397,10 @@ GcalFinishVirtualHelp()
 EndScript
 
 Script ScreenSensitiveHelp ()
+if UserBufferIsActive() && gbGcalHelpViewerActive && IsSameScript()
+	GcalShowHelpCenter()
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar()
 	PerformScript ScreenSensitiveHelp()
 	return
@@ -1386,7 +1421,7 @@ if GcalInEditor()
 		orderNote = "Full native Tab order is currently active (press Alt+Shift+T to return to streamlined Outlook order)."
 	endIf
 	if id == "xtiin" || StringContains(name, "add title") || name == "title"
-		ctxTitle = "Event Editor — Title Field"
+		ctxTitle = "Event Editor - Title Field"
 		ctxBody =
 			"You are in the Event Title field. Type the appointment subject directly." + nl +
 			"- Tab: Move to Start Date (or use Alt+2..Alt+9 for direct field jumps)." + nl +
@@ -1395,7 +1430,7 @@ if GcalInEditor()
 			"- Escape: Closes immediately if unchanged; prompts Keep / Save / Discard if modified." + nl +
 			orderNote
 	elif id == "xstdain" || StringContains(name, "start date")
-		ctxTitle = "Event Editor — Start Date Field"
+		ctxTitle = "Event Editor - Start Date Field"
 		ctxBody =
 			"You are in the Start Date field. Type a date directly (for example, Apr 15, 2026) or use the date picker." + nl +
 			"- Tab: Move to Start Time (or End Date if All Day is checked)." + nl +
@@ -1403,7 +1438,7 @@ if GcalInEditor()
 			"- Ctrl+S or Ctrl+Enter: Save and close. Escape: Close or prompt if modified." + nl +
 			orderNote
 	elif id == "xsttiin" || StringContains(name, "start time")
-		ctxTitle = "Event Editor — Start Time Field"
+		ctxTitle = "Event Editor - Start Time Field"
 		ctxBody =
 			"You are in the Start Time field. Type a time directly (for example, 2:30pm) or press Down Arrow to pick a time." + nl +
 			"- Tab: Move to End Date. Shift+Tab: Return to Start Date." + nl +
@@ -1411,7 +1446,7 @@ if GcalInEditor()
 			"- Ctrl+S or Ctrl+Enter: Save and close." + nl +
 			orderNote
 	elif id == "xendain" || StringContains(name, "end date")
-		ctxTitle = "Event Editor — End Date Field"
+		ctxTitle = "Event Editor - End Date Field"
 		ctxBody =
 			"You are in the End Date field. Change this date to create a multiday appointment." + nl +
 			"- Tab: Move to End Time (or All Day if All Day is checked)." + nl +
@@ -1419,55 +1454,55 @@ if GcalInEditor()
 			"- Ctrl+S or Ctrl+Enter: Save and close." + nl +
 			orderNote
 	elif id == "xentiin" || StringContains(name, "end time")
-		ctxTitle = "Event Editor — End Time Field"
+		ctxTitle = "Event Editor - End Time Field"
 		ctxBody =
 			"You are in the End Time field. Type an end time or press Down Arrow to pick from the list." + nl +
 			"- Tab: Move to All Day checkbox. Shift+Tab: Return to End Date." + nl +
 			"- Ctrl+S or Ctrl+Enter: Save and close." + nl +
 			orderNote
 	elif st == WT_CHECKBOX && StringContains(name, "all day")
-		ctxTitle = "Event Editor — All Day Checkbox"
+		ctxTitle = "Event Editor - All Day Checkbox"
 		ctxBody =
 			"You are on the All Day checkbox. Press Space to toggle All Day on or off." + nl +
 			"- When checked, streamlined Tab automatically skips Start Time and End Time." + nl +
 			"- Tab: Move to Location. Shift+Tab: Return to End Time (or End Date)." + nl +
 			"- Ctrl+S or Ctrl+Enter: Save and close."
 	elif id == "xlocin" || StringContains(name, "location")
-		ctxTitle = "Event Editor — Location Field"
+		ctxTitle = "Event Editor - Location Field"
 		ctxBody =
 			"You are in the Location field. Type a room, address, or place; use Down Arrow and Enter if selecting an autocomplete suggestion." + nl +
 			"- Tab: Move to Guests. Shift+Tab: Return to All Day." + nl +
 			"- Ctrl+S or Ctrl+Enter: Save and close."
 	elif StringContains(name, "guest")
-		ctxTitle = "Event Editor — Guests Field"
+		ctxTitle = "Event Editor - Guests Field"
 		ctxBody =
 			"You are in the Guests field. Type an email address or name; use Down Arrow and Enter to select a suggestion." + nl +
 			"- Tab: Move to Description. Shift+Tab: Return to Location." + nl +
 			"- Note: Saving an event with guests may show Google's Send / Don't send invitation dialog." + nl +
 			"- Ctrl+S or Ctrl+Enter: Save and close."
 	elif StringContains(name, "description")
-		ctxTitle = "Event Editor — Description Field"
+		ctxTitle = "Event Editor - Description Field"
 		ctxBody =
 			"You are in the Event Description rich-text field. Type notes, agenda items, or links." + nl +
 			"- Tab: Move to the Save button. Shift+Tab: Return to Guests." + nl +
 			"- Alt+0 or Alt+Shift+O: Open Advanced Options (Recurrence, Meet, Calendar, Notifications)." + nl +
 			"- Ctrl+S or Ctrl+Enter: Save and close."
 	elif id == "xsavebu" || (st == WT_BUTTON && name == "save")
-		ctxTitle = "Event Editor — Save Button"
+		ctxTitle = "Event Editor - Save Button"
 		ctxBody =
 			"You are on the Save button. Press Enter, Space, or Ctrl+S to save and return to the calendar." + nl +
 			"- Shift+Tab: Return to Description. Escape: Close or prompt if modified."
 	elif StringContains(name, "search")
-		ctxTitle = "Google Calendar — Search Field"
+		ctxTitle = "Google Calendar - Search Field"
 		ctxBody =
 			"You are in the Calendar Search field. Type keywords and press Enter to find matching events." + nl +
 			"- Escape: Close Search and return to your originating calendar view."
 	elif StringContains(name, "go to date")
-		ctxTitle = "Google Calendar — Go to Date"
+		ctxTitle = "Google Calendar - Go to Date"
 		ctxBody =
 			"You are in the Go to Date dialog. Type a date and press Enter to jump directly to it, or Escape to cancel."
 	else
-		ctxTitle = "Event Editor — Control"
+		ctxTitle = "Event Editor - Control"
 		ctxBody =
 			"You are in the Google Calendar Event Editor." + nl +
 			"- Tab / Shift+Tab: Navigate fields. " + orderNote + nl +
@@ -1486,7 +1521,7 @@ elif gbGcalInDetailsReader || IsVirtualDocumentViewRestricted()
 		"- Alt+Shift+R: RSVP (Yes / No / Maybe). Alt+Shift+J: Join meeting link." + nl +
 		"- Escape: Close Event Details and return focus to the calendar."
 else
-	ctxTitle = "Google Calendar — Main View"
+	ctxTitle = "Google Calendar - Main View"
 	ctxBody =
 		"Virtual PC Cursor is off for Outlook-style Calendar navigation." + nl +
 		"- Up / Down / Home / End: Navigate visible events. Right Arrow or Alt+Shift+E: Event Chooser." + nl +
@@ -1496,7 +1531,7 @@ else
 		"- Alt+Shift+D: Schedule briefing. Alt+Shift+N: Next upcoming event. Alt+Shift+C: Show/Hide calendars."
 endIf
 GcalBeginVirtualHelp()
-UserBufferAddText("Google Calendar for JAWS " + gcalVersion + " — Context Help: " + ctxTitle + nl + nl)
+UserBufferAddText("Google Calendar for JAWS " + gcalVersion + " - Context Help: " + ctxTitle + nl + nl)
 UserBufferAddText(ctxBody + nl + nl)
 UserBufferAddText("More Help:" + nl)
 UserBufferAddText("- Press JAWSKey+H for the complete Keyboard Shortcuts Reference." + nl)

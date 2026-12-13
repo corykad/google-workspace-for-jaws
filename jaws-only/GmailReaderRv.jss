@@ -1,4 +1,4 @@
-; Google Workspace for JAWS — Native Script-Only Results Viewer Reader & Secure XML-to-HTML Serializer
+; Google Workspace for JAWS - Native Script-Only Results Viewer Reader & Secure XML-to-HTML Serializer
 ; Uses only native JAWS MSXML (GetFSXMLDomDocUnrestricted) and Results Viewer APIs.
 ; Zero PowerShell, zero clipboard CF_HTML, zero companion executables, zero browser extensions.
 

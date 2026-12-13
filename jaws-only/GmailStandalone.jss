@@ -222,7 +222,10 @@ globals
 	string gsGfjHdrCacheCc,
 	string gsGfjHdrCacheSubject,
 	int giGfjSendTraceStart,
-	string gsGfjSendTrace
+	string gsGfjSendTrace,
+	int gbGfjHelpViewerActive,
+	int gbGfjHelpPrevVpc,
+	int gbGfjHelpFromList
 
 void function GfjSendTrace(string eventName)
 if !gbGfjSendTraceEnabled || StringLength(gsGfjSendTrace) > 10000 return endIf
@@ -1982,6 +1985,19 @@ Script GfjBack ()
 GfjCancelSearchSort()
 GfjClearSearchEntry()
 if UserBufferIsActive()
+	if gbGfjHelpViewerActive
+		gbGfjHelpViewerActive = false
+		UserBufferDeactivate()
+		if !gbGfjHelpPrevVpc
+			if IsVirtualPCCursor()
+				SilentlyToggleVPC(0)
+			endIf
+			if gbGfjHelpFromList && GetObjectSubtypeCode() != wt_row
+				GfjVerifyListFocus()
+			endIf
+		endIf
+		return
+	endIf
 	PerformScript UpALevel()
 	return
 endIf
@@ -2975,9 +2991,13 @@ DocumentLoadedEvent()
 EndFunction
 
 void function GfjBeginVirtualHelp()
-if UserBufferIsActive()
+if !UserBufferIsActive()
+	gbGfjHelpPrevVpc = IsVirtualPCCursor()
+	gbGfjHelpFromList = (!gbGfjHelpPrevVpc && !GfjInEditor() && !GfjInInlineDraft() && !gbConversationMessageIsVirtualized && !IsVirtualDocumentViewRestricted() && !GfjSearchEditFocused())
+else
 	UserBufferDeactivate()
 endIf
+gbGfjHelpViewerActive = true
 UserBufferClear()
 EndFunction
 
@@ -2988,6 +3008,10 @@ SayLine()
 EndFunction
 
 void function GfjShowHelpCenter()
+if UserBufferIsActive()
+	gbGfjHelpViewerActive = false
+	UserBufferDeactivate()
+endIf
 var string nl = cscBufferNewLine
 var string items =
 	"1. Welcome and Quick Start" + LIST_ITEM_SEPARATOR +
@@ -2998,15 +3022,20 @@ var string items =
 	"6. Complete Gmail Keyboard Reference" + LIST_ITEM_SEPARATOR +
 	"7. Troubleshooting and Frequently Asked Questions" + LIST_ITEM_SEPARATOR +
 	"8. Compatibility, Privacy, and Version Info"
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.1.40 — Help Center", false, 1)
-if choice < 1 return endIf
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.1.40 - Help Center", false, 1)
+if choice < 1
+	if !gbGfjHelpPrevVpc && IsVirtualPCCursor()
+		SilentlyToggleVPC(0)
+	endIf
+	return
+endIf
 if choice == 6
 	GfjHandleHotKeyHelp()
 	return
 endIf
 GfjBeginVirtualHelp()
 if choice == 1
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — WELCOME & QUICK START" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - WELCOME & QUICK START" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close and return to Gmail." + nl + nl)
 	UserBufferAddText("WHAT THIS PRODUCT DOES" + nl)
 	UserBufferAddText("Google Workspace for JAWS enhances native Gmail and Google Calendar in Chrome and Edge using script-only JAWS domain scripting." + nl)
@@ -3022,11 +3051,12 @@ if choice == 1
 	UserBufferAddText("- Compose new email: Ctrl+N (Tab moves To -> Subject -> Body -> Send; Ctrl+Enter sends)." + nl)
 	UserBufferAddText("- Search Gmail: Ctrl+E, type query, press Enter. Press Alt+Shift+E for Most recent sort." + nl)
 	UserBufferAddText("- Close or return: Escape returns to your exact list row, or prompts Keep / Save / Discard in a draft." + nl)
+	UserBufferAddText("- Open this Help Center anytime: Alt+Shift+F1 (or press JAWS Key+H or JAWS Key+F1 twice)." + nl)
 	UserBufferAddText("- Pause enhancements anytime: Alt+Shift+L toggles standard Gmail behavior." + nl + nl)
 	UserBufferAddText("For complete chapters and 24 step-by-step tutorials, open docs\\USER_GUIDE.html from Start Menu or portable folder." + nl + nl)
 	UserBufferAddText("Press Escape to close this Help Center topic.")
 elif choice == 2
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — READING EMAIL & THREADS" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - READING EMAIL & THREADS" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 	UserBufferAddText("IMPROVED NATIVE GMAIL READER (DEFAULT)" + nl)
 	UserBufferAddText("Enter opens the message at body line 1 with Virtual PC Cursor restricted strictly to the message body." + nl)
@@ -3045,7 +3075,7 @@ elif choice == 2
 	UserBufferAddText("Press Alt+Shift+R to toggle between the default Improved Native Reader and the optional Results Viewer." + nl + nl)
 	UserBufferAddText("Press Escape to close this Help Center topic.")
 elif choice == 3
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — SEARCHING GMAIL" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - SEARCHING GMAIL" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 	UserBufferAddText("QUICK SEARCH" + nl)
 	UserBufferAddText("Press Ctrl+E to focus Search mail and select any previous query. Type your search and press Enter." + nl)
@@ -3064,7 +3094,7 @@ elif choice == 3
 	UserBufferAddText("Each chooser entry shows sender, date, and a short body preview snippet. Escape returns to Search Results." + nl + nl)
 	UserBufferAddText("Press Escape to close this Help Center topic.")
 elif choice == 4
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — WRITING, REPLIES, DRAFTS & ATTACHMENTS" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - WRITING, REPLIES, DRAFTS & ATTACHMENTS" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 	UserBufferAddText("STARTING A MESSAGE" + nl)
 	UserBufferAddText("- Ctrl+N: New message (lands in To recipients)." + nl)
@@ -3080,7 +3110,7 @@ elif choice == 4
 	UserBufferAddText("- Escape in a draft: Opens Keep editing / Save draft / Discard draft so unsaved text is never lost." + nl + nl)
 	UserBufferAddText("Press Escape to close this Help Center topic.")
 elif choice == 5
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — ORGANIZING EMAIL & FOLDERS" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - ORGANIZING EMAIL & FOLDERS" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 	UserBufferAddText("SELECTING MESSAGES" + nl)
 	UserBufferAddText("- Ctrl+Space: Toggle selection on focused conversation." + nl)
@@ -3094,7 +3124,7 @@ elif choice == 5
 	UserBufferAddText("- Ctrl+Shift+I: Jump to Inbox   |   Alt+2 (in list): Folders & Labels picker" + nl + nl)
 	UserBufferAddText("Press Escape to close this Help Center topic.")
 elif choice == 7
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — TROUBLESHOOTING & FAQS" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - TROUBLESHOOTING & FAQS" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 	UserBufferAddText("- Hearing stock Gmail or Chrome? Restart JAWS and verify Chrome/Gmail customizations are enabled." + nl)
 	UserBufferAddText("- Enter not opening a message? Enable Gmail Keyboard Shortcuts in Gmail Settings -> General." + nl)
@@ -3105,10 +3135,10 @@ elif choice == 7
 	UserBufferAddText("- Need diagnostic info for support? Press Ctrl+Shift+F12 (no PowerShell required for daily use)." + nl + nl)
 	UserBufferAddText("Press Escape to close this Help Center topic.")
 else
-	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 — COMPATIBILITY, PRIVACY & VERSION" + nl)
+	UserBufferAddText("GOOGLE WORKSPACE FOR JAWS 1.1.40 - COMPATIBILITY, PRIVACY & VERSION" + nl)
 	UserBufferAddText("Press Up and Down Arrow to read, or Escape to close." + nl + nl)
 	UserBufferAddText("- Version: Google Workspace for JAWS 1.1.40 (Gmail, Google Calendar, optional Workspace Launcher)." + nl)
-	UserBufferAddText("- Deployment: Script-only extraction into JAWS user settings — zero companion apps or browser extensions." + nl)
+	UserBufferAddText("- Deployment: Script-only extraction into JAWS user settings - zero companion apps or browser extensions." + nl)
 	UserBufferAddText("- Privacy: Zero readable email prose or search query text is ever written to GmailForJAWS.ini." + nl)
 	UserBufferAddText("- Live-verified: Windows + Google Chrome + JAWS 2027 (enu, Desktop layout)." + nl)
 	UserBufferAddText("- Compiled & install/rollback-verified: JAWS 2026 (enu). Edge, JAWS 2024/2025, Braille & Laptop noted in USER_GUIDE.html." + nl)
@@ -3118,7 +3148,19 @@ endIf
 GfjFinishVirtualHelp()
 EndFunction
 
+Script GfjHelpCenter ()
+if gbGfjSuspended || (!GfjInGmail() && !(UserBufferIsActive() && gbGfjHelpViewerActive))
+	TypeCurrentScriptKey()
+	return
+endIf
+GfjShowHelpCenter()
+EndScript
+
 int function GfjHandleHotKeyHelp()
+if UserBufferIsActive() && gbGfjHelpViewerActive && IsSameScript()
+	GfjShowHelpCenter()
+	return true
+endIf
 if gbGfjSuspended || !GfjInGmail() return false endIf
 if IsSameScript()
 	GfjShowHelpCenter()
@@ -3126,8 +3168,8 @@ if IsSameScript()
 endIf
 var string nl = cscBufferNewLine
 GfjBeginVirtualHelp()
-UserBufferAddText("Google Workspace for JAWS 1.1.40 — Gmail Keyboard Reference" + nl)
-UserBufferAddText("Press Up and Down Arrow to read, Escape to close, or press JAWS Key+H twice for the Help Center." + nl + nl)
+UserBufferAddText("Google Workspace for JAWS 1.1.40 - Gmail Keyboard Reference" + nl)
+UserBufferAddText("Press Up and Down Arrow to read, Escape to close, or press Alt+Shift+F1 (or JAWS Key+H twice) for the Help Center." + nl + nl)
 UserBufferAddText("CONTEXT-DEPENDENT SHORTCUTS AT A GLANCE" + nl)
 UserBufferAddText("  Alt+1: Read From (Reader) or Jump to To field (Compose)" + nl)
 UserBufferAddText("  Alt+2: Open Folders & Labels (List), Read Date/Time (Reader), or Jump to CC (Compose)" + nl)
@@ -3183,6 +3225,7 @@ UserBufferAddText("  Ctrl+Shift+V: Move to folder/label" + nl)
 UserBufferAddText("  Ctrl+Shift+L: Labels menu" + nl)
 UserBufferAddText("  Alt+Shift+U: Undo last Gmail action" + nl + nl)
 UserBufferAddText("HELP, LAUNCHER & DIAGNOSTICS" + nl)
+UserBufferAddText("  Alt+Shift+F1: Open interactive Help Center directly" + nl)
 UserBufferAddText("  JAWS Key+F1: Context-sensitive help (press twice for interactive Help Center)" + nl)
 UserBufferAddText("  JAWS Key+H: This Keyboard Reference (press twice for interactive Help Center)" + nl)
 UserBufferAddText("  Ctrl+Alt+G: Open optional Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks)" + nl)
@@ -3200,20 +3243,25 @@ PerformScript HotKeyHelp()
 EndScript
 
 int function GfjHandleScreenSensitiveHelp()
+if UserBufferIsActive() && gbGfjHelpViewerActive && IsSameScript()
+	GfjShowHelpCenter()
+	return true
+endIf
 if gbGfjSuspended || !GfjInGmail() return false endIf
 if IsSameScript()
 	GfjShowHelpCenter()
 	return true
 endIf
 var string nl = cscBufferNewLine
-var string header = "Google Workspace for JAWS 1.1.40 — Context-Sensitive Help" + nl + nl
+var string header = "Google Workspace for JAWS 1.1.40 - Context-Sensitive Help" + nl + nl
 var string body = cscNull
-if GfjSearchEditFocused()
+var string fldName = StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA)))
+var int isSearchBox = (GfjSearchEditFocused() || StringContains(fldName, "search mail") || StringContains(fldName, "search in mail") || StringContains(fldName, "search all") || fldName == "search")
+if isSearchBox
 	body = "CURRENT CONTEXT: Gmail Search Field." + nl +
 		"Type your search words or operators (such as \"exact phrase\", -exclude, after:2026/12/01, has:attachment, or from:name) and press Enter to search." + nl +
 		"Press Alt+Shift+O to open Gmail's native Advanced search options, or press Escape to cancel search and return to your originating message row."
 elif GfjInEditor() || GfjInInlineDraft()
-	var string fldName = StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA)))
 	var object draftBox = GfjUiaDraftContainer()
 	var int hasDraftBox = false
 	if draftBox hasDraftBox = true endIf
@@ -3221,6 +3269,9 @@ elif GfjInEditor() || GfjInInlineDraft()
 		body = "CURRENT CONTEXT: Gmail Advanced Search Form." + nl +
 			"Use Tab and Shift+Tab to move through From, To, Subject, Has the words, Doesn't have, Size, Date within, Search scope, and Has attachment." + nl +
 			"Press Enter on the Search button to run your query, or press Escape to close Advanced Search."
+	elif !hasDraftBox && !GfjInInlineDraft()
+		body = "CURRENT CONTEXT: Gmail Input Field (" + GetObjectName(SOURCE_CACHED_DATA) + ")." + nl +
+			"Type your text and press Enter to submit, Tab to move to the next control, or Escape to close and return to Gmail."
 	elif GfjDraftFieldNameMatches(fldName, 1) || GfjDraftFieldNameMatches(fldName, 2) || GfjDraftFieldNameMatches(fldName, 3)
 		body = "CURRENT CONTEXT: Gmail Recipient Field (" + GetObjectName(SOURCE_CACHED_DATA) + ")." + nl +
 			"Type a name or email address and press Enter to confirm a recipient chip. Use Left and Right Arrow to review or Delete to remove chips." + nl +
@@ -3242,7 +3293,7 @@ elif gbGfjSearchNeedsMessageChoice && !gsGfjCurrentMessage && GfjOnSearchRoute()
 elif gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
 	body = "CURRENT CONTEXT: Improved Native Gmail Message Reader." + nl +
 		"Virtual PC Cursor is restricted to the open message body. Read with Up/Down Arrow, Say All (JAWS Key+Down), or JAWS Quick Navigation (H, 1-6, K, T, L)." + nl +
-		"Press Alt+1 (From), Alt+2 (Date), Alt+3 (To), Alt+4 (CC), or Alt+5 (Subject) — double-tap any header to copy it. Press Alt+Up/Down for other messages in this thread, Alt+Shift+T for Thread Chooser, Alt+Shift+H for Attachments, Ctrl+R/Ctrl+Shift+R/Ctrl+F to Reply or Forward, Alt+Shift+R to toggle optional Results Viewer, or Escape to return to your list row."
+		"Press Alt+1 (From), Alt+2 (Date), Alt+3 (To), Alt+4 (CC), or Alt+5 (Subject) - double-tap any header to copy it. Press Alt+Up/Down for other messages in this thread, Alt+Shift+T for Thread Chooser, Alt+Shift+H for Attachments, Ctrl+R/Ctrl+Shift+R/Ctrl+F to Reply or Forward, Alt+Shift+R to toggle optional Results Viewer, or Escape to return to your list row."
 elif GfjSearchResultsTitle()
 	body = "CURRENT CONTEXT: Gmail Search Results List." + nl +
 		"Use Up and Down Arrow, Home, End, Page Up, and Page Down to browse results. Press Alt+Shift+E to open Gmail's native Sort options (Most recent / Most relevant), Alt+Shift+O for Advanced Search, Alt+Shift+S for page count and active sort mode, Ctrl+E for a new query, Enter to open a result, or Escape to return to your originating folder row."
@@ -3262,7 +3313,7 @@ endIf
 GfjBeginVirtualHelp()
 UserBufferAddText(header)
 UserBufferAddText(body + nl + nl)
-UserBufferAddText("MORE HELP: Press JAWS Key+H for the full Keyboard Reference, press JAWS Key+F1 twice for the interactive Help Center, or press Alt+Shift+L to toggle scripts." + nl)
+UserBufferAddText("MORE HELP: Press Alt+Shift+F1 for the interactive Help Center, JAWS Key+H for the full Keyboard Reference, or Alt+Shift+L to toggle scripts." + nl)
 UserBufferAddText("Press Escape to close this help window.")
 GfjFinishVirtualHelp()
 return true

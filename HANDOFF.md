@@ -6,13 +6,13 @@
 
 ### Build Identity & Verified SHA256 Checksums
 
-- **Installed JAWS 2027 `enu` binaries** (line-by-line `UserBufferAddText` Help Center fix compiled & installed):
-  - `Gmail.jsb`: SHA256 `C4C61D0B33C134D68EE57DB4D73E30A8BDB24D863BAF4D8F021A0031FDFF02A4`
-  - `calendar.google.com.jsb`: SHA256 `5BA65403F43B592B0ED93834D260D1D0633D24A91FC6C2C18FC4BA843DD39A59`
+- **Installed JAWS 2027 `enu` binaries** (includes Help Center fixes: pure ASCII dashes, Search context fix, Escape list-focus recovery, double-tap UserBuffer fix + `Alt+Shift+F1`):
+  - `Gmail.jsb`: SHA256 `C17322301E45C3BB9C8DA5E757D348F8514E78468DBAD48F3F5C14D862C1BEF4`
+  - `calendar.google.com.jsb`: SHA256 `701C562C2EBD511C02A109F77CA0D8E7461A4454A8A97F4774D4736D990C6744`
   - `myExtensions.jsb`: SHA256 `7CB85495BB9A0595D4C531DF8E7BC15293982DFEF86792D4FA4BB03B8D5C7170`
 - **Packaged 1.1.40 RC artifacts (`jaws-only/dist/`)**:
-  - `GoogleWorkspaceForJAWS-1.1.40-Setup.exe`: `2,208,591` bytes, SHA256 `A078120C26F3BBA474E73AA8430773D9EB8B66D0EF57518D74007A5149A17C5B` (includes Start Menu shortcuts for User Guide & Quick-Start Guide)
-  - `GoogleWorkspaceForJAWS-1.1.40-Portable.zip`: `522,053` bytes, SHA256 `A3E3E2F678358672C4F084DD5FE0DAE884B4AE136FF5DF90A89A9E6E519C6BB7` (includes `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027` binaries)
+  - `GoogleWorkspaceForJAWS-1.1.40-Setup.exe`: `2,208,942` bytes, SHA256 `4B769D698031209944EECB9B8E168DBD2F2C0A964D0D6D15C08873368F09BF33` (includes Start Menu shortcuts for User Guide & Quick-Start Guide)
+  - `GoogleWorkspaceForJAWS-1.1.40-Portable.zip`: `524,601` bytes, SHA256 `1575F96B705EDB684475BBCEA701A8B539C1A36A757025B661CDB46E8C9DF4A7` (includes `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027` binaries)
 - **Test Matrix (`TEST_MATRIX.csv`)**: **247 cases — 190 Pass, 1 Fail (`SRCH-03`), 56 Not tested** (remaining 56 are Laptop-layout duplicates, `SRCH-11`, `HELP-01`–`HELP-06` live interactive Help Center checks awaiting physical Alt+Tab from JAWS Home Use, and physical-hardware checks). Preserve untracked root `Test-Standalone.ps1`.
 
 ### What's New in 1.1.40
