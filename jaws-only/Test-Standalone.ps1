@@ -10,7 +10,7 @@ function Get-Selector([string] $Name) {
     return $match.Groups[1].Value
 }
 
-$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss'
+$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss'
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
 $audit = Get-Content (Join-Path $PSScriptRoot 'Run-GmailAudit.ps1') -Raw
 $null = [scriptblock]::Create($audit)
@@ -54,6 +54,11 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
+Assert-Equal ($source.Contains('Gmail standalone 1.1.37 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
+Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+GfjRememberComposeOrigin\(\)') $true 'Structural - compose shortcut begins with the capture helper'
+Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
+Assert-Equal ($source.Contains('RestrictToConversationMessage(hexToDec(bodyID))')) $true 'Structural - body ID is passed to the restriction helper'
 $keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
 foreach ($section in 'Common Keys','Desktop Keys','Laptop Keys') {
     $block = ((Get-Content $keymap -Raw) -split ('\[' + $section + '\]'))[1] -split '\['
@@ -84,7 +89,7 @@ Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.j
 Assert-Equal ($source.Contains('int function GfjFastExtendArrow(int step)') -and $source.Contains('int function GfjFastKeepArrow(int step)')) $true 'Shift+Up/Down and Ctrl+Up/Down use instant direct UIA selection without FSXMLDOM polling'
 $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw
 $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
-Assert-Equal ($source.Contains('int function GfjRestoreReturnFocus()') -and $source.Contains('void function GfjOnAutoFinish()') -and $source.Contains('int function GfjHasOpenDraft(object ByRef doc)') -and $source.Contains('int function GfjFocusOpenDraftBody(object ByRef doc)') -and $source.Contains('if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)') -and $compatSource.Contains('GfjOnAutoFinish()') -and $managerSource.Contains('GfjOnAutoFinish()')) $true 'Returning to Gmail restores focus in open message body or open draft Message Body without stealing focus onto Inbox'
+Assert-Equal ($source.Contains('int function GfjRestoreReturnFocus()') -and $source.Contains('void function GfjOnAutoFinish()') -and $source.Contains('int function GfjGetVirtualLineNumber()') -and $source.Contains('int function GfjRestoreSavedVirtualLine(int targetLine, string targetText)') -and $source.Contains('GotoLineNumber(targetLine)') -and $source.Contains('int function GfjHasOpenDraft(object ByRef doc)') -and $source.Contains('int function GfjFocusOpenDraftBody(object ByRef doc)') -and $source.Contains('if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)') -and $compatSource.Contains('GfjOnAutoFinish()') -and $managerSource.Contains('GfjOnAutoFinish()')) $true 'Structural - application return, saved-line and draft helpers are present'
 Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $source.Contains('int function GfjHandleInlineDraftFocus()') -and $compatSource.Contains('if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf') -and $managerSource.Contains('if GfjHandleInlineDraftFocus() return false endIf')) $true 'Inline Reply/Reply All/Forward controls stay devirtualized with VPC off so Shift+Tab and Tab reach To/CC/BCC cleanly'
 Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\)\s+if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
 Assert-Equal ($source.Contains('void function GfjSpeakDraftRecipientsContext()') -and $source.Contains('string function GfjGetFocusedRecipientChips()') -and $source.Contains('int function GfjCountRecipientInputsInContainer(') -and $managerSource.Contains('GfjSpeakDraftRecipientsContext()')) $true 'Focusing To/CC/BCC draft recipient fields automatically speaks existing recipient chips without Left/Right arrowing'
@@ -94,7 +99,7 @@ Assert-Equal ($source -match '(?s)int function GfjHandleInstantDeleteFocus\(\)\s
 Assert-Equal ($managerSource.Contains('if GfjHandleInstantDeleteFocus() || GfjQuietManagementFocus() || GfjQuietBackSpeech() || GfjQuietListSpeech() || GfjCheckConversationHeading() return true endIf')) $true 'FocusRedirectedOnFocusChangedEventEx runs GfjHandleInstantDeleteFocus BEFORE GfjQuietListSpeech so mid-delete RootWebArea events are never swallowed'
 Assert-Equal ($source.Contains('void function GfjRefocusBtbZeroShift()') -and $source.Contains('object function GfjFindSurvivingUiaSibling(') -and $source.Contains('var int rapidDocDelete')) $true 'Delete pre-captures surviving UIA sibling, uses net-zero jk/kj btb refocus, and supports rapid delete during brief RootWebArea redraws'
 Assert-Equal ($source.Contains('int function GfjIsSendConfirmSkipped()') -and $source.Contains('int function GfjLaunchSendConfirmDialog(') -and $source.Contains('int function GfjConsumePendingSendConfirm()') -and $source.Contains('int function GfjRunConfirmedSend()') -and $source.Contains('int function GfjShowBuiltinSendPrompt()') -and $source.Contains('gbGfjConfirmPsBlocked') -and $source.Contains('void function GfjCheckSendConfirmResult()') -and ($source -match '(?im)^Script\s+GfjToggleConfirmSend\s*\(')) $true 'Confirm-send dialog supports persistent Do not show again preference, reload-safe result handoff, PowerShell-blocked built-in fallback, and Alt+Shift+C toggle'
-Assert-Equal ($source.Contains('void function GfjArmSendFeedback()') -and $source.Contains('gbGfjSendFeedbackQuiet') -and $source.Contains('giGfjJob == gfjSendConfirmed') -and $source.Contains('StringStartsWith(text, "sending")')) $true 'Sending a draft silences Send button focus, post-send document flash, and Gmail Sending/Cancel/Undo live-region chatter'
+Assert-Equal ($source.Contains('void function GfjArmSendFeedback()') -and $source.Contains('gbGfjSendFeedbackQuiet') -and $source.Contains('giGfjJob == gfjSendConfirmed') -and $source.Contains('StringStartsWith(text, "sending")')) $true 'Structural - send feedback suppression hooks are present'
 $confirmPs1 = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
 Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailConfirmSend.ps1 exists'
 $null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
@@ -115,6 +120,75 @@ Assert-Equal ($source.Contains('int function GfjHandleInstantDeleteFocus()') -an
 Assert-Equal ($source.Contains('void function AutoStartEvent()') -and $source.Contains('void function DocumentLoadedEvent()') -and $source.Contains('void function GfjScheduleVpcOff()')) $true 'Gmail automatically turns Virtual PC Cursor off on launch and tab entry outside open conversations'
 Assert-Equal (($source -match '(?im)^Script\s+HotKeyHelp\s*\(') -and ($source -match '(?im)^Script\s+ScreenSensitiveHelp\s*\(')) $true 'Gmail provides JAWSKey+H HotKeyHelp and JAWSKey+F1 ScreenSensitiveHelp'
 Assert-Equal ($source -match '(?s)Script GfjNewBrowserWindow \(\).*TypeKey\("Control\+N"\)') $true 'Gmail provides Ctrl+Alt+N (GfjNewBrowserWindow) to open a new browser window while keeping Ctrl+N for Compose'
+Assert-Equal ($source -match '(?s)Script GfjInbox \(\).*if !GfjInGmail\(\) \|\| gbGfjSuspended.*TypeKey\("Control\+Shift\+I"\).*if GfjInEditor\(\) \|\| GfjInInlineDraft\(\) \|\| GfjHasDialogAncestorFast\(\).*Close compose or dialog first\.') $true 'GfjInbox never forwards Control+Shift+I (Chrome DevTools) while in Gmail edit or dialog contexts'
+Assert-Equal ($source.Contains('object function GfjMessageByIA2ID(object ByRef doc, int targetID)') -and $source.Contains('var object byID = GfjMessageByIA2ID(doc, focusedID)') -and $source.Contains('if !IsVirtualPCCursor() return Null() endIf') -and ($source -match '(?s)void function GfjSpeakHeaderField.*if !shell && thread && !GetFocusedGMailThreadMessageID\(\).*expanded\.length == 1') -and (-not $source.Contains('shell = thread.selectSingleNode("(" + gfjShells + "[" + gfjBodyMarker + "])[last()]")'))) $true 'GfjFocusedMessage matches focused IA2 ID directly without stale VPC GetFSXMLElementNode fallback and GfjSpeakHeaderField rejects ambiguous multi-message [last()] fallback'
+$rvSharedPath = Join-Path $PSScriptRoot 'GfjRvShared.jss'
+$rvJkmPath = Join-Path $PSScriptRoot 'ResultsViewer.jkm'
+Assert-Equal ((Test-Path -LiteralPath $rvSharedPath -PathType Leaf) -and (Test-Path -LiteralPath $rvJkmPath -PathType Leaf)) $true 'GfjRvShared.jss and ResultsViewer.jkm exist for cooperative script-only Results Viewer integration'
+$rvSharedSrc = Get-Content -LiteralPath $rvSharedPath -Raw
+$rvJkmSrc = Get-Content -LiteralPath $rvJkmPath -Raw
+Assert-Equal ($rvSharedSrc.Contains('/Document/Div[@id=') -and $rvSharedSrc.Contains('UserBufferDeactivateResultsViewer()') -and (-not $rvSharedSrc.Contains('SetFocusToWindowAndScheduleFunction')) -and $rvSharedSrc.Contains('GfjRvClearPendingIntent()') -and $rvSharedSrc.Contains('gfjRvIntentTtlMs') -and $rvSharedSrc.Contains('TypeCurrentScriptKey()') -and $rvSharedSrc.Contains('int function GfjRvSpeakHeaderInViewer(') -and $rvSharedSrc.Contains('StringIsBlank(expAccount) || currentAccount != expAccount') -and $rvSharedSrc.Contains('StringIsBlank(expPath) || currentPath != expPath') -and $rvSharedSrc.Contains('StringIsBlank(expMsgKey) || currentMsgKey != expMsgKey')) $true 'GfjRvShared.jss enforces live DOM ownership, in-viewer headers, fail-closed non-empty origin checks, zero scheduled callbacks, atomic clear, TTL expiry, and passthrough for foreign viewers'
+Assert-Equal ($source.Contains('string function GfjRvEscapeHtml(') -and $source.Contains('string function GfjRvSafeHref(') -and $source.Contains("default-src 'none'; img-src data:; style-src 'none'; script-src 'none';") -and $source.Contains('string function GfjRvSerializeBodyIterative(') -and $source.Contains('int function GfjRvIsTrimmedContentNode(') -and $source.Contains('string function GfjRvBodySnippet(') -and $source.Contains('string function GfjRvMessageFingerprint(') -and $source.Contains('object function GfjRvResolveVerifiedShell(') -and $source.Contains('if matchCount != 1') -and $source.Contains('resolve-rejected-ambiguous-') -and $source.Contains('if StringStartsWith(expMsgKey, "fsID:")') -and $source.Contains('int function GfjRvTryConsumeOnAutoStart()') -and $source.Contains('int function GfjRvTryRestoreAfterDraft(') -and $source.Contains('restore-rejected-superseded') -and $source.Contains('restore-rejected-msg-mismatch')) $true 'GmailReaderRv.jss provides iterative secure HTML serialization, CSP, trimmed-content rejection, unambiguous body-snippet fingerprint resolution, volatile-fsID guard, delayed-restore identity guards, AutoStart consumption, and post-draft reader restoration'
+Assert-Equal ($rvJkmSrc.Contains('Alt+2=GfjRvHeaderDate') -and $rvJkmSrc.Contains('Control+R=GfjRvReply') -and $rvJkmSrc.Contains('Escape=GfjRvBack') -and $rvJkmSrc.Contains('Delete=GfjRvDelete') -and $rvJkmSrc.Contains('Control+D=GfjRvDelete') -and $rvJkmSrc.Contains('Control+Shift+A=GfjRvArchive') -and (-not ($rvJkmSrc -match '(?im)^Control\+F=')) -and (-not ($rvJkmSrc -match '(?im)^Alt\+[NP]='))) $true 'ResultsViewer.jkm binds Gmail reader commands including Escape=GfjRvBack, Delete=GfjRvDelete, Control+D=GfjRvDelete, and Archive without colliding with native Control+F Find or Leasey Alt+N/Alt+P'
+Assert-Equal ($source.Contains('GfjRvOpenMessageShell(doc, shell, messageID)') -and $rvSharedSrc.Contains('Script GfjRvBack ()') -and $source.Contains('elif action == "Back"')) $true 'Message opening automatically opens Results Viewer for eligible messages with silent fallback and Escape routes through GfjRvBack'
+# Isolated clean-profile extraction-only compilation check for GfjRvShared.jss + cooperative myExtensions.jss (2026 + 2027)
+foreach ($rvVer in @('2026', '2027')) {
+    $rvSc = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$rvVer\scompile.exe"
+    if (Test-Path -LiteralPath $rvSc -PathType Leaf) {
+        $cleanDir = Join-Path $env:TEMP ("gfj-clean-rv-" + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $cleanDir -Force | Out-Null
+        try {
+            Copy-Item -LiteralPath $rvSharedPath -Destination (Join-Path $cleanDir 'GfjRvShared.jss') -Force
+            Copy-Item -LiteralPath $rvJkmPath -Destination (Join-Path $cleanDir 'ResultsViewer.jkm') -Force
+            Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value 'include "GfjRvShared.jss"' -Encoding Ascii
+            $out = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "Clean-profile myExtensions.jss compile failed on JAWS $rvVer`: $out" }
+            Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Clean-profile extraction-only myExtensions.jsb compiled on JAWS $rvVer"
+            # Also verify cooperative compilation on a customized profile with existing myExtensions code + Leasey ResultsViewer.jkm
+            Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
+            $out2 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "Customized-profile cooperative myExtensions.jss compile failed on JAWS $rvVer`: $out2" }
+        } finally {
+            Remove-Item -LiteralPath $cleanDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+# Test Manage-GmailStandalone.ps1 -IncludeResultsViewer cooperative merge + exact rollback on isolated synthetic Leasey profile
+$rvIsoRoot = Join-Path $env:TEMP ("gfj-rv-iso-" + [Guid]::NewGuid().ToString('N'))
+$rvIsoAppData = Join-Path $rvIsoRoot 'Roaming'
+$rvIsoLocal = Join-Path $rvIsoRoot 'Local'
+$rvIsoSettings = Join-Path $rvIsoAppData 'Freedom Scientific\JAWS\2027\Settings\enu'
+New-Item -ItemType Directory -Path $rvIsoSettings -Force | Out-Null
+New-Item -ItemType Directory -Path $rvIsoLocal -Force | Out-Null
+$origLeaseyJkm = "[virtual keys]`r`nalt+n=ALTN`r`nalt+p=ALTP`r`n"
+$origUserExt = "void function UserKeepMe()`r`nEndFunction`r`n"
+$origRvJsb = "LEASEY-BINARY-SENTINEL"
+[IO.File]::WriteAllText((Join-Path $rvIsoSettings 'ResultsViewer.jkm'), $origLeaseyJkm, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $rvIsoSettings 'myExtensions.jss'), $origUserExt, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $rvIsoSettings 'ResultsViewer.jsb'), $origRvJsb, [Text.UTF8Encoding]::new($false))
+$savedAppData = $env:APPDATA
+$savedLocal = $env:LOCALAPPDATA
+try {
+    $env:APPDATA = $rvIsoAppData
+    $env:LOCALAPPDATA = $rvIsoLocal
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Install -Component Gmail -JawsVersion 2027 -Language enu -IncludeResultsViewer
+    $mergedJkm = Get-Content -LiteralPath (Join-Path $rvIsoSettings 'ResultsViewer.jkm') -Raw
+    $mergedExt = Get-Content -LiteralPath (Join-Path $rvIsoSettings 'myExtensions.jss') -Raw
+    $afterRvJsb = Get-Content -LiteralPath (Join-Path $rvIsoSettings 'ResultsViewer.jsb') -Raw
+    Assert-Equal ($mergedJkm.Contains('alt+n=ALTN') -and $mergedJkm.Contains('alt+p=ALTP') -and $mergedJkm.Contains('Alt+2=GfjRvHeaderDate') -and $mergedJkm.Contains('Control+R=GfjRvReply')) $true 'Cooperative ResultsViewer.jkm merge preserves Leasey bindings and adds Gmail reader keys'
+    Assert-Equal ($mergedExt.Contains('include "GfjRvShared.jss"') -and $mergedExt.Contains('void function UserKeepMe()')) $true 'Cooperative myExtensions.jss merge preserves existing user functions'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $rvIsoSettings 'myExtensions.jsb') -PathType Leaf) $true 'Cooperative myExtensions.jsb compiled during Install -IncludeResultsViewer'
+    Assert-Equal $afterRvJsb $origRvJsb 'ResultsViewer.jsb is never touched or overwritten'
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Restore -Component Gmail -JawsVersion 2027 -Language enu
+    Assert-Equal ([IO.File]::ReadAllText((Join-Path $rvIsoSettings 'ResultsViewer.jkm'))) $origLeaseyJkm 'Restore rolls back ResultsViewer.jkm to exact original Leasey content'
+    Assert-Equal ([IO.File]::ReadAllText((Join-Path $rvIsoSettings 'myExtensions.jss'))) $origUserExt 'Restore rolls back myExtensions.jss to exact original user content'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $rvIsoSettings 'GfjRvShared.jss')) $false 'Restore removes newly added GfjRvShared.jss'
+    Assert-Equal ([IO.File]::ReadAllText((Join-Path $rvIsoSettings 'ResultsViewer.jsb'))) $origRvJsb 'ResultsViewer.jsb remains untouched after Restore'
+} finally {
+    $env:APPDATA = $savedAppData
+    $env:LOCALAPPDATA = $savedLocal
+    Remove-Item -LiteralPath $rvIsoRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 $body = Get-Selector gfjBodyMarker
 $threadList = "(//MainRegion//*[self::ListItem or @role='listitem'][$body and not(ancestor::ListItem or ancestor::*[@role='listitem'])])[1]/parent::*"
@@ -124,6 +198,10 @@ $expand = Get-Selector gfjExpandAll
 Assert-Equal $navFixture.SelectNodes((Get-Selector gfjFolderLinks)).Count 4 'Folder picker includes expanded system folders and nested labels only in navigation'
 [xml]$moreLabelsFixture = '<Document><NavigationRegion><Span role="button" aria-label="More labels" fsPrompt="More labels" fsID="ml1"/><Link href="#inbox"/></NavigationRegion></Document>'
 Assert-Equal $moreLabelsFixture.SelectSingleNode((Get-Selector gfjMoreLabelsButton)).GetAttribute('fsID') 'ml1' 'Folder picker expands live Gmail More labels toggle'
+[xml]$workspaceNav = '<Document><Group><Link href="https://mail.google.com/mail/u/0/#inbox"/><Link href="https://mail.google.com/mail/u/0/#starred"/><Link href="https://mail.google.com/mail/u/0/#label/_Inbox/Perkins+Receipts"/><Link href="https://mail.google.com/mail/u/0/"/><Link href=""/></Group><Group><Button aria-label="More labels" fsID="ml2"/></Group><MainRegion><Grid><Row><Link href="https://mail.google.com/mail/u/0/#inbox/FMfcg"/></Row></Grid></MainRegion></Document>'
+Assert-Equal $workspaceNav.SelectNodes((Get-Selector gfjFolderLinks)).Count 3 'Workspace (Perkins) folder picker finds nav links without a NavigationRegion and skips message list links'
+Assert-Equal $workspaceNav.SelectSingleNode((Get-Selector gfjMoreLabelsButton)).GetAttribute('fsID') 'ml2' 'Workspace More labels button found without NavigationRegion'
+Assert-Equal ($source.Contains('void function GfjRunReturnRestore()') -and $source.Contains('gbGfjReturnPending') -and $source.Contains('GfjScheduleReturnRestore(3)')) $true 'Returning to a message after Alt+Tab keeps retrying focus/line restore on slow Workspace pages'
 [xml]$backDescFixture = '<Document><Div role="button" fsText="Back" description="Back to Inbox" fsID="bk1"/></Document>'
 Assert-Equal $backDescFixture.SelectSingleNode((Get-Selector gfjBackButton)).GetAttribute('fsID') 'bk1' 'Back button matches Chrome description attribute when aria-label is absent'
 $undoPath = [regex]::Match($source, 'var object undo = doc.selectNodes\("([^"]+)"\)').Groups[1].Value
@@ -284,7 +362,7 @@ Assert-Equal $fsRoot.SelectSingleNode((Get-Selector gfjSaveDraftControl)).GetAtt
 [xml] $paragraphBody = '<Div class="a3s"><Static fsID="nb1" fsText="&#160;"/><Paragraph fsID="p1" fsText="Hello from paragraph"/></Div>'
 $nbspChar = [char]160
 Assert-Equal $paragraphBody.SelectSingleNode("(.//*[self::Static or self::Text or self::Paragraph or self::Heading or self::Link][@fsID and (normalize-space(translate(@fsText,'$nbspChar',' '))!='' or normalize-space(translate(@fsPrompt,'$nbspChar',' '))!='') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]").GetAttribute('fsID') 'p1' 'Body reader skips leading NBSP nodes and targets Paragraph text nodes'
-Write-Output 'PASS: key bindings and JAWS XML fixtures for threads, sender, return, attachments, selection, toolbar actions, and multiple drafts.'
+Write-Output 'PASS: Gmail structural source checks, key bindings and offline JAWS XML fixtures for threads, sender, return, attachments, selection, toolbar actions, and multiple drafts.'
 
 # Google Calendar for JAWS static, keymap, and XML fixture assertions.
 $calDir = Join-Path $PSScriptRoot 'calendar'
@@ -364,7 +442,7 @@ Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalEditorCancel)).Ge
 Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalDiscardConfirmBtn)).GetAttribute('fsID') 'dc1' 'Calendar Discard confirm matches'
 Assert-Equal ($null -ne $calFixture.SelectSingleNode((Get-CalSelector gcalRecurringDeleteDialog))) $true 'Calendar recurring delete dialog matches'
 Assert-Equal $calFixture.SelectSingleNode((Get-CalSelector gcalUndoBtn)).GetAttribute('fsID') 'u1' 'Calendar visible alert Undo matches'
-Write-Output 'PASS: Google Calendar key bindings, Chrome UI safety, and JAWS XML fixtures.'
+Write-Output 'PASS: Google Calendar structural source checks, key bindings and offline JAWS XML fixtures.'
 
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
@@ -579,7 +657,7 @@ public static class GwlTestWinMsg {
     }
 
     # Regression guard: never rely on vendor-update-only GetXMLDomDocItemText in Gmail, Calendar, or Manager prototypes.
-    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss')) {
+    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss')) {
         $rawSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $srcFile) -Raw
         Assert-Equal ($rawSrc.IndexOf('GetXMLDomDocItemText', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) $true "$srcFile does not depend on JAWS-2027-update-only GetXMLDomDocItemText"
     }
@@ -655,7 +733,7 @@ public static class GwlTestWinMsg {
         }
 
         $baseVendorGmail = Join-Path $env:ProgramData "Freedom Scientific\JAWS\$baselineVer\Scripts\Gmail.jss"
-        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $gmailSrcPaths @($baseVendorGmail) 'Gmail'
 
         $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
@@ -788,3 +866,5 @@ EndScript
         }
     }
 }
+
+Write-Output 'LIVE SEND-02 NOT RUN by this offline suite. See tests/POST_SEND_OBSERVATION.md and tests/Test-Send02Reader.ps1.'

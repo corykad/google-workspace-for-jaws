@@ -37,8 +37,8 @@ const
 	gfjReadControl = "//*[(self::Button or @role='button') and (@aria-label='Mark as read' or @fsPrompt='Mark as read' or @title='Mark as read' or @data-tooltip='Mark as read')]",
 	gfjUnreadControl = "//*[(self::Button or @role='button') and (@aria-label='Mark as unread' or @fsPrompt='Mark as unread' or @title='Mark as unread' or @data-tooltip='Mark as unread')]",
 	gfjMoveControl = "//*[(self::Button or @role='button') and (@aria-label='Move to' or @fsPrompt='Move to' or @title='Move to' or @data-tooltip='Move to')]",
-	gfjFolderLinks = "//NavigationRegion//Link[starts-with(@href,'#inbox') or starts-with(@href,'#sent') or starts-with(@href,'#drafts') or starts-with(@href,'#starred') or starts-with(@href,'#spam') or starts-with(@href,'#trash') or starts-with(@href,'#all') or starts-with(@href,'#label/') or contains(@href,'/mail/u/')]",
-	gfjMoreLabelsButton = "(//NavigationRegion//*[(self::Button or @role='button') and (@fsPrompt='More' or @aria-label='More' or @fsText='More' or @aria-label='More labels' or @fsPrompt='More labels' or @fsText='More labels' or @aria-label='Show more labels' or @fsPrompt='Show more labels') and not(@aria-expanded='true')])[1]"
+	gfjFolderLinks = "//Link[@href and not(ancestor::MainRegion or ancestor::Row or ancestor::ListItem or ancestor::*[@role='main' or @role='row' or @role='listitem' or @role='dialog']) and (contains(@href,'#inbox') or contains(@href,'#sent') or contains(@href,'#drafts') or contains(@href,'#starred') or contains(@href,'#snoozed') or contains(@href,'#scheduled') or contains(@href,'#imp') or contains(@href,'#spam') or contains(@href,'#trash') or contains(@href,'#all') or contains(@href,'#category/') or contains(@href,'#label/'))]",
+	gfjMoreLabelsButton = "(//*[(self::Button or @role='button') and not(ancestor::MainRegion or ancestor::Row or ancestor::ListItem or ancestor::*[@role='main' or @role='row' or @role='listitem']) and (@fsPrompt='More' or @aria-label='More' or @fsText='More' or @aria-label='More labels' or @fsPrompt='More labels' or @fsText='More labels' or @aria-label='Show more labels' or @fsPrompt='Show more labels') and not(@aria-expanded='true')])[1]"
 
 globals
 	int giGfjRangeStart,
@@ -1241,7 +1241,12 @@ if !gbGfjSuspended && !giGfjJob && !IsVirtualPCCursor() && (giGfjInstantNextRowI
 	TypeString("k")
 	return
 endIf
-if !GfjMoveList(-1, gfjListPlain) PerformScript SayPriorLine() endIf
+GfjSendTrace("up")
+if !GfjMoveList(-1, gfjListPlain)
+	GfjRecoverReaderRestriction()
+	PerformScript SayPriorLine()
+	if GfjInConversationReader() GfjRememberReaderAnchor() endIf
+endIf
 EndScript
 
 Script GfjPlainDown ()
@@ -1263,7 +1268,12 @@ if !gbGfjSuspended && !giGfjJob && !IsVirtualPCCursor() && (giGfjInstantNextRowI
 	TypeString("j")
 	return
 endIf
-if !GfjMoveList(1, gfjListPlain) PerformScript SayNextLine() endIf
+GfjSendTrace("down")
+if !GfjMoveList(1, gfjListPlain)
+	GfjRecoverReaderRestriction()
+	PerformScript SayNextLine()
+	if GfjInConversationReader() GfjRememberReaderAnchor() endIf
+endIf
 EndScript
 
 Script GfjListHome ()
@@ -1350,6 +1360,7 @@ PerformScript SelectCurrentItem()
 EndScript
 
 void function GfjEndDeleteFeedback()
+GfjSendTrace("feedback-end")
 giGfjDeleteFeedbackTimer = 0
 gbGfjDeleteTemporarySpeech = false
 gbGfjSendFeedbackQuiet = false
@@ -1368,7 +1379,7 @@ EndFunction
 
 void function GfjArmSendFeedback()
 gbGfjSendFeedbackQuiet = true
-GfjArmDeleteFeedback(true, 80)
+GfjArmDeleteFeedback(true, gfjSendFeedbackTicks)
 EndFunction
 
 int function GfjInDeleteFeedback()
@@ -1453,12 +1464,14 @@ return false
 EndFunction
 
 int function ShouldProcessLiveRegion(string text, string attribs)
-if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback(text) return false endIf
+if GfjObserveSendStatus(text, "live-filter") return false endIf
+if (!GfjSendStatusPending() && GfjInQuietManagement(GetFocus())) || GfjMuteDeleteFeedback(text) return false endIf
 return ShouldProcessLiveRegion(text, attribs)
 EndFunction
 
 int function SpeakLiveRegionEvent(string text, int suggestedOutputType, int containsSpeechMarkup)
-if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback(text) return true endIf
+if GfjObserveSendStatus(text, "live-speech") return true endIf
+if (!GfjSendStatusPending() && GfjInQuietManagement(GetFocus())) || GfjMuteDeleteFeedback(text) return true endIf
 return SpeakLiveRegionEvent(text, suggestedOutputType, containsSpeechMarkup)
 EndFunction
 
@@ -1503,12 +1516,14 @@ FocusChangedEvent(FocusWindow, PrevWindow)
 EndFunction
 
 void function MSAAAlertEvent(handle hwnd, int nTime, string sText, int nAlertLevel, string appName)
-if GfjInQuietManagement(hwnd) || (GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sText)) return endIf
+if GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjObserveSendStatus(sText, "msaa") return endIf
+if (!GfjSendStatusPending() && GfjInQuietManagement(hwnd)) || (GetAppMainWindow(hwnd) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback(sText)) return endIf
 MSAAAlertEvent(hwnd, nTime, sText, nAlertLevel, appName)
 EndFunction
 
 void function UIANotificationEvent(int notificationKind, int notificationProcessing, string displayString, string activityId, string appName)
-if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback(displayString) return endIf
+if GfjObserveSendStatus(displayString, "uia") return endIf
+if (!GfjSendStatusPending() && GfjInQuietManagement(GetFocus())) || GfjMuteDeleteFeedback(displayString) return endIf
 UIANotificationEvent(notificationKind, notificationProcessing, displayString, activityId, appName)
 EndFunction
 
@@ -2726,8 +2741,9 @@ void function GfjRunFoldersFromList()
 if !GfjCanNavigate() return endIf
 var object origin = GfjRememberRow()
 gbGfjFolderOpenedFromList = (origin != Null())
+if origin ghGfjOriginDocument = GetFocus() endIf
 var object doc = GetFSXMLDomDocUnrestricted()
-if doc && !doc.selectSingleNode("//NavigationRegion//Link[contains(@href,'#trash')]")
+if doc && !doc.selectSingleNode(gfjTrashLink)
 	var object more = doc.selectSingleNode(gfjMoreLabelsButton)
 	var string moreID = GetGMailNodeAttribute(more, "fsID")
 	if moreID && (PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(moreID)) || GfjSendOnControl(more))
@@ -2754,6 +2770,10 @@ endIf
 var object folder, string labels, string seenHrefs, int count, stringArray hrefs = new stringArray[folders.length]
 ForEach folder in folders
 	var string caption = GfjNodeName(folder)
+	caption = StringReplaceSubStrings(caption, " has menu", cscNull)
+	caption = StringReplaceSubStrings(caption, " expanded", cscNull)
+	caption = StringReplaceSubStrings(caption, " collapsed", cscNull)
+	if caption && StringLower(caption) == "gmail" caption = cscNull endIf
 	var string href = GetGMailNodeAttribute(folder, "href")
 	if caption && href && !GfjHasListKey(seenHrefs, href)
 		if seenHrefs seenHrefs = seenHrefs + LIST_ITEM_SEPARATOR endIf

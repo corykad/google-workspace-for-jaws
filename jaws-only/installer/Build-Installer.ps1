@@ -31,7 +31,7 @@ Write-Output "Compiling unified installer with $iscc ..."
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.1.3' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.1.37' }
 $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"
@@ -53,7 +53,8 @@ try {
     New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'launcher'), $isoApp, $isoLocal -Force | Out-Null
     foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'README.md',
         'Manage-GmailStandalone.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
-        'GmailList.jss', 'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
+        'GmailList.jss', 'GmailReaderRv.jss', 'GfjRvShared.jss', 'ResultsViewer.jkm',
+        'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
     }
     foreach ($cf in @('GcalCore.jss', 'GcalActions.jss', 'calendar.google.com.jkm')) {
@@ -65,7 +66,7 @@ try {
 @echo off
 setlocal
 echo Installing Google Workspace for JAWS (Portable)...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component All -All -Force
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component All -All -IncludeResultsViewer -Force
 if errorlevel 1 (
     echo.
     echo Installation encountered an error. See the message above.
@@ -109,11 +110,12 @@ start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidde
         if (!(Test-Path -LiteralPath $compPath -PathType Leaf)) { continue }
         $isoSettings = Join-Path $isoApp "Freedom Scientific\JAWS\$ver\Settings\enu"
         New-Item -ItemType Directory -Path $isoSettings -Force | Out-Null
-        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -Force | Out-Null
+        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -IncludeResultsViewer -Force | Out-Null
         if ($LASTEXITCODE) { throw "Failed to build Prebuilt\JAWS-$ver binaries." }
         $prebuiltDir = Join-Path $pkgDir "Prebuilt\JAWS-$ver"
         New-Item -ItemType Directory -Path $prebuiltDir -Force | Out-Null
         foreach ($pf in @('Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GmailConfirmSend.ps1',
+            'GfjRvShared.jss', 'myExtensions.jss', 'myExtensions.jsb', 'ResultsViewer.jkm',
             'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm')) {
             $srcP = Join-Path $isoSettings $pf
             if (Test-Path -LiteralPath $srcP -PathType Leaf) {

@@ -1,6 +1,6 @@
 # Release stabilization plan
 
-Feature freeze. Initial baseline is 6629f54 plus existing local 1.1.5 edits. Preserve those edits. Keep private logs out of source control. Follow MASTER_TEST_PROMPT.md and ACCESSIBILITY_CONTRACT.md.
+Feature freeze. Initial baseline is 6629f54 plus existing local 1.1.5 edits. Preserve those edits. Keep private logs out of source control. Follow MASTER_TEST_PROMPT.md and ACCESSIBILITY_CONTRACT.md. Ordinary production deployment is strictly script-only (extracting JAWS scripts into the user settings directory; WebView2 and companion executables are explicitly rejected; no browser extensions, extra runtimes, Leasey dependency, or mandatory PowerShell).
 
 | Phase | Priority and dependency | Acceptance gate | Recommended model |
 | --- | --- | --- | --- |

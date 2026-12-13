@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.1.3 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
+; Google Workspace for JAWS 1.1.37 — Accessible Inno Setup 6 Installer (JAWS 2024–2027)
 ; Installs Gmail for JAWS, Google Calendar for JAWS, and the Ctrl+Alt+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.1.3"
+#define MyAppVersion "1.1.37"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -50,6 +50,9 @@ Source: "..\GmailCompat.jss"; DestDir: "{app}"; Flags: ignoreversion; Components
 Source: "..\GmailStandalone.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailActions.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailList.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
+Source: "..\GmailReaderRv.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
+Source: "..\GfjRvShared.jss"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
+Source: "..\ResultsViewer.jkm"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailStandalone.jkm"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\GmailConfirmSend.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
@@ -294,7 +297,7 @@ begin
       '-NoProfile -ExecutionPolicy Bypass -Command "try { & ''' + ScriptPath +
       ''' -Mode InstallOrUpdate -Component ''' + ComponentArg +
       ''' -JawsVersion ''' + SelectedCsv +
-      ''' -Force *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
+      ''' -IncludeResultsViewer -Force *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
       LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
 
     if (not Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then

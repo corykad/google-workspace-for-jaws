@@ -28,3 +28,4 @@ Every applicable feature must satisfy the following:
 23. Cancellation must restore the appropriate originating context.
 24. The next logical user action must work without requiring corrective navigation.
 25. The application must remain dependable throughout long sessions.
+26. Ordinary production usage must remain strictly script-only (extractable into the JAWS user settings directory with no companion executables, WebView2 host, browser extensions, extra runtimes, administrator privileges, Leasey dependency, or mandatory external scripting runtime such as PowerShell). Optional enhancements must never block a native JAWS alternative.

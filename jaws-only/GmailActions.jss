@@ -18,6 +18,7 @@ globals
 	string gsGfjDraftButtonID,
 	int giGfjDraftActivateStage,
 	int giGfjDraftActivatePolls,
+	int gbGfjSendStatusObserved,
 	string gsGfjDraftDiag
 
 int function GfjSendOnControl(object ByRef control)
@@ -193,19 +194,48 @@ if !tmpDir return cscNull endIf
 return tmpDir + "\\gfj-send-confirm.ini"
 EndFunction
 
+int function GfjSendStatusPending()
+return giGfjJob == gfjSendConfirmed
+EndFunction
+
+int function GfjObserveSendStatus(string text, string source)
+if !gbGfjSendTraceEnabled && !ghGfjCompletedSendDoc && !GfjSendStatusPending() return false endIf
+text = StringLower(StringTrimLeadingAndTrailingBlanks(StringReplaceSubStrings(smmStripMarkup(text), MakeCharacterFromValue(160), " ")))
+if text != "message sent" && text != "message sent." return false endIf
+if giGfjJob != gfjSendConfirmed || !gbGfjConfirmedSendInvoked || GetFocus() != ghGfjDocument || !GfjInGmail()
+	GfjSendTrace("native-" + source + "-outside-gate")
+	; An older queued feedback timer may finish after this send is announced.
+	var int receiptAge = GetTickCount() - giGfjCompletedSendAt
+	if !GfjSendStatusPending() && ghGfjCompletedSendDoc && ghGfjCompletedSendDoc == GetFocus() &&
+		receiptAge >= 0 && receiptAge < gfjSendFeedbackMs && !gbGfjSuspended && GfjInGmail()
+		GfjSendTrace("late-status-suppressed")
+		return true
+	endIf
+	return false
+endIf
+GfjSendTrace("native-" + source + "-accepted")
+gbGfjSendStatusObserved = true
+return true
+EndFunction
+
 void function GfjStartConfirmedSend()
 GfjCancelJob()
 gbGfjConfirmedSendInvoked = false
+gbGfjSendStatusObserved = false
+ghGfjCompletedSendDoc = Null()
 GfjStartJob(gfjSendConfirmed)
+GfjSendTrace("confirm-accepted")
 GfjArmSendFeedback()
-giGfjAttempts = 25
-giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+; GfjStartJob already owns the scheduled callback.
+giGfjAttempts = 80
 EndFunction
 
 int function GfjRunConfirmedSend()
 if !gbGfjConfirmedSendInvoked
+	; An accessibility event can arrive synchronously during Invoke.
+	gbGfjConfirmedSendInvoked = true
+	GfjSendTrace("invoke")
 	if GfjInvokeUiaDraftButton("Send")
-		gbGfjConfirmedSendInvoked = true
 		return false
 	endIf
 	var object doc = GetFSXMLDomDocUnrestricted()
@@ -217,9 +247,11 @@ if !gbGfjConfirmedSendInvoked
 			return false
 		endIf
 	endIf
+	gbGfjConfirmedSendInvoked = false
+	gbGfjSendStatusObserved = false
 	return false
 endIf
-if !GfjUiaDraftContainer()
+if gbGfjSendStatusObserved && !GfjUiaDraftContainer()
 	GfjCancelJob()
 	GfjFinishDraftAction(gfjPromptSend, 2)
 	return true
@@ -231,6 +263,8 @@ void function GfjConfirmedSendTimedOut()
 GfjEndDeleteFeedback()
 if !gbGfjConfirmedSendInvoked
 	Say("JAWS could not activate the Send button. The draft is still open.", ot_error)
+else
+	Say("JAWS could not verify that Gmail sent the message. Check the conversation or Sent before retrying.", ot_error)
 endIf
 EndFunction
 
@@ -270,7 +304,10 @@ return true
 EndFunction
 
 int function GfjLaunchSendConfirmDialog(handle browser, string ownerID)
-if gbGfjConfirmPsBlocked return false endIf
+if gbGfjConfirmPsBlocked
+	gbGfjConfirmPsBlocked = false
+	return false
+endIf
 var string scriptPath = GfjConfirmSendScriptPath()
 if !scriptPath return false endIf
 var string resultPath = GfjConfirmSendResultPath()
@@ -785,12 +822,31 @@ void function GfjFinishDraftAction(int mode, int choice)
 var string status
 if mode == gfjPromptSend
 	status = "Message sent."
+	GfjSendTrace("finish-send")
+	; Bind late status suppression to the document whose scripted send completed.
+	if gbGfjConfirmedSendInvoked && gbGfjSendStatusObserved
+		ghGfjCompletedSendDoc = GetFocus()
+		giGfjCompletedSendAt = GetTickCount()
+	endIf
 	GfjArmSendFeedback()
+	if GfjRvTryRestoreAfterDraft(status)
+		GfjArmQuietList(6)
+		GfjSendTrace("rv-reader-restored-send")
+		return
+	endIf
 	GfjArmQuietList(6)
+	if GfjRestoreComposeOrigin()
+		GfjSendTrace("custom-reader-speech")
+		Say(status, ot_screen_message)
+		return
+	endIf
 elif mode == gfjPromptClose && choice == 2
 	status = "Draft saved."
 elif mode == gfjPromptDiscard || (mode == gfjPromptClose && choice == 3)
 	status = "Draft discarded."
+	if GfjRvTryRestoreAfterDraft(status)
+		return
+	endIf
 endIf
 if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 	var object liveFocus = FSUIAGetFocusedElement()
@@ -803,12 +859,14 @@ if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 			gsGfjReturnPrefix = status
 			ghGfjOriginDocument = GetFocus()
 			GfjStartJob(gfjResumeList)
+			GfjSendTrace("list-recovery")
 			giGfjAttempts = 16
 			return
 		endIf
 	endIf
 endIf
 if status
+	if mode == gfjPromptSend GfjSendTrace("custom-direct-speech") endIf
 	StopSpeech()
 	Say(status, ot_screen_message)
 endIf
@@ -966,6 +1024,10 @@ else
 endIf
 EndScript
 
+Script GfjDiagnosticBuiltin ()
+gbGfjConfirmPsBlocked = true
+EndScript
+
 Script GfjToggleConfirmSend ()
 if gbGfjSuspended || !GfjInGmail()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
@@ -981,6 +1043,10 @@ endIf
 EndScript
 
 Script GfjInbox ()
+if !GfjInGmail() || gbGfjSuspended
+	TypeKey("Control+Shift+I")
+	return
+endIf
 if GfjCanNavigate()
 	GfjCancelJob()
 	GfjForgetConversation()
@@ -994,9 +1060,31 @@ if GfjCanNavigate()
 	endIf
 	TypeKey("g")
 	TypeKey("i")
-else
-	TypeKey("Control+Shift+I")
+	return
 endIf
+if GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast()
+	Say("Close compose or dialog first.", ot_screen_message)
+	return
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+var object inboxLink
+if doc
+	inboxLink = doc.selectSingleNode("//Link[contains(@href,'#inbox') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
+endIf
+GfjCancelJob()
+GfjForgetConversation()
+GfjResetRange()
+GfjArmDeleteFeedback()
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+if inboxLink && GfjSendOnControl(inboxLink)
+	return
+endIf
+Say("Return to the message list first.", ot_screen_message)
 EndScript
 
 Script GfjSearch ()
@@ -1095,10 +1183,10 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.1.3 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.1.37 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
-	", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
+	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
 	", restricted " + IntToString(IsVirtualDocumentViewRestricted()) +
 	", reader " + gsGfjReaderDiag + ", job " + IntToString(giGfjJob) + ", message " + IntToString(GetFocusedGMailThreadMessageID()) +
 	", attempts " + IntToString(giGfjAttempts) + ", draftDiag " + gsGfjDraftDiag + ".", ot_screen_message)

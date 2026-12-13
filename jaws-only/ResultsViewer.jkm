@@ -1,0 +1,24 @@
+[virtual keys]
+Alt+1=GfjRvHeaderFrom
+Alt+2=GfjRvHeaderDate
+Alt+3=GfjRvHeaderTo
+Alt+4=GfjRvHeaderCc
+Alt+5=GfjRvHeaderSubject
+Control+R=GfjRvReply
+Control+Shift+R=GfjRvReplyAll
+Control+Shift+F=GfjRvForward
+Escape=GfjRvBack
+Delete=GfjRvDelete
+Control+D=GfjRvDelete
+Control+Shift+A=GfjRvArchive
+Control+U=GfjRvMarkUnread
+Control+Shift+J=GfjRvReportSpam
+Control+Shift+V=GfjRvMoveTo
+Control+Shift+L=GfjRvLabelsMenu
+Alt+Shift+H=GfjRvAttachments
+Alt+Shift+T=GfjRvThreadChooser
+Alt+UpArrow=GfjRvPriorMessage
+Alt+DownArrow=GfjRvNextMessage
+Control+Period=GfjRvNextConversation
+Control+Comma=GfjRvPriorConversation
+Control+P=GfjRvPrint

@@ -3,6 +3,8 @@
 
 prototype void function RestrictToElementsWithUniqueIDs(intArray ids, int idsCount)
 prototype void function MoveToElementWithUniqueID(int id)
+prototype void function GfjSendTrace(string eventName)
+prototype int function GfjRestoreKnownReaderBody()
 prototype int function GfjOpeningReader()
 prototype int function GfjBeginAutoBodyRead()
 prototype int function GfjHandleQuickNavKeyMode()
@@ -136,7 +138,9 @@ int function RestrictToConversationMessage(int messageID)
 if !messageID return false endIf
 var intArray ids = new intArray[1]
 ids[1] = messageID
+GfjSendTrace("restrict-request:" + IntToString(messageID))
 RestrictToElementsWithUniqueIDs(ids, 1)
+GfjSendTrace("restrict-flag:" + IntToString(IsVirtualDocumentViewRestricted()))
 return true
 EndFunction
 
@@ -144,7 +148,7 @@ void function RestoreConversationMessageRestriction()
 if gbConversationMessageIsVirtualized && giVirtualizedConversationMessageID
 	if IsFormsModeActive() TurnOffFormsMode(FormsModeEventSpeechSilent) endIf
 	if !IsVirtualPCCursor() SilentlyToggleVPC(1) endIf
-	RestrictToConversationMessage(giVirtualizedConversationMessageID)
+	if !GfjRestoreKnownReaderBody() RestrictToConversationMessage(giVirtualizedConversationMessageID) endIf
 endIf
 EndFunction
 
@@ -190,6 +194,7 @@ EndFunction
 int function HandleConversationMessageFocus()
 var int messageLevel
 var int messageID = GetFocusedGMailThreadMessageID(messageLevel)
+GfjSendTrace("focus:" + IntToString(messageID) + ":" + IntToString(messageLevel))
 if !messageID
 	if gbConversationMessageIsVirtualized && !IsFocusOnMenu() && !GfjOpeningReader()
 		DevirtualizeConversationMessage()
@@ -198,6 +203,12 @@ if !messageID
 endIf
 if IsFocusOnMenu() return false endIf
 if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf
+; Virtual movement can report a fresh focus event on the same shell.
+; Reapplying restriction here resets the virtual cursor to the header.
+if gbConversationMessageIsVirtualized && giVirtualizedConversationMessageID == messageID && IsVirtualPCCursor()
+	if messageLevel == 0 return true endIf
+	return false
+endIf
 if !gbConversationMessageIsVirtualized || giVirtualizedConversationMessageID != messageID
 	VirtualizeConversationMessage(messageID)
 elif !IsVirtualDocumentViewRestricted()

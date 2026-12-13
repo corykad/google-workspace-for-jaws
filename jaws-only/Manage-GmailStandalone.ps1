@@ -6,11 +6,12 @@ param(
     [string[]] $JawsVersion = @(),
     [string] $Language = '',
     [switch] $All,
-    [switch] $Force
+    [switch] $Force,
+    [switch] $IncludeResultsViewer
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.1.3'
+$scriptVersion = '1.1.37'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
@@ -236,7 +237,8 @@ function Inject-JslHookIntoVendor([string] $Vendor, [string] $Kind, [string] $Na
 function Build-MergedSource([string] $VendorSourcePath, [string] $Version, [string] $Lang) {
     $prototype = ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw) + "`n" +
         (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw) + "`n" +
-        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw)).Replace("`r`n", "`n")
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw) + "`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailReaderRv.jss') -Raw)).Replace("`r`n", "`n")
 
     if ($VendorSourcePath) {
         $vendor = [IO.File]::ReadAllText($VendorSourcePath)
@@ -425,13 +427,14 @@ EndFunction
         @{ Kind = 'Function'; Name = 'AutoStartEvent'; Position = 'End'; Factory = { param($p) 'GfjOnAutoStart()' } },
         @{ Kind = 'Function'; Name = 'AutoFinishEvent'; Position = 'Start'; Factory = { param($p) 'GfjOnAutoFinish()' } },
         @{ Kind = 'Function'; Name = 'DocumentLoadedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjHandleDocumentLoaded() return endIf' } },
+        @{ Kind = 'Function'; Name = 'DocumentUpdated'; Position = 'Start'; Factory = { param($p) "GfjTraceDocumentUpdated($($p[0]), $($p[1]))" } },
         @{ Kind = 'Function'; Name = 'FormsModeEvent'; Position = 'Start'; Factory = { param($p) "if GfjHandleFormsMode($($p[0])) return endIf" } },
         @{ Kind = 'Function'; Name = 'BrailleAddObjectName'; Position = 'Start'; Factory = { param($p) "if GfjHandleBrailleObjectName($($p[0])) return true endIf" } },
         @{ Kind = 'Script';   Name = 'Enter'; Position = 'Start'; Factory = { param($p) 'if GfjHandleEnter() return endIf' } },
         @{ Kind = 'Script';   Name = 'HotKeyHelp'; Position = 'Start'; Factory = { param($p) 'if GfjHandleHotKeyHelp() return endIf' } },
         @{ Kind = 'Script';   Name = 'ScreenSensitiveHelp'; Position = 'Start'; Factory = { param($p) 'if GfjHandleScreenSensitiveHelp() return endIf' } },
-        @{ Kind = 'Function'; Name = 'ShouldProcessLiveRegion'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback($($p[0])) return false endIf" } },
-        @{ Kind = 'Function'; Name = 'SpeakLiveRegionEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback($($p[0])) return true endIf" } },
+        @{ Kind = 'Function'; Name = 'ShouldProcessLiveRegion'; Position = 'Start'; Factory = { param($p) "if GfjObserveSendStatus($($p[0]), `"live-filter`") return false endIf`nif (!GfjSendStatusPending() && GfjInQuietManagement(GetFocus())) || GfjMuteDeleteFeedback($($p[0])) return false endIf" } },
+        @{ Kind = 'Function'; Name = 'SpeakLiveRegionEvent'; Position = 'Start'; Factory = { param($p) "if GfjObserveSendStatus($($p[0]), `"live-speech`") return true endIf`nif (!GfjSendStatusPending() && GfjInQuietManagement(GetFocus())) || GfjMuteDeleteFeedback($($p[0])) return true endIf" } },
         @{ Kind = 'Function'; Name = 'NameChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjSuppressNameChanged($($p[0]), $($p[3]), $($p[5])) return endIf" } },
         @{ Kind = 'Function'; Name = 'DescriptionChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjSuppressDescriptionChanged($($p[0]), $($p[3])) return endIf" } },
         @{ Kind = 'Function'; Name = 'ObjStateChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjQuietRowChange($($p[0]), $($p[1])) return endIf" } },
@@ -440,8 +443,8 @@ EndFunction
         @{ Kind = 'Function'; Name = 'SelectionChangedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjInQuietManagement(GetFocus()) || GfjInDeleteFeedback() return endIf' } },
         @{ Kind = 'Function'; Name = 'TextSelectedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjInQuietManagement(GetFocus()) || GfjInDeleteFeedback() return endIf' } },
         @{ Kind = 'Function'; Name = 'FocusChangedEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement($($p[0])) return endIf" } },
-        @{ Kind = 'Function'; Name = 'MSAAAlertEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement($($p[0])) || (GetAppMainWindow($($p[0])) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback($($p[2]))) return endIf" } },
-        @{ Kind = 'Function'; Name = 'UIANotificationEvent'; Position = 'Start'; Factory = { param($p) "if GfjInQuietManagement(GetFocus()) || GfjMuteDeleteFeedback($($p[2])) return endIf" } }
+        @{ Kind = 'Function'; Name = 'MSAAAlertEvent'; Position = 'Start'; Factory = { param($p) "if GetAppMainWindow($($p[0])) == GetAppMainWindow(GetFocus()) && GfjObserveSendStatus($($p[2]), `"msaa`") return endIf`nif (!GfjSendStatusPending() && GfjInQuietManagement($($p[0]))) || (GetAppMainWindow($($p[0])) == GetAppMainWindow(GetFocus()) && GfjMuteDeleteFeedback($($p[2]))) return endIf" } },
+        @{ Kind = 'Function'; Name = 'UIANotificationEvent'; Position = 'Start'; Factory = { param($p) "if GfjObserveSendStatus($($p[2]), `"uia`") return endIf`nif (!GfjSendStatusPending() && GfjInQuietManagement(GetFocus())) || GfjMuteDeleteFeedback($($p[2])) return endIf" } }
     )
     foreach ($hookSpec in $vendorHooks) {
         if (Test-JslHasDefinition $vendor $hookSpec.Kind $hookSpec.Name) {
@@ -480,6 +483,66 @@ EndFunction
     }
 
     return ($vendor + "`r`n" + $prototype)
+}
+
+function Merge-MyExtensionsJss([string] $ExistingContent) {
+    $incLine = 'include "GfjRvShared.jss"'
+    if ([string]::IsNullOrWhiteSpace($ExistingContent)) {
+        return ($incLine + "`r`n")
+    }
+    if ($ExistingContent -match '(?im)^\s*include\s+"GfjRvShared\.jss"\s*$') {
+        return $ExistingContent
+    }
+    return ($incLine + "`r`n" + $ExistingContent)
+}
+
+function Merge-ResultsViewerJkm([string] $ExistingContent, [string] $PackageJkmPath) {
+    $pkgText = [IO.File]::ReadAllText($PackageJkmPath)
+    if ([string]::IsNullOrWhiteSpace($ExistingContent)) {
+        return $pkgText
+    }
+    $pkgLines = @($pkgText -split "`r?`n" | Where-Object { $_ -match '^[^;\[\s][^=]*=.+' })
+    $existingKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in ($ExistingContent -split "`r?`n")) {
+        if ($line -match '^\s*([^;\[\s][^=]*?)\s*=') {
+            $null = $existingKeys.Add($Matches[1].Trim())
+        }
+    }
+    $toAdd = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $pkgLines) {
+        if ($line -match '^\s*([^=]+?)\s*=') {
+            $k = $Matches[1].Trim()
+            if (!$existingKeys.Contains($k)) {
+                $toAdd.Add($line.Trim())
+            }
+        }
+    }
+    if ($toAdd.Count -eq 0) {
+        return $ExistingContent
+    }
+    $lines = New-Object System.Collections.Generic.List[string]
+    $inVirtual = $false
+    $inserted = $false
+    foreach ($line in ($ExistingContent -split "`r?`n")) {
+        if ($line -match '^\s*\[([^\]]+)\]\s*$') {
+            if ($inVirtual -and !$inserted) {
+                foreach ($add in $toAdd) { $lines.Add($add) }
+                $inserted = $true
+            }
+            $inVirtual = ($Matches[1].Trim() -ieq 'virtual keys')
+        }
+        $lines.Add($line)
+    }
+    if ($inVirtual -and !$inserted) {
+        foreach ($add in $toAdd) { $lines.Add($add) }
+        $inserted = $true
+    }
+    if (!$inserted) {
+        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -ne '') { $lines.Add('') }
+        $lines.Add('[virtual keys]')
+        foreach ($add in $toAdd) { $lines.Add($add) }
+    }
+    return (($lines -join "`r`n").TrimEnd() + "`r`n")
 }
 
 function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
@@ -527,7 +590,7 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
         }
     }
 
-    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailStandalone.jkm'
+    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailStandalone.jkm'
     foreach ($file in @($scriptingFiles | ForEach-Object { Join-Path $PSScriptRoot $_ })) {
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required build file missing: $file" }
     }
@@ -550,6 +613,21 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
         New-Item -ItemType Directory -Path $build -Force | Out-Null
         Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'Gmail.jsb') -Force
         Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'Gmail.jkm') -Force
+        if ($IncludeResultsViewer) {
+            $rvSharedSrc = Join-Path $PSScriptRoot 'GfjRvShared.jss'
+            $rvJkmSrc = Join-Path $PSScriptRoot 'ResultsViewer.jkm'
+            if (!(Test-Path -LiteralPath $rvSharedSrc -PathType Leaf) -or !(Test-Path -LiteralPath $rvJkmSrc -PathType Leaf)) {
+                throw "Required Results Viewer files missing (GfjRvShared.jss / ResultsViewer.jkm)."
+            }
+            Copy-Item -LiteralPath $rvSharedSrc -Destination (Join-Path $build 'GfjRvShared.jss') -Force
+            Copy-Item -LiteralPath $rvJkmSrc -Destination (Join-Path $build 'ResultsViewer.jkm') -Force
+            $buildMyExt = Join-Path $build 'myExtensions.jss'
+            [IO.File]::WriteAllText($buildMyExt, 'include "GfjRvShared.jss"' + "`r`n", [Text.UTF8Encoding]::new($false))
+            & $compiler $buildMyExt
+            if ($LASTEXITCODE -or !(Test-Path -LiteralPath (Join-Path $build 'myExtensions.jsb') -PathType Leaf)) {
+                throw "JAWS $Version could not compile cooperative myExtensions.jss."
+            }
+        }
         if ($effectiveMode -eq 'Build') {
             Write-Output "Built Gmail for JAWS $scriptVersion for JAWS $Version ($Lang) in $build. Active JAWS scripts were left in place."
             return
@@ -561,7 +639,46 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
         $backup = $snapshot
         if ($previous) { $backup = $previous.Backup }
         $outputs = @{ 'Gmail.jss' = $source; 'Gmail.jsb' = $binary; 'Gmail.jkm' = $keymap }
-        $files = foreach ($name in $names) {
+        $installNames = New-Object System.Collections.Generic.List[string]
+        foreach ($n in $names) { $installNames.Add($n) }
+        $rvTempDir = $null
+        if ($IncludeResultsViewer) {
+            $rvSharedSrc = Join-Path $PSScriptRoot 'GfjRvShared.jss'
+            $rvJkmSrc = Join-Path $PSScriptRoot 'ResultsViewer.jkm'
+            $rvTempDir = Join-Path $env:TEMP ("gfj-rv-stage-" + $id)
+            New-Item -ItemType Directory -Path $rvTempDir -Force | Out-Null
+            $stagedShared = Join-Path $rvTempDir 'GfjRvShared.jss'
+            Copy-Item -LiteralPath $rvSharedSrc -Destination $stagedShared -Force
+            $rvSharedText = [IO.File]::ReadAllText($rvSharedSrc)
+            $existingMyExtPath = Join-Path $settings 'myExtensions.jss'
+            $existingMyExt = if (Test-Path -LiteralPath $existingMyExtPath -PathType Leaf) { [IO.File]::ReadAllText($existingMyExtPath) } else { '' }
+            $mergedMyExt = Merge-MyExtensionsJss $existingMyExt
+            $stagedMyExt = Join-Path $rvTempDir 'myExtensions.jss'
+            # Inline GfjRvShared.jss for out-of-profile staging compilation so scompile.exe always
+            # compiles the exact packaged shared module (not a stale copy in Settings\enu or an empty include),
+            # then restore the clean cooperative include "GfjRvShared.jss" in myExtensions.jss.
+            $compileMyExt = $mergedMyExt.Replace('include "GfjRvShared.jss"', $rvSharedText)
+            [IO.File]::WriteAllText($stagedMyExt, $compileMyExt, [Text.UTF8Encoding]::new($false))
+            & $compiler $stagedMyExt
+            $stagedMyExtB = Join-Path $rvTempDir 'myExtensions.jsb'
+            if ($LASTEXITCODE -or !(Test-Path -LiteralPath $stagedMyExtB -PathType Leaf) -or (Get-Item -LiteralPath $stagedMyExtB).Length -lt 4000) {
+                throw "JAWS $Version could not compile cooperative myExtensions.jss (missing or empty myExtensions.jsb)."
+            }
+            [IO.File]::WriteAllText($stagedMyExt, $mergedMyExt, [Text.UTF8Encoding]::new($false))
+            $existingRvJkmPath = Join-Path $settings 'ResultsViewer.jkm'
+            $existingRvJkm = if (Test-Path -LiteralPath $existingRvJkmPath -PathType Leaf) { [IO.File]::ReadAllText($existingRvJkmPath) } else { '' }
+            $mergedRvJkm = Merge-ResultsViewerJkm $existingRvJkm $rvJkmSrc
+            $stagedRvJkm = Join-Path $rvTempDir 'ResultsViewer.jkm'
+            [IO.File]::WriteAllText($stagedRvJkm, $mergedRvJkm, [Text.UTF8Encoding]::new($false))
+            $outputs['GfjRvShared.jss'] = $stagedShared
+            $outputs['myExtensions.jss'] = $stagedMyExt
+            $outputs['myExtensions.jsb'] = $stagedMyExtB
+            $outputs['ResultsViewer.jkm'] = $stagedRvJkm
+            foreach ($rn in @('GfjRvShared.jss', 'myExtensions.jss', 'myExtensions.jsb', 'ResultsViewer.jkm')) {
+                $installNames.Add($rn)
+            }
+        }
+        $files = foreach ($name in $installNames) {
             $priorHash = $null
             $active = Join-Path $settings $name
             if (Test-Path -LiteralPath $active -PathType Leaf) {
@@ -574,8 +691,10 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
             $previousStandaloneHash = $null
             if ($previous) {
                 $priorEntry = $previous.Files | Where-Object { $_.Name -eq $name } | Select-Object -First 1
-                $originalHash = $priorEntry.OriginalHash
-                $previousStandaloneHash = $priorEntry.StandaloneHash
+                if ($priorEntry) {
+                    $originalHash = $priorEntry.OriginalHash
+                    $previousStandaloneHash = $priorEntry.StandaloneHash
+                }
             }
             Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
             [ordered]@{
@@ -584,6 +703,9 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
                 PreviousStandaloneHash = $previousStandaloneHash
                 StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
             }
+        }
+        if ($rvTempDir -and (Test-Path -LiteralPath $rvTempDir)) {
+            Remove-Item -LiteralPath $rvTempDir -Recurse -Force -ErrorAction SilentlyContinue
         }
         $confirmHelperSrc = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
         if (Test-Path -LiteralPath $confirmHelperSrc -PathType Leaf) {

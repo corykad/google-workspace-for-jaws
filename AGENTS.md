@@ -4,6 +4,15 @@ This project supplies accessible Gmail, Calendar and launcher workflows. Resume 
 
 Prioritize keyboard operation, JAWS speech, Virtual PC Cursor and Forms Mode, logical focus and both Escape transitions. Verify actual runtime behavior. Use approved disposable accounts, threads and recipients. The full audit changes mail. Run jaws-only/Test-Standalone.ps1 before deployment. Bump all synchronized script, installer, guide and test release identities before rebuilding Setup.exe or Portable.zip or deploying updated builds. Verify the loaded build with JAWSKey+Q or Ctrl+Shift+F12 and record hashes.
 
+## Non-negotiable script-only deployment requirement
+
+Ordinary production usage must work by extracting JAWS scripts into the appropriate user settings directory on restricted workplace computers. Do not pursue the rejected WebView2 companion application or any architecture whose normal production operation requires:
+- Additional installed applications, companion executables (including portable executables), or extra runtimes.
+- Chrome or Edge extensions, Chrome remote debugging, or separate browser profiles.
+- Administrator privileges, Windows services, COM component registration, elevated registry modifications, or enterprise security policy changes.
+- OAuth authentication, Gmail API credentials, Leasey, additional cloud services, or mandatory installer execution.
+- Mandatory PowerShell execution on restricted workplace computers (PowerShell, Node.js, and MCP servers remain development/testing utilities or optional enhancements with native JAWS alternatives, never mandatory production dependencies).
+
 ## Documentation and efficient resumption
 
 - HANDOFF.md is current state. Replace stale details and keep it near 500 to 1,000 words. Move historical findings to HANDOFF_HISTORY.md or their authoritative document.
