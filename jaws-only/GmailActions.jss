@@ -842,9 +842,17 @@ if mode == gfjPromptSend
 	endIf
 elif mode == gfjPromptClose && choice == 2
 	status = "Draft saved."
+	if GfjRestoreComposeOrigin()
+		Say(status, ot_screen_message)
+		return
+	endIf
 elif mode == gfjPromptDiscard || (mode == gfjPromptClose && choice == 3)
 	status = "Draft discarded."
 	if GfjRvTryRestoreAfterDraft(status)
+		return
+	endIf
+	if GfjRestoreComposeOrigin()
+		Say(status, ot_screen_message)
 		return
 	endIf
 endIf

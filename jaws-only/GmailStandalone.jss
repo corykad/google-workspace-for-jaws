@@ -20,6 +20,13 @@ prototype string function GfjListRowIdentity(object ByRef row)
 prototype string function GfjListSummary(object ByRef row)
 prototype int function GfjDraftPrompt(int mode, optional object existingDoc)
 prototype void function GfjRunFoldersFromList()
+prototype int function GfjRvIsPrimaryReader()
+prototype int function GfjRvOpenMessageShell(object ByRef doc, object ByRef shell, int msgID)
+prototype int function GfjRvOpenFocusedMessage()
+prototype string function GfjRvExtractAccountFromTitle(string title)
+prototype string function GfjRvBodySnippet(object ByRef shell)
+prototype string function GfjRvMessageFingerprint(object ByRef doc, object ByRef shell)
+prototype object function GfjRvResolveVerifiedShell(object ByRef doc, int expMsgID, string expMsgKey)
 prototype int function GfjRvTryConsumeOnAutoStart()
 prototype int function GfjRvTryRestoreAfterDraft(string status)
 prototype int function GfjTryDraftFieldJump(int fieldNum)
@@ -106,12 +113,22 @@ globals
 	int gbGfjMoveTempSelected,
 	int gbGfjComposeSavedVPC,
 	string gsGfjComposeOriginMessage,
+	string gsGfjComposeOriginFingerprint,
+	string gsGfjComposeOriginAccount,
+	string gsGfjComposeOriginPath,
 	string gsGfjComposeOriginLineText,
 	string gsGfjComposeOriginNode,
 	string gsGfjSavedReturnNode,
 	int giGfjComposeOriginLine,
 	int gbGfjComposeOriginChooser,
 	handle ghGfjComposeOriginDocument,
+	string gsGfjNativeReaderFingerprint,
+	string gsGfjNativeReaderBodySnippet,
+	string gsGfjNativeReaderAccount,
+	string gsGfjNativeReaderPath,
+	int giGfjNativeVerifyGen,
+	int giGfjNativeVerifyPass,
+	int giGfjNativeVerifyTimer,
 	int gbGfjFolderOpenedFromList,
 	int gbGfjListHasSelection,
 	int gbGfjGmailCursorSynced,
@@ -460,6 +477,16 @@ EndFunction
 
 void function GfjForgetConversation()
 GfjClearReaderSettling()
+if giGfjNativeVerifyTimer
+	UnScheduleFunction(giGfjNativeVerifyTimer)
+	giGfjNativeVerifyTimer = 0
+endIf
+giGfjNativeVerifyGen = giGfjNativeVerifyGen + 1
+giGfjNativeVerifyPass = 0
+gsGfjNativeReaderFingerprint = cscNull
+gsGfjNativeReaderBodySnippet = cscNull
+gsGfjNativeReaderAccount = cscNull
+gsGfjNativeReaderPath = cscNull
 gbGfjSingleMessage = false
 ghGfjSearchDocument = Null()
 gbGfjReadFromChooser = false
@@ -937,14 +964,121 @@ if IsVirtualDocumentViewRestricted() && StringTrimLeadingAndTrailingBlanks(GetLi
 endIf
 EndFunction
 
-int function GfjRestoreKnownReaderBody()
-if !giGfjReaderBodyID || !giGfjReaderShellID || GetFocus() != ghGfjReaderBodyDocument ||
-	GetFocusedGMailThreadMessageID() != giGfjReaderShellID
-	return false
+string function GfjNormalizeConversationPath(string rawPath)
+var string p = StringTrimLeadingAndTrailingBlanks(rawPath)
+var int qPos = StringContains(p, "?")
+if qPos > 0
+	p = StringLeft(p, qPos - 1)
 endIf
+return p
+EndFunction
+
+int function GfjIsNativeRestrictionHolding()
+if !IsVirtualDocumentViewRestricted() return false endIf
+var object rDoc = GetFSXMLDomDoc()
+if !rDoc return false endIf
+if rDoc.selectSingleNode("//MainRegion") return false endIf
+if rDoc.selectSingleNode("//Button[@aria-label='Compose' or @fsPrompt='Compose']") return false endIf
+var object rShells = rDoc.selectNodes("//ListItem[contains(concat(' ',@class,' '),' h7 ')]")
+if rShells && rShells.length > 1 return false endIf
+; Positively verify that the restricted virtual document matches the expected message body.
+if gsGfjNativeReaderBodySnippet
+	var object firstSt = rDoc.selectSingleNode("(.//Static[@fsText!=''])[1]")
+	var string rSnip = StringTrimLeadingAndTrailingBlanks(GetGMailNodeAttribute(firstSt, "fsText"))
+	if StringLength(rSnip) > 48
+		rSnip = StringLeft(rSnip, 48)
+	endIf
+	if rSnip != gsGfjNativeReaderBodySnippet
+		return false
+	endIf
+endIf
+return true
+EndFunction
+
+void function GfjScheduleNativeBoundaryVerify(int passCount)
+if giGfjNativeVerifyTimer
+	UnScheduleFunction(giGfjNativeVerifyTimer)
+	giGfjNativeVerifyTimer = 0
+endIf
+giGfjNativeVerifyGen = giGfjNativeVerifyGen + 1
+giGfjNativeVerifyPass = passCount
+if passCount > 0 && gsGfjNativeReaderFingerprint
+	giGfjNativeVerifyTimer = ScheduleFunction("GfjVerifyNativeReaderBoundary", 4)
+endIf
+EndFunction
+
+void function GfjVerifyNativeReaderBoundary()
+giGfjNativeVerifyTimer = 0
+if !gbConversationMessageIsVirtualized || !GfjInGmail() || GfjInEditor() || IsFocusOnMenu() ||
+	UserBufferIsActive() || UserBufferIsActiveResultsViewer()
+	return
+endIf
+if !gsGfjNativeReaderFingerprint || GetFocus() != ghGfjReaderBodyDocument
+	return
+endIf
+var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
+var string curPath = GfjNormalizeConversationPath(GetDocumentPath())
+if StringIsBlank(gsGfjNativeReaderAccount) || curAccount != gsGfjNativeReaderAccount ||
+	StringIsBlank(gsGfjNativeReaderPath) || curPath != gsGfjNativeReaderPath
+	return
+endIf
+if !GfjIsNativeRestrictionHolding()
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object freshShell = GfjRvResolveVerifiedShell(doc, 0, gsGfjNativeReaderFingerprint)
+	if freshShell
+		var object freshBody = freshShell.selectSingleNode(gfjReadingBody)
+		var string freshBodyID = GetGMailNodeAttribute(freshBody, "fsID")
+		var string freshShellID = GetGMailNodeAttribute(freshShell, "fsID")
+		if freshBodyID
+			var string curLine = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
+			if IsFormsModeActive() TurnOffFormsMode(FormsModeEventSpeechSilent) endIf
+			if !IsVirtualPCCursor() SilentlyToggleVPC(1) endIf
+			if freshShellID giGfjReaderShellID = hexToDec(freshShellID) endIf
+			giGfjReaderBodyID = hexToDec(freshBodyID)
+			GfjIndexReaderBody(freshBody)
+			RestrictToConversationMessage(giGfjReaderBodyID)
+			if !curLine || !GfjRestoreBodyAnchor(freshBody, cscNull, curLine)
+				MoveToElementWithUniqueID(giGfjReaderBodyID)
+			endIf
+			GfjSendTrace("native-boundary-reapplied:" + IntToString(IsVirtualDocumentViewRestricted()))
+		endIf
+	endIf
+endIf
+giGfjNativeVerifyPass = giGfjNativeVerifyPass - 1
+if giGfjNativeVerifyPass > 0
+	giGfjNativeVerifyTimer = ScheduleFunction("GfjVerifyNativeReaderBoundary", 5)
+endIf
+EndFunction
+
+int function GfjRestoreKnownReaderBody()
+if GetFocus() != ghGfjReaderBodyDocument return false endIf
+var int targetBodyID = giGfjReaderBodyID
+var int targetShellID = giGfjReaderShellID
+var object freshBody = Null()
+if (!targetBodyID || !targetShellID || GetFocusedGMailThreadMessageID() != targetShellID) && gsGfjNativeReaderFingerprint
+	var object doc = GetFSXMLDomDocUnrestricted()
+	var object freshShell = GfjRvResolveVerifiedShell(doc, 0, gsGfjNativeReaderFingerprint)
+	if freshShell
+		freshBody = freshShell.selectSingleNode(gfjReadingBody)
+		var string fbID = GetGMailNodeAttribute(freshBody, "fsID")
+		var string fsID = GetGMailNodeAttribute(freshShell, "fsID")
+		if fbID
+			targetBodyID = hexToDec(fbID)
+			giGfjReaderBodyID = targetBodyID
+		endIf
+		if fsID
+			targetShellID = hexToDec(fsID)
+			giGfjReaderShellID = targetShellID
+		endIf
+	endIf
+endIf
+if !targetBodyID return false endIf
 var string text = StringTrimLeadingAndTrailingBlanks(GetLine())
 var string nodeID = GfjReaderAnchorID(text)
-RestrictToConversationMessage(giGfjReaderBodyID)
+RestrictToConversationMessage(targetBodyID)
+if freshBody && text && GfjRestoreBodyAnchor(freshBody, cscNull, text)
+	return true
+endIf
 if nodeID && text
 	MoveToElementWithUniqueID(hexToDec(nodeID))
 	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == text
@@ -952,7 +1086,7 @@ if nodeID && text
 	endIf
 endIf
 ; The prior line is unavailable. Keep the return inside the original body.
-MoveToElementWithUniqueID(giGfjReaderBodyID)
+MoveToElementWithUniqueID(targetBodyID)
 return true
 EndFunction
 
@@ -977,7 +1111,7 @@ endIf
 if !messageID && shellID
 	messageID = hexToDec(shellID)
 endIf
-if giGfjBodySettleWait == 0 && !gbGfjProbeViewerReadPending && messageID && shellID && messageID == hexToDec(shellID)
+if GfjRvIsPrimaryReader() && giGfjBodySettleWait == 0 && !gbGfjProbeViewerReadPending && messageID && shellID && messageID == hexToDec(shellID)
 	var int rvOpened
 	if doc
 		rvOpened = GfjRvOpenMessageShell(doc, shell, messageID)
@@ -1003,11 +1137,7 @@ if !gbGfjSuspended && gbGfjVendorQuickNavSuppressed
 	gbGfjVendorQuickNavSuppressed = false
 	SetJcfOption(OPT_QUICK_KEY_NAVIGATION_MODE, giSavedQuickNavKeyMode)
 endIf
-if (needSettle || !IsVirtualPCCursor() || IsFormsModeActive()) && giGfjBodySettleWait < 5
-	giGfjBodySettleWait = giGfjBodySettleWait + 1
-	return false
-endIf
-if giGfjBodySettleWait < 2
+if (needSettle || !IsVirtualPCCursor() || IsFormsModeActive()) && giGfjBodySettleWait < 4
 	giGfjBodySettleWait = giGfjBodySettleWait + 1
 	return false
 endIf
@@ -1016,6 +1146,12 @@ var string bodyID = GetGMailNodeAttribute(body, "fsID")
 giGfjReaderShellID = messageID
 ghGfjReaderBodyDocument = GetFocus()
 gsGfjReaderBodyTitle = GetWindowName(GetAppMainWindow(ghGfjReaderBodyDocument))
+gsGfjNativeReaderAccount = GfjRvExtractAccountFromTitle(gsGfjReaderBodyTitle)
+gsGfjNativeReaderPath = GfjNormalizeConversationPath(GetDocumentPath())
+var object fpDoc = doc
+if !fpDoc fpDoc = GetFSXMLDomDocUnrestricted() endIf
+gsGfjNativeReaderFingerprint = GfjRvMessageFingerprint(fpDoc, shell)
+gsGfjNativeReaderBodySnippet = GfjRvBodySnippet(shell)
 GfjIndexReaderBody(body)
 gbGfjCanRecoverRestriction = true
 giGfjReaderBodyID = 0
@@ -1028,6 +1164,7 @@ if bodyID
 elif messageID && !IsVirtualDocumentViewRestricted()
 	RestrictToConversationMessage(messageID)
 endIf
+var int wasRestoringReturn = (giGfjSavedReturnLineNum > 0)
 if giGfjSavedReturnLineNum > 0 && (!gsGfjSavedReturnMessage || GfjMessageKey(shell) == gsGfjSavedReturnMessage)
 	var int savedLine = giGfjSavedReturnLineNum
 	var string savedLineText = gsGfjSavedReturnLineText
@@ -1037,6 +1174,7 @@ if giGfjSavedReturnLineNum > 0 && (!gsGfjSavedReturnMessage || GfjMessageKey(she
 		gsGfjReaderDiag = "restored-line"
 		GfjSendTrace("restored-line:" + IntToString(IsVirtualDocumentViewRestricted()))
 		GfjRememberReaderAnchor()
+		GfjScheduleNativeBoundaryVerify(2)
 		StopSpeech()
 		SayLine()
 		return true
@@ -1055,6 +1193,11 @@ if StringLength(hint) > 24 hint = StringLeft(hint, 24) endIf
 GfjMovePastMessageHeader(hint)
 if giGfjSavedReturnLineNum GfjClearSavedReturnPosition() endIf
 GfjRememberReaderAnchor()
+if wasRestoringReturn
+	GfjScheduleNativeBoundaryVerify(2)
+else
+	GfjScheduleNativeBoundaryVerify(1)
+endIf
 gsGfjReaderDiag = "positioned"
 GfjSendTrace("body-start:" + IntToString(IsVirtualDocumentViewRestricted()))
 StopSpeech()
@@ -1707,11 +1850,14 @@ EndScript
 ; Capture the reader before devirtualizing. Do not reuse the application-switch snapshot.
 void function GfjRememberComposeOrigin()
 gsGfjComposeOriginMessage = cscNull
+gsGfjComposeOriginFingerprint = cscNull
+gsGfjComposeOriginAccount = cscNull
+gsGfjComposeOriginPath = cscNull
 gsGfjComposeOriginLineText = cscNull
- gsGfjComposeOriginNode = cscNull
+gsGfjComposeOriginNode = cscNull
 giGfjComposeOriginLine = 0
 ghGfjComposeOriginDocument = Null()
-if !GfjInConversationReader() || GfjInEditor() return endIf
+if (!GfjInConversationReader() && !GetFocusedGMailThreadMessageID()) || GfjInEditor() return endIf
 if IsVirtualDocumentViewRestricted()
 	gsGfjComposeOriginLineText = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
 	gsGfjComposeOriginNode = GetGMailNodeAttribute(GetFSXMLElementNode(), "fsID")
@@ -1721,25 +1867,78 @@ var object doc = GetFSXMLDomDocUnrestricted()
 var object message = GfjFocusedMessage(doc)
 var string key = GfjMessageKey(message)
 if !key key = gsGfjCurrentMessage endIf
-if !key return endIf
+var string fp = GfjRvMessageFingerprint(doc, message)
+if !fp fp = gsGfjNativeReaderFingerprint endIf
+if !key && !fp return endIf
 gsGfjComposeOriginMessage = key
+gsGfjComposeOriginFingerprint = fp
 ghGfjComposeOriginDocument = GetFocus()
+gsGfjComposeOriginAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(ghGfjComposeOriginDocument)))
+gsGfjComposeOriginPath = GfjNormalizeConversationPath(GetDocumentPath())
 gbGfjComposeOriginChooser = gbGfjReadFromChooser
+; Persist minimal origin identity across external modal transitions (e.g. GmailConfirmSend.ps1)
+; so JAWS re-entering Gmail.jsb from another process does not lose the originating message.
+IniWriteString("NativeOrigin", "Fp", gsGfjComposeOriginFingerprint, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "Account", gsGfjComposeOriginAccount, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "Path", gsGfjComposeOriginPath, "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "Line", giGfjComposeOriginLine, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "LineText", gsGfjComposeOriginLineText, "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "Chooser", gbGfjComposeOriginChooser, "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "Pending", 1, "GmailForJAWS.ini")
+EndFunction
+
+void function GfjClearPersistedComposeOrigin()
+IniWriteInteger("NativeOrigin", "Pending", 0, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "Fp", cscNull, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "Account", cscNull, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "Path", cscNull, "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "Line", 0, "GmailForJAWS.ini")
+IniWriteString("NativeOrigin", "LineText", cscNull, "GmailForJAWS.ini")
+IniWriteInteger("NativeOrigin", "Chooser", 0, "GmailForJAWS.ini")
 EndFunction
 
 int function GfjRestoreComposeOrigin()
 var string origin = gsGfjComposeOriginMessage
+var string originFp = gsGfjComposeOriginFingerprint
+var string originAccount = gsGfjComposeOriginAccount
+var string originPath = gsGfjComposeOriginPath
+var int originLine = giGfjComposeOriginLine
+var string originLineText = gsGfjComposeOriginLineText
+var string originNode = gsGfjComposeOriginNode
+var int originChooser = gbGfjComposeOriginChooser
+var handle originDoc = ghGfjComposeOriginDocument
 gsGfjComposeOriginMessage = cscNull
-if !origin || GetFocus() != ghGfjComposeOriginDocument || GfjInEditor() || IsFocusOnMenu()
-	if !origin
+gsGfjComposeOriginFingerprint = cscNull
+gsGfjComposeOriginAccount = cscNull
+gsGfjComposeOriginPath = cscNull
+var int usedPersisted = false
+if StringIsBlank(originFp) && IniReadInteger("NativeOrigin", "Pending", 0, "GmailForJAWS.ini") == 1
+	originFp = IniReadString("NativeOrigin", "Fp", cscNull, "GmailForJAWS.ini")
+	originAccount = IniReadString("NativeOrigin", "Account", cscNull, "GmailForJAWS.ini")
+	originPath = IniReadString("NativeOrigin", "Path", cscNull, "GmailForJAWS.ini")
+	originLine = IniReadInteger("NativeOrigin", "Line", 0, "GmailForJAWS.ini")
+	originLineText = IniReadString("NativeOrigin", "LineText", cscNull, "GmailForJAWS.ini")
+	originChooser = IniReadInteger("NativeOrigin", "Chooser", 0, "GmailForJAWS.ini")
+	usedPersisted = true
+endIf
+GfjClearPersistedComposeOrigin()
+if (!origin && !originFp) || (!usedPersisted && GetFocus() != originDoc) || GfjInEditor() || IsFocusOnMenu()
+	if !origin && !originFp
 		GfjSendTrace("origin-empty")
-	elif GetFocus() != ghGfjComposeOriginDocument
+	elif !usedPersisted && GetFocus() != originDoc
 		GfjSendTrace("origin-document-changed")
 	elif GfjInEditor()
 		GfjSendTrace("origin-editor")
 	else
 		GfjSendTrace("origin-menu")
 	endIf
+	return false
+endIf
+var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
+var string curPath = GfjNormalizeConversationPath(GetDocumentPath())
+if StringIsBlank(originAccount) || curAccount != originAccount ||
+	StringIsBlank(originPath) || curPath != originPath
+	GfjSendTrace("origin-context-mismatch")
 	return false
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
@@ -1753,21 +1952,33 @@ if !thread
 	endIf
 	return false
 endIf
-var object message = GfjMessageByKey(thread.selectNodes(gfjShells), origin)
+; Require unambiguous fingerprint resolution; never fall back to a weaker or volatile identifier
+; if fingerprint resolution is ambiguous, missing, or volatile (fsID:).
+if StringIsBlank(originFp) || StringStartsWith(originFp, "fsID:")
+	GfjSendTrace("origin-volatile-or-empty-fp")
+	return false
+endIf
+var object message = GfjRvResolveVerifiedShell(doc, 0, originFp)
 if !message
 	GfjSendTrace("origin-key-missing")
 	return false
 endIf
-GfjReadMessage(origin, gbGfjComposeOriginChooser)
+var string freshKey = GfjMessageKey(message)
+if !freshKey
+	GfjSendTrace("origin-fresh-key-missing")
+	return false
+endIf
+ghGfjDocument = GetFocus()
+GfjReadMessage(freshKey, originChooser)
 if giGfjJob != gfjVerifyMessage
 	GfjSendTrace("origin-read-failed")
 	return false
 endIf
 GfjSendTrace("origin-read-queued")
-gsGfjSavedReturnMessage = origin
-giGfjSavedReturnLineNum = giGfjComposeOriginLine
-gsGfjSavedReturnLineText = gsGfjComposeOriginLineText
- gsGfjSavedReturnNode = gsGfjComposeOriginNode
+gsGfjSavedReturnMessage = freshKey
+giGfjSavedReturnLineNum = originLine
+gsGfjSavedReturnLineText = originLineText
+gsGfjSavedReturnNode = originNode
 return true
 EndFunction
 

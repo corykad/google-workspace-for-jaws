@@ -136,7 +136,10 @@ var string hdrFrom = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc,
 var string hdrDate = StringTrimLeadingAndTrailingBlanks(GfjHeaderFieldValue(doc, shell, 2))
 var string snip = GfjRvBodySnippet(shell)
 if !StringIsBlank(hdrFrom) && !StringIsBlank(hdrDate)
-	return "hdr:" + hdrFrom + "|" + hdrDate + "|" + snip
+	var string fp = "hdr:" + hdrFrom + "|" + hdrDate + "|" + snip
+	let fp = StringReplaceSubstrings(fp, MakeCharacterFromValue(160), " ")
+	let fp = StringReplaceSubstrings(fp, MakeCharacterFromValue(8239), " ")
+	return fp
 endIf
 return key
 EndFunction
@@ -541,6 +544,20 @@ elif action == "Print"
 endIf
 return false
 EndFunction
+
+int function GfjRvIsPrimaryReader()
+return IniReadInteger("ReaderRv", "UseResultsViewer", 0, gfjRvIniFile) != 0
+EndFunction
+
+Script GfjToggleReaderMode ()
+if GfjRvIsPrimaryReader()
+	IniWriteInteger("ReaderRv", "UseResultsViewer", 0, gfjRvIniFile)
+	Say("Message reader mode: Native Gmail reader.", ot_screen_message)
+else
+	IniWriteInteger("ReaderRv", "UseResultsViewer", 1, gfjRvIniFile)
+	Say("Message reader mode: JAWS Results Viewer.", ot_screen_message)
+endIf
+EndScript
 
 Script GfjRvOpenReader ()
 if !GfjRvOpenFocusedMessage()

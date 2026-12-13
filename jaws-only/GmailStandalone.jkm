@@ -48,6 +48,7 @@ Control+Comma=GfjPriorConversation
 Alt+Shift+U=GfjUndo
 Alt+Shift+C=GfjToggleConfirmSend
 Alt+Shift+L=GfjToggleStandalone
+Alt+Shift+R=GfjToggleReaderMode
 
 [Desktop Keys]
 Shift+UpArrow=GfjExtendUp
@@ -65,6 +66,7 @@ Alt+Shift+U=GfjUndo
 Alt+Shift+C=GfjToggleConfirmSend
 RightArrow=GfjOpenThread
 Alt+Shift+L=GfjToggleStandalone
+Alt+Shift+R=GfjToggleReaderMode
 Alt+Control+N=GfjNewBrowserWindow
 Alt+Shift+T=GfjThreadChooser
 Alt+Shift+S=GfjStatusSummary
@@ -94,6 +96,7 @@ Alt+Shift+U=GfjUndo
 Alt+Shift+C=GfjToggleConfirmSend
 RightArrow=GfjOpenThread
 Alt+Shift+L=GfjToggleStandalone
+Alt+Shift+R=GfjToggleReaderMode
 Alt+Control+N=GfjNewBrowserWindow
 Alt+Shift+T=GfjThreadChooser
 Alt+Shift+S=GfjStatusSummary

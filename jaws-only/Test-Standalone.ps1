@@ -130,7 +130,33 @@ $rvJkmSrc = Get-Content -LiteralPath $rvJkmPath -Raw
 Assert-Equal ($rvSharedSrc.Contains('/Document/Div[@id=') -and $rvSharedSrc.Contains('UserBufferDeactivateResultsViewer()') -and (-not $rvSharedSrc.Contains('SetFocusToWindowAndScheduleFunction')) -and $rvSharedSrc.Contains('GfjRvClearPendingIntent()') -and $rvSharedSrc.Contains('gfjRvIntentTtlMs') -and $rvSharedSrc.Contains('TypeCurrentScriptKey()') -and $rvSharedSrc.Contains('int function GfjRvSpeakHeaderInViewer(') -and $rvSharedSrc.Contains('StringIsBlank(expAccount) || currentAccount != expAccount') -and $rvSharedSrc.Contains('StringIsBlank(expPath) || currentPath != expPath') -and $rvSharedSrc.Contains('StringIsBlank(expMsgKey) || currentMsgKey != expMsgKey')) $true 'GfjRvShared.jss enforces live DOM ownership, in-viewer headers, fail-closed non-empty origin checks, zero scheduled callbacks, atomic clear, TTL expiry, and passthrough for foreign viewers'
 Assert-Equal ($source.Contains('string function GfjRvEscapeHtml(') -and $source.Contains('string function GfjRvSafeHref(') -and $source.Contains("default-src 'none'; img-src data:; style-src 'none'; script-src 'none';") -and $source.Contains('string function GfjRvSerializeBodyIterative(') -and $source.Contains('int function GfjRvIsTrimmedContentNode(') -and $source.Contains('string function GfjRvBodySnippet(') -and $source.Contains('string function GfjRvMessageFingerprint(') -and $source.Contains('object function GfjRvResolveVerifiedShell(') -and $source.Contains('if matchCount != 1') -and $source.Contains('resolve-rejected-ambiguous-') -and $source.Contains('if StringStartsWith(expMsgKey, "fsID:")') -and $source.Contains('int function GfjRvTryConsumeOnAutoStart()') -and $source.Contains('int function GfjRvTryRestoreAfterDraft(') -and $source.Contains('restore-rejected-superseded') -and $source.Contains('restore-rejected-msg-mismatch')) $true 'GmailReaderRv.jss provides iterative secure HTML serialization, CSP, trimmed-content rejection, unambiguous body-snippet fingerprint resolution, volatile-fsID guard, delayed-restore identity guards, AutoStart consumption, and post-draft reader restoration'
 Assert-Equal ($rvJkmSrc.Contains('Alt+2=GfjRvHeaderDate') -and $rvJkmSrc.Contains('Control+R=GfjRvReply') -and $rvJkmSrc.Contains('Escape=GfjRvBack') -and $rvJkmSrc.Contains('Delete=GfjRvDelete') -and $rvJkmSrc.Contains('Control+D=GfjRvDelete') -and $rvJkmSrc.Contains('Control+Shift+A=GfjRvArchive') -and (-not ($rvJkmSrc -match '(?im)^Control\+F=')) -and (-not ($rvJkmSrc -match '(?im)^Alt\+[NP]='))) $true 'ResultsViewer.jkm binds Gmail reader commands including Escape=GfjRvBack, Delete=GfjRvDelete, Control+D=GfjRvDelete, and Archive without colliding with native Control+F Find or Leasey Alt+N/Alt+P'
-Assert-Equal ($source.Contains('GfjRvOpenMessageShell(doc, shell, messageID)') -and $rvSharedSrc.Contains('Script GfjRvBack ()') -and $source.Contains('elif action == "Back"')) $true 'Message opening automatically opens Results Viewer for eligible messages with silent fallback and Escape routes through GfjRvBack'
+Assert-Equal ($source.Contains('GfjRvOpenMessageShell(doc, shell, messageID)') -and $rvSharedSrc.Contains('Script GfjRvBack ()') -and $source.Contains('elif action == "Back"')) $true 'Message opening supports Results Viewer via GfjRvOpenMessageShell with silent fallback and Escape routes through GfjRvBack'
+Assert-Equal ($source.Contains('int function GfjRvIsPrimaryReader()') -and $source.Contains('Script GfjToggleReaderMode ()') -and $source.Contains('int function GfjIsNativeRestrictionHolding()') -and $source.Contains('void function GfjVerifyNativeReaderBoundary()') -and $source.Contains('gsGfjNativeReaderBodySnippet') -and $source.Contains('origin-volatile-or-empty-fp') -and $source.Contains('gsGfjComposeOriginFingerprint = fp') -and $source.Contains('var object message = GfjRvResolveVerifiedShell(doc, 0, originFp)')) $true 'Improved Native Gmail Reader defaults on with positive body boundary verification, strict non-fallback fingerprint restoration, and opt-in Results Viewer toggle'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jkm') -Raw).Contains('Alt+Shift+R=GfjToggleReaderMode')) $true 'GmailStandalone.jkm exposes Alt+Shift+R accessible reader mode toggle'
+# Minimal clean-profile Gmail-only deployment check (NO myExtensions, NO ResultsViewer.jkm, NO Leasey)
+$minIsoRoot = Join-Path $env:TEMP ("gfj-min-native-" + [Guid]::NewGuid().ToString('N'))
+$minIsoApp = Join-Path $minIsoRoot 'Roaming'
+$minIsoLocal = Join-Path $minIsoRoot 'Local'
+$minIsoSettings = Join-Path $minIsoApp 'Freedom Scientific\JAWS\2027\Settings\enu'
+New-Item -ItemType Directory -Path $minIsoSettings, $minIsoLocal -Force | Out-Null
+$prevMinApp = $env:APPDATA
+$prevMinLocal = $env:LOCALAPPDATA
+try {
+    $env:APPDATA = $minIsoApp
+    $env:LOCALAPPDATA = $minIsoLocal
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Install -Component Gmail -JawsVersion 2027 -Language enu
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'Gmail.jsb') -PathType Leaf) $true 'Minimal native install produces Gmail.jsb'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'Gmail.jkm') -PathType Leaf) $true 'Minimal native install produces Gmail.jkm'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'myExtensions.jss')) $false 'Minimal native install does NOT require or touch myExtensions.jss'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'myExtensions.jsb')) $false 'Minimal native install does NOT require or touch myExtensions.jsb'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'ResultsViewer.jkm')) $false 'Minimal native install does NOT require or touch ResultsViewer.jkm'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'GfjRvShared.jss')) $false 'Minimal native install does NOT require or touch GfjRvShared.jss'
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Restore -Component Gmail -JawsVersion 2027 -Language enu
+} finally {
+    $env:APPDATA = $prevMinApp
+    $env:LOCALAPPDATA = $prevMinLocal
+    Remove-Item -LiteralPath $minIsoRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
 # Isolated clean-profile extraction-only compilation check for GfjRvShared.jss + cooperative myExtensions.jss (2026 + 2027)
 foreach ($rvVer in @('2026', '2027')) {
     $rvSc = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$rvVer\scompile.exe"

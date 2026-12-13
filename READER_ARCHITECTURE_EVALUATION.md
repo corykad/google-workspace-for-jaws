@@ -80,3 +80,28 @@ Under the non-negotiable strict script-only deployment requirement (WebView2 exp
 - **Script-only extraction**: `GetFSXMLDomDocUnrestricted()` directly exposes the focused message's `a3s` body XML in JAWS MSXML (verified on the `ALPHA / BRAVO / CHARLIE` fixture, 1,318 bytes), requiring no PowerShell and no clipboard `CF_HTML`. Rich `a3s` HTML serialization (headings, lists, tables, links, image alt, trimmed-content rejection) is the next verification step; ineligible messages retain the existing reader as fallback.
 - **Live DOM ownership**: Embedding a per-session nonce on the wrapper `<div id="gfj-session-<gen>-<tick>">` and checking `/Document/Div[@id='<nonce>']` via live `GetFSXMLDomDoc()` inside `ResultsViewer.JSB` verified our reader and immediately rejected Speech History (`rv-rejected-dom-mismatch`).
 - **Zero-callback synchronous delivery**: Instead of `SetFocusToWindowAndScheduleFunction` (which enabled Astra's stale fixed-receiver failure), the trusted viewer script invalidates the session marker, records a generation-stamped single-use intent in `myExtensions.jsb`, and calls `UserBufferDeactivateResultsViewer()`. Gmail's `GfjOnAutoStart()` verifies the originating window, title, message ID, and live shell, atomically clears the intent, and executes the allowlisted command once (`Verified Date: Dec 11, 2026, 2:42 PM`). Replay, ordinary `UpALevel` dismissal, and foreign viewer (Speech History) controls all passed.
+
+## Independent Native Gmail Reader Re-evaluation & Latency Benchmark (Dec 13, 2026)
+
+Physical user testing confirmed that while the Results Viewer architecture solved command ownership and `SEND-02`, its window-creation and serialization overhead felt noticeably slower than native Gmail reading. Checkpoint `4aa5790` preserves the complete working Results Viewer implementation, tests, and packages intact.
+
+Applying our newly discovered techniques directly to the native Gmail reader (`GmailStandalone.jss` + `GmailActions.jss`) resolved four historical root causes without opening a separate viewer:
+1. **Stable fingerprinting across post-send tree rebuilds**: Replaced volatile `GfjMessageKey` (`fsID:`) lookup in `GfjRememberComposeOrigin` / `GfjRestoreComposeOrigin` with `GfjRvMessageFingerprint` (`data-legacy-message-id` or `hdr:<From>|<Date>|<BodySnippet>`) + `GfjRvResolveVerifiedShell` + account/path verification.
+2. **Fixed missing origin capture & missing `ghGfjDocument`**: `GfjRememberComposeOrigin` previously exited early when `IsVirtualPCCursor()` was off (even when `GetFocusedGMailThreadMessageID()` was valid), and `GfjReadMessage` silently returned when `GetFocus() != ghGfjDocument`.
+3. **Live virtual boundary verification (`GfjIsNativeRestrictionHolding` + `GfjVerifyNativeReaderBoundary`)**: Inspects restricted `GetFSXMLDomDoc()` to detect Gmail DOM-rebuild restriction loss and re-applies `RestrictToConversationMessage` using the freshly resolved `bodyID` (bounded 1–2 passes, zero continuous focus forcing).
+4. **Faster settling & draft-discard restoration**: Removed artificial 200 ms settling wait when VPC is already active and wired `GfjRestoreComposeOrigin()` on `Draft discarded.` / `Draft saved.`.
+
+### Live Measured Comparison (JAWS 2027 `enu`, Chrome, Dec 13, 2026)
+
+| Metric / Criterion | Original Native Reader | Improved Native Reader (Default) | Results Viewer Reader (Opt-in Fallback) |
+| --- | --- | --- | --- |
+| **Single-message Open (`Enter`, 3 trials)** | ~600–800 ms (with 200 ms wait) | **396 ms mean** (`449 / 367 / 373 ms`) | 1,603 ms mean (`1605 / 1595 / 1608 ms`) |
+| **Escape to Inbox (3 trials)** | ~850–900 ms | **855 ms mean** (`874 / 821 / 871 ms`) | 984 ms mean (`1014 / 961 / 978 ms`) |
+| **Header command (`Alt+2`)** | Previously wrong (`[last()]`) | **0 ms** (fixed via `GfjMessageByIA2ID`) | 0–1 ms (in-viewer cached) |
+| **Reply editor open (`Ctrl+R`)** | ~450 ms | **413 ms** | ~1,385 ms (viewer close + Gmail transition) |
+| **Rich HTML (`RICH29`)** | Native Chrome semantics | **Full native Chrome semantics** (headings, list, table, links, Braille, zero serialization) | Serialized MSXML subset (rejects trimmed content) |
+| **Boundary containment (`RICH29`)** | Vulnerable on DOM rebuild | **Verified top-to-bottom locked** (`Extension-free rich reader control` -> `CHARLIE TARGET`) | Fully isolated HTML document |
+| **Post-send `SEND-02` (`AUD26`)** | Failed (`origin-key-missing`) | **Restores Message 1 (`ALPHA FIRST / BRAVO MIDDLE / CHARLIE LAST`, `Alt+2` = `2:42 PM`)**; note: Gmail's live-ticking `0 minutes ago` timestamp node on a brand-new reply can append 1 trailing line at the bottom of Chrome's restricted virtual buffer | **Verified all 3 confirmation modes** (Outcome B, zero trailing live-ticking nodes) |
+| **Deployment footprint** | `Gmail.jsb` + `Gmail.jkm` only | **`Gmail.jsb` + `Gmail.jkm` only** (zero `myExtensions.jss` / `ResultsViewer.jkm` changes needed!) | Requires cooperative `myExtensions.jss` + `ResultsViewer.jkm` merge |
+
+**Recommendation**: Make the **Improved Native Gmail Reader** the primary default (`UseResultsViewer=0`, ~4.0x faster open, instant native navigation/Delete/Escape, zero shared-config footprint), while retaining the complete **Results Viewer** (`GfjToggleReaderMode` / `GfjRvOpenReader`, `UseResultsViewer=1`) as an opt-in isolated fallback. Complete live `SEND-02` verification for External + Built-in confirmation modes on the Improved Native Reader remains the next quick gate.

@@ -32,14 +32,18 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
        ResultsViewer.jkm
 
 4. Copy the files into your JAWS user settings folder:
-   - For Gmail (clean profile or after backing up existing Gmail.* files):
+   - For Gmail (default Improved Native Gmail Reader — minimal deployment, zero shared JAWS
+     files modified, zero PowerShell, zero Leasey):
        Gmail.jsb
        Gmail.jss
        Gmail.jkm
        GmailConfirmSend.ps1  (optional — omit on computers that block PowerShell; JAWS will
                               automatically use its built-in "Send this Gmail draft?" dialog
                               with a "Send and do not ask again" option instead)
-   - For the optional Native Results Viewer Reader (strictly script-only, zero PowerShell):
+     NOTE: Ordinary production use with the default Improved Native Gmail Reader does NOT
+     require myExtensions.jss, myExtensions.jsb, GfjRvShared.jss, or ResultsViewer.jkm.
+   - For the optional JAWS Results Viewer Reader fallback (toggleable anytime via Alt+Shift+R;
+     strictly script-only, zero PowerShell):
        * Clean profile (no existing myExtensions.jss and no existing ResultsViewer.jkm):
            Copy GfjRvShared.jss, myExtensions.jss, myExtensions.jsb, and ResultsViewer.jkm
            directly into your JAWS user settings folder.
