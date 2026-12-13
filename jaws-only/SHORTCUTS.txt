@@ -61,7 +61,7 @@ Ctrl + Shift + I          Go to Inbox
 Alt + 2 (in list)         Open Folders & Labels picker (auto-expands More labels for Trash, Spam, All Mail)
 Ctrl + E                  Focus Search mail and select the previous query for replacement
 Alt + Shift + O           Open Gmail's native Advanced search options
-Alt + Shift + E           Switch between Most recent and Most relevant in Search results
+Alt + Shift + E           Open Gmail's sort options. Choose with arrows and Enter.
 
 COMPOSE, REPLY & DRAFTS
 -----------------------

@@ -30,6 +30,7 @@ prototype int function GfjRvIsPrimaryReader()
 prototype int function GfjRvOpenMessageShell(object ByRef doc, object ByRef shell, int msgID)
 prototype int function GfjRvOpenFocusedMessage()
 prototype string function GfjRvExtractAccountFromTitle(string title)
+prototype string function GfjRvOpaqueHash(string raw)
 prototype string function GfjRvBodySnippet(object ByRef shell)
 prototype string function GfjRvMessageFingerprint(object ByRef doc, object ByRef shell)
 prototype object function GfjRvResolveVerifiedShell(object ByRef doc, int expMsgID, string expMsgKey)
@@ -98,6 +99,7 @@ globals
 	handle ghGfjSearchDocument,
 	handle ghGfjSearchEntryWindow,
 	int gbGfjReadingSearchResult,
+	int gbGfjSearchNeedsMessageChoice,
 	string gsGfjSearchReturningPath,
 	int gbGfjSingleMessage,
 	int giGfjTimer,
@@ -532,6 +534,7 @@ gsGfjNativeReaderPath = cscNull
 gbGfjSingleMessage = false
 ghGfjSearchDocument = Null()
 gbGfjReadingSearchResult = false
+gbGfjSearchNeedsMessageChoice = false
 gbGfjReadFromChooser = false
 gbGfjFolderOpenedFromList = false
 giGfjReturnListPolls = 0
@@ -795,6 +798,7 @@ EndFunction
 
 int function GfjBeginAutoBodyRead()
 if gbGfjSuspended || !GfjInGmail() || GfjInEditor() || IsFocusOnMenu() return false endIf
+if gbGfjSearchNeedsMessageChoice && !gsGfjCurrentMessage return false endIf
 if giGfjJob && giGfjJob != gfjReadConversation return false endIf
 gbGfjAutoRead = true
 gsGfjReaderDiag = "start"
@@ -982,6 +986,12 @@ if qPos > 0
 	p = StringLeft(p, qPos - 1)
 endIf
 return p
+EndFunction
+
+int function GfjOnSearchRoute()
+var string path = GetDocumentPath()
+var int fragment = StringContains(path, "#")
+return fragment > 0 && SubString(path, fragment, 8) == "#search/"
 EndFunction
 
 int function GfjIsNativeRestrictionHolding()
@@ -1391,16 +1401,30 @@ endIf
 EndFunction
 
 void function GfjShowThread(object ByRef shells, string currentKey)
-var int index, int initial = 1
+var int index, int initial = 1, int firstMatch = 0
+var int inSearch = GfjOnSearchRoute()
 var string labels, stringArray keys = new stringArray[shells.length]
 var object shell
 ForEach shell in shells
 	index = index + 1
 	keys[index] = GfjMessageKey(shell)
 	if index > 1 labels = labels + LIST_ITEM_SEPARATOR endIf
-	labels = labels + GfjMessageLabel(shell, index)
+	var string itemLabel = GfjMessageLabel(shell, index)
+	if inSearch
+		if shell.selectSingleNode(".//*[contains(concat(' ',@class,' '),' il ') or self::Mark or @role='mark']")
+			itemLabel = itemLabel + ", search highlight"
+			if !firstMatch firstMatch = index endIf
+		endIf
+		var string preview = GfjRvBodySnippet(shell)
+		if preview
+			if StringLength(preview) > 72 preview = StringLeft(preview, 72) + "..." endIf
+			itemLabel = itemLabel + ", " + StringReplaceSubStrings(preview, LIST_ITEM_SEPARATOR, " ")
+		endIf
+	endIf
+	labels = labels + itemLabel
 	if keys[index] == currentKey initial = index endIf
 EndForEach
+if !currentKey && firstMatch initial = firstMatch endIf
 var int chosen = DlgSelectItemInList(labels, "Messages in this Gmail conversation", false, initial)
 ; The dialog can finish before Chrome receives focus. Keep the original window and process the result after that handoff.
 gsGfjChooserKey = cscNull
@@ -1713,18 +1737,23 @@ else
 			var object thread = GfjThreadList(doc)
 			if thread
 				gsGfjReaderDiag = "no shell"
-				var object initialReader = GfjFocusedMessage(doc)
+				if GfjOnSearchRoute() gbGfjReadingSearchResult = true endIf
+				var object initialReader
+				if !gbGfjReadingSearchResult initialReader = GfjFocusedMessage(doc) endIf
 				if !initialReader && gsGfjSavedReturnMessage
 					initialReader = GfjMessageByKey(thread.selectNodes(gfjShells), gsGfjSavedReturnMessage)
 				endIf
 				if !initialReader && gbGfjReadingSearchResult
 					var object resultShells = thread.selectNodes(gfjShells)
-					if resultShells.length == 1
+					if resultShells.length == 1 && !doc.selectSingleNode(gfjExpandAll)
 						initialReader = resultShells.item(0)
 					else
+						var int announceChoice = !gbGfjSearchNeedsMessageChoice
+						gbGfjSearchNeedsMessageChoice = true
 						gbGfjAutoRead = false
+						gsGfjReaderDiag = "search message choice"
 						GfjCancelJob()
-						Say("Gmail opened a conversation. Use Alt Shift T to choose a message.", ot_screen_message)
+						if announceChoice Say("Gmail found a conversation. Use Alt Shift T to choose a message.", ot_screen_message) endIf
 						return
 					endIf
 				endIf
@@ -2040,7 +2069,9 @@ gbGfjComposeOriginChooser = gbGfjReadFromChooser
 ; (e.g. GmailConfirmSend.ps1) without writing email body text to disk.
 IniWriteString("NativeOrigin", "Fp", gsGfjComposeOriginFingerprint, "GmailForJAWS.ini")
 IniWriteString("NativeOrigin", "Account", gsGfjComposeOriginAccount, "GmailForJAWS.ini")
-IniWriteString("NativeOrigin", "Path", gsGfjComposeOriginPath, "GmailForJAWS.ini")
+var string privatePath
+if gsGfjComposeOriginPath privatePath = "opaque:" + GfjRvOpaqueHash(gsGfjComposeOriginPath) endIf
+IniWriteString("NativeOrigin", "Path", privatePath, "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Line", giGfjComposeOriginLine, "GmailForJAWS.ini")
 IniWriteInteger("NativeOrigin", "Chooser", gbGfjComposeOriginChooser, "GmailForJAWS.ini")
 IniWriteString("NativeOrigin", "BrowserHwnd", IntToString(GetAppMainWindow(ghGfjComposeOriginDocument)), "GmailForJAWS.ini")
@@ -2110,6 +2141,9 @@ if (!origin && !originFp) || (!usedPersisted && GetFocus() != originDoc) || GfjI
 endIf
 var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
 var string curPath = GfjNormalizeConversationPath(GetDocumentPath())
+if usedPersisted && curPath && StringStartsWith(originPath, "opaque:")
+	curPath = "opaque:" + GfjRvOpaqueHash(curPath)
+endIf
 if StringIsBlank(originAccount) || curAccount != originAccount ||
 	StringIsBlank(originPath) || curPath != originPath
 	GfjSendTrace("origin-context-mismatch")
@@ -2157,6 +2191,10 @@ return true
 EndFunction
 
 void function GfjComposeShortcut(string nativeKey, string original, int needsMessage)
+if needsMessage && gbGfjSearchNeedsMessageChoice && !gsGfjCurrentMessage && GfjCanNavigate() && GfjOnSearchRoute()
+	Say("Use Alt Shift T to choose the message before replying or forwarding.", ot_screen_message)
+	return
+endIf
 GfjRememberComposeOrigin()
 if GfjCanNavigate() &&
 	(!needsMessage || GetFocusedGMailThreadMessageID() || GfjThreadList(GetFSXMLDomDocUnrestricted()))
@@ -2966,7 +3004,7 @@ UserBufferAddText("  Ctrl+Q: Mark read | Ctrl+U: Mark unread | Ctrl+Shift+V: Mov
 UserBufferAddText("  Alt+Shift+U: Undo last Gmail action" + nl + nl)
 UserBufferAddText("FOLDERS, SEARCH & COMPOSE" + nl)
 UserBufferAddText("  Ctrl+Shift+I: Inbox | Alt+2 (in list): Folders & Labels | Ctrl+E: Search Gmail" + nl)
-UserBufferAddText("  Alt+Shift+O: Advanced search options | Alt+Shift+E: Switch search result sort order" + nl)
+UserBufferAddText("  Alt+Shift+O: Advanced search options | Alt+Shift+E: Open Gmail's sort options" + nl)
 UserBufferAddText("  Ctrl+N: Compose | Ctrl+R: Reply | Ctrl+Shift+R: Reply All | Ctrl+F: Forward (works in list too)" + nl)
 UserBufferAddText("  Alt+1..Alt+5 (in draft): Jump to To, CC, BCC, Subject, or Message Body (Shift+Tab also reaches To)" + nl)
 UserBufferAddText("  Alt+Shift+A (in compose): Attach files (double-tap lists attached files)" + nl)

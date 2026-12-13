@@ -56,7 +56,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
 }
 Assert-Equal ($source.Contains('Gmail standalone 1.1.39 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
-Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+GfjRememberComposeOrigin\(\)') $true 'Structural - compose shortcut begins with the capture helper'
+Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
 Assert-Equal ($source.Contains('RestrictToConversationMessage(hexToDec(bodyID))')) $true 'Structural - body ID is passed to the restriction helper'
 $keymap = Join-Path $PSScriptRoot 'GmailStandalone.jkm'
@@ -85,13 +85,15 @@ foreach ($key in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'E
 }
 Assert-Equal @($bindings -match '^Alt\+(Up|Down)Arrow=Gfj(Prior|Next)ThreadMessage$').Count 6 'Alt+Up/DownArrow navigate messages in an open thread across Common, Laptop, and Virtual Keys'
 Assert-Equal @($bindings -match '^Enter=').Count 0 'Enter is NEVER bound in GmailStandalone.jkm so Chrome Profile dialog and Chrome UI always receive native Windows Enter'
-foreach ($searchBinding in 'Control+E=GfjSearch','Alt+Shift+O=GfjAdvancedSearch','Alt+Shift+E=GfjToggleSearchSort') {
+foreach ($searchBinding in 'Control+E=GfjSearch','Alt+Shift+O=GfjAdvancedSearch','Alt+Shift+E=GfjSearchSortOptions') {
     $commonKeys = ((Get-Content -LiteralPath $keymap -Raw) -split '\[Common Keys\]')[1] -split '\['
     Assert-Equal (($commonKeys[0] -split '\r?\n') -contains $searchBinding) $true "Gmail search binding $searchBinding"
 }
 Assert-Equal ($source -match '(?s)if !initialReader && !gbGfjReadingSearchResult\s+initialReader = thread.selectSingleNode\(') $true 'Search conversation opening cannot use the last-message fallback'
-Assert-Equal ($source -match 'if button && recent == gbGfjSearchWantRecent\s+gsGfjSearchDiagnostic = "native order confirmed"\s+if gbGfjSearchExplicitSort\s+IniWriteInteger\("Search", "MostRecent"') $true 'Search order preference is saved only after native confirmation'
+Assert-Equal ($source -match 'if GfjOnSearchRoute\(\) gbGfjReadingSearchResult = true endIf\s+var object initialReader\s+if !gbGfjReadingSearchResult initialReader = GfjFocusedMessage\(doc\) endIf') $true 'Native focus alone cannot select a message in a Gmail search conversation'
+Assert-Equal ($source -match 'if button && recent != gbGfjPreviousSearchSortRecent\s+gsGfjSearchDiagnostic = "native order confirmed"\s+IniWriteInteger\("Search", "MostRecent"') $true 'Search order is saved only after Gmail exposes a changed native mode'
 Assert-Equal ($source -match '(?s)\(!gsGfjSearchReturningPath \|\| GetDocumentPath\(\) == gsGfjSearchReturningPath\) && GfjRestoreRow\(doc\)') $true 'Search exit requires the originating path before restoring the saved row'
+Assert-Equal ($source -match 'privatePath = "opaque:" \+ GfjRvOpaqueHash\(gsGfjComposeOriginPath\) endIf\s+IniWriteString\("NativeOrigin", "Path", privatePath,') $true 'Compose origin cannot write a Gmail search query to the INI through its document path'
 Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.jss syncs Gmail btb cursor via GfjMoveByBtb on Home/End/PageUp/PageDown so native Enter opens the exact focused row'
 Assert-Equal ($source.Contains('int function GfjFastExtendArrow(int step)') -and $source.Contains('int function GfjFastKeepArrow(int step)')) $true 'Shift+Up/Down and Ctrl+Up/Down use instant direct UIA selection without FSXMLDOM polling'
 $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw

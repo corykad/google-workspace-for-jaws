@@ -22,14 +22,11 @@ globals
 	string gsGfjDraftDiag,
 	int giGfjSearchTimer,
 	int giGfjSearchAttempts,
-	int giGfjSearchSortStage,
-	int gbGfjSearchWantRecent,
-	int gbGfjSearchExplicitSort,
 	string gsGfjSearchDiagnostic,
 	handle ghGfjSearchSortWindow,
 	string gsGfjSearchSortAccount,
-	string gsGfjSearchSortTitle,
-	string gsGfjSearchSortPath,
+	int gbGfjChoosingSearchSort,
+	int gbGfjPreviousSearchSortRecent,
 	string gsGfjSearchEntryAccount,
 	string gsGfjSearchEntryPath,
 	handle ghGfjSearchOriginWindow,
@@ -218,7 +215,10 @@ EndFunction
 int function GfjObserveSendStatus(string text, string source)
 if !gbGfjSendTraceEnabled && !ghGfjCompletedSendDoc && !GfjSendStatusPending() return false endIf
 text = StringLower(StringTrimLeadingAndTrailingBlanks(StringReplaceSubStrings(smmStripMarkup(text), MakeCharacterFromValue(160), " ")))
-if text != "message sent" && text != "message sent." return false endIf
+if text != "message sent" && text != "message sent." &&
+	!StringStartsWith(text, "message sent ") && !StringStartsWith(text, "message sent.")
+	return false
+endIf
 if giGfjJob != gfjSendConfirmed || !gbGfjConfirmedSendInvoked || GetFocus() != ghGfjDocument || !GfjInGmail()
 	GfjSendTrace("native-" + source + "-outside-gate")
 	; An older queued feedback timer may finish after this send is announced.
@@ -480,13 +480,14 @@ var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, 
 if !btnCond return Null() endIf
 var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
 var object container = focused
+var object fallbackBodyContainer = Null()
 var int depth = 0
 while container && depth < 14
 	if container.controlType == UIA_DocumentControlTypeId || container.controlType == UIA_WindowControlTypeId
-		return Null()
+		return fallbackBodyContainer
 	endIf
 	if gridCond && container.FindFirst(TreeScope_Descendants, gridCond)
-		return Null()
+		return fallbackBodyContainer
 	endIf
 	var object buttons = container.FindAll(TreeScope_Descendants, btnCond)
 	if buttons && buttons.count > 0
@@ -503,22 +504,25 @@ while container && depth < 14
 			endIf
 		endFor
 		if hasSend == 1 && hasDiscard == 1
-			var int hasBody = (GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 5) != Null())
-			var int hasSubj = (GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 4) != Null())
-			if hasSubj || (hasBody && (container.ariaRole == "region" || container.ariaRole == "dialog" || container.ariaRole == "form"))
+			var object bodyEl = GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 5)
+			var object subjEl = GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 4)
+			if subjEl || (bodyEl && (container.ariaRole == "region" || container.ariaRole == "dialog" || container.ariaRole == "form"))
 				return container
 			endIf
+			if bodyEl && !fallbackBodyContainer
+				fallbackBodyContainer = container
+			endIf
 		elif hasSend > 1 || hasDiscard > 1
-			return Null()
+			return fallbackBodyContainer
 		endIf
 	endIf
 	if container.ariaRole == "dialog"
-		return Null()
+		return fallbackBodyContainer
 	endIf
 	container = FSUIAGetParentOfElement(container)
 	depth = depth + 1
 endWhile
-return Null()
+return fallbackBodyContainer
 EndFunction
 
 int function GfjDraftFieldNameMatches(string lowerName, int fieldNum)
@@ -1210,27 +1214,42 @@ EndFunction
 
 object function GfjSearchSortButton(int ByRef recent)
 var object button = GfjSearchControl("Showing most recent", UIA_ButtonControlTypeId)
-recent = button != Null()
-if !button button = GfjSearchControl("Showing most relevant", UIA_ButtonControlTypeId) endIf
-return button
+if button
+	recent = true
+	return button
+endIf
+recent = false
+return GfjSearchControl("Showing most relevant", UIA_ButtonControlTypeId)
 EndFunction
 
 int function GfjActivateSearchControl(object ByRef control)
 if !control return false endIf
-var string name = control.name
-var int controlType = control.controlType
-if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
-control.SetFocus()
-var object focused = FSUIAGetFocusedElement()
-if !focused || focused.name != name || focused.controlType != controlType return false endIf
-TypeKey("Enter")
-return true
+if control.controlType == UIA_ButtonControlTypeId
+	var object invoke = control.GetInvokePattern()
+	if invoke
+		invoke.Invoke()
+		return true
+	endIf
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if !doc return false endIf
+var string domID = control.automationId
+var object node
+if domID && !StringContains(domID, "'")
+	node = doc.selectSingleNode("//*[@id='" + domID + "' and @fsID and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
+elif control.name == "Advanced search options"
+	node = doc.selectSingleNode("(//Button[@fsID and (@aria-label='Advanced search options' or @fsPrompt='Advanced search options') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
+endIf
+var string id = GetGMailNodeAttribute(node, "fsID")
+if !id return false endIf
+return PerformActionOnElementWithID(Action_leftMouseClick, hexToDec(id))
 EndFunction
 
 void function GfjClearSearchEntry()
 ghGfjSearchEntryWindow = Null()
 gsGfjSearchEntryPath = cscNull
 gsGfjSearchEntryAccount = cscNull
+gbGfjChoosingSearchSort = false
 EndFunction
 
 void function GfjArmSearchEntry()
@@ -1242,17 +1261,14 @@ EndFunction
 void function GfjCancelSearchSort()
 if giGfjSearchTimer UnScheduleFunction(giGfjSearchTimer) endIf
 giGfjSearchTimer = 0
-giGfjSearchSortStage = 0
 giGfjSearchAttempts = 0
 ghGfjSearchSortWindow = Null()
 gsGfjSearchSortAccount = cscNull
-gsGfjSearchSortTitle = cscNull
-gsGfjSearchSortPath = cscNull
 EndFunction
 
 void function GfjUpdateSearchSort()
 giGfjSearchTimer = 0
-if !giGfjSearchSortStage return endIf
+if !ghGfjSearchSortWindow return endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
 if gbGfjSuspended || !GfjInGmail() || GetFocus() != ghGfjSearchSortWindow ||
 	GfjRvExtractAccountFromTitle(title) != gsGfjSearchSortAccount
@@ -1260,76 +1276,30 @@ if gbGfjSuspended || !GfjInGmail() || GetFocus() != ghGfjSearchSortWindow ||
 	GfjCancelSearchSort()
 	return
 endIf
-if giGfjSearchSortStage > 1 && (GetDocumentPath() != gsGfjSearchSortPath || title != gsGfjSearchSortTitle)
-	gsGfjSearchDiagnostic = "results changed"
-	GfjCancelSearchSort()
-	return
-endIf
-var int recent, object button
-if giGfjSearchSortStage == 1 && GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() &&
+if GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() &&
 	GetObjectSubtypeCode() == wt_row
 	if GetFocus() == ghGfjSearchOriginWindow gsGfjSearchResultsPath = GetDocumentPath() endIf
-	button = GfjSearchSortButton(recent)
-	if !button
-		gsGfjSearchDiagnostic = "sort control unavailable"
-		GfjCancelSearchSort()
-		return
-	endIf
-	if recent == gbGfjSearchWantRecent
-		gsGfjSearchDiagnostic = "preferred order already active"
+	var int recent, object button = GfjSearchSortButton(recent)
+	gsGfjSearchDiagnostic = "results focused"
+	if button
+		var string status = "Showing most relevant."
 		if recent
-			Say("Showing most recent.", ot_screen_message)
-		else
-			Say("Showing most relevant.", ot_screen_message)
+			status = "Showing most recent."
 		endIf
-		GfjCancelSearchSort()
-		return
-	endIf
-	gsGfjSearchSortPath = GetDocumentPath()
-	gsGfjSearchSortTitle = title
-	giGfjSearchSortStage = 2
-	giGfjSearchAttempts = 10
-	if !GfjActivateSearchControl(button)
-		gsGfjSearchDiagnostic = "could not open sort menu"
-		GfjCancelSearchSort()
-		return
-	endIf
-elif giGfjSearchSortStage == 2
-	; Gmail focuses its current radio option when opening Sort options.
-	var object active = FSUIAGetFocusedElement()
-	if active && active.controlType == UIA_RadioButtonControlTypeId &&
-		(active.name == "Most recent Exact matches" || active.name == "Most relevant Top matches for you")
-		var string option = "Most relevant Top matches for you"
-		if gbGfjSearchWantRecent option = "Most recent Exact matches" endIf
-		var object target = GfjSearchControl(option, UIA_RadioButtonControlTypeId)
-		if target && GfjActivateSearchControl(target)
-			gsGfjSearchDiagnostic = "sort option activated"
-			giGfjSearchSortStage = 3
-			giGfjSearchAttempts = 10
+		var int preferredRecent = IniReadInteger("Search", "MostRecent", 1, "GmailForJAWS.ini") != 0
+		if preferredRecent != recent
+			status = status + " Alt Shift E opens sort options."
 		endIf
+		Say(status, ot_screen_message)
 	endIf
-elif giGfjSearchSortStage == 3 && !IsFocusOnMenu() && GetObjectSubtypeCode() == wt_row
-	button = GfjSearchSortButton(recent)
-	if button && recent == gbGfjSearchWantRecent
-		gsGfjSearchDiagnostic = "native order confirmed"
-		if gbGfjSearchExplicitSort
-			IniWriteInteger("Search", "MostRecent", recent, "GmailForJAWS.ini")
-		endIf
-		if recent
-			Say("Showing most recent.", ot_screen_message)
-		else
-			Say("Showing most relevant.", ot_screen_message)
-		endIf
-		GfjCancelSearchSort()
-		return
-	endIf
+	GfjCancelSearchSort()
+	return
 endIf
 giGfjSearchAttempts = giGfjSearchAttempts - 1
 if giGfjSearchAttempts > 0
 	giGfjSearchTimer = ScheduleFunction("GfjUpdateSearchSort", 2)
 else
-	gsGfjSearchDiagnostic = "search stage " + IntToString(giGfjSearchSortStage) + " timed out"
-	if giGfjSearchSortStage > 1 Say("Gmail did not confirm the requested search order.", ot_screen_message) endIf
+	gsGfjSearchDiagnostic = "waiting for native result focus"
 	GfjCancelSearchSort()
 endIf
 EndFunction
@@ -1337,11 +1307,8 @@ EndFunction
 void function GfjStartSearchSort()
 GfjCancelSearchSort()
 gsGfjSearchDiagnostic = "search submitted"
-gbGfjSearchWantRecent = IniReadInteger("Search", "MostRecent", 1, "GmailForJAWS.ini") != 0
-gbGfjSearchExplicitSort = false
 ghGfjSearchSortWindow = GetFocus()
 gsGfjSearchSortAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
-giGfjSearchSortStage = 1
 giGfjSearchAttempts = 15
 giGfjSearchTimer = ScheduleFunction("GfjUpdateSearchSort", 2)
 EndFunction
@@ -1365,12 +1332,28 @@ if GetFocus() != ghGfjSearchEntryWindow || GfjRvExtractAccountFromTitle(title) !
 	GfjClearSearchEntry()
 	return
 endIf
+if gbGfjChoosingSearchSort
+	if GfjSearchResultsTitle() && GetDocumentPath() == gsGfjSearchEntryPath
+		var int recent, object button = GfjSearchSortButton(recent)
+		if button && recent != gbGfjPreviousSearchSortRecent
+			gsGfjSearchDiagnostic = "native order confirmed"
+			IniWriteInteger("Search", "MostRecent", recent, "GmailForJAWS.ini")
+			if recent
+				Say("Showing most recent.", ot_screen_message)
+			else
+				Say("Showing most relevant.", ot_screen_message)
+			endIf
+		endIf
+	endIf
+	GfjClearSearchEntry()
+	return
+endIf
 if !GfjSearchResultsTitle() || GetDocumentPath() == gsGfjSearchEntryPath return endIf
 GfjClearSearchEntry()
-if !giGfjSearchSortStage GfjStartSearchSort() endIf
+if !ghGfjSearchSortWindow GfjStartSearchSort() endIf
 EndFunction
 
-Script GfjToggleSearchSort ()
+Script GfjSearchSortOptions ()
 if gbGfjSuspended || !GfjInGmail()
 	TypeCurrentScriptKey()
 	return
@@ -1385,22 +1368,15 @@ if !button
 	Say("Gmail's search sort control is unavailable here.", ot_screen_message)
 	return
 endIf
-gbGfjSearchWantRecent = !recent
-gbGfjSearchExplicitSort = true
-ghGfjSearchSortWindow = GetFocus()
-gsGfjSearchSortPath = GetDocumentPath()
-gsGfjSearchSortTitle = GetWindowName(GetAppMainWindow(GetFocus()))
-gsGfjSearchSortAccount = GfjRvExtractAccountFromTitle(gsGfjSearchSortTitle)
-giGfjSearchSortStage = 2
-giGfjSearchAttempts = 10
+GfjArmSearchEntry()
+gbGfjChoosingSearchSort = true
+gbGfjPreviousSearchSortRecent = recent
 gsGfjSearchDiagnostic = "opening sort menu"
 if !GfjActivateSearchControl(button)
 	gsGfjSearchDiagnostic = "could not open sort menu"
-	GfjCancelSearchSort()
+	GfjClearSearchEntry()
 	Say("Gmail's search sort control did not open.", ot_screen_message)
-	return
 endIf
-giGfjSearchTimer = ScheduleFunction("GfjUpdateSearchSort", 1)
 EndScript
 
 Script GfjAdvancedSearch ()
@@ -1445,10 +1421,8 @@ elif GfjCanNavigate()
 	var object search = GfjSearchControl("Search mail", UIA_EditControlTypeId)
 	if search
 		search.SetFocus()
-		if GfjSearchEditFocused()
-			TypeKey("Control+A")
-			return
-		endIf
+		TypeKey("Control+A")
+		return
 	endIf
 	TypeKey("/")
 else

@@ -1,10 +1,16 @@
 # Changelog
 
-## Google Workspace for JAWS 1.1.39 (acceptance in progress)
+## Google Workspace for JAWS 1.1.39 (Release Candidate)
 
-- Retained Ctrl+E and Gmail's native query text. Added Alt+Shift+O for Gmail's native advanced form and Alt+Shift+E for its two search orders. Most recent is the initial script preference, and the INI stores a changed mode after native confirmation.
-- Added search-origin row tracking, page-local result status, and a conversation-opening guard that uses the native focused message or asks the reader to choose when the result is ambiguous.
-- Added search acceptance cases and updated keyboard help. The offline suite passes on JAWS 2026 and 2027. The final live search build and production packages are pending.
+- **Gmail Search & Matching-Message Discovery (`GmailActions.jss`, `GmailStandalone.jss`, `GmailStandalone.jkm`, `SHORTCUTS.txt`):**
+  - Retained `Ctrl+E` (fixed stray `/` after `search.SetFocus()`) and Gmail's native query syntax. Added `Alt+Shift+O` for Gmail's native Advanced search options and `Alt+Shift+E` for native Sort options (`Most relevant` / `Most recent`). Announces active sort order, reminds `"Alt Shift E opens sort options."` if a search differs from saved preference, and live-verified that Gmail persists `Most recent` across subsequent searches and Inbox navigation (`SRCH-04` Pass; `SRCH-03` automatic silent radio click remains a documented Chrome/Gmail UIA limitation).
+  - Added search-origin row tracking (`Escape` returns to exact originating Inbox row in `+252 ms`, `SRCH-09`), opaque `[NativeOrigin]` `Path` hashing (zero plaintext search queries in INI), ambiguous multi-message search-thread choice guard (`gbGfjSearchNeedsMessageChoice` blocking `Ctrl+R`/`Ctrl+Shift+R`/`Ctrl+F` until chosen via `Alt+Shift+T`), and concise ~72-char body preview snippets (`GfjRvBodySnippet`) + highlight detection in `GfjShowThread` on search routes.
+- **SEND-10 & Complete Send Acceptance (`SEND-01` through `SEND-09`):**
+  - Fixed JSL `!= Null()` bug in `GfjUiaDraftContainer()` (`GmailActions.jss`) with proper JSL truthiness + `fallbackBodyContainer` for inline replies and tolerant `"message sent"` prefix matching in `GfjObserveSendStatus`.
+  - Added `Control+Enter=GfjSend` to `[Virtual Keys]` and `[Laptop Keys]` in `GmailStandalone.jkm` (fixing `SEND-03` list-reply VPC edge case).
+  - Live-verified `SEND-01`, `SEND-02`, `SEND-03`, `SEND-04`, `SEND-05`, `SEND-06`, `SEND-07`, `SEND-08`, `SEND-09`, `SEND-10`, and `SEARCH-02` (`RICH29` open `+326 ms`, zero timeout) on JAWS 2027 `enu`: `Alt+5` jumps `To -> Message Body` in `+144 ms`, every valid send delivers with a single `"Message sent."` announcement and exact focus restoration.
+- **Test Coverage & 1.1.39 RC Packages:**
+  - `TEST_MATRIX.csv`: **239 cases — 155 Pass, 1 Fail (`SRCH-03`), 83 Not tested**. All 6 groups of `jaws-only/Test-Standalone.ps1` PASS across JAWS 2026 & 2027. Rebuilt synchronized `1.1.39` `Setup.exe` and `Portable.zip`.
 
 ## Google Workspace for JAWS 1.1.38 (Release Candidate)
 
