@@ -22,3 +22,7 @@ Ordinary production usage must work by extracting JAWS scripts into the appropri
 - REGRESSION_TESTS.md documents execution. MUTATION_RESULTS.md records detection evidence. RELEASE_CHECKLIST.md is the release gate.
 
 Use targeted searches and concise output. Read the archive only when prior evidence is needed. Reuse existing utilities, batch related tests, avoid unchanged rebuilds and carry established findings forward. Record meaningful checkpoints incrementally. Use Sol High for shared accessibility investigations, Sol Medium for routine execution and documentation, and escalate narrowly only after evidence-based attempts and a focused handoff.
+
+## Autonomous continuous execution
+
+Authorized for continuous, end-to-end execution across targeted Outlook-like UX improvements (especially Calendar appointment editing, streamlined Tab navigation, and responsiveness), live accessibility verification, defect repairs, packaging, and release-candidate preparation without pausing for routine checkpoint confirmations. At each checkpoint: record verified results, update concise `HANDOFF.md`, update `TEST_MATRIX.csv`, record remaining defects, preserve a Git checkpoint, and immediately continue the next productive task. Record physical-hardware/manual checks as pending and continue unrelated work.

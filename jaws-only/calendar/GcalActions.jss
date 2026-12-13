@@ -50,14 +50,14 @@ if dlgID
 		MoveToElementWithUniqueID(decID)
 	endIf
 endIf
-GcalClearQuiet()
+GcalArmQuiet(7)
 StopSpeech()
 if summary
 	Say("Event details. " + summary, ot_screen_message)
 else
 	Say("Event details opened.", ot_screen_message)
 endIf
-GcalStartJob(gcalJobDetailsPosition, 1, 2)
+GcalStartJob(gcalJobDetailsPosition, 1, 1)
 EndFunction
 
 void function GcalHandleEditOpen(object ByRef doc)
@@ -79,7 +79,9 @@ gbGcalOpenedPopupForAction = false
 gbGcalInDetailsReader = false
 if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 GcalActivateNodeByID(GcalAttr(editBtn, "fsID"))
-GcalStartJob(gcalJobNewEvent, 30, 2)
+GcalArmQuiet(12)
+GcalArmLiveMute(12)
+GcalStartJob(gcalJobNewEvent, 35, 1)
 EndFunction
 
 void function GcalHandleDeletePopup(object ByRef doc)
@@ -106,7 +108,7 @@ endIf
 GcalArmQuiet(18)
 GcalArmLiveMute(25)
 GcalActivateNodeByID(GcalAttr(delBtn, "fsID"))
-GcalStartJob(gcalJobConfirmDeleteDone, 25, 2)
+GcalStartJob(gcalJobConfirmDeleteDone, 25, 1)
 EndFunction
 
 void function GcalHandleRsvpPopup(object ByRef doc)
@@ -210,12 +212,16 @@ EndFunction
 void function GcalHandleEditorAction(object ByRef doc)
 if giGcalEditorCloseChoice == 2
 	var object saveBtn = doc.selectSingleNode(gcalEditorSave)
-	if saveBtn && GcalActivateNodeByID(GcalAttr(saveBtn, "fsID"))
-		GcalArmQuiet(16)
+	if saveBtn
+		gsGcalSavedEventTitle = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorTitle))
+		gbGcalLiveSaveConfirmed = false
+		GcalArmQuiet(18)
 		GcalArmLiveMute(25)
-		gsGcalPendingLabel = "Event saved."
-		GcalStartJob(gcalJobRestoreFocus, 25, 2)
-		return
+		if GcalActivateNodeByID(GcalAttr(saveBtn, "fsID"))
+			GcalStartJob(gcalJobConfirmSaveDone, 45, 1)
+			return
+		endIf
+		GcalClearQuiet()
 	endIf
 	Say("Google Calendar did not expose the Save button.", ot_error)
 elif giGcalEditorCloseChoice == 3
@@ -224,18 +230,13 @@ elif giGcalEditorCloseChoice == 3
 		GcalArmQuiet(16)
 		GcalArmLiveMute(25)
 		GcalActivateNodeByID(GcalAttr(cancelBtn, "fsID"))
-		; Check shortly if Google Calendar prompts to discard unsaved changes.
-		var object discardDlg = GcalDoc().selectSingleNode(gcalDiscardConfirmBtn)
-		if discardDlg
-			GcalActivateNodeByID(GcalAttr(discardDlg, "fsID"))
-		endIf
 		gsGcalPendingLabel = "Event discarded."
-		GcalStartJob(gcalJobRestoreFocus, 25, 2)
+		GcalStartJob(gcalJobConfirmCancelDone, 25, 1)
 		return
 	endIf
 	TypeKey("Escape")
 	gsGcalPendingLabel = "Event discarded."
-	GcalStartJob(gcalJobRestoreFocus, 20, 2)
+	GcalStartJob(gcalJobConfirmCancelDone, 20, 1)
 endIf
 EndFunction
 
@@ -309,7 +310,7 @@ GcalArmQuiet(18)
 GcalArmLiveMute(20)
 if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 GcalActivateNodeByID(GcalAttr(ev, "fsID"))
-GcalStartJob(job, 25, 2)
+GcalStartJob(job, 25, 1)
 return true
 EndFunction
 
@@ -327,7 +328,7 @@ if !gbGcalSuspended && !InHJDialog() && !UserBufferIsActive() && GcalInCalendar(
 			GcalArmQuiet(18)
 			GcalArmLiveMute(20)
 			if GcalActivateNodeByID(GcalAttr(ev, "fsID"))
-				GcalStartJob(gcalJobOpenDetails, 25, 2)
+				GcalStartJob(gcalJobOpenDetails, 25, 1)
 				return
 			endIf
 		endIf
@@ -362,11 +363,26 @@ if doc
 		GcalArmQuiet(14)
 		GcalActivateNodeByID(GcalAttr(closeBtn, "fsID"))
 		gsGcalPendingLabel = cscNull
-		GcalStartJob(gcalJobRestoreFocus, 20, 2)
+		GcalStartJob(gcalJobRestoreFocus, 20, 1)
 		return
 	endIf
-	; 2. Full Event Editor (Create / Edit Event): prompt Keep editing / Save event / Discard event.
+	; 2. Full Event Editor (Create / Edit Event): close popups first; if untouched, close immediately; if modified, prompt.
 	if doc.selectSingleNode(gcalEditorSave) && doc.selectSingleNode(gcalEditorCancel)
+		if GcalIsPopupOrMenuActive()
+			TypeKey("Escape")
+			return
+		endIf
+		if !GcalEditorHasUnsavedChanges(doc)
+			var object quickCancel = doc.selectSingleNode(gcalEditorCancel)
+			if quickCancel
+				GcalArmQuiet(14)
+				GcalArmLiveMute(20)
+				GcalActivateNodeByID(GcalAttr(quickCancel, "fsID"))
+				gsGcalPendingLabel = "Event editor closed."
+				GcalStartJob(gcalJobConfirmCancelDone, 25, 1)
+				return
+			endIf
+		endIf
 		var handle browser = GetAppMainWindow(GetFocus())
 		var int choice = DlgSelectItemInList(
 			"Keep editing" + LIST_ITEM_SEPARATOR + "Save event" + LIST_ITEM_SEPARATOR + "Discard event",
@@ -376,14 +392,14 @@ if doc
 		giGcalEditorCloseChoice = choice
 		giGcalJob = gcalJobEditorCloseResult
 		giGcalAttempts = 15
-		giGcalTimer = ScheduleFunction("GcalRunJob", 2)
+		giGcalTimer = ScheduleFunction("GcalRunJob", 1)
 		return
 	endIf
 	; 3. Go to date dialog or Search edit: send Escape and restore calendar focus cleanly.
 	if GcalInEditor() || GcalHasModalDialog()
 		TypeKey("Escape")
 		gsGcalPendingLabel = cscNull
-		GcalStartJob(gcalJobRestoreFocus, 20, 2)
+		GcalStartJob(gcalJobRestoreFocus, 20, 1)
 		return
 	endIf
 endIf
@@ -407,8 +423,10 @@ gbGcalInDetailsReader = false
 if IsVirtualDocumentViewRestricted() Refresh() endIf
 if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 GcalCancelJob()
+GcalArmQuiet(12)
+GcalArmLiveMute(12)
 TypeString("c")
-GcalStartJob(gcalJobNewEvent, 30, 2)
+GcalStartJob(gcalJobNewEvent, 35, 1)
 EndScript
 
 Script GcalEditEvent ()
@@ -434,12 +452,14 @@ if !saveBtn
 	Say("Open or create an event before saving.", ot_screen_message)
 	return
 endIf
-GcalArmQuiet(16)
+gsGcalSavedEventTitle = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorTitle))
+gbGcalLiveSaveConfirmed = false
+GcalArmQuiet(18)
 GcalArmLiveMute(25)
 if GcalActivateNodeByID(GcalAttr(saveBtn, "fsID"))
-	gsGcalPendingLabel = "Event saved."
-	GcalStartJob(gcalJobRestoreFocus, 25, 2)
+	GcalStartJob(gcalJobConfirmSaveDone, 45, 1)
 else
+	GcalClearQuiet()
 	Say("Google Calendar did not confirm saving the event.", ot_error)
 endIf
 EndScript
@@ -563,45 +583,373 @@ else
 endIf
 EndFunction
 
+string function GcalEditorFieldValue(object ByRef node)
+if !node return cscNull endIf
+var string v = GcalAttr(node, "value")
+if !v v = GcalAttr(node, "fsValue") endIf
+if !v v = node.text endIf
+return GcalCleanText(v)
+EndFunction
+
+int function GcalIsAllDayChecked(object ByRef doc)
+if !doc return false endIf
+var object cb = doc.selectSingleNode(gcalEditorAllDay)
+if !cb return false endIf
+return (GcalAttr(cb, "checked") == "true" || GcalAttr(cb, "aria-checked") == "true")
+EndFunction
+
+void function GcalCaptureEditorSnapshot(object ByRef doc)
+if !doc
+	gbGcalEditorSnapshotValid = false
+	return
+endIf
+gsGcalInitTitle = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorTitle))
+gsGcalInitStartDate = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorStartDate))
+gsGcalInitStartTime = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorStartTime))
+gsGcalInitEndDate = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorEndDate))
+gsGcalInitEndTime = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorEndTime))
+giGcalInitAllDay = GcalIsAllDayChecked(doc)
+gsGcalInitLocation = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorLocation))
+gsGcalInitDescription = GcalEditorFieldValue(doc.selectSingleNode(gcalEditorDesc))
+gbGcalEditorSnapshotValid = true
+EndFunction
+
+int function GcalEditorHasUnsavedChanges(object ByRef doc)
+if !doc || !gbGcalEditorSnapshotValid return true endIf
+if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorTitle)) != gsGcalInitTitle return true endIf
+if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorStartDate)) != gsGcalInitStartDate return true endIf
+if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorEndDate)) != gsGcalInitEndDate return true endIf
+if GcalIsAllDayChecked(doc) != giGcalInitAllDay return true endIf
+if !giGcalInitAllDay
+	if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorStartTime)) != gsGcalInitStartTime return true endIf
+	if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorEndTime)) != gsGcalInitEndTime return true endIf
+endIf
+if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorLocation)) != gsGcalInitLocation return true endIf
+if GcalEditorFieldValue(doc.selectSingleNode(gcalEditorDesc)) != gsGcalInitDescription return true endIf
+; Check if any guest chips were added.
+if doc.selectSingleNode("//*[(self::ListItem or @role='listitem') and @data-hovercard-id]") return true endIf
+return false
+EndFunction
+
+int function GcalIsPopupOrMenuActive()
+if GcalIsFocusOnMenu() || GcalHasModalDialog() return true endIf
+var int kind = GetObjectSubtypeCode()
+if kind == wt_listBox || kind == wt_listBoxItem || kind == wt_menu return true endIf
+var object focused = FSUIAGetFocusedElement()
+if focused
+	var string ar = focused.ariaRole
+	if ar == "listbox" || ar == "option" || ar == "menu" || ar == "menuitem" || ar == "gridcell"
+		return true
+	endIf
+	var object expPat = focused.GetExpandCollapsePattern()
+	if expPat && expPat.ExpandCollapseState == ExpandCollapseState_Expanded
+		; Google Calendar auto-expands empty Guests autocomplete on focus; only treat as active popup if user typed or highlighted an option.
+		var string curVal = cscNull
+		var object valPat = focused.GetValuePattern()
+		if valPat curVal = GcalCleanText(valPat.Value) endIf
+		if curVal || GetObjectIA2Attribute("activedescendant")
+			return true
+		endIf
+	endIf
+endIf
+return false
+EndFunction
+
+string function GcalPrimaryFieldXPath(int slot)
+if slot == 1 return gcalEditorTitle endIf
+if slot == 2 return gcalEditorStartDate endIf
+if slot == 3 return gcalEditorStartTime endIf
+if slot == 4 return gcalEditorEndDate endIf
+if slot == 5 return gcalEditorEndTime endIf
+if slot == 6 return gcalEditorAllDay endIf
+if slot == 7 return gcalEditorLocation endIf
+if slot == 8 return gcalEditorGuests endIf
+if slot == 9 return gcalEditorDesc endIf
+if slot == 10 return gcalEditorSave endIf
+return cscNull
+EndFunction
+
+int function GcalIsEditorNodeAvailable(object ByRef node)
+if !node return false endIf
+if GcalAttr(node, "display") == "none" || GcalAttr(node, "aria-hidden") == "true" return false endIf
+if GcalAttr(node, "disabled") == "true" || GcalAttr(node, "aria-disabled") == "true" return false endIf
+if !GcalAttr(node, "fsID") return false endIf
+return true
+EndFunction
+
+int function GcalFindFocusedPrimarySlot(object ByRef doc)
+var int liveID = GetObjectIA2UniqueID(0)
+var object focusNode = Null()
+var string focusFsID = cscNull
+var int slot
+for slot = 1 to 10
+	var object node = doc.selectSingleNode(GcalPrimaryFieldXPath(slot))
+	if node
+		var string nid = GcalAttr(node, "fsID")
+		if nid && liveID && hexToDec(nid) == liveID
+			return slot
+		endIf
+	endIf
+endFor
+; Fallback for rich-text description where inner child paragraph has focus.
+focusNode = GetFSXMLElementNode()
+focusFsID = GcalAttr(focusNode, "fsID")
+var string fName = GetObjectName(SOURCE_CACHED_DATA)
+if StringContainsCaseInsensitive(fName, "Description") || StringContainsCaseInsensitive(fName, "Add description")
+	return 9
+endIf
+if focusFsID
+	for slot = 1 to 10
+		var object n2 = doc.selectSingleNode(GcalPrimaryFieldXPath(slot))
+		if n2 && GcalAttr(n2, "fsID") == focusFsID
+			return slot
+		endIf
+	endFor
+endIf
+return 0
+EndFunction
+
+void function GcalPopulateEditorSlotCache(object ByRef doc, handle docHwnd)
+gsGcalEdIds = new stringArray[10]
+var int slot
+for slot = 1 to 10
+	var object n = doc.selectSingleNode(GcalPrimaryFieldXPath(slot))
+	if GcalIsEditorNodeAvailable(n)
+		gsGcalEdIds[slot] = GcalAttr(n, "fsID")
+	else
+		gsGcalEdIds[slot] = cscNull
+	endIf
+endFor
+giGcalEdAllDay = GcalIsAllDayChecked(doc)
+ghGcalEdDoc = docHwnd
+giGcalEdStamp = GetTickCount()
+EndFunction
+
+int function GcalEditorTabStep(int stepDir)
+if gbGcalSuspended || !GcalInCalendar() || InHJDialog() || UserBufferIsActive() || gbGcalNativeTabBypass || IsVirtualPCCursor()
+	return false
+endIf
+if GcalIsPopupOrMenuActive() return false endIf
+var handle docHwnd = GetFocus()
+var int liveID = GetObjectIA2UniqueID(0)
+; Fast path: use verified live-ID-matched editor slot cache (skips full-DOM XML extraction).
+if docHwnd == ghGcalEdDoc && (GetTickCount() - giGcalEdStamp) < 8000 && liveID
+	var int cachedCur = 0, int ci
+	for ci = 1 to 10
+		if gsGcalEdIds[ci] && hexToDec(gsGcalEdIds[ci]) == liveID
+			cachedCur = ci
+			ci = 10
+		endIf
+	endFor
+	; If focused on All day checkbox (slot 6), re-read DOM in case user toggled All day.
+	if cachedCur > 0 && cachedCur != 6
+		var int cNext = cachedCur, int cTries = 0
+		while cTries < 10
+			cTries = cTries + 1
+			cNext = cNext + stepDir
+			if cNext > 10 cNext = 1 endIf
+			if cNext < 1 cNext = 10 endIf
+			if giGcalEdAllDay && (cNext == 3 || cNext == 5)
+				; Skip times for all-day events.
+			elif gsGcalEdIds[cNext]
+				if GcalFocusNodeByID(gsGcalEdIds[cNext])
+					if cNext != 6 && cNext != 10 TurnOnFormsMode() endIf
+					giGcalEdStamp = GetTickCount()
+					return true
+				else
+					ghGcalEdDoc = Null()
+					cTries = 10
+				endIf
+			endIf
+		endWhile
+	endIf
+endIf
+var object doc = GcalDoc()
+if !doc || !doc.selectSingleNode(gcalEditorSave) return false endIf
+GcalPopulateEditorSlotCache(doc, docHwnd)
+var int curSlot = GcalFindFocusedPrimarySlot(doc)
+if curSlot < 1
+	; Focus is on an advanced option or toolbar control — let native Tab operate without trapping.
+	return false
+endIf
+var int allDay = giGcalEdAllDay
+var int nextSlot = curSlot
+var int tries = 0
+while tries < 10
+	tries = tries + 1
+	nextSlot = nextSlot + stepDir
+	if nextSlot > 10 nextSlot = 1 endIf
+	if nextSlot < 1 nextSlot = 10 endIf
+	if allDay && (nextSlot == 3 || nextSlot == 5)
+		; Skip Start time and End time for all-day events.
+	else
+		var string tid = gsGcalEdIds[nextSlot]
+		if tid && GcalFocusNodeByID(tid)
+			if nextSlot != 6 && nextSlot != 10
+				TurnOnFormsMode()
+			endIf
+			return true
+		endIf
+	endIf
+endWhile
+return false
+EndFunction
+
+Script Tab ()
+if GcalEditorTabStep(1) return endIf
+if IsVirtualPCCursor() || InHJDialog() || UserBufferIsActive()
+	PerformScript Tab()
+else
+	TypeKey("Tab")
+endIf
+EndScript
+
+Script ShiftTab ()
+if GcalEditorTabStep(-1) return endIf
+if IsVirtualPCCursor() || InHJDialog() || UserBufferIsActive()
+	PerformScript ShiftTab()
+else
+	TypeKey("Shift+Tab")
+endIf
+EndScript
+
+Script GcalToggleEditorTabMode ()
+if gbGcalSuspended || !GcalInCalendar() return endIf
+gbGcalNativeTabBypass = !gbGcalNativeTabBypass
+StopSpeech()
+if gbGcalNativeTabBypass
+	Say("Full Google Calendar Tab order enabled.", ot_screen_message)
+else
+	Say("Streamlined Outlook Tab order enabled.", ot_screen_message)
+endIf
+EndScript
+
+void function GcalHandleAdvOptionResult(object ByRef doc)
+if !gsGcalAdvOptionTargetID return endIf
+var string id = gsGcalAdvOptionTargetID
+var string name = gsGcalAdvOptionTargetName
+gsGcalAdvOptionTargetID = cscNull
+gsGcalAdvOptionTargetName = cscNull
+if GcalFocusNodeByID(id)
+	StopSpeech()
+	Say(name, ot_screen_message)
+else
+	Say("Could not focus " + name + ".", ot_error)
+endIf
+EndFunction
+
+Script GcalAdvancedOptions ()
+if gbGcalSuspended || !GcalInCalendar()
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var object doc = GcalDoc()
+if !doc || !doc.selectSingleNode(gcalEditorSave)
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+var stringArray xps = new stringArray[12]
+var stringArray disp = new stringArray[12]
+xps[1] = "(//*[(self::ComboBox or self::Button or @role='combobox' or @role='button') and (contains(@label,'Recurrence') or contains(@aria-label,'Recurrence') or contains(@fsPrompt,'Recurrence'))])[1]"
+disp[1] = "Recurrence"
+xps[2] = "(//*[(self::Button or @role='button') and (@label='Time zone' or @aria-label='Time zone' or @fsPrompt='Time zone' or @fsText='Time zone')])[1]"
+disp[2] = "Time zone"
+xps[3] = "(//*[@id='xAddRtcSel' or ((self::Button or @role='button') and (contains(@label,'Google Meet') or contains(@aria-label,'Google Meet') or contains(@fsPrompt,'Google Meet')))])[1]"
+disp[3] = "Google Meet video conferencing"
+xps[4] = "(//*[(self::ComboBox or self::Button or @role='combobox') and (@label='Calendar' or @aria-label='Calendar' or @fsPrompt='Calendar')])[1]"
+disp[4] = "Calendar"
+xps[5] = "(//*[(self::Button or @role='button') and (contains(@label,'event color') or contains(@aria-label,'event color') or contains(@fsPrompt,'event color'))])[1]"
+disp[5] = "Event color"
+xps[6] = "(//*[(self::ComboBox or @role='combobox') and (contains(@label,'Notification') or contains(@aria-label,'Notification') or contains(@fsPrompt,'Notification'))])[1]"
+disp[6] = "Notifications and reminders"
+xps[7] = "(//*[(self::Button or @role='button') and (@label='Add notification' or @aria-label='Add notification' or @fsPrompt='Add notification' or @fsText='Add notification')])[1]"
+disp[7] = "Add notification"
+xps[8] = "(//*[(self::ComboBox or @role='combobox') and (@label='Show as' or @aria-label='Show as' or @fsPrompt='Show as')])[1]"
+disp[8] = "Availability (Show as)"
+xps[9] = "(//*[(self::ComboBox or @role='combobox') and (@label='Visibility' or @aria-label='Visibility' or @fsPrompt='Visibility')])[1]"
+disp[9] = "Visibility"
+xps[10] = "(//*[(self::Button or @role='button') and (contains(@label,'attachment') or contains(@aria-label,'attachment') or contains(@fsPrompt,'attachment'))])[1]"
+disp[10] = "Attachments"
+xps[11] = "(//CheckBox[contains(@label,'Let guests') or contains(@aria-label,'Let guests') or contains(@fsPrompt,'Let guests')])[1]"
+disp[11] = "Guest permissions"
+xps[12] = "(//*[@id='xFATTab'])[1]"
+disp[12] = "Find a time"
+
+var int i, int count = 0
+var string labels = cscNull
+var stringArray foundIDs = new stringArray[12]
+var stringArray foundNames = new stringArray[12]
+for i = 1 to 12
+	var object n = doc.selectSingleNode(xps[i])
+	if GcalIsEditorNodeAvailable(n)
+		count = count + 1
+		foundIDs[count] = GcalAttr(n, "fsID")
+		foundNames[count] = disp[i]
+		if count > 1 labels = labels + LIST_ITEM_SEPARATOR endIf
+		labels = labels + disp[i]
+	endIf
+endFor
+if !count
+	Say("No advanced appointment options were found.", ot_screen_message)
+	return
+endIf
+var handle browser = GetAppMainWindow(GetFocus())
+var int choice = DlgSelectItemInList(labels, "Advanced appointment options", false, 1)
+if choice < 1 || choice > count return endIf
+ghGcalBrowser = browser
+gsGcalAdvOptionTargetID = foundIDs[choice]
+gsGcalAdvOptionTargetName = foundNames[choice]
+giGcalJob = gcalJobAdvOptionResult
+giGcalAttempts = 15
+giGcalTimer = ScheduleFunction("GcalRunJob", 1)
+EndScript
+
 int function GcalJumpEditorField(int fieldNum)
 if gbGcalSuspended || !GcalInCalendar() return false endIf
 var object doc = GcalDoc()
 if !doc || !doc.selectSingleNode(gcalEditorSave) return false endIf
 var string xp = cscNull
 var string label = cscNull
+var int needsForms = true
 if fieldNum == 1
 	xp = gcalEditorTitle
 	label = "Title"
 elif fieldNum == 2
-	xp = "(//*[@id='xStDaIn' or (self::Edit and (contains(@aria-label,'Start date') or contains(@fsPrompt,'Start date')))])[1]"
+	xp = gcalEditorStartDate
 	label = "Start date"
 elif fieldNum == 3
-	xp = "(//*[@id='xStTiIn' or (self::Edit and (contains(@aria-label,'Start time') or contains(@fsPrompt,'Start time')))])[1]"
+	xp = gcalEditorStartTime
 	label = "Start time"
 elif fieldNum == 4
-	xp = "(//*[@id='xEnTiIn' or (self::Edit and (contains(@aria-label,'End time') or contains(@fsPrompt,'End time')))])[1]"
+	xp = gcalEditorEndTime
 	label = "End time"
 elif fieldNum == 5
-	xp = "(//*[(self::Edit or self::EditCombo) and (ancestor-or-self::*[@id='xLocIn'] or contains(@label,'Location') or contains(@label,'Add location') or contains(@aria-label,'Location') or contains(@aria-label,'Add location') or contains(@fsPrompt,'Location') or contains(@fsPrompt,'Add location'))])[1]"
+	xp = gcalEditorLocation
 	label = "Location"
 elif fieldNum == 6
-	xp = "(//*[(self::Edit or self::EditCombo) and (contains(@label,'Add guests') or contains(@label,'Guests') or contains(@aria-label,'Add guests') or contains(@aria-label,'Guests') or contains(@fsPrompt,'Add guests') or contains(@fsPrompt,'Guests'))])[1]"
+	xp = gcalEditorGuests
 	label = "Guests"
 elif fieldNum == 7
-	xp = "(//*[(self::Edit or @role='textbox' or @contenteditable='true') and (contains(@label,'Description') or contains(@label,'Add description') or contains(@aria-label,'Description') or contains(@aria-label,'Add description') or contains(@fsPrompt,'Description') or contains(@fsPrompt,'Add description'))])[1]"
+	xp = gcalEditorDesc
 	label = "Description"
+elif fieldNum == 8
+	xp = gcalEditorEndDate
+	label = "End date"
+elif fieldNum == 9
+	xp = gcalEditorAllDay
+	label = "All day"
+	needsForms = false
 else
 	return false
 endIf
 var object fld = doc.selectSingleNode(xp)
-if !fld
+if !fld || !GcalIsEditorNodeAvailable(fld)
 	Say(label + " field not shown.", ot_screen_message)
 	return true
 endIf
 var string fid = GcalAttr(fld, "fsID")
 if fid && GcalFocusNodeByID(fid)
-	TurnOnFormsMode()
-	Say(label, ot_screen_message)
+	if needsForms TurnOnFormsMode() endIf
 	return true
 endIf
 Say("Could not focus " + label + " field.", ot_error)
@@ -852,9 +1200,11 @@ UserBufferAddText("  Alt+Shift+Y: Copy meeting link or event details to clipboar
 UserBufferAddText("  Escape: Close Event Details, Search, or Go to Date and return to event" + nl + nl)
 UserBufferAddText("CREATING, EDITING & DELETING EVENTS" + nl)
 UserBufferAddText("  Ctrl+N: New event | Ctrl+Shift+E: Edit event | Ctrl+S / Ctrl+Enter: Save event" + nl)
-UserBufferAddText("  In Event Editor — Alt+1: Title | Alt+2: Start Date | Alt+3: Start Time | Alt+4: End Time" + nl)
-UserBufferAddText("                    Alt+5: Location | Alt+6: Guests | Alt+7: Description" + nl)
-UserBufferAddText("  Escape (in event editor): Keep editing / Save event / Discard event" + nl)
+UserBufferAddText("  In Event Editor — Tab / Shift+Tab: Streamlined Outlook field navigation (Alt+Shift+T toggles full order)" + nl)
+UserBufferAddText("                    Alt+1: Title | Alt+2: Start Date | Alt+3: Start Time | Alt+4: End Time" + nl)
+UserBufferAddText("                    Alt+5: Location | Alt+6: Guests | Alt+7: Description | Alt+8: End Date | Alt+9: All Day" + nl)
+UserBufferAddText("                    Alt+0 or Alt+Shift+O: Advanced options (Recurrence, Meet, Calendar, Notifications, Visibility)" + nl)
+UserBufferAddText("  Escape (in event editor): Closes immediately if unchanged; prompts Keep / Save / Discard if modified" + nl)
 UserBufferAddText("  Delete or Ctrl+D: Delete event (preserves recurring-event choice dialog)" + nl)
 UserBufferAddText("  Alt+Shift+U: Undo last Calendar action" + nl + nl)
 UserBufferAddText("INVITATIONS, MEETINGS & CALENDARS" + nl)
@@ -881,7 +1231,7 @@ if IsSameScript()
 endIf
 var string modeMsg = "You are in Google Calendar for JAWS 1.1.37. "
 if GcalInEditor()
-	modeMsg = modeMsg + "You are in an event editor or input field. Use Alt+1 through Alt+7 to jump directly to Title, Start Date, Start Time, End Time, Location, Guests, or Description; press Ctrl+S or Ctrl+Enter to save, or Escape to keep editing, save, or discard. "
+	modeMsg = modeMsg + "You are in an event editor or input field. Use Tab and Shift+Tab for streamlined Outlook field order (Alt+Shift+T toggles full order), Alt+1 through Alt+9 for Title, Start Date, Start Time, End Time, Location, Guests, Description, End Date, or All Day, Alt+0 or Alt+Shift+O for Advanced Options, Ctrl+S or Ctrl+Enter to save, or Escape to close. "
 elif gbGcalInDetailsReader || IsVirtualDocumentViewRestricted()
 	modeMsg = modeMsg + "You are reading Event Details with Virtual PC Cursor restricted to the popup. Use Up and Down Arrow to read details, Alt+Shift+Y to copy meeting link or details, Ctrl+Shift+E to edit, Delete to remove, Alt+Shift+R to RSVP, Alt+Shift+J to join a meeting, or Escape to return to the calendar. "
 else

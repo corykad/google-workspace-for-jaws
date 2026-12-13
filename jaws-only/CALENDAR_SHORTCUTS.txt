@@ -40,6 +40,10 @@ CREATING, EDITING & DELETING EVENTS
 -----------------------------------
 Ctrl + N                  Create a new event (places focus directly in the Title field)
 Ctrl + Shift + E          Edit the focused event
+Tab / Shift + Tab         Streamlined Outlook field order in the event editor:
+                          Title -> Start Date -> Start Time -> End Date -> End Time -> All Day ->
+                          Location -> Guests -> Description -> Save (skips times for All-Day events)
+Alt + Shift + T           Toggle between Streamlined Outlook Tab order and full Google Calendar Tab order
 Alt + 1 (in editor)       Jump to Title field
 Alt + 2 (in editor)       Jump to Start Date field
 Alt + 3 (in editor)       Jump to Start Time field
@@ -47,9 +51,13 @@ Alt + 4 (in editor)       Jump to End Time field
 Alt + 5 (in editor)       Jump to Location field
 Alt + 6 (in editor)       Jump to Guests field
 Alt + 7 (in editor)       Jump to Description field
-Ctrl + S or Ctrl + Enter  Save the open event and return to the calendar
-Escape (in event editor)  Open "Close this Calendar event?" (Keep editing / Save event / Discard event)
-Delete or Ctrl + D        Delete the focused event (for recurring events, preserves Google Calendar's "Delete recurring event" choice)
+Alt + 8 (in editor)       Jump to End Date field
+Alt + 9 (in editor)       Jump to All Day checkbox
+Alt + 0 / Alt + Shift + O Advanced appointment options (Recurrence, Time zone, Google Meet, Calendar,
+                          Event color, Notifications, Availability, Visibility, Attachments, Guest permissions)
+Ctrl + S or Ctrl + Enter  Save and close the open event (verifies Google Calendar confirmation)
+Escape (in event editor)  Closes immediately if unchanged; prompts Keep editing / Save / Discard if modified
+Delete or Ctrl + D        Delete the focused event (preserves recurring-event choice dialog)
 Alt + Shift + U           Undo the last Calendar action
 
 INVITATIONS, MEETINGS & CALENDARS

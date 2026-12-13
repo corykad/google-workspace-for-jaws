@@ -26,6 +26,10 @@ prototype void function GcalHandleEditorAction(object ByRef doc)
 prototype void function GcalHandleCalendarToggle(object ByRef doc)
 prototype void function GcalHandleEventChooserResult(object ByRef doc)
 prototype void function GcalHandleRsvpChoiceResult(object ByRef doc)
+prototype void function GcalCaptureEditorSnapshot(object ByRef doc)
+prototype void function GcalHandleAdvOptionResult(object ByRef doc)
+prototype int function GcalEditorHasUnsavedChanges(object ByRef doc)
+prototype string function GcalEditorFieldValue(object ByRef node)
 
 const
 	gcalVersion = "1.1.37",
@@ -48,6 +52,9 @@ const
 	gcalJobConfirmDeleteDone = 16,
 	gcalJobDetailsPosition = 17,
 	gcalJobCopyFromList = 18,
+	gcalJobConfirmSaveDone = 19,
+	gcalJobConfirmCancelDone = 20,
+	gcalJobAdvOptionResult = 21,
 	; Event chips across Schedule/Agenda (URIUGf/rFUW1c), Week/Day/4-Day (GTG3wb/rFUW1c), and Month (KF4T6b).
 	gcalEventChips = "//MainRegion//Button[(contains(concat(' ',@class,' '),' rFUW1c ') or contains(concat(' ',@class,' '),' KF4T6b ') or contains(concat(' ',@class,' '),' URIUGf ') or contains(concat(' ',@class,' '),' GTG3wb ')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gcalDayHeaders = "//MainRegion//Button[contains(concat(' ',@class,' '),' nUt0vb ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
@@ -62,10 +69,21 @@ const
 	gcalSearchBtn = "(//BannerRegion//*[(self::Button or @role='button') and (@label='Search' or @aria-label='Search' or @fsPrompt='Search' or @fsText='Search')])[1]",
 	gcalSearchEdit = "(//BannerRegion//*[self::Edit or self::EditCombo or @role='searchbox' or @role='combobox'][not(contains(@label,'people')) and not(contains(@fsPrompt,'people'))] | //SearchRegion//*[self::Edit or self::EditCombo or @role='searchbox' or @role='combobox'][not(contains(@label,'people')) and not(contains(@fsPrompt,'people'))] | //*[self::Edit or self::EditCombo][@label='Search' or @aria-label='Search' or @fsPrompt='Search'])[1]",
 	gcalEditorTitle = "//Edit[@id='xTiIn']",
+	gcalEditorStartDate = "(//*[@id='xStDaIn' or (self::Edit and (contains(@aria-label,'Start date') or contains(@fsPrompt,'Start date')))] )[1]",
+	gcalEditorStartTime = "(//*[@id='xStTiIn' or ((self::Edit or self::EditCombo or self::ComboBox) and (contains(@aria-label,'Start time') or contains(@fsPrompt,'Start time')))] )[1]",
+	gcalEditorEndDate = "(//*[@id='xEnDaIn' or (self::Edit and (contains(@aria-label,'End date') or contains(@fsPrompt,'End date')))] )[1]",
+	gcalEditorEndTime = "(//*[@id='xEnTiIn' or ((self::Edit or self::EditCombo or self::ComboBox) and (contains(@aria-label,'End time') or contains(@fsPrompt,'End time')))] )[1]",
+	gcalEditorAllDay = "(//CheckBox[@label='All day' or @aria-label='All day' or @fsPrompt='All day' or @fsText='All day'])[1]",
+	gcalEditorLocation = "(//*[(self::Edit or self::EditCombo or self::ComboBox) and (ancestor-or-self::*[@id='xLocIn'] or contains(@label,'Location') or contains(@label,'Add location') or contains(@aria-label,'Location') or contains(@aria-label,'Add location') or contains(@fsPrompt,'Location') or contains(@fsPrompt,'Add location'))])[1]",
+	gcalEditorGuests = "(//*[(self::Edit or self::EditCombo or self::ComboBox) and (contains(@label,'Add guests') or contains(@label,'Guests') or contains(@aria-label,'Add guests') or contains(@aria-label,'Guests') or contains(@fsPrompt,'Add guests') or contains(@fsPrompt,'Guests'))])[1]",
+	gcalEditorDesc = "(//*[(self::Edit or @role='textbox' or @contenteditable='true') and (contains(@label,'Description') or contains(@label,'Add description') or contains(@aria-label,'Description') or contains(@aria-label,'Add description') or contains(@fsPrompt,'Description') or contains(@fsPrompt,'Add description'))])[1]",
 	gcalEditorSave = "//Button[@id='xSaveBu']",
 	gcalEditorCancel = "//Button[@id='xCancelBu']",
 	gcalDiscardConfirmBtn = "(//Dialog | //*[@role='dialog'])//*[(self::Button or @role='button') and (@fsText='Discard' or @fsPrompt='Discard' or @aria-label='Discard')]",
+	gcalSendInviteDialog = "(//Dialog | //*[@role='dialog'])[.//*[contains(@fsText,'send invitation') or contains(@fsPrompt,'send invitation') or contains(@aria-label,'send invitation') or @fsText=\"Don't send\" or @fsPrompt=\"Don't send\" or @aria-label=\"Don't send\"]]",
+	gcalRecurringEditDialog = "(//Dialog | //*[@role='dialog'])[.//*[contains(@fsText,'Edit recurring event') or contains(@fsPrompt,'Edit recurring event') or contains(@aria-label,'Edit recurring event')]]",
 	gcalRecurringDeleteDialog = "(//Dialog | //*[@role='dialog'])[.//*[contains(@fsText,'Delete recurring event') or contains(@fsPrompt,'Delete recurring event') or contains(@aria-label,'Delete recurring event') or contains(@fsText,'This event')]]",
+	gcalAlertError = "(//*[(self::Alert or @role='alert') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]",
 	gcalUndoBtn = "//*[(self::Button or self::Link or @role='button' or @role='link') and (@fsText='Undo' or @aria-label='Undo' or @fsPrompt='Undo') and ancestor::*[self::Alert or @role='alert' or @role='status' or @aria-live] and not(ancestor-or-self::*[@aria-hidden='true'])]"
 
 globals
@@ -95,6 +113,30 @@ globals
 	int giGcalVpcOffTimer,
 	int giGcalVpcOffPasses,
 	handle ghGcalLastAutoOffDoc,
+	int gbGcalNativeTabBypass,
+	string gsGcalAdvOptionTargetID,
+	string gsGcalAdvOptionTargetName,
+	string gsGcalSavedEventTitle,
+	int gbGcalLiveSaveConfirmed,
+	int gbGcalEditorSnapshotValid,
+	string gsGcalInitTitle,
+	string gsGcalInitStartDate,
+	string gsGcalInitStartTime,
+	string gsGcalInitEndDate,
+	string gsGcalInitEndTime,
+	int giGcalInitAllDay,
+	string gsGcalInitLocation,
+	string gsGcalInitDescription,
+	stringArray gsGcalCacheIds,
+	stringArray gsGcalCacheLabels,
+	int giGcalCacheCount,
+	handle ghGcalCacheDoc,
+	string gsGcalCacheTitle,
+	int giGcalCacheStamp,
+	stringArray gsGcalEdIds,
+	int giGcalEdAllDay,
+	handle ghGcalEdDoc,
+	int giGcalEdStamp,
 	string gsGcalDiag
 
 script ScriptFileName()
@@ -185,6 +227,8 @@ EndFunction
 int function GcalShouldKeepVirtualCursor()
 if gbGcalSuspended || InHJDialog() || UserBufferIsActive() return true endIf
 if gbGcalInDetailsReader || IsVirtualDocumentViewRestricted() return true endIf
+; Fast path: if Virtual PC Cursor is already off, avoid expensive full-DOM XML extraction.
+if !IsVirtualPCCursor() && GetJCFOption(OPT_VIRTUAL_PC_CURSOR) == 0 return false endIf
 var object doc = GcalDoc()
 if doc && doc.selectSingleNode(gcalPopupDialog) return true endIf
 return false
@@ -216,22 +260,38 @@ if !GcalInCalendar() || GcalShouldKeepVirtualCursor() return endIf
 if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	GcalSilentlyToggleVPC(0)
 endIf
-giGcalVpcOffPasses = 6
-giGcalVpcOffTimer = ScheduleFunction("GcalRunVpcOffGuard", 4)
+giGcalVpcOffPasses = 3
+giGcalVpcOffTimer = ScheduleFunction("GcalRunVpcOffGuard", 3)
+EndFunction
+
+void function GcalInvalidateCaches()
+giGcalCacheCount = 0
+ghGcalCacheDoc = Null()
+gsGcalCacheTitle = cscNull
+giGcalCacheStamp = 0
+ghGcalEdDoc = Null()
+giGcalEdStamp = 0
 EndFunction
 
 void function AutoStartEvent()
 AutoStartEvent()
 ghGcalLastAutoOffDoc = Null()
+GcalInvalidateCaches()
 GcalScheduleVpcOff()
 EndFunction
 
 void function DocumentLoadedEvent()
+GcalInvalidateCaches()
 if !gbGcalSuspended && GcalInCalendar() && !GcalShouldKeepVirtualCursor()
 	GcalScheduleVpcOff()
 	return
 endIf
 DocumentLoadedEvent()
+EndFunction
+
+void function DocumentUpdated(int nLineNumberOfChange, int nUserBuffer)
+GcalInvalidateCaches()
+DocumentUpdated(nLineNumberOfChange, nUserBuffer)
 EndFunction
 
 void function GcalEndQuiet()
@@ -325,11 +385,21 @@ SayObjectTypeAndText(nLevel, includeContainerName, drawHighLight)
 EndFunction
 
 int function ShouldProcessLiveRegion(string text, string attribs)
+if giGcalJob == gcalJobConfirmSaveDone && text
+	if StringContainsCaseInsensitive(text, "Event saved") || StringContainsCaseInsensitive(text, "Changes saved")
+		gbGcalLiveSaveConfirmed = true
+	endIf
+endIf
 if GcalQuietActive() || (giGcalLiveMuteTimer && GcalInCalendar()) return false endIf
 return ShouldProcessLiveRegion(text, attribs)
 EndFunction
 
 int function SpeakLiveRegionEvent(string text, int suggestedOutputType, int containsSpeechMarkup)
+if giGcalJob == gcalJobConfirmSaveDone && text
+	if StringContainsCaseInsensitive(text, "Event saved") || StringContainsCaseInsensitive(text, "Changes saved")
+		gbGcalLiveSaveConfirmed = true
+	endIf
+endIf
 if GcalQuietActive() || (giGcalLiveMuteTimer && GcalInCalendar()) return true endIf
 return SpeakLiveRegionEvent(text, suggestedOutputType, containsSpeechMarkup)
 EndFunction
@@ -364,19 +434,29 @@ EndFunction
 int function GcalFocusedEventIndex(object ByRef events)
 if !events || !events.length return 0 endIf
 var int liveID = GetObjectIA2UniqueID(0)
-var object focusNode = GetFSXMLElementNode()
-var string focusFsID = GcalAttr(focusNode, "fsID")
 var int i = 0
 var object ev
-ForEach ev in events
-	i = i + 1
-	var string eid = GcalAttr(ev, "fsID")
-	if eid
-		if (liveID && hexToDec(eid) == liveID) || (focusFsID && eid == focusFsID)
+if liveID
+	ForEach ev in events
+		i = i + 1
+		var string eid = GcalAttr(ev, "fsID")
+		if eid && hexToDec(eid) == liveID
 			return i
 		endIf
-	endIf
-EndForEach
+	EndForEach
+endIf
+; Fallback only if IA2 unique ID did not match directly.
+var object focusNode = GetFSXMLElementNode()
+var string focusFsID = GcalAttr(focusNode, "fsID")
+if focusFsID
+	i = 0
+	ForEach ev in events
+		i = i + 1
+		if GcalAttr(ev, "fsID") == focusFsID
+			return i
+		endIf
+	EndForEach
+endIf
 return 0
 EndFunction
 
@@ -402,13 +482,81 @@ if targetIndex > events.length targetIndex = events.length endIf
 var object ev = events.item(targetIndex - 1)
 var string id = GcalAttr(ev, "fsID")
 if !id return false endIf
-GcalArmQuiet(15)
+GcalArmQuiet(10)
 if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 if !GcalFocusNodeByID(id) return false endIf
-GcalArmQuiet(15)
 giGcalOriginIndex = targetIndex
 gsGcalOriginEventText = GcalNodeText(ev)
 GcalSpeakEvent(ev, targetIndex, events.length, prefix)
+return true
+EndFunction
+
+void function GcalPopulateEventCache(object ByRef events, handle docHwnd, string winTitle)
+giGcalCacheCount = 0
+if !events || !events.length return endIf
+var int len = events.length
+gsGcalCacheIds = new stringArray[len]
+gsGcalCacheLabels = new stringArray[len]
+var int i = 0
+var object ev
+ForEach ev in events
+	var string eid = GcalAttr(ev, "fsID")
+	if eid
+		i = i + 1
+		gsGcalCacheIds[i] = eid
+		gsGcalCacheLabels[i] = GcalNodeText(ev)
+	endIf
+EndForEach
+giGcalCacheCount = i
+ghGcalCacheDoc = docHwnd
+gsGcalCacheTitle = winTitle
+giGcalCacheStamp = GetTickCount()
+EndFunction
+
+int function GcalTryCachedMoveEvent(int step, handle docHwnd, string winTitle)
+if giGcalCacheCount < 1 || docHwnd != ghGcalCacheDoc || winTitle != gsGcalCacheTitle return false endIf
+if (GetTickCount() - giGcalCacheStamp) > 4000 return false endIf
+var int liveID = GetObjectIA2UniqueID(0)
+if !liveID return false endIf
+var int cur = 0, int i
+for i = 1 to giGcalCacheCount
+	if hexToDec(gsGcalCacheIds[i]) == liveID
+		cur = i
+		i = giGcalCacheCount
+	endIf
+endFor
+if cur < 1 return false endIf
+var int target = cur
+var string prefix = cscNull
+if step == -32768
+	target = 1
+elif step == 32767
+	target = giGcalCacheCount
+else
+	target = cur + step
+	if target < 1
+		target = 1
+		prefix = "First event."
+	elif target > giGcalCacheCount
+		target = giGcalCacheCount
+		prefix = "Last event."
+	endIf
+endIf
+var string targetID = gsGcalCacheIds[target]
+GcalArmQuiet(8)
+if !GcalFocusNodeByID(targetID)
+	GcalInvalidateCaches()
+	return false
+endIf
+giGcalOriginIndex = target
+gsGcalOriginEventText = gsGcalCacheLabels[target]
+giGcalCacheStamp = GetTickCount()
+var string lbl = gsGcalOriginEventText
+if !lbl lbl = "Untitled event" endIf
+var string msg = lbl + ". " + IntToString(target) + " of " + IntToString(giGcalCacheCount) + "."
+if prefix msg = prefix + " " + msg endIf
+StopSpeech()
+Say(msg, ot_screen_message)
 return true
 EndFunction
 
@@ -421,21 +569,32 @@ if gbGcalSuspended || !GcalInCalendar() || GcalIsFocusOnMenu() || GcalInEditor()
 	endIf
 	return
 endIf
+var handle docHwnd = GetFocus()
+var string curWinTitle = GetWindowName(GetAppMainWindow(docHwnd))
+; Fast path: use verified live-ID-matched event cache (~20-40ms, zero full-DOM XML extraction).
+if !StringContainsCaseInsensitive(curWinTitle, "Event details") && GcalTryCachedMoveEvent(step, docHwnd, curWinTitle)
+	return
+endIf
 var object doc = GcalDoc()
 if !doc
 	if step < 0 PerformScript SayPriorLine() else PerformScript SayNextLine() endIf
 	return
 endIf
-if doc.selectSingleNode(gcalEditorSave) || doc.selectSingleNode(gcalPopupDialog)
-	if step < 0 PerformScript SayPriorLine() else PerformScript SayNextLine() endIf
-	return
+; Fast path: skip two full-document XPath queries unless title indicates editor or a dialog is active.
+if StringContainsCaseInsensitive(curWinTitle, "Event details")
+	if doc.selectSingleNode(gcalEditorSave) || doc.selectSingleNode(gcalPopupDialog)
+		if step < 0 PerformScript SayPriorLine() else PerformScript SayNextLine() endIf
+		return
+	endIf
 endIf
 var object events = doc.selectNodes(gcalEventChips)
 if !events || !events.length
+	GcalInvalidateCaches()
 	StopSpeech()
 	Say("No events in this view.", ot_screen_message)
 	return
 endIf
+GcalPopulateEventCache(events, docHwnd, curWinTitle)
 var int cur = GcalFocusedEventIndex(events)
 var int target
 if step == -32768
@@ -505,7 +664,7 @@ if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 gsGcalPrevTitle = GetWindowName(GetAppMainWindow(GetFocus()))
 gsGcalPendingLabel = label
 TypeString(key)
-GcalStartJob(gcalJobViewAnnounce, 20, 2)
+GcalStartJob(gcalJobViewAnnounce, 20, 1)
 EndFunction
 
 void function GcalSwitchPeriod(string key, string label, optional int fromPageKey)
@@ -533,7 +692,7 @@ if IsVirtualPCCursor() GcalSilentlyToggleVPC(0) endIf
 gsGcalPrevTitle = GetWindowName(GetAppMainWindow(GetFocus()))
 gsGcalPendingLabel = label
 TypeString(key)
-GcalStartJob(gcalJobPeriodAnnounce, 20, 2)
+GcalStartJob(gcalJobPeriodAnnounce, 20, 1)
 EndFunction
 
 void function GcalRestoreCalendarFocus(object ByRef doc)
@@ -573,7 +732,8 @@ void function GcalRunJob()
 giGcalTimer = 0
 if !giGcalJob return endIf
 if giGcalJob == gcalJobEventChooserResult || giGcalJob == gcalJobCalendarToggleResult ||
-	giGcalJob == gcalJobRsvpChoiceResult || giGcalJob == gcalJobEditorCloseResult
+	giGcalJob == gcalJobRsvpChoiceResult || giGcalJob == gcalJobEditorCloseResult ||
+	giGcalJob == gcalJobAdvOptionResult
 	if GcalInCalendar() && GetAppMainWindow(GetFocus()) == ghGcalBrowser
 		var object resDoc = GcalDoc()
 		if resDoc
@@ -587,6 +747,8 @@ if giGcalJob == gcalJobEventChooserResult || giGcalJob == gcalJobCalendarToggleR
 				GcalHandleRsvpChoiceResult(resDoc)
 			elif resJob == gcalJobEditorCloseResult
 				GcalHandleEditorAction(resDoc)
+			elif resJob == gcalJobAdvOptionResult
+				GcalHandleAdvOptionResult(resDoc)
 			endIf
 			return
 		endIf
@@ -610,7 +772,7 @@ if giGcalJob == gcalJobViewAnnounce || giGcalJob == gcalJobPeriodAnnounce
 	var string curTitle = GetWindowName(ghGcalBrowser)
 	if doc && (curTitle != gsGcalPrevTitle || giGcalAttempts <= 12)
 		giGcalViewSettle = giGcalViewSettle + 1
-		if giGcalViewSettle >= 3
+		if giGcalViewSettle >= 1 && (doc.selectSingleNode(gcalEventChips) || doc.selectSingleNode(gcalDayHeaders) || giGcalViewSettle >= 2)
 			GcalCancelJob()
 			GcalAnnounceCurrentView(doc, gsGcalPendingLabel)
 			gsGcalPendingLabel = cscNull
@@ -654,12 +816,29 @@ elif giGcalJob == gcalJobCopyFromList
 		return
 	endIf
 elif giGcalJob == gcalJobNewEvent
-	if doc && doc.selectSingleNode(gcalEditorTitle)
-		var string titleID = GcalAttr(doc.selectSingleNode(gcalEditorTitle), "fsID")
+	var object titleNode = doc.selectSingleNode(gcalEditorTitle)
+	if doc && titleNode
+		var string titleID = GcalAttr(titleNode, "fsID")
 		if titleID && !GcalInEditor() GcalFocusNodeByID(titleID) endIf
 		if GcalInEditor()
+			GcalArmQuiet(5)
 			TurnOnFormsMode()
+			GcalCaptureEditorSnapshot(doc)
+			gbGcalNativeTabBypass = false
 			GcalCancelJob()
+			var string existingTitle = GcalEditorFieldValue(titleNode)
+			var string cancelName = GcalNodeText(doc.selectSingleNode(gcalEditorCancel))
+			var int isExistingEdit = (existingTitle != cscNull || StringContainsCaseInsensitive(cancelName, "changes"))
+			StopSpeech()
+			if isExistingEdit
+				if existingTitle
+					Say("Edit event. Title, " + existingTitle + ".", ot_screen_message)
+				else
+					Say("Edit event. Title edit.", ot_screen_message)
+				endIf
+			else
+				Say("New event. Title edit.", ot_screen_message)
+			endIf
 			return
 		endIf
 	endIf
@@ -709,6 +888,89 @@ elif giGcalJob == gcalJobRestoreFocus
 			return
 		endIf
 	endIf
+elif giGcalJob == gcalJobConfirmSaveDone
+	if doc
+		if doc.selectSingleNode(gcalSendInviteDialog)
+			GcalCancelJob()
+			GcalClearQuiet()
+			StopSpeech()
+			Say("Send invitation emails to guests? Choose Send, Don't send, or Back to editing.", ot_screen_message)
+			return
+		endIf
+		if doc.selectSingleNode(gcalRecurringEditDialog)
+			GcalCancelJob()
+			GcalClearQuiet()
+			StopSpeech()
+			Say("Edit recurring event. Choose This event, This and following events, or All events.", ot_screen_message)
+			return
+		endIf
+		var object saveStillOpen = doc.selectSingleNode(gcalEditorSave)
+		if saveStillOpen
+			var object errNode = doc.selectSingleNode(gcalAlertError)
+			var string errText = GcalNodeText(errNode)
+			if errText && (StringContainsCaseInsensitive(errText, "invalid") ||
+				StringContainsCaseInsensitive(errText, "must be") ||
+				StringContainsCaseInsensitive(errText, "before") ||
+				StringContainsCaseInsensitive(errText, "after") ||
+				StringContainsCaseInsensitive(errText, "error") ||
+				StringContainsCaseInsensitive(errText, "could not") ||
+				StringContainsCaseInsensitive(errText, "unable") ||
+				StringContainsCaseInsensitive(errText, "failed") ||
+				StringContainsCaseInsensitive(errText, "offline"))
+				GcalCancelJob()
+				GcalClearQuiet()
+				StopSpeech()
+				Say(errText, ot_error)
+				return
+			endIf
+		else
+			; Editor closed! Require positive evidence that we returned to calendar or received save confirmation.
+			var string winTitle = GetWindowName(ghGcalBrowser)
+			if gbGcalLiveSaveConfirmed || !StringContainsCaseInsensitive(winTitle, "Event details") ||
+				doc.selectSingleNode(gcalEventChips) || doc.selectSingleNode(gcalDayHeaders)
+				GcalCancelJob()
+				gbGcalEditorSnapshotValid = false
+				gbGcalLiveSaveConfirmed = false
+				if gsGcalSavedEventTitle
+					var object savedEvents = doc.selectNodes(gcalEventChips)
+					if savedEvents && savedEvents.length > 0
+						var int sIdx = 0
+						var object sEv
+						ForEach sEv in savedEvents
+							sIdx = sIdx + 1
+							if StringContainsCaseInsensitive(GcalNodeText(sEv), gsGcalSavedEventTitle)
+								gsGcalSavedEventTitle = cscNull
+								GcalFocusEventAt(savedEvents, sIdx, "Event saved.")
+								return
+							endIf
+						EndForEach
+					endIf
+					gsGcalSavedEventTitle = cscNull
+				endIf
+				gsGcalPendingLabel = "Event saved."
+				GcalRestoreCalendarFocus(doc)
+				return
+			endIf
+		endIf
+	endIf
+elif giGcalJob == gcalJobConfirmCancelDone
+	if doc
+		var object cancelDiscardBtn = doc.selectSingleNode(gcalDiscardConfirmBtn)
+		if cancelDiscardBtn
+			GcalActivateNodeByID(GcalAttr(cancelDiscardBtn, "fsID"))
+			giGcalAttempts = giGcalAttempts - 1
+			if giGcalAttempts > 0
+				giGcalTimer = ScheduleFunction("GcalRunJob", 1)
+			endIf
+			return
+		endIf
+		if !doc.selectSingleNode(gcalEditorSave) && !doc.selectSingleNode(gcalDiscardConfirmBtn)
+			GcalCancelJob()
+			gbGcalEditorSnapshotValid = false
+			GcalRestoreCalendarFocus(doc)
+			return
+		endIf
+	endIf
 elif giGcalJob == gcalJobConfirmDeleteDone
 	if doc
 		if doc.selectSingleNode(gcalRecurringDeleteDialog)
@@ -743,6 +1005,10 @@ else
 		Say("Google Calendar did not open the event editor. Make sure Keyboard Shortcuts are turned on in Google Calendar Settings.", ot_error)
 	elif timedOutJob == gcalJobConfirmDeleteDone
 		Say("Google Calendar did not confirm event deletion.", ot_error)
+	elif timedOutJob == gcalJobConfirmSaveDone
+		Say("Google Calendar did not confirm saving the event. Check for invalid fields or open dialogs.", ot_error)
+	elif timedOutJob == gcalJobConfirmCancelDone
+		Say("Google Calendar did not close the event editor.", ot_error)
 	endIf
 endIf
 EndFunction
@@ -811,6 +1077,16 @@ EndScript
 
 Script GcalEditorField7 ()
 if GcalJumpEditorField(7) return endIf
+if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+EndScript
+
+Script GcalEditorField8 ()
+if GcalJumpEditorField(8) return endIf
+if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+EndScript
+
+Script GcalEditorField9 ()
+if GcalJumpEditorField(9) return endIf
 if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 

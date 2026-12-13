@@ -402,15 +402,25 @@ foreach ($line in $calBindings) {
         throw "Unimplemented Calendar key mapping: $line"
     }
 }
-foreach ($builtinKey in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'RightArrow', 'Escape', 'Enter') {
+foreach ($builtinKey in 'UpArrow', 'DownArrow', 'Home', 'End', 'PageUp', 'PageDown', 'RightArrow', 'Escape') {
     Assert-Equal @($calBindings.Where({ $_.StartsWith("$builtinKey=") })).Count 0 "Calendar JKM omits $builtinKey so Chrome UI never triggers unknown script calls"
 }
 foreach ($delBind in @($calBindings.Where({ $_.StartsWith('Delete=') -or $_.StartsWith('ExtendedDelete=') }))) {
     Assert-Equal ($delBind -split '=', 2)[1] 'JAWSDelete' "Calendar JKM maps $delBind to built-in JAWSDelete so Chrome UI never triggers unknown script calls"
 }
-foreach ($override in 'SayPriorLine', 'SayNextLine', 'JAWSHome', 'JAWSEnd', 'JAWSPageUp', 'JAWSPageDown', 'SayNextCharacter', 'UpALevel', 'JAWSDelete', 'Enter') {
+foreach ($enterBind in @($calBindings.Where({ $_.StartsWith('Enter=') }))) {
+    Assert-Equal ($enterBind -split '=', 2)[1] 'Enter' "Calendar JKM maps $enterBind to built-in Enter so Chrome UI never triggers unknown script calls"
+}
+foreach ($tabBind in @($calBindings.Where({ $_.StartsWith('Tab=') }))) {
+    Assert-Equal ($tabBind -split '=', 2)[1] 'Tab' "Calendar JKM maps $tabBind to built-in Tab so Chrome UI never triggers unknown script calls"
+}
+foreach ($stabBind in @($calBindings.Where({ $_.StartsWith('Shift+Tab=') }))) {
+    Assert-Equal ($stabBind -split '=', 2)[1] 'ShiftTab' "Calendar JKM maps $stabBind to built-in ShiftTab so Chrome UI never triggers unknown script calls"
+}
+foreach ($override in 'SayPriorLine', 'SayNextLine', 'JAWSHome', 'JAWSEnd', 'JAWSPageUp', 'JAWSPageDown', 'SayNextCharacter', 'UpALevel', 'JAWSDelete', 'Enter', 'Tab', 'ShiftTab') {
     Assert-Equal ($calSource -match ('(?im)^Script\s+' + $override + '\s*\(')) $true "Calendar overrides built-in script $override"
 }
+Assert-Equal ($calSource.Contains('int function GcalEditorTabStep(') -and $calSource.Contains('int function GcalEditorHasUnsavedChanges(') -and $calSource.Contains('gcalJobConfirmSaveDone') -and $calSource.Contains('gcalJobConfirmCancelDone') -and ($calSource -match '(?im)^Script\s+GcalAdvancedOptions\s*\(') -and ($calSource -match '(?im)^Script\s+GcalToggleEditorTabMode\s*\(') -and ($calSource -match '(?im)^Script\s+GcalEditorField8\s*\(') -and ($calSource -match '(?im)^Script\s+GcalEditorField9\s*\(')) $true 'Calendar provides Outlook-style streamlined Tab navigation, smart Escape, positive-evidence Save, End Date/All Day shortcuts, and Advanced Options'
 Assert-Equal ($calSource.Contains('Action_leftMouseClick') -and ($calSource -notmatch '(?s)Script GcalSearch\b.*?Action_leftMouseClick')) $true 'Calendar Search never sends leftMouseClick to the header'
 Assert-Equal ($calSource -match '(?s)Script GcalSearch\b.*?TypeString\("/"\)') $true 'Calendar Search opens search via native / character'
 Assert-Equal ($calSource -match '(?s)void function GcalHandleCalendarToggle.*?GcalStartJob\(gcalJobRestoreFocus') $true 'Calendar visibility toggle restores focus to the event list'
