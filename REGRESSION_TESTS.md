@@ -42,3 +42,20 @@ Run `powershell -NoProfile -File tests/Test-ReaderObservation.ps1 -ObservationPa
 For the eligibility control, start on BRAVO and refresh. Press H to land outside the body and Down once. With the original native message still focused, use the test-only restriction probe and move from ALPHA to BRAVO without reinitializing the reader. Refresh a second time and press physical Down. Require one traced body recovery on the second Down and CHARLIE with the restriction flag on. Test Say All, paragraph navigation, headings and the Links List independently, starting each command from BRAVO after a fresh controlled refresh. Compare whether the command exposes content outside the original body.
 
 For the boundary architecture control, open `tests/reader-modal-control.html` in Chrome and activate Open test reader. Press JAWSKey+Escape. Verify Top and Bottom report ALPHA and CHARLIE, the Links List contains only INSIDE LINK, and Say All, paragraph and heading navigation never expose OUTSIDE content. Check modal dismissal separately with a hardware Escape. For the Gmail chooser, record the input method and whether Down moves the selection before testing Escape. Windows SendInput reporting a submitted key pair is insufficient evidence that the JAWS-owned dialog processed it. Use hardware input when the chooser runs above the harness integrity level.
+
+## Viewer authorization controls
+
+The test witness in tests/ViewerRouteWitness.jss is a lab-only, zero-effect grant recorder. The installed profile used a vacant user myExtensions slot. Compile a private copy with the matching scompile executable and load it only in a disposable profile with that slot available. Preserve any existing user extension. The recorded trial used no keymap or vendor-file changes. The witness writes event labels to %TEMP%\gfj-rv-witness.ini. Copy each completed trace separately. Verify the foreground viewer and originating message with independent UI Automation. Wait for the expected event in the file, since COM dispatch can return before the handler runs.
+
+1. From the verified original message call GfjWitnessOpen(0). Note the new number in opened-N. Read the generated link and select it with Enter. Capture the real selected control, receiver and independent speech evidence separately. The witness itself never speaks the date.
+2. Open another session, dismiss without selecting, verify Gmail focus and call GfjWitnessSelect(N) and GfjWitnessReceive(). Capture the rejection. Open JAWS Speech History, verify its actual window and invoke the same selector with N. End the foreign-viewer capture before taking any further action.
+3. Open a new session with GfjWitnessOpen(1). In this viewer invoke the **old** selector with N and then the fixed receiver. Verify rejection of both. Activate the actual new link. Wait for control-returned. That function only observes the return. Before expiration, directly invoke the old fixed receiver, save the trace, then invoke again to check replay. A receipt-claimed event in the held interval fails ownership even if the second attempt is rejected.
+4. Run the command below on the saved controls. The recorded architecture fails both. A future candidate must explicitly reject the injected old delivery in that interval. For a full run also pass ActivatedTrace, DismissedTrace and ReplayTrace without ControlsOnly. Use a combined chronological positive trace with one viewer selection, one claim and one original-message verification. Capture the actual date announcement and independently compare it with the focused native message's header. A trace cannot verify speech.
+
+```powershell
+./tests/Test-ViewerRouteOwnership.ps1 -ControlsOnly `
+    -PendingGrantTrace ./jaws-only/logs/rv-auth-context/old-delivery-new-grant.ini `
+    -ForeignViewerTrace ./jaws-only/logs/rv-auth-context/foreign-viewer.ini
+```
+
+Remove only the diagnostic binary installed for the trial, refresh scripts, verify the probe is unavailable, check the profile shortcut and compare the pre/post hashes. A viewer-context rejection on a positive control is an inconclusive transfer trial. Record it separately.

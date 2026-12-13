@@ -1,5 +1,8 @@
 # Changelog
 
+The 1.1.37 architectural investigation added a zero-effect viewer dispatch witness and regression controls for a replacement viewer and an older receiver arriving during a new grant. See TEST_RESULTS.md for the observed failures.
+
+
 ## 1.1.26–1.1.27 development candidates
 
 - 1.1.26 restores a lost Gmail message-body restriction on Up or Down when the live reader still matches its saved body line.
