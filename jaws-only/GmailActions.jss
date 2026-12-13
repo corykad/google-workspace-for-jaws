@@ -1143,6 +1143,22 @@ if gbGfjSuspended || !GfjInGmail()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
 endIf
+if !IsSameScript()
+	var object uiaDraft = GfjUiaDraftContainer()
+	if uiaDraft
+		var object uiaAttach = GfjFindUiaDraftLinkByType(uiaDraft, UIA_ButtonControlTypeId, "attach files")
+		if uiaAttach
+			if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+				SilentlyToggleVPC(0)
+			endIf
+			uiaAttach.SetFocus()
+			Delay(2)
+			TypeKey("Space")
+			Say("Attach files.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 var object root = GfjDraftRoot(doc)
 if !root
@@ -1169,9 +1185,19 @@ if IsSameScript()
 	return
 endIf
 var object attachBtn = root.selectSingleNode("(.//*[(self::Button or @role='button') and (contains(@aria-label,'Attach files') or contains(@fsPrompt,'Attach files') or contains(@data-tooltip,'Attach files') or contains(@title,'Attach files'))])[1]")
-if attachBtn && GfjSendOnControl(attachBtn)
-	Say("Attach files.", ot_screen_message)
-	return
+if attachBtn
+	var string attachId = GetGMailNodeAttribute(attachBtn, "fsID")
+	if attachId && PerformActionOnElementWithID(Action_setFocus, hexToDec(attachId))
+		; Chrome requires a keyboard/user gesture (not IA2 DoDefaultAction) to open <input type="file">.
+		Delay(2)
+		TypeKey("Space")
+		Say("Attach files.", ot_screen_message)
+		return
+	endIf
+	if GfjSendOnControl(attachBtn)
+		Say("Attach files.", ot_screen_message)
+		return
+	endIf
 endIf
 Say("Gmail did not expose the Attach files button.", ot_error)
 EndScript

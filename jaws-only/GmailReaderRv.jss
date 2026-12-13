@@ -123,9 +123,27 @@ endIf
 return txt
 EndFunction
 
+; Pure native JSL dual rolling hash so persisted [NativeOrigin] fingerprints
+; remain completely opaque (no readable sender, date, or email body prose on disk)
+; while preserving exact equality and ambiguity rejection.
+string function GfjRvOpaqueHash(string raw)
+var int len = StringLength(raw)
+var int h1 = 5381
+var int h2 = 216613
+var int i
+var int ch
+for i = 1 to len
+	let ch = GetCharacterValue(SubString(raw, i, 1))
+	if ch < 0 let ch = 0 - ch endIf
+	let h1 = ((h1 * 31) + ch) % 10000007
+	let h2 = ((h2 * 131) + ch + i) % 10000019
+endFor
+return IntToString(h1) + ":" + IntToString(h2) + ":" + IntToString(len)
+EndFunction
+
 ; Stable per-message identity: prefers Gmail's immutable data-message-id/data-legacy-message-id;
-; falls back to Sender + exact Date header + body snippet when Chrome omits data-* attributes so
-; identity survives accessibility tree rebuilds and disambiguates same-minute messages.
+; falls back to an opaque dual-hash of Sender + exact Date header + body snippet when Chrome omits
+; data-* attributes so identity survives accessibility tree rebuilds without persisting email prose.
 string function GfjRvMessageFingerprint(object ByRef doc, object ByRef shell)
 if !shell return cscNull endIf
 var string key = GfjMessageKey(shell)
@@ -139,7 +157,7 @@ if !StringIsBlank(hdrFrom) && !StringIsBlank(hdrDate)
 	var string fp = "hdr:" + hdrFrom + "|" + hdrDate + "|" + snip
 	let fp = StringReplaceSubstrings(fp, MakeCharacterFromValue(160), " ")
 	let fp = StringReplaceSubstrings(fp, MakeCharacterFromValue(8239), " ")
-	return fp
+	return "h:" + GfjRvOpaqueHash(fp)
 endIf
 return key
 EndFunction
