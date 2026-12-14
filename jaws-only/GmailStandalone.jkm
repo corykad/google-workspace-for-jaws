@@ -56,6 +56,7 @@ Alt+Shift+F1=GfjHelpCenter
 [Desktop Keys]
 Shift+UpArrow=GfjExtendUp
 Shift+DownArrow=GfjExtendDown
+Control+Enter=GfjSend
 Alt+Shift+F1=GfjHelpCenter
 
 [Laptop Keys]

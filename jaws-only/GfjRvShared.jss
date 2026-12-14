@@ -482,6 +482,33 @@ Script GfjRvPrint ()
 GfjRvRunBoundCommand("Print")
 EndScript
 
+Script GfjRvHelp ()
+var string reason
+if !GfjRvVerifyLiveOwnership(reason)
+	TypeCurrentScriptKey()
+	return
+endIf
+var string doc =
+	"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'none'; script-src 'none';\">" +
+	"<title>Optional Results Viewer Reader Help - Google Workspace for JAWS</title></head><body><div id=\"gfj-help-doc\">" +
+	"<h1>Optional Results Viewer Message Reader Help</h1>" +
+	"<h2>About This Reader</h2><p>You are reading a Gmail message in the optional JAWS Results Viewer reader. Press Escape to close this help and return directly to your email.</p>" +
+	"<h2>Available Commands</h2><ul>" +
+	"<li><strong>Alt+1 / Alt+2 / Alt+3 / Alt+4 / Alt+5</strong>: Read From, Date, To, CC, or Subject (double-tap to copy).</li>" +
+	"<li><strong>Ctrl+R / Ctrl+Shift+R / Ctrl+Shift+F</strong>: Reply, Reply All, or Forward (keeps Ctrl+F for Find).</li>" +
+	"<li><strong>Alt+Up / Alt+Down</strong>: Previous or next message in this thread.</li>" +
+	"<li><strong>Ctrl+Comma / Ctrl+Period</strong>: Previous or next conversation.</li>" +
+	"<li><strong>Alt+Shift+T / Alt+Shift+H</strong>: Thread Chooser or Attachments.</li>" +
+	"<li><strong>Delete / Ctrl+Shift+A / Ctrl+U / Ctrl+Shift+V / Ctrl+Shift+L</strong>: Delete, Archive, Mark Unread, Move To, or Labels.</li>" +
+	"<li><strong>Escape</strong>: Close this help and return directly to your open email (press Escape again to return to Gmail).</li>" +
+	"</ul></div></body></html>"
+UserBufferClearResultsViewer()
+UpdateResultsViewerTitle("Optional Results Viewer Reader Help - Google Workspace for JAWS")
+UserBufferAddTextResultsViewer(doc)
+UserBufferActivate()
+EndScript
+
 ; Diagnostic helpers for automated test verification.
 Script GfjRvDiagTrace ()
 SayString("RvTrace: " + gsGfjRvLastTrace)

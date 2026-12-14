@@ -1064,6 +1064,14 @@ else
 endIf
 EndScript
 
+Script ControlEnter ()
+if !gbGfjSuspended && GfjInGmail()
+	PerformScript GfjSend()
+	return
+endIf
+PerformScript ControlEnter()
+EndScript
+
 Script GfjDiagnosticBuiltin ()
 gbGfjConfirmPsBlocked = true
 EndScript

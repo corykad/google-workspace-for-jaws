@@ -435,7 +435,7 @@ EndFunction
 
 int function GfjHandleInlineDraftFocus()
 if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row return false endIf
-if IsFocusOnMenu() || !GfjInInlineDraft() return false endIf
+if IsFocusOnMenu() || (!GfjInEditor() && !GfjInInlineDraft()) return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
 	DevirtualizeConversationMessage()
 endIf
