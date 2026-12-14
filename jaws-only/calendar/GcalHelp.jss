@@ -58,6 +58,7 @@ h = h +
 	"<li><strong>Alt+Shift+D</strong> (Calendar grid): Announce a Schedule Briefing (double-press opens a full list).</li>" +
 	"<li><strong>Alt+Shift+N / Alt+Shift+J</strong>: Jump to your next upcoming appointment, then join its online meeting link.</li>" +
 	"<li><strong>Alt+Shift+F1</strong>: Open the 12-chapter Google Workspace for JAWS Help Center.</li>" +
+	"<li><strong>Alt+Shift+F2</strong>: Open the 10-lesson Interactive Learning Center (Safe Practice Mode).</li>" +
 	"</ul>"
 
 h = h +
@@ -280,6 +281,10 @@ GcalShowHtmlHelp(title, body)
 EndFunction
 
 Script GcalHelpCenter ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("help_center")
+	return
+endIf
 if gbGcalSuspended || (!GcalInCalendar() && !(UserBufferIsActiveResultsViewer() && gbGcalHelpViewerActive) && !(UserBufferIsActive() && gbGcalHelpViewerActive))
 	TypeCurrentScriptKey()
 	return
@@ -304,6 +309,7 @@ GcalShowHtmlHelp("Google Calendar Keyboard Command Reference - Google Workspace 
 EndScript
 
 Script ScreenSensitiveHelp ()
+if GcalLearnSpeakHintIfActive() return endIf
 if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGcalHelpViewerActive && IsSameScript()
 	GcalShowHelpCenter()
 	return
@@ -466,6 +472,7 @@ var string doc =
 	"<li><strong>Escape</strong>: Close this help window and return to " + ctxTitle + ".</li>" +
 	"<li><strong>JAWS Key+H</strong>: Open the complete Google Calendar Keyboard Command Reference.</li>" +
 	"<li><strong>Alt+Shift+F1</strong>: Open the 12-chapter Google Workspace for JAWS Help Center.</li>" +
+	"<li><strong>Alt+Shift+F2</strong>: Open the 10-lesson Interactive Learning Center (Safe Practice Mode).</li>" +
 	"<li><strong>Alt+Shift+L</strong>: Temporarily suspend or resume Calendar scripts.</li>" +
 	"</ul>"
 GcalShowHtmlHelp("Context Help: " + ctxTitle + " - Google Workspace for JAWS " + gcalVersion, doc)

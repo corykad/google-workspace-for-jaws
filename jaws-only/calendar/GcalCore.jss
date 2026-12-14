@@ -1,5 +1,5 @@
-; Google Calendar for JAWS 1.0.0 â€” Core navigation, view switching, and speech hygiene.
-; Compiled standalone for JAWS 2024â€“2027 as calendar.google.com.jsb.
+; Google Calendar for JAWS 1.2.0 - Core navigation, view switching, and speech hygiene.
+; Compiled standalone for JAWS 2024-2027 as calendar.google.com.jsb.
 
 include "hjConst.jsh"
 include "common.jsm"
@@ -30,9 +30,15 @@ prototype void function GcalCaptureEditorSnapshot(object ByRef doc)
 prototype void function GcalHandleAdvOptionResult(object ByRef doc)
 prototype int function GcalEditorHasUnsavedChanges(object ByRef doc)
 prototype string function GcalEditorFieldValue(object ByRef node)
+prototype int function GcalLearnIsActive()
+prototype int function GcalLearnSpeakHintIfActive()
+prototype void function GcalLearnHandleAction(string actionKey)
+prototype void function GcalLearnStop(optional int announcePause)
+prototype void function GcalLearnCheckContextGuard()
+prototype void function GcalLearnCheckFirstRun()
 
 const
-	gcalVersion = "1.1.41",
+	gcalVersion = "1.2.0",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
@@ -277,9 +283,16 @@ EndFunction
 
 void function AutoStartEvent()
 AutoStartEvent()
+GcalLearnCheckContextGuard()
 ghGcalLastAutoOffDoc = Null()
 GcalInvalidateCaches()
 GcalScheduleVpcOff()
+GcalLearnCheckFirstRun()
+EndFunction
+
+void function AutoFinishEvent()
+GcalLearnStop(true)
+AutoFinishEvent()
 EndFunction
 
 void function DocumentLoadedEvent()
@@ -1048,46 +1061,82 @@ GcalSwitchPeriod("n", cscNull, true)
 EndScript
 
 Script GcalViewDay ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("view_day")
+	return
+endIf
 if GcalJumpEditorField(1) return endIf
 GcalSwitchView("1", "Day view.")
 EndScript
 
 Script GcalViewWeek ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("view_week")
+	return
+endIf
 if GcalJumpEditorField(2) return endIf
 GcalSwitchView("2", "Week view.")
 EndScript
 
 Script GcalViewMonth ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("view_month")
+	return
+endIf
 if GcalJumpEditorField(3) return endIf
 GcalSwitchView("3", "Month view.")
 EndScript
 
 Script GcalViewCustom ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("view_custom")
+	return
+endIf
 if GcalJumpEditorField(4) return endIf
 GcalSwitchView("4", "4-day view.")
 EndScript
 
 Script GcalViewSchedule ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("view_schedule")
+	return
+endIf
 if GcalJumpEditorField(5) return endIf
 GcalSwitchView("5", "Schedule view.")
 EndScript
 
 Script GcalEditorField6 ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("field_guests")
+	return
+endIf
 if GcalJumpEditorField(6) return endIf
 if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 
 Script GcalEditorField7 ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("field_desc")
+	return
+endIf
 if GcalJumpEditorField(7) return endIf
 if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 
 Script GcalEditorField8 ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("field_end_date")
+	return
+endIf
 if GcalJumpEditorField(8) return endIf
 if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 
 Script GcalEditorField9 ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("field_all_day")
+	return
+endIf
 if GcalJumpEditorField(9) return endIf
 if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
@@ -1104,14 +1153,26 @@ return BrailleAddObjectName(nSubtypeCode)
 EndFunction
 
 Script GcalPrevPeriod ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("prev_period")
+	return
+endIf
 GcalSwitchPeriod("p", cscNull, false)
 EndScript
 
 Script GcalNextPeriod ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("next_period")
+	return
+endIf
 GcalSwitchPeriod("n", cscNull, false)
 EndScript
 
 Script GcalToday ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("today")
+	return
+endIf
 if !GcalCanNavigate()
 	Say("Close the active dialog or editor first.", ot_screen_message)
 	return

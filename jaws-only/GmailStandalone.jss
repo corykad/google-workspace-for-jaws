@@ -54,6 +54,12 @@ prototype void function GfjClearSavedReturnPosition(optional int clearIni)
 prototype void function GfjLoadSavedSessionForReturn()
 prototype void function GfjRunReturnRestore()
 prototype void function GfjScheduleReturnRestore(optional int ticks)
+prototype int function GfjLearnIsActive()
+prototype int function GfjLearnSpeakHintIfActive()
+prototype void function GfjLearnHandleAction(string actionKey)
+prototype void function GfjLearnStop(optional int announcePause)
+prototype void function GfjLearnCheckContextGuard()
+prototype void function GfjLearnCheckFirstRun()
 
 const
 	gfjFolderLinks = "//Link[@href and not(ancestor::MainRegion or ancestor::Row or ancestor::ListItem or ancestor::*[@role='main' or @role='row' or @role='listitem' or @role='dialog']) and (contains(@href,'#inbox') or contains(@href,'#sent') or contains(@href,'#drafts') or contains(@href,'#starred') or contains(@href,'#snoozed') or contains(@href,'#scheduled') or contains(@href,'#imp') or contains(@href,'#spam') or contains(@href,'#trash') or contains(@href,'#all') or contains(@href,'#category/') or contains(@href,'#label/'))]",
@@ -1939,6 +1945,10 @@ return true
 EndFunction
 
 int function GfjHandleEnter()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("enter")
+	return true
+endIf
 if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && IsOnWebPage() && !IsVirtualPCCursor() &&
 	GetObjectSubtypeCode() == wt_row && GfjInGmail() &&
 	!GfjTitleMatchesFolder(StringLower(GetWindowName(GetAppMainWindow(GetFocus()))), "drafts") &&
@@ -1962,6 +1972,10 @@ endIf
 EndScript
 
 Script GfjOpenThread ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("thread_list")
+	return
+endIf
 gbGfjThreadFromList = true
 if GfjOpenInboxRow(gfjThread) return endIf
 gbGfjThreadFromList = false
@@ -1973,6 +1987,10 @@ endIf
 EndScript
 
 Script GfjThreadChooser ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("thread_open")
+	return
+endIf
 if !GfjCanNavigate() return endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if GfjThreadList(doc)
@@ -1982,6 +2000,10 @@ endIf
 EndScript
 
 Script GfjBack ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("escape")
+	return
+endIf
 GfjCancelSearchSort()
 GfjClearSearchEntry()
 if UserBufferIsActive()
@@ -2397,6 +2419,10 @@ endIf
 EndFunction
 
 Script GfjHeaderFrom ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("hdr_from")
+	return
+endIf
 if GfjTryDraftFieldJump(1) return endIf
 GfjSpeakHeaderField(1, "From")
 EndScript
@@ -2542,6 +2568,10 @@ endIf
 EndScript
 
 Script GfjHeaderOrFolders ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("hdr_date")
+	return
+endIf
 if GfjTryDraftFieldJump(2) return endIf
 if !gbGfjSuspended && GfjInGmail() && GfjCanNavigate()
 	if gbConversationMessageIsVirtualized || GetFocusedGMailThreadMessageID()
@@ -2560,16 +2590,28 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 EndScript
 
 Script GfjHeaderTo ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("hdr_to")
+	return
+endIf
 if GfjTryDraftFieldJump(3) return endIf
 GfjSpeakHeaderField(3, "To")
 EndScript
 
 Script GfjHeaderCc ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("hdr_cc")
+	return
+endIf
 if GfjTryDraftFieldJump(4) return endIf
 GfjSpeakHeaderField(4, "CC")
 EndScript
 
 Script GfjHeaderSubject ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("hdr_subject")
+	return
+endIf
 if GfjTryDraftFieldJump(5) return endIf
 GfjSpeakHeaderField(5, "Subject")
 EndScript
@@ -2714,6 +2756,10 @@ return BrailleAddObjectName(nSubtypeCode)
 EndFunction
 
 Script GfjCompose ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("compose")
+	return
+endIf
 GfjComposeShortcut("c", "Control+N", false)
 EndScript
 
@@ -2723,14 +2769,26 @@ TypeKey("Control+N")
 EndScript
 
 Script GfjReply ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("reply")
+	return
+endIf
 GfjComposeShortcut("r", "Control+R", true)
 EndScript
 
 Script GfjReplyAll ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("reply_all")
+	return
+endIf
 GfjComposeShortcut("a", "Control+Shift+R", true)
 EndScript
 
 Script GfjForward ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("forward")
+	return
+endIf
 GfjComposeShortcut("f", "Control+F", true)
 EndScript
 
@@ -2891,6 +2949,7 @@ GfjScheduleReturnRestore(4)
 EndFunction
 
 void function GfjOnAutoFinish()
+GfjLearnStop(true)
 GfjSendTrace("auto-finish")
 GfjRestoreManageSpeech()
 if !gbGfjSuspended && gbConversationMessageIsVirtualized && gsGfjCurrentMessage
@@ -2959,6 +3018,7 @@ EndFunction
 
 void function GfjOnAutoStart()
 GfjSendTrace("auto-start")
+GfjLearnCheckContextGuard()
 ghGfjLastAutoOffDoc = Null()
 gbGfjGmailCursorSynced = false
 if GfjRvTryConsumeOnAutoStart() return endIf
@@ -2968,6 +3028,7 @@ if gbGfjReturnPending && !gbGfjSuspended
 	if !giGfjReturnTimer GfjScheduleReturnRestore(3) endIf
 endIf
 GfjScheduleVpcOff()
+GfjLearnCheckFirstRun()
 EndFunction
 
 void function AutoStartEvent()

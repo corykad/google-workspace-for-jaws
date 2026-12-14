@@ -1,5 +1,18 @@
 # Changelog
 
+## Google Workspace for JAWS 1.2.0 (First Public Release Candidate)
+
+- **Interactive First-Run Onboarding & 10-Lesson Learning Center (`jaws-only/GmailLearn.jss`, `jaws-only/calendar/GcalLearn.jss`, `GmailStandalone.jkm`, `calendar.google.com.jkm`):**
+  - Added pure native JAWS script-only **Interactive Learning Center** reachable via **`Alt+Shift+F2`** in both Gmail and Google Calendar (zero companion apps, zero WebView2, zero external runtimes, zero `myExtensions` dependency, zero navigation overhead when inactive).
+  - Implemented **First-Run Onboarding** (`GfjLearnCheckFirstRun` / `GcalLearnCheckFirstRun`): presents an accessible 4-option Welcome dialog once for fresh users (Start Interactive Training, Quick Introduction for Experienced Users, Explore Lessons 1–10, Skip), while silently detecting existing `GmailForJAWS.ini` upgraders (`OnboardingDone=1`) so upgraders are never interrupted.
+  - Implemented **Safe Simulated Practice Mode** across a unified 10-lesson curriculum (Lessons 1–6 Gmail, Lessons 7–9 Calendar, Lesson 10 Independent Productivity) with representative fictional inbox/calendar data, real-keystroke recognition, wrong-key coaching, instant hints via `JAWSKey+F1`, Training Controls via `Alt+Shift+F2` (Repeat, Hint, Previous, Skip, Pause, Restart, Lesson Chooser, Exit), and compact numeric progress tracking in `GmailForJAWS.ini` (`[Learning]`, zero private email/calendar prose).
+  - Enforced **strict Safe Practice ownership isolation** (`GfjLearnIsOwned` / `GcalLearnIsOwned` checking active flag + exact Chrome focus/browser HWND + `AutoFinishEvent` auto-pause) across every mutating Gmail and Calendar command (`GfjSend`, `GfjDelete`, `GfjDeleteOutlook`, `GfjArchive`, `GfjReportSpam`, `GfjCompose`, `GfjReply`, `GcalSaveEvent`, `GcalDeleteEvent`, `JAWSDelete`, `GcalRsvp`, `GcalNewEvent`, `GcalEditEvent`) — live-verified blocking `Delete` on a real Inbox row with zero data mutation.
+- **Documentation, Drift Suite, V2 Roadmap & Release Packaging (`1.2.0`):**
+  - Expanded `jaws-only/Test-Standalone.ps1` to **8 / 8 offline regression groups PASS** across JAWS 2026 & JAWS 2027 (54 Gmail + 36 Calendar = 90 commands verified in `docs/commands.json`, Group 8 Learning Center & Safe Practice isolation assertions, 0 unresolved calls, 0 dangling prototypes).
+  - Updated `GmailHelp.jss`, `calendar/GcalHelp.jss`, `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `SHORTCUTS.txt`, `CALENDAR_SHORTCUTS.txt`, `PORTABLE_INSTALL.txt`, `README.md`, and `jaws-only/README.md` to `1.2.0` with Learning Center documentation.
+  - Added `ROADMAP_V2_CONTACTS.md` (Version 2 Google Contacts roadmap; not implemented in Version 1) and branched `v2-google-contacts` from the `1.2.0` release checkpoint.
+  - Built and checksum-verified `GoogleWorkspaceForJAWS-1.2.0-Setup.exe` (`2,223,621` B) and `GoogleWorkspaceForJAWS-1.2.0-Portable.zip` (`633,399` B). `TEST_MATRIX.csv`: **257 cases — 225 Pass, 1 superseded historical Fail (`SRCH-03`), 31 Not tested**.
+
 ## Google Workspace for JAWS 1.1.41 (Final Release Candidate)
 
 - **Genuine Semantic HTML5 Integrated Help System (`GmailHelp.jss`, `calendar/GcalHelp.jss`, `GmailStandalone.jkm`, `calendar.google.com.jkm`):**

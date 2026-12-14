@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Google Workspace for JAWS 1.1.41 — Complete User Guide</title>
+<title>Google Workspace for JAWS 1.2.0 — Complete User Guide</title>
 <style>
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6; max-width: 56rem; margin: 0 auto; padding: 1.5rem; color: #111; background: #fff; }
   a.skip-link { position: absolute; left: -9999px; top: 0; background: #003366; color: #fff; padding: 0.5rem 1rem; z-index: 100; }
@@ -28,7 +28,7 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
 <header>
-  <h1>Google Workspace for JAWS 1.1.41 — Complete User Guide</h1>
+  <h1>Google Workspace for JAWS 1.2.0 — Complete User Guide</h1>
   <p><strong>Outlook-inspired, script-only JAWS accessibility enhancements for Gmail and Google Calendar in Chrome and Edge.</strong></p>
   <p class="callout"><strong>Independence Notice:</strong> Google Workspace for JAWS is an independent community accessibility project. It is not affiliated with, endorsed by, or officially supported by Google, Microsoft, or Freedom Scientific.</p>
 </header>
@@ -67,7 +67,8 @@
   <h3>How to Learn the Product Inside JAWS</h3>
   <ul>
     <li>Press <kbd>JAWS Key+F1</kbd> anywhere in Gmail or Calendar for <strong>context-sensitive help</strong> explaining exactly where your focus is and what keys work next. Press <kbd>JAWS Key+F1</kbd> twice quickly to open the interactive <strong>Help Center</strong> menu.</li>
-    <li>Press <kbd>JAWS Key+H</kbd> for structured, single-command-per-line <strong>Keyboard Help</strong>. Press <kbd>JAWS Key+H</kbd> twice quickly to open the interactive <strong>Help Center</strong> menu.</li>
+    <li>Press <kbd>JAWS Key+H</kbd> for structured semantic HTML <strong>Keyboard Help</strong> (with real headings navigable via <kbd>H</kbd>, <kbd>Shift+H</kbd>, and <kbd>JAWS Key+F6</kbd>). Press <kbd>Alt+Shift+F1</kbd> (or double-press <kbd>JAWS Key+H</kbd> / <kbd>JAWS Key+F1</kbd>) for the 12-chapter <strong>Help Center</strong>.</li>
+    <li>Press <kbd>Alt+Shift+F2</kbd> anytime in Gmail or Google Calendar to open the <strong>10-Lesson Interactive Learning Center</strong> with <strong>Safe Practice Mode</strong> (simulated inbox and calendar exercises that never touch your real messages or appointments, with progress tracking, hints via <kbd>JAWS Key+F1</kbd>, and Training Controls via <kbd>Alt+Shift+F2</kbd>). First-time users also receive an accessible Welcome dialog on first launch.</li>
   </ul>
 </section>
 
@@ -76,7 +77,7 @@
   <ol>
     <li><strong>Restart JAWS</strong> after installing or updating so JAWS loads the compiled scripts.</li>
     <li><strong>Enable native keyboard shortcuts</strong> once in Gmail (<em>Settings &rarr; See all settings &rarr; General &rarr; Keyboard shortcuts &rarr; Keyboard shortcuts on &rarr; Save Changes</em>) and in Google Calendar (<em>Settings &rarr; General &rarr; Keyboard shortcuts &rarr; Enable</em>).</li>
-    <li><strong>Verify installation:</strong> Open Gmail and press <kbd>JAWS Key+Q</kbd>. You should hear <em>"Gmail standalone 1.1.41"</em>. Open Google Calendar and press <kbd>JAWS Key+Q</kbd> to hear <em>"Google Calendar standalone 1.1.41"</em>.</li>
+    <li><strong>Verify installation:</strong> Open Gmail and press <kbd>JAWS Key+Q</kbd>. You should hear <em>"Gmail standalone 1.2.0"</em>. Open Google Calendar and press <kbd>JAWS Key+Q</kbd> to hear <em>"Google Calendar standalone 1.2.0"</em>.</li>
     <li><strong>Everyday Gmail:</strong> Arrow through messages (<kbd>Up</kbd>/<kbd>Down</kbd>), open with <kbd>Enter</kbd>, read headers (<kbd>Alt+1</kbd>–<kbd>Alt+5</kbd>), reply (<kbd>Ctrl+R</kbd>), compose (<kbd>Ctrl+N</kbd>), send (<kbd>Ctrl+Enter</kbd>), search (<kbd>Ctrl+E</kbd>), return (<kbd>Escape</kbd>).</li>
     <li><strong>Everyday Calendar:</strong> Switch views (<kbd>Alt+1</kbd>–<kbd>Alt+5</kbd>), arrow through appointments (<kbd>Up</kbd>/<kbd>Down</kbd>), read details (<kbd>Enter</kbd>), create a new appointment (<kbd>Ctrl+N</kbd>), step through fields cleanly with <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd>, save (<kbd>Ctrl+S</kbd>), cancel (<kbd>Escape</kbd>).</li>
     <li><strong>Pause enhancements anytime:</strong> Press <kbd>Alt+Shift+L</kbd> in either Gmail or Calendar to temporarily restore standard website behavior; press <kbd>Alt+Shift+L</kbd> again to re-enable.</li>
@@ -453,7 +454,7 @@
 
   <h3>Gmail Keyboard Shortcuts</h3>
   <table>
-    <caption>Gmail for JAWS 1.1.41 Keyboard Commands</caption>
+    <caption>Gmail for JAWS 1.2.0 Keyboard Commands</caption>
     <thead>
       <tr><th scope="col">Shortcut</th><th scope="col">Context</th><th scope="col">Action</th></tr>
     </thead>
@@ -487,7 +488,7 @@
 
   <h3>Google Calendar Keyboard Shortcuts</h3>
   <table>
-    <caption>Google Calendar for JAWS 1.1.41 Keyboard Commands</caption>
+    <caption>Google Calendar for JAWS 1.2.0 Keyboard Commands</caption>
     <thead>
       <tr><th scope="col">Shortcut</th><th scope="col">Context</th><th scope="col">Action</th></tr>
     </thead>
@@ -517,8 +518,8 @@
 <section id="install-rollback">
   <h2>10. Installation, Updating &amp; Rollback</h2>
   <ul>
-    <li><strong>Accessible Installer (Recommended):</strong> Run <code>GoogleWorkspaceForJAWS-1.1.41-Setup.exe</code> (per-user, no administrator privileges required). Choose Gmail, Calendar, and/or the optional Launcher, select your installed JAWS version(s), and restart JAWS. Existing scripts are backed up automatically.</li>
-    <li><strong>Extraction-Only Portable Install (Restricted Workplace PCs):</strong> Extract <code>GoogleWorkspaceForJAWS-1.1.41-Portable.zip</code> and copy the prebuilt <code>Gmail.jsb</code>, <code>Gmail.jkm</code>, <code>calendar.google.com.jsb</code>, and <code>calendar.google.com.jkm</code> from <code>Prebuilt\JAWS-2026</code> or <code>Prebuilt\JAWS-2027</code> into <code>%APPDATA%\Freedom Scientific\JAWS\&lt;ver&gt;\Settings\enu\</code>, then restart JAWS. Zero PowerShell or installer execution required.</li>
+    <li><strong>Accessible Installer (Recommended):</strong> Run <code>GoogleWorkspaceForJAWS-1.2.0-Setup.exe</code> (per-user, no administrator privileges required). Choose Gmail, Calendar, and/or the optional Launcher, select your installed JAWS version(s), and restart JAWS. Existing scripts are backed up automatically.</li>
+    <li><strong>Extraction-Only Portable Install (Restricted Workplace PCs):</strong> Extract <code>GoogleWorkspaceForJAWS-1.2.0-Portable.zip</code> and copy the prebuilt <code>Gmail.jsb</code>, <code>Gmail.jkm</code>, <code>calendar.google.com.jsb</code>, and <code>calendar.google.com.jkm</code> from <code>Prebuilt\JAWS-2026</code> or <code>Prebuilt\JAWS-2027</code> into <code>%APPDATA%\Freedom Scientific\JAWS\&lt;ver&gt;\Settings\enu\</code>, then restart JAWS. Zero PowerShell or installer execution required.</li>
     <li><strong>Updating:</strong> Run the newer installer or copy the updated prebuilt scripts; your original pre-install backups are preserved.</li>
     <li><strong>Uninstallation &amp; Rollback:</strong> Uninstall from <em>Windows Settings &rarr; Apps &rarr; Installed Apps &rarr; Google Workspace for JAWS</em> (or run <code>Uninstall-Portable.cmd</code> / delete the copied files and restore your backup), then restart JAWS. All unrelated user scripts and third-party packages are preserved.</li>
   </ul>
@@ -528,7 +529,7 @@
   <h2>11. Troubleshooting &amp; Frequently Asked Questions</h2>
   <dl>
     <dt><strong>1. How do I know the scripts are running?</strong></dt>
-    <dd>Press <kbd>JAWS Key+Q</kbd> in Gmail (<em>"Gmail standalone 1.1.41"</em>) or Calendar (<em>"Google Calendar standalone 1.1.41"</em>), or press <kbd>Ctrl+Shift+F12</kbd> for live diagnostic status.</dd>
+    <dd>Press <kbd>JAWS Key+Q</kbd> in Gmail (<em>"Gmail standalone 1.2.0"</em>) or Calendar (<em>"Google Calendar standalone 1.2.0"</em>), or press <kbd>Ctrl+Shift+F12</kbd> for live diagnostic status.</dd>
     <dt><strong>2. Why do I hear the stock Gmail or Chrome script version?</strong></dt>
     <dd>Restart JAWS after installing. If it persists, open JAWS <em>Settings &rarr; Manage Application Settings</em> and ensure Chrome and Gmail customizations are enabled.</dd>
     <dt><strong>3. Why does Enter not open a message as expected?</strong></dt>
@@ -577,7 +578,7 @@
 <section id="compatibility">
   <h2>12. Supported Environments &amp; Known Limitations</h2>
   <table>
-    <caption>Honest Verification Status (Version 1.1.41)</caption>
+    <caption>Honest Verification Status (Version 1.2.0)</caption>
     <thead>
       <tr><th scope="col">Environment</th><th scope="col">Verification Status</th></tr>
     </thead>
@@ -599,7 +600,7 @@
 </main>
 
 <footer>
-  <p>Google Workspace for JAWS 1.1.41 — Offline User Guide. Independent accessibility project; not affiliated with Google, Microsoft, or Freedom Scientific.</p>
+  <p>Google Workspace for JAWS 1.2.0 — Offline User Guide. Independent accessibility project; not affiliated with Google, Microsoft, or Freedom Scientific.</p>
 </footer>
 </body>
 </html>

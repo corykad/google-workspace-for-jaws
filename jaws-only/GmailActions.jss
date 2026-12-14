@@ -104,6 +104,10 @@ Say("Gmail no longer exposes that attachment preview.", ot_error)
 EndFunction
 
 Script GfjAttachments ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("attachments")
+	return
+endIf
 if GfjCanNavigate() && (GetFocusedGMailThreadMessageID() || GfjThreadList(GetFSXMLDomDocUnrestricted()))
 	GfjStartJob(gfjAttachments)
 else
@@ -1055,6 +1059,10 @@ endIf
 EndFunction
 
 Script GfjSend ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("send")
+	return
+endIf
 if !gbGfjSuspended && GfjInGmail()
 	if !GfjDraftPrompt(gfjPromptSend)
 		Say("JAWS could not identify the focused draft's Send control. " + gsGfjDraftDiag, ot_error)
@@ -1362,6 +1370,10 @@ if !ghGfjSearchSortWindow GfjStartSearchSort() endIf
 EndFunction
 
 Script GfjSearchSortOptions ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("search_sort")
+	return
+endIf
 if gbGfjSuspended || !GfjInGmail()
 	TypeCurrentScriptKey()
 	return
@@ -1388,6 +1400,10 @@ endIf
 EndScript
 
 Script GfjAdvancedSearch ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("adv_search")
+	return
+endIf
 if gbGfjSuspended || !GfjInGmail()
 	TypeCurrentScriptKey()
 	return
@@ -1410,6 +1426,10 @@ endIf
 EndScript
 
 Script GfjSearch ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("search")
+	return
+endIf
 if GfjSearchEditFocused() && GfjInGmail() && !gbGfjSuspended
 	GfjArmSearchEntry()
 	TypeKey("Control+A")
@@ -1439,6 +1459,10 @@ endIf
 EndScript
 
 Script GfjUndo ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("undo")
+	return
+endIf
 if !GfjCanNavigate() return endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc
@@ -1465,6 +1489,10 @@ GfjScheduleFocusVerify(5, 4)
 EndScript
 
 Script GfjAttachFiles ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("attach")
+	return
+endIf
 if gbGfjSuspended || !GfjInGmail()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
@@ -1543,7 +1571,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.1.41 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.2.0 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
@@ -1554,6 +1582,10 @@ Say("Gmail standalone 1.1.41 diagnostic. Class " + GetWindowClass(GetFocus()) +
 EndScript
 
 Script GfjToggleStandalone ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("toggle_standalone")
+	return
+endIf
 if !IsOnWebPage()
 	Say("Gmail scripts loaded. Focus is outside the web page.", ot_screen_message)
 	return

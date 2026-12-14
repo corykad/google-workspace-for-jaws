@@ -1,6 +1,6 @@
 {
   "product": "Google Workspace for JAWS",
-  "version": "1.1.41",
+  "version": "1.2.0",
   "gmail": [
     {"script": "GfjPlainUp", "key": "UpArrow", "context": "Message list / Search results", "name": "Previous message", "summary": "Moves to the previous conversation row, clears selection, and announces the message header once."},
     {"script": "GfjPlainDown", "key": "DownArrow", "context": "Message list / Search results", "name": "Next message", "summary": "Moves to the next conversation row, clears selection, and announces the message header once."},
@@ -54,6 +54,7 @@
     {"script": "GfjToggleStandalone", "key": "Alt+Shift+L", "context": "Gmail", "name": "Toggle Gmail scripts", "summary": "Temporarily suspends or re-enables Google Workspace for JAWS Gmail enhancements."},
     {"script": "GfjNewBrowserWindow", "key": "Alt+Control+N", "context": "Gmail", "name": "New browser window", "summary": "Opens a new Chrome or Edge window while keeping Ctrl+N for New Message."},
     {"script": "GfjHelpCenter", "key": "Alt+Shift+F1", "context": "Gmail", "name": "Interactive Help Center", "summary": "Opens the 12-chapter semantic HTML Help Center directly (also reachable by double-pressing JAWS Key+H or JAWS Key+F1)."},
+    {"script": "GfjLearningCenter", "key": "Alt+Shift+F2", "context": "Gmail", "name": "Interactive Learning Center", "summary": "Opens the 10-lesson Interactive Learning Center with Safe Practice Mode (press again during practice for Training Controls)."},
     {"script": "GfjProfileCheck", "key": "Control+Shift+F12", "context": "Gmail", "name": "Live diagnostic status", "summary": "Speaks the installed version and current cursor, reader, and search diagnostic state."}
   ],
   "calendar": [
@@ -91,6 +92,7 @@
     {"script": "GcalToggleStandalone", "key": "Alt+Shift+L", "context": "Google Calendar", "name": "Toggle Calendar scripts", "summary": "Temporarily suspends or re-enables Google Calendar for JAWS enhancements."},
     {"script": "GcalNewBrowserWindow", "key": "Alt+Control+N", "context": "Google Calendar", "name": "New browser window", "summary": "Opens a new browser window while keeping Ctrl+N for New Appointment."},
     {"script": "GcalHelpCenter", "key": "Alt+Shift+F1", "context": "Google Calendar", "name": "Interactive Help Center", "summary": "Opens the 12-chapter semantic HTML Help Center directly (also reachable by double-pressing JAWS Key+H or JAWS Key+F1)."},
+    {"script": "GcalLearningCenter", "key": "Alt+Shift+F2", "context": "Google Calendar", "name": "Interactive Learning Center", "summary": "Opens the 10-lesson Interactive Learning Center with Safe Practice Mode (press again during practice for Training Controls)."},
     {"script": "GcalProfileCheck", "key": "Control+Shift+F12", "context": "Google Calendar", "name": "Live diagnostic status", "summary": "Speaks the installed version and current Calendar cursor and state diagnostic."}
   ]
 }

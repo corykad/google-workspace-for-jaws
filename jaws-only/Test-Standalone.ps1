@@ -10,7 +10,7 @@ function Get-Selector([string] $Name) {
     return $match.Groups[1].Value
 }
 
-$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss'
+$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss'
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
 $audit = Get-Content (Join-Path $PSScriptRoot 'Run-GmailAudit.ps1') -Raw
 $null = [scriptblock]::Create($audit)
@@ -23,7 +23,7 @@ Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past 
 Assert-Equal ($source.Contains('GetObjectIA2UniqueID(0) == giGfjDraftFocusID') -and $source.Contains('editor.automationId == gsGfjDraftEditorID')) $true 'UIA discard requires both original editor identifiers'
 Assert-Equal ($source.Contains('if !doc && giGfjAttempts == 55 && GetFocusedGMailThreadMessageID() && !GfjInEditor()')) $true 'Refresh only once, outside editors'
 Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation\s+if GfjInEditor\(\)') $true 'Cancel conversation reader immediately when opening a draft editor'
-Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\)\s+if !gbGfjSuspended && !InHJDialog\(\) && !UserBufferIsActive\(\) && IsOnWebPage\(\) && !IsVirtualPCCursor\(\) &&\s+GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
+Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*?if !gbGfjSuspended && !InHJDialog\(\) && !UserBufferIsActive\(\) && IsOnWebPage\(\) && !IsVirtualPCCursor\(\) &&\s+GetObjectSubtypeCode\(\) == wt_row && GfjInGmail\(\) &&\s+!GfjTitleMatchesFolder\([^\r\n]+, "drafts"\)') $true 'Drafts folder Enter falls through to Compose without starting reader timer'
 Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_document') -and $source.Contains('!GfjThreadList(docRoot)')) $true 'Plain list navigation recovers focus when Chrome drops it to the Inbox document'
 Assert-Equal ($source.Contains('if !gbGfjMoveTempSelected && row.selectSingleNode(gfjChecked)')) $true 'Move-to Escape restoration omits misleading Selected prefix while unchecking'
 Assert-Equal ($source.Contains('void function GfjClearQuietList()') -and ($source -match '(?s)int function GfjFastUiaArrow\(int step\).*GfjClearQuietList\(\).*neighbor\.SetFocus\(\)')) $true 'Fast list arrows clear any lingering quiet-list timer before moving focus'
@@ -54,7 +54,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 1.1.41 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.2.0 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -100,7 +100,7 @@ $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.j
 $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
 Assert-Equal ($source.Contains('int function GfjRestoreReturnFocus()') -and $source.Contains('void function GfjOnAutoFinish()') -and $source.Contains('int function GfjGetVirtualLineNumber()') -and $source.Contains('int function GfjRestoreSavedVirtualLine(int targetLine, string targetText)') -and $source.Contains('GotoLineNumber(targetLine)') -and $source.Contains('int function GfjHasOpenDraft(object ByRef doc)') -and $source.Contains('int function GfjFocusOpenDraftBody(object ByRef doc)') -and $source.Contains('if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)') -and $compatSource.Contains('GfjOnAutoFinish()') -and $managerSource.Contains('GfjOnAutoFinish()')) $true 'Structural - application return, saved-line and draft helpers are present'
 Assert-Equal ($source.Contains('int function GfjInInlineDraft(optional int msgLevel)') -and $source.Contains('int function GfjHandleInlineDraftFocus()') -and $source.Contains('if IsFocusOnMenu() || (!GfjInEditor() && !GfjInInlineDraft()) return false endIf') -and ($source -match '(?im)^Script\s+ControlEnter\s*\(') -and $compatSource.Contains('if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf') -and $managerSource.Contains('if GfjHandleInlineDraftFocus() return false endIf')) $true 'Inline Reply/Reply All/Forward controls devirtualize even outside h7 message containers and ControlEnter routes to GfjSend'
-Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\)\s+if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
+Assert-Equal ($source.Contains('int function GfjTryDraftFieldJump(int fieldNum)') -and $source.Contains('int function GfjRunDraftFieldJump()') -and $source.Contains('object function GfjUiaDraftContainer()') -and ($source -match '(?s)Script GfjHeaderFrom \(\).*?if GfjTryDraftFieldJump\(1\) return endIf') -and ($source -match '(?s)elif giGfjJob == gfjComposeField.*SilentlyToggleVPC\(0\)(?!.*TurnOnFormsMode\(\))')) $true 'Alt+1..Alt+5 jump directly to To/CC/BCC/Subject/Body inside drafts and gfjComposeField keeps VPC off without re-enabling Auto Forms Mode'
 Assert-Equal ($source.Contains('void function GfjSpeakDraftRecipientsContext()') -and $source.Contains('string function GfjGetFocusedRecipientChips()') -and $source.Contains('int function GfjCountRecipientInputsInContainer(') -and $managerSource.Contains('GfjSpeakDraftRecipientsContext()')) $true 'Focusing To/CC/BCC draft recipient fields automatically speaks existing recipient chips without Left/Right arrowing'
 Assert-Equal ($source.Contains('if composeThread && composeThread.selectSingleNode(gfjReadingBody)')) $true 'Direct list Reply/Reply All/Forward waits for message body before sending native compose key'
 Assert-Equal ($source.Contains('int function GfjQuietListSpeech(optional int nLevel)') -and $source.Contains('lvlSub == wt_document') -and $source.Contains('if gsGfjInstantResult && nLevel == 0 && GetObjectSubtypeCode() == wt_row')) $true 'GfjQuietListSpeech silences transient Gmail document title/focus announcements without swallowing instant-delete next-row focus'
@@ -401,7 +401,7 @@ Write-Output 'PASS: Gmail structural source checks, key bindings and offline JAW
 
 # Google Calendar for JAWS static, keymap, and XML fixture assertions.
 $calDir = Join-Path $PSScriptRoot 'calendar'
-$calScriptFiles = 'GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss'
+$calScriptFiles = 'GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'GcalLearn.jss'
 $calSource = ($calScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $calDir $_) -Raw }) -join "`n"
 $calKeymap = Join-Path $calDir 'calendar.google.com.jkm'
 $calBindings = @(Get-Content -LiteralPath $calKeymap | Where-Object { $_ -match '=' -and $_ -notmatch '^\s*;' })
@@ -529,6 +529,25 @@ foreach ($cmd in $cmdInv.calendar) {
 }
 Write-Output "PASS: Help Center and documentation drift checks ($($cmdInv.gmail.Count) Gmail + $($cmdInv.calendar.Count) Calendar commands verified)."
 
+# Group 8: Interactive Learning Center & Safe Simulation Isolation checks
+Assert-Equal ($source.Contains('Script GfjLearningCenter ()') -and $source.Contains('GfjLearnShowWelcome') -and $source.Contains('GfjLearnCheckFirstRun') -and $source.Contains('GfjLearnIsOwned')) $true 'GmailLearn.jss provides Learning Center, First-Run Welcome, upgrader guard, and ownership verification'
+Assert-Equal ($calSource.Contains('Script GcalLearningCenter ()') -and $calSource.Contains('GcalLearnShowWelcome') -and $calSource.Contains('GcalLearnCheckFirstRun') -and $calSource.Contains('GcalLearnIsOwned')) $true 'GcalLearn.jss provides Learning Center, First-Run Welcome, upgrader guard, and ownership verification'
+foreach ($mutGmail in @('Script GfjSend ()', 'Script GfjDelete ()', 'Script GfjDeleteOutlook ()', 'Script GfjArchive ()', 'Script GfjReportSpam ()', 'Script GfjCompose ()', 'Script GfjReply ()')) {
+    $idx = $source.IndexOf($mutGmail)
+    Assert-Equal ($idx -ge 0) $true "Gmail mutating script exists: $mutGmail"
+    $slice = $source.Substring($idx, [Math]::Min(160, $source.Length - $idx))
+    Assert-Equal ($slice.Contains('if GfjLearnIsActive()') -and $slice.Contains('GfjLearnHandleAction(')) $true "Gmail mutating script $mutGmail enforces strict Safe Practice isolation guard"
+}
+foreach ($mutCal in @('Script GcalSaveEvent ()', 'Script GcalDeleteEvent ()', 'Script JAWSDelete ()', 'Script GcalRsvp ()', 'Script GcalNewEvent ()', 'Script GcalEditEvent ()')) {
+    $idx = $calSource.IndexOf($mutCal)
+    Assert-Equal ($idx -ge 0) $true "Calendar mutating script exists: $mutCal"
+    $slice = $calSource.Substring($idx, [Math]::Min(160, $calSource.Length - $idx))
+    Assert-Equal ($slice.Contains('if GcalLearnIsActive()') -and $slice.Contains('GcalLearnHandleAction(')) $true "Calendar mutating script $mutCal enforces strict Safe Practice isolation guard"
+}
+Assert-Equal ($source.Contains('curFocus != ghGfjLearnFocus || curBrowser != ghGfjLearnBrowser') -and $calSource.Contains('curFocus != ghGcalLearnFocus || curBrowser != ghGcalLearnBrowser')) $true 'Both Learning Centers verify exact focus and browser window ownership (not flag-only)'
+Assert-Equal ($source.Contains('IniReadString("Session", "LastWindowTitle"') -and $calSource.Contains('IniReadString("Session", "LastWindowTitle"')) $true 'Both First-Run guards silently skip existing upgraders'
+Write-Output 'PASS: Interactive Learning Center and Safe Simulation Isolation checks.'
+
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
 $tempRoot = (Resolve-Path -LiteralPath $env:TEMP).Path
@@ -551,7 +570,7 @@ try {
     }
     $pkgCal = Join-Path $package 'calendar'
     New-Item -ItemType Directory -Path $pkgCal -Force | Out-Null
-    foreach ($name in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'calendar.google.com.jkm')) {
+    foreach ($name in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'GcalLearn.jss', 'calendar.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $calDir $name) -Destination $pkgCal
     }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
@@ -742,7 +761,7 @@ public static class GwlTestWinMsg {
     }
 
     # Regression guard: never rely on vendor-update-only GetXMLDomDocItemText in Gmail, Calendar, or Manager prototypes.
-    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss')) {
+    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss')) {
         $rawSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $srcFile) -Raw
         Assert-Equal ($rawSrc.IndexOf('GetXMLDomDocItemText', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) $true "$srcFile does not depend on JAWS-2027-update-only GetXMLDomDocItemText"
     }
@@ -818,10 +837,10 @@ public static class GwlTestWinMsg {
         }
 
         $baseVendorGmail = Join-Path $env:ProgramData "Freedom Scientific\JAWS\$baselineVer\Scripts\Gmail.jss"
-        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $gmailSrcPaths @($baseVendorGmail) 'Gmail'
 
-        $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $calSrcPaths @() 'Google Calendar'
 
         # Also validate every prototype injected by Manage-GmailStandalone.ps1.

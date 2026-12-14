@@ -568,6 +568,10 @@ return IniReadInteger("ReaderRv", "UseResultsViewer", 0, gfjRvIniFile) != 0
 EndFunction
 
 Script GfjToggleReaderMode ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("reader_mode")
+	return
+endIf
 if GfjRvIsPrimaryReader()
 	IniWriteInteger("ReaderRv", "UseResultsViewer", 0, gfjRvIniFile)
 	Say("Message reader mode: Native Gmail reader.", ot_screen_message)

@@ -315,6 +315,10 @@ return true
 EndFunction
 
 Script Enter ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("enter")
+	return
+endIf
 if !gbGcalSuspended && !InHJDialog() && !UserBufferIsActive() && GcalInCalendar() && !GcalInEditor() && !GcalIsFocusOnMenu() && !IsVirtualPCCursor()
 	var object doc = GcalDoc()
 	if doc && !doc.selectSingleNode(gcalPopupDialog) && !doc.selectSingleNode(gcalEditorSave)
@@ -344,6 +348,10 @@ endIf
 EndScript
 
 Script UpALevel ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("escape")
+	return
+endIf
 if UserBufferIsActive() && gbGcalHelpViewerActive
 	gbGcalHelpViewerActive = false
 	UserBufferDeactivate()
@@ -415,6 +423,10 @@ PerformScript UpALevel()
 EndScript
 
 Script GcalNewEvent ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("new_event")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar()
 	TypeKey("Control+N")
 	return
@@ -438,6 +450,10 @@ GcalStartJob(gcalJobNewEvent, 35, 1)
 EndScript
 
 Script GcalEditEvent ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("edit_event")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar()
 	TypeKey("Control+Shift+E")
 	return
@@ -450,6 +466,10 @@ GcalBeginPopupAction(gcalJobOpenEdit)
 EndScript
 
 Script GcalSaveEvent ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("save")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar()
 	TypeCurrentScriptKey()
 	return
@@ -473,6 +493,10 @@ endIf
 EndScript
 
 Script JAWSDelete ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("delete")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() || GcalIsFocusOnMenu()
 	PerformScript JAWSDelete()
 	return
@@ -481,6 +505,10 @@ GcalBeginPopupAction(gcalJobDeleteFromList)
 EndScript
 
 Script GcalDeleteEvent ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("delete")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() || GcalIsFocusOnMenu()
 	TypeCurrentScriptKey()
 	return
@@ -804,6 +832,10 @@ return false
 EndFunction
 
 Script Tab ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("tab")
+	return
+endIf
 if GcalEditorTabStep(1) return endIf
 if IsVirtualPCCursor() || InHJDialog() || UserBufferIsActive()
 	PerformScript Tab()
@@ -813,6 +845,10 @@ endIf
 EndScript
 
 Script ShiftTab ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("shift_tab")
+	return
+endIf
 if GcalEditorTabStep(-1) return endIf
 if IsVirtualPCCursor() || InHJDialog() || UserBufferIsActive()
 	PerformScript ShiftTab()
@@ -822,6 +858,10 @@ endIf
 EndScript
 
 Script GcalToggleEditorTabMode ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("tab_mode")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() return endIf
 gbGcalNativeTabBypass = !gbGcalNativeTabBypass
 StopSpeech()
@@ -847,6 +887,10 @@ endIf
 EndFunction
 
 Script GcalAdvancedOptions ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("adv_options")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
@@ -965,11 +1009,19 @@ return true
 EndFunction
 
 Script GcalRsvp ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("rsvp")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
 GcalBeginPopupAction(gcalJobRsvpFromList)
 EndScript
 
 Script GcalJoinMeeting ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("join")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
 GcalBeginPopupAction(gcalJobJoinFromList)
 EndScript
@@ -986,6 +1038,10 @@ GcalBeginPopupAction(gcalJobCopyFromList)
 EndScript
 
 Script GcalScheduleBriefing ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("briefing")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
@@ -1092,6 +1148,10 @@ Say("Could not focus next upcoming event.", ot_error)
 EndScript
 
 Script GcalCalendars ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("calendars")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
 var object doc = GcalDoc()
 if !doc return endIf
@@ -1138,6 +1198,10 @@ giGcalTimer = ScheduleFunction("GcalRunJob", 2)
 EndScript
 
 Script GcalUndo ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("undo")
+	return
+endIf
 if gbGcalSuspended || !GcalInCalendar() || GcalInEditor() return endIf
 var object doc = GcalDoc()
 if doc
@@ -1156,6 +1220,10 @@ TypeKey("Control+N")
 EndScript
 
 Script GcalToggleStandalone ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("toggle_standalone")
+	return
+endIf
 if !IsOnWebPage()
 	Say("Google Calendar scripts loaded. Focus is outside the web page.", ot_screen_message)
 	return

@@ -1222,6 +1222,10 @@ if !GfjMoveList(1, gfjListKeep) PerformScript ControlDownArrow() endIf
 EndScript
 
 Script GfjPlainUp ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("up")
+	return
+endIf
 if GfjCanFastNativeArrow()
 	GfjResetRange()
 	if GfjFastUiaArrow(-1) return endIf
@@ -1252,6 +1256,10 @@ endIf
 EndScript
 
 Script GfjPlainDown ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("down")
+	return
+endIf
 if GfjCanFastNativeArrow()
 	GfjResetRange()
 	if GfjFastUiaArrow(1) return endIf
@@ -1298,6 +1306,10 @@ if !GfjMoveList(10, gfjListPlain) PerformScript JAWSPageDown() endIf
 EndScript
 
 Script GfjToggleSelection ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("select")
+	return
+endIf
 if !gbGfjSuspended && !GfjInConversationReader() && GfjCanNavigate()
 	if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row
 		var object uiaRow = FSUIAGetFocusedElement()
@@ -2485,26 +2497,50 @@ endIf
 EndFunction
 
 Script GfjDelete ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("delete")
+	return
+endIf
 GfjManagedListAction(gfjActionDelete, "Delete")
 EndScript
 
 Script GfjDeleteOutlook ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("delete")
+	return
+endIf
 GfjManagedListAction(gfjActionDelete, "Control+D")
 EndScript
 
 Script GfjArchive ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("archive")
+	return
+endIf
 GfjManagedListAction(gfjActionArchive, "Control+Shift+A")
 EndScript
 
 Script GfjMarkRead ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("mark_read")
+	return
+endIf
 GfjManagedListAction(gfjActionRead, "Control+Q")
 EndScript
 
 Script GfjMarkUnread ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("mark_unread")
+	return
+endIf
 GfjManagedListAction(gfjActionUnread, "Control+U")
 EndScript
 
 Script GfjMoveTo ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("move_to")
+	return
+endIf
 GfjManagedListAction(gfjActionMove, "Control+Shift+V")
 EndScript
 
@@ -2556,6 +2592,10 @@ endIf
 EndScript
 
 Script GfjStatusSummary ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("status")
+	return
+endIf
 if gbGfjSuspended || !GfjInGmail()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
@@ -2680,6 +2720,10 @@ endIf
 EndScript
 
 Script GfjReportSpam ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("spam")
+	return
+endIf
 if gbGfjSuspended || !GfjCanNavigate()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
@@ -2733,6 +2777,10 @@ Say(resText, ot_screen_message)
 EndScript
 
 Script GfjLabelsMenu ()
+if GfjLearnIsActive()
+	GfjLearnHandleAction("labels")
+	return
+endIf
 if gbGfjSuspended || !GfjCanNavigate()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return

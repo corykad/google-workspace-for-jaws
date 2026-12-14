@@ -1,4 +1,4 @@
-Gmail for JAWS 1.1.41 â€” Keyboard Shortcuts & Quick Start
+Gmail for JAWS 1.2.0 â€” Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail (Chrome / Edge)
 
 BEFORE YOU START
@@ -8,7 +8,7 @@ BEFORE YOU START
 3. Make sure Gmail Keyboard Shortcuts are turned ON:
    In Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
 4. Check installation status in Gmail:
-   - Press JAWS Key + Q: should announce "Gmail standalone 1.1.41".
+   - Press JAWS Key + Q: should announce "Gmail standalone 1.2.0".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    If you hear the stock Gmail or Chrome script name, check JAWS Settings -> Manage Application Settings and confirm Chrome and Gmail customizations are enabled.
 
@@ -19,6 +19,8 @@ Home / End                Jump to first or last visible message in the list (kee
 Page Up / Page Down       Move up or down by page (keeps Gmail cursor synced)
 Ctrl + Shift + U          Jump to the next unread message (wraps to top if needed)
 Alt + Shift + S           Announce folder, row position, unread count, and selection count
+Alt + Shift + F1          Open the 12-chapter Semantic HTML Help Center
+Alt + Shift + F2          Open the 10-lesson Interactive Learning Center (Safe Practice Mode)
 Ctrl + Space              Select or unselect the focused message
 Shift + Up / Shift + Down Extend selection up or down
 Ctrl + Up / Ctrl + Down   Move without clearing current selection

@@ -31,7 +31,7 @@ Write-Output "Compiling unified installer with $iscc ..."
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.1.41' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.2.0' }
 $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"
@@ -53,14 +53,14 @@ try {
     New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'launcher'), (Join-Path $pkgDir 'docs'), $isoApp, $isoLocal -Force | Out-Null
     foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'README.md',
         'Manage-GmailStandalone.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
-        'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GfjRvShared.jss', 'ResultsViewer.jkm',
+        'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjRvShared.jss', 'ResultsViewer.jkm',
         'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
     }
     foreach ($df in @('USER_GUIDE.html', 'QUICK_START.txt', 'commands.json')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "docs\$df") -Destination (Join-Path $pkgDir "docs\$df") -Force
     }
-    foreach ($cf in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'calendar.google.com.jkm')) {
+    foreach ($cf in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'GcalLearn.jss', 'calendar.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "calendar\$cf") -Destination (Join-Path $pkgDir "calendar\$cf") -Force
     }
     Copy-Item -LiteralPath (Join-Path $jawsOnlyDir 'launcher\GoogleWorkspaceLauncher.ps1') -Destination (Join-Path $pkgDir 'launcher\GoogleWorkspaceLauncher.ps1') -Force

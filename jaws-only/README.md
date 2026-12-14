@@ -1,4 +1,4 @@
-# Google Workspace for JAWS 1.1.41 (Standalone JAWS Scripts)
+# Google Workspace for JAWS 1.2.0 (Standalone JAWS Scripts)
 
 Pure JAWS script-only productivity suite for Standard Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) in Google Chrome and Microsoft Edge, plus an optional `Ctrl+Alt+G` Google Workspace Launcher and optional Results Viewer fallback.
 
@@ -9,19 +9,19 @@ Pure JAWS script-only productivity suite for Standard Gmail (`mail.google.com`) 
 - **Gmail Keyboard Reference:** [SHORTCUTS.txt](SHORTCUTS.txt)
 - **Google Calendar Keyboard Reference:** [CALENDAR_SHORTCUTS.txt](CALENDAR_SHORTCUTS.txt)
 - **Portable Extraction Guide:** [PORTABLE_INSTALL.txt](PORTABLE_INSTALL.txt)
-- **Integrated Help:** Press `JAWSKey+H` (Keyboard Reference), `JAWSKey+F1` (Context Help), or double-press either key for the interactive **Help Center** inside Gmail or Google Calendar.
+- **Integrated Help & Learning Center:** Press `JAWSKey+H` (Semantic HTML Keyboard Reference), `JAWSKey+F1` (Context Help), `Alt+Shift+F1` (12-chapter Help Center), or `Alt+Shift+F2` (10-lesson Interactive Learning Center with Safe Practice Mode). First-time users also receive an accessible Welcome onboarding dialog on first launch.
 
 ## Installation & Rollback
 
-- **Setup Installer:** Run `dist\GoogleWorkspaceForJAWS-1.1.41-Setup.exe` (build with `.\installer\Build-Installer.ps1`). Installs Gmail, Calendar, documentation, and optional Launcher without administrator rights and backs up existing user scripts automatically.
-- **Portable ZIP:** Extract `dist\GoogleWorkspaceForJAWS-1.1.41-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes ready-to-copy `Prebuilt\JAWS-2026` and `Prebuilt\JAWS-2027` folders for restricted workplace computers).
+- **Setup Installer:** Run `dist\GoogleWorkspaceForJAWS-1.2.0-Setup.exe` (build with `.\installer\Build-Installer.ps1`). Installs Gmail, Calendar, documentation, and optional Launcher without administrator rights and backs up existing user scripts automatically.
+- **Portable ZIP:** Extract `dist\GoogleWorkspaceForJAWS-1.2.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes ready-to-copy `Prebuilt\JAWS-2026` and `Prebuilt\JAWS-2027` folders for restricted workplace computers).
 - **CLI Manager (Developer / PowerShell):**
   - Install/Update: `.\Manage-GmailStandalone.ps1 -Mode InstallOrUpdate -Component All -All`
   - Build only: `.\Manage-GmailStandalone.ps1 -Mode Build -Component All`
   - Clean Restore / Rollback: `.\Manage-GmailStandalone.ps1 -Mode Restore -Component All -All`
-- **Verification:** Restart JAWS, enable **Keyboard shortcuts** in Gmail Settings and Google Calendar Settings, and press `JAWSKey+Q` or `Ctrl+Shift+F12` (`Gmail standalone 1.1.41` / `Google Calendar standalone 1.1.41`).
+- **Verification:** Restart JAWS, enable **Keyboard shortcuts** in Gmail Settings and Google Calendar Settings, and press `JAWSKey+Q` or `Ctrl+Shift+F12` (`Gmail standalone 1.2.0` / `Google Calendar standalone 1.2.0`).
 
-## Gmail for JAWS 1.1.41
+## Gmail for JAWS 1.2.0
 
 - **Navigation:** `Up`/`Down`, `Home`/`End`, `Page Up`/`Page Down` clear selection and announce each conversation header cleanly. `Shift+Up`/`Down`, `Ctrl+Up`/`Down`, and `Ctrl+Space` support multi-message selection.
 - **Improved Native Reader (Default):** `Enter` opens the conversation and restricts Virtual PC Cursor to the message body while keeping JAWS Quick Navigation (`H`, `K`, `T`, `L`, `1`–`6`) active. `Alt+1`–`Alt+5` announce cached From, To, Cc, Date, and Subject headers (double-press copies to clipboard). `Escape` returns to the originating conversation row.
@@ -30,7 +30,7 @@ Pure JAWS script-only productivity suite for Standard Gmail (`mail.google.com`) 
 - **Search:** `Ctrl+E` focuses and selects Search mail. `Alt+Shift+E` opens Gmail's native Sort menu (`Most recent` / `Most relevant`, which Gmail persists across searches). `Alt+Shift+O` opens Advanced Search. On multi-message search results, ambiguous replies are blocked until you choose the matching message with `Alt+Shift+T`.
 - **Management & Attachments:** `Delete`/`Ctrl+D`, `Ctrl+Shift+A` (Archive), `Ctrl+Q`/`Ctrl+U` (Read/Unread), `Ctrl+Shift+V` (Move to), `Alt+2` (Folders/Labels), `Alt+Shift+H` (Attachments), `Alt+Shift+U` (Undo), `Alt+Shift+R` (toggle optional Results Viewer fallback), `Alt+Shift+L` (Suspend/Resume scripts).
 
-## Google Calendar for JAWS 1.1.41
+## Google Calendar for JAWS 1.2.0
 
 - **Views & Navigation:** `Alt+1`–`Alt+5` switch Day, Week, Month, 4-Day, and Schedule views. `Up`/`Down`/`Home`/`End` browse visible events with single-spoken titles and positions. `Page Up`/`Page Down` move periods, `Alt+Home` jumps to Today, `Ctrl+G` goes to Date, `Ctrl+E` searches, `Alt+Shift+D` reads a Schedule Briefing, `Alt+Shift+N` jumps to the next upcoming event, and `Alt+Shift+C` toggles calendar visibility.
 - **Event Details:** `Enter` opens Event Details in a fast native restricted Virtual Cursor reader. `Alt+Shift+Y` copies meeting links or details; `Alt+Shift+R` opens RSVP; `Alt+Shift+J` joins online meetings.

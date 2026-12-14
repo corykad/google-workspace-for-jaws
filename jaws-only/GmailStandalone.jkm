@@ -52,12 +52,14 @@ Alt+Shift+C=GfjToggleConfirmSend
 Alt+Shift+L=GfjToggleStandalone
 Alt+Shift+R=GfjToggleReaderMode
 Alt+Shift+F1=GfjHelpCenter
+Alt+Shift+F2=GfjLearningCenter
 
 [Desktop Keys]
 Shift+UpArrow=GfjExtendUp
 Shift+DownArrow=GfjExtendDown
 Control+Enter=GfjSend
 Alt+Shift+F1=GfjHelpCenter
+Alt+Shift+F2=GfjLearningCenter
 
 [Laptop Keys]
 Home=GfjListHome
@@ -74,6 +76,7 @@ RightArrow=GfjOpenThread
 Alt+Shift+L=GfjToggleStandalone
 Alt+Shift+R=GfjToggleReaderMode
 Alt+Shift+F1=GfjHelpCenter
+Alt+Shift+F2=GfjLearningCenter
 Alt+Control+N=GfjNewBrowserWindow
 Alt+Shift+T=GfjThreadChooser
 Alt+Shift+S=GfjStatusSummary
@@ -106,6 +109,7 @@ RightArrow=GfjOpenThread
 Alt+Shift+L=GfjToggleStandalone
 Alt+Shift+R=GfjToggleReaderMode
 Alt+Shift+F1=GfjHelpCenter
+Alt+Shift+F2=GfjLearningCenter
 Alt+Control+N=GfjNewBrowserWindow
 Alt+Shift+T=GfjThreadChooser
 Alt+Shift+S=GfjStatusSummary

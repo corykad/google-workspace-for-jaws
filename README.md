@@ -1,8 +1,8 @@
-# Google Workspace for JAWS 1.1.41
+# Google Workspace for JAWS 1.2.0
 
 **Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
 
-Version 1.1.41 is the packaged release candidate. The [release checklist](RELEASE_CHECKLIST.md) records independent runtime verification and the remaining production gates.
+Version 1.2.0 is the first public release candidate (including the Interactive Learning Center and Safe Practice Mode). The [release checklist](RELEASE_CHECKLIST.md) records independent runtime verification and the remaining post-restart/hardware checks. Google Contacts is planned for Version 2 ([ROADMAP_V2_CONTACTS.md](ROADMAP_V2_CONTACTS.md)).
 
 > **Independent Community Project:** Google Workspace for JAWS is not affiliated with, endorsed by, or officially supported by Google, Microsoft, or Freedom Scientific.
 
@@ -11,7 +11,7 @@ Version 1.1.41 is the packaged release candidate. The [release checklist](RELEAS
 - **Strict Script-Only Deployment:** Ordinary production use requires only extracting JAWS script files into `%APPDATA%\Freedom Scientific\JAWS\<ver>\Settings\<lang>\`. No browser extensions, no WebView2, no companion executables, no OAuth/API setup, no Leasey dependency, and no administrator privileges.
 - **Improved Native Gmail Reader (Primary Default):** Fast message opening (~396 ms mean), strict body isolation so unrelated Gmail chrome stays out of your way, cached `Alt+1`–`Alt+5` header announcements, thread message chooser (`Alt+Shift+T`) with previews, positive-evidence sending (`Ctrl+Enter`), and full Gmail search support (`Ctrl+E`, `Alt+Shift+E` sort menu, `Alt+Shift+O` advanced search).
 - **Outlook-Style Google Calendar:** `Ctrl+N` focuses Title directly; streamlined `Tab` / `Shift+Tab` field order (`Title -> Start Date -> Start Time -> End Date -> End Time -> All Day -> Location -> Guests -> Description -> Save`, skipping times for All Day, `Alt+Shift+T` full native order toggle); direct field jumps (`Alt+1`–`Alt+9`) and Advanced Options (`Alt+0` / `Alt+Shift+O`); smart `Escape` (closes immediately if untouched, prompts `Keep / Save / Discard` only if modified); positive-evidence `Ctrl+S` save; fast native restricted `Enter` Event Details reader.
-- **Integrated Help Center & Offline Documentation:** Press `JAWSKey+H` for a structured Keyboard Reference, `JAWSKey+F1` for granular context-sensitive help, or double-press either key to open the interactive **Help Center** directly inside JAWS.
+- **Integrated Semantic HTML Help Center & Interactive Learning Center:** Press `JAWSKey+H` for a semantic HTML Keyboard Reference, `JAWSKey+F1` for granular context-sensitive help, `Alt+Shift+F1` for the 12-chapter **Help Center**, or `Alt+Shift+F2` for the **10-Lesson Interactive Learning Center** with **Safe Simulated Practice Mode** (plus an accessible first-run Welcome dialog for new users).
 - **Optional Enhancements:** Optional Results Viewer fallback (`Alt+Shift+R`) and optional `Ctrl+Alt+G` Google Workspace Launcher.
 
 ## Documentation
@@ -25,8 +25,8 @@ Version 1.1.41 is the packaged release candidate. The [release checklist](RELEAS
 
 ## Installation
 
-1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.41-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
-2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-1.1.41-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
+1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-1.2.0-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
+2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-1.2.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
 3. **Prerequisites:** Turn **Keyboard shortcuts ON** in Gmail Settings (*See all settings -> General -> Keyboard shortcuts*) and Google Calendar Settings (*Settings -> Keyboard shortcuts*). Restart JAWS after installing.
 
 ## Supported Environments (Honest Verification Matrix)
