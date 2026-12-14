@@ -13,8 +13,10 @@ Pure JAWS script-only productivity suite for Standard Gmail (`mail.google.com`) 
 
 ## Installation & Rollback
 
+**Development status:** Acceptance is incomplete and the existing 2.0.0 packages predate current Contacts fixes. Do not treat them as final release candidates.
+
 - **Setup Installer:** Run `dist\GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (build with `.\installer\Build-Installer.ps1`). Installs Gmail, Calendar, documentation, and optional Launcher without administrator rights and backs up existing user scripts automatically.
-- **Portable ZIP:** Extract `dist\GoogleWorkspaceForJAWS-2.0.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes ready-to-copy `Prebuilt\JAWS-2026` and `Prebuilt\JAWS-2027` folders for restricted workplace computers).
+- **Portable ZIP:** Extract `dist\GoogleWorkspaceForJAWS-2.0.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (a future package must contain only freshly compiled, verified binaries).
 - **CLI Manager (Developer / PowerShell):**
   - Install/Update: `.\Manage-GmailStandalone.ps1 -Mode InstallOrUpdate -Component All -All`
   - Build only: `.\Manage-GmailStandalone.ps1 -Mode Build -Component All`
@@ -41,6 +43,6 @@ Pure JAWS script-only productivity suite for Standard Gmail (`mail.google.com`) 
 Run `.\Test-Standalone.ps1` to verify:
 1. Version synchronization and documentation drift checks (`docs/commands.json`, `USER_GUIDE.html`, `QUICK_START.txt`, `.jkm`, `.jss`)
 2. Static JSL call-graph and JAWS 2026 compatibility audit
-3. Compilation against installed JAWS versions (JAWS 2026 & JAWS 2027)
+3. Compilation against JAWS versions installed on the test machine (currently JAWS 2027 only)
 4. Isolated clean install, upgrade, and rollback verification
 5. Accessibility XML fixture assertions

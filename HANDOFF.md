@@ -1,3 +1,7 @@
+## Compatibility guidance checkpoint
+
+Corrected Version 2 root/standalone README, user guide and portable extraction guidance to identify existing 2.0.0 packages as stale, restrict current evidence to partial JAWS 2027/Chrome testing, and mark current-source JAWS 2026 compilation/runtime unverified. Portable backup, copy and rollback instructions now include Contacts. Nine offline groups passed after the initial documentation edits; a final wording-only clarification followed. No new package was built. See prior section for current installed JSB, counts, live-input limitation and open gates.
+
 ## Current source and runtime checkpoint — December 14, 2026
 
 Prior checkpoint `c2d6afb`; account validation and documentation are in the following checkpoint. Run `git log -1` for HEAD. Contacts matrix **9 Pass / 16 Not tested**, after returning CONT-18 to Not tested until its latest numeric-account-validation build is live-verified; prior successful draft evidence is retained. Workspace remains 225 Pass / 31 Not tested / 1 historical superseded Fail.

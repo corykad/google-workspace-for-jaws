@@ -26,17 +26,19 @@ Version 2.0.0 (`v2-google-contacts` branch) adds Outlook-inspired Google Contact
 
 ## Installation
 
+**Development status:** Version 2 acceptance is incomplete. The existing 2.0.0 packages predate current Contacts fixes and must not be treated as final release candidates.
+
 1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
-2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
+2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (the existing package is stale; a future package must contain only freshly compiled, verified binaries).
 3. **Prerequisites:** Turn **Keyboard shortcuts ON** in Gmail Settings (*See all settings -> General -> Keyboard shortcuts*) and Google Calendar Settings (*Settings -> Keyboard shortcuts*). Restart JAWS after installing.
 
 ## Supported Environments (Honest Verification Matrix)
 
 | Environment | Compilation | Live Runtime Verification |
 | --- | --- | --- |
-| JAWS 2027 (`enu`) + Google Chrome | Verified | **Live Verified** (primary test environment) |
-| JAWS 2026 (`enu`) + Google Chrome | Verified | Compilation & isolated install/rollback verified; live runtime awaiting testing |
-| Microsoft Edge (Chromium) | Compatible | Awaiting full live runtime verification |
+| JAWS 2027 (`enu`) + Google Chrome | Current source compiled | Partial live acceptance; final-build regression pending |
+| JAWS 2026 (`enu`) + Google Chrome | Current source not compiled on this machine | Runtime unverified for current source |
+| Microsoft Edge (Chromium) | Not established for current source | Awaiting live runtime verification |
 | JAWS 2024 / JAWS 2025 | Targeted via compatibility shim | Awaiting compilation and live runtime verification on installed JAWS 2024/2025 |
 
 ## Repository Layout

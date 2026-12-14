@@ -1,17 +1,19 @@
 Google Workspace for JAWS 2.0.0 â€” Portable Package (No Installer Needed)
-Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail & Google Calendar (Chrome / Edge)
+Development candidate: JAWS 2027 English with Chrome has partial live verification. Current-source JAWS 2026 and other environments remain unverified.
 
-This portable ZIP is for computers where you cannot run .exe installers.
+The existing 2.0.0 ZIP predates current Contacts repairs and is not a final release candidate. Do not deploy it as the current build.
+
+A future verified portable ZIP is for computers where you cannot run .exe installers.
 Extract this ZIP to any folder (for example, Documents\GoogleWorkspaceForJAWS), then choose Option 1 or Option 2 below.
 
 ======================================================================
 OPTION 1 â€” MANUAL COPY-AND-PASTE (ZERO SCRIPTS, ZERO INSTALLER)
 ======================================================================
-Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 2027).
+Use this if PowerShell scripts are blocked and the package contains binaries built for your verified JAWS version.
 
 1. Open your JAWS user settings folder:
    - Press Windows+R to open the Run dialog.
-   - Type or paste this exact path (change 2027 to 2026 if using JAWS 2026):
+   - Type or paste this path for the verified JAWS 2027 English environment:
 
        %APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu
 
@@ -20,7 +22,7 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
 
 2. Open the matching Prebuilt folder from this ZIP:
    - For JAWS 2027: open Prebuilt\JAWS-2027\
-   - For JAWS 2026: open Prebuilt\JAWS-2026\
+   - Other versions: use a matching folder only when its binaries were freshly built and verified for that release.
 
 3. IMPORTANT â€” BACK UP EXISTING FILES FIRST:
    Before copying or editing any files in your JAWS user settings folder, create a backup folder
@@ -28,6 +30,7 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
    into it if they are present:
        Gmail.jsb, Gmail.jss, Gmail.jkm
        calendar.google.com.jsb, calendar.google.com.jss, calendar.google.com.jkm
+       contacts.google.com.jsb, contacts.google.com.jss, contacts.google.com.jkm
        myExtensions.jss, myExtensions.jsb
        ResultsViewer.jkm
 
@@ -61,15 +64,19 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
        calendar.google.com.jsb
        calendar.google.com.jss
        calendar.google.com.jkm
+   - For Google Contacts (optional):
+       contacts.google.com.jsb
+       contacts.google.com.jss
+       contacts.google.com.jkm
 
    Compatibility notes:
    - JAWS 2027: Compilation and live runtime verified (including coexistence with Leasey).
-   - JAWS 2026: Native compilation verified on isolated clean profiles; live runtime verification pending.
+   - JAWS 2026: Current-source compilation and runtime are unverified on this machine.
    - JAWS 2024/2025: Compile locally in Script Manager (Ctrl+S) or use Option 2; Results Viewer
      runtime behavior is unverified on JAWS 2024/2025 (existing Gmail reader remains available).
 
    Manual rollback (Option 1):
-   - Restore your backed-up Gmail.*, calendar.google.com.*, myExtensions.*, and ResultsViewer.jkm
+   - Restore your backed-up Gmail.*, calendar.google.com.*, contacts.google.com.*, myExtensions.*, and ResultsViewer.jkm
      files from your backup folder (do NOT merely delete pre-existing custom scripts).
    - If you added `include "GfjRvShared.jss"` to a pre-existing myExtensions.jss and edited it
      manually instead of restoring from backup, remove that line and press Ctrl+S in JAWS Script
@@ -82,7 +89,7 @@ Use this if PowerShell scripts are blocked on the computer (JAWS 2026 or JAWS 20
 5. Note for computers that block PowerShell scripts completely:
    - All Gmail and Google Calendar JAWS scripts run 100% natively inside JAWS (zero PowerShell).
    - You do NOT need Install-Portable.cmd or GmailConfirmSend.ps1; just copy the .jsb, .jss,
-     and .jkm files above from Prebuilt\JAWS-2026\ or Prebuilt\JAWS-2027\ and restart JAWS.
+     and .jkm files above from the freshly built, verified matching Prebuilt folder and restart JAWS.
    - Even if GmailConfirmSend.ps1 is present and blocked by IT policy, Ctrl+Enter detects this
      automatically and falls back to JAWS's built-in "Send this Gmail draft?" list dialog
      (Cancel / Send message / Send and do not ask again). Press Alt+Shift+C anytime to toggle

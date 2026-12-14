@@ -518,9 +518,10 @@
 
 <section id="install-rollback">
   <h2>10. Installation, Updating &amp; Rollback</h2>
+  <p><strong>Development status:</strong> Version 2 acceptance is incomplete. Existing 2.0.0 packages predate the latest Contacts fixes and are not final release candidates.</p>
   <ul>
     <li><strong>Accessible Installer (Recommended):</strong> Run <code>GoogleWorkspaceForJAWS-2.0.0-Setup.exe</code> (per-user, no administrator privileges required). Choose Gmail, Calendar, and/or the optional Launcher, select your installed JAWS version(s), and restart JAWS. Existing scripts are backed up automatically.</li>
-    <li><strong>Extraction-Only Portable Install (Restricted Workplace PCs):</strong> Extract <code>GoogleWorkspaceForJAWS-2.0.0-Portable.zip</code> and copy the prebuilt <code>Gmail.jsb</code>, <code>Gmail.jkm</code>, <code>calendar.google.com.jsb</code>, and <code>calendar.google.com.jkm</code> from <code>Prebuilt\JAWS-2026</code> or <code>Prebuilt\JAWS-2027</code> into <code>%APPDATA%\Freedom Scientific\JAWS\&lt;ver&gt;\Settings\enu\</code>, then restart JAWS. Zero PowerShell or installer execution required.</li>
+    <li><strong>Extraction-Only Portable Install (Restricted Workplace PCs):</strong> Extract <code>GoogleWorkspaceForJAWS-2.0.0-Portable.zip</code> and copy the prebuilt <code>Gmail.jsb</code>, <code>Gmail.jkm</code>, <code>calendar.google.com.jsb</code>, and <code>calendar.google.com.jkm</code> from a freshly built, verified matching <code>Prebuilt</code> folder into <code>%APPDATA%\Freedom Scientific\JAWS\&lt;ver&gt;\Settings\enu\</code>, then restart JAWS. Zero PowerShell or installer execution required.</li>
     <li><strong>Updating:</strong> Run the newer installer or copy the updated prebuilt scripts; your original pre-install backups are preserved.</li>
     <li><strong>Uninstallation &amp; Rollback:</strong> Uninstall from <em>Windows Settings &rarr; Apps &rarr; Installed Apps &rarr; Google Workspace for JAWS</em> (or run <code>Uninstall-Portable.cmd</code> / delete the copied files and restore your backup), then restart JAWS. All unrelated user scripts and third-party packages are preserved.</li>
   </ul>
@@ -584,8 +585,8 @@
       <tr><th scope="col">Environment</th><th scope="col">Verification Status</th></tr>
     </thead>
     <tbody>
-      <tr><td>Windows + Google Chrome + JAWS 2027 (<code>enu</code>, Desktop layout)</td><td><strong>Live-verified</strong> across Gmail, Search, Send, Calendar, Help Center, and Launcher</td></tr>
-      <tr><td>JAWS 2026 (<code>enu</code>, including shadowed Leasey <code>DEFAULT.JSD</code>)</td><td><strong>Compilation, isolated install, update, and rollback verified</strong>; live runtime verification pending hardware session</td></tr>
+      <tr><td>Windows + Google Chrome + JAWS 2027 (<code>enu</code>, Desktop layout)</td><td>Partial live verification; final-build acceptance remains pending</td></tr>
+      <tr><td>JAWS 2026 (<code>enu</code>, including shadowed Leasey <code>DEFAULT.JSD</code>)</td><td>Current-source compilation and runtime unverified on this machine</td></tr>
       <tr><td>JAWS 2024 &amp; JAWS 2025</td><td>Compatibility shims included; local compiler not installed on test machine (awaiting runtime verification)</td></tr>
       <tr><td>Microsoft Edge, Braille displays, Laptop keyboard layout</td><td>Supported by design; physical/hardware runtime verification pending user session</td></tr>
     </tbody>
