@@ -1,0 +1,270 @@
+; Google Contacts for JAWS 2.0.0 - Semantic HTML Help Center, Keyboard Reference, and Context Help
+; Uses native JAWS Results Viewer HTML APIs (zero myExtensions/ResultsViewer.jkm required).
+
+void function GconShowHtmlHelp(string winTitle, string bodyHtml)
+if UserBufferIsActiveResultsViewer()
+	UserBufferDeactivateResultsViewer()
+elif UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+gbGconHelpPrevVpc = IsVirtualPCCursor()
+gbGconHelpViewerActive = true
+var string docHtml =
+	"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'none'; script-src 'none';\">" +
+	"<title>" + winTitle + "</title></head><body><div id=\"gcon-help-doc\">" +
+	bodyHtml +
+	"</div></body></html>"
+UserBufferClearResultsViewer()
+UpdateResultsViewerTitle(winTitle)
+UserBufferAddTextResultsViewer(docHtml)
+UserBufferActivate()
+EndFunction
+
+string function GconBuildHotKeyHelpHtml()
+var string h =
+	"<h1>Google Contacts Keyboard Command Reference - Google Workspace for JAWS " + gconVersion + "</h1>" +
+	"<p>Google Workspace for JAWS brings a fast, Microsoft Outlook People-inspired desktop experience to Google Contacts using pure native JAWS scripts. Not affiliated with Google, Microsoft, or Freedom Scientific.</p>" +
+	"<p><strong>Navigating this help:</strong> Press <strong>H</strong> or <strong>Shift+H</strong> for headings, <strong>JAWS Key+F6</strong> for the Headings List, <strong>Up/Down</strong> or <strong>Say All (JAWS Key+Down)</strong> to read, <strong>Ctrl+F</strong> to search, and <strong>Escape</strong> to close and return to Google Contacts. Press <strong>Alt+Shift+F1</strong> for the Help Center or <strong>Alt+Shift+F2</strong> for Interactive Safe Practice Training.</p>" +
+	"<nav aria-label=\"Table of Contents\"><h2>Table of Contents</h2><ul>" +
+	"<li><a href=\"#everyday\">Everyday Commands at a Glance</a></li>" +
+	"<li><a href=\"#list\">Navigating Your Contact List</a></li>" +
+	"<li><a href=\"#details\">Reading Contact Details and Direct Fields</a></li>" +
+	"<li><a href=\"#editor\">Creating and Editing Contacts (Outlook Tab Order)</a></li>" +
+	"<li><a href=\"#search\">Searching, Labels, Duplicates, and Organization</a></li>" +
+	"<li><a href=\"#workspace\">Gmail and Calendar Integration</a></li>" +
+	"<li><a href=\"#help\">Help, Training, and Controls</a></li>" +
+	"</ul></nav>"
+
+h = h +
+	"<h2 id=\"everyday\">Everyday Commands at a Glance</h2><ul>" +
+	"<li><strong>Up / Down Arrow, Home, End, Page Up / Down</strong>: Browse contacts with concise single-spoken summaries.</li>" +
+	"<li><strong>Enter</strong>: Open the focused contact in a restricted Contact Details reader.</li>" +
+	"<li><strong>Escape</strong>: Close Contact Details or the Editor (prompts Keep / Save / Discard if modified) and return to your exact originating contact.</li>" +
+	"<li><strong>Ctrl+N / Ctrl+Shift+E</strong>: Create a new contact or edit the focused contact.</li>" +
+	"<li><strong>Ctrl+S or Ctrl+Enter</strong>: Save the contact with positive confirmation.</li>" +
+	"<li><strong>Ctrl+E</strong>: Focus Google Contacts Search.</li>" +
+	"<li><strong>Alt+1 through Alt+9</strong>: Read (double-tap copies) or jump directly to Name, Email, Phone, Company, Address, Birthday, Notes, Labels, and Job Title / Website.</li>" +
+	"<li><strong>Alt+Shift+W / Alt+Shift+K</strong>: Start a Gmail draft or draft Calendar meeting with the contact (never sends automatically).</li>" +
+	"</ul>"
+
+h = h +
+	"<h2 id=\"list\">Navigating Your Contact List</h2><ul>" +
+	"<li><strong>Up / Down Arrow</strong>: Move one contact with name, primary email or phone, selection state, and position.</li>" +
+	"<li><strong>Home / End / Page Up / Page Down</strong>: Jump to first, last, or 10 contacts away.</li>" +
+	"<li><strong>Ctrl+Space</strong>: Toggle selection on the focused contact.</li>" +
+	"<li><strong>Alt+Shift+S</strong>: Announce current view, visible contact count, position, and selection count.</li>" +
+	"</ul>"
+
+h = h +
+	"<h2 id=\"details\">Reading Contact Details and Direct Fields</h2><ul>" +
+	"<li><strong>Enter</strong>: Opens the contact in a restricted Virtual PC Cursor reader so sidebars stay out of your way.</li>" +
+	"<li><strong>Alt+1</strong>: Name (Editor: First name).</li>" +
+	"<li><strong>Alt+2</strong>: Email addresses (Editor: Email). Double-tap in Details to copy.</li>" +
+	"<li><strong>Alt+3</strong>: Phone numbers (Editor: Phone). Double-tap in Details to copy.</li>" +
+	"<li><strong>Alt+4</strong>: Company and job title (Editor: Company).</li>" +
+	"<li><strong>Alt+5</strong>: Mailing address (Editor: Street / Add address).</li>" +
+	"<li><strong>Alt+6</strong>: Birthday (Editor: Birthday month).</li>" +
+	"<li><strong>Alt+7</strong>: Notes (Editor: Notes).</li>" +
+	"<li><strong>Alt+8</strong>: Labels (Editor: Manage labels).</li>" +
+	"<li><strong>Alt+9</strong>: Website / additional info (Editor: Job title).</li>" +
+	"</ul>"
+
+h = h +
+	"<h2 id=\"editor\">Creating and Editing Contacts (Outlook Tab Order)</h2><ul>" +
+	"<li><strong>Ctrl+N</strong>: Opens New Contact focused directly in First name.</li>" +
+	"<li><strong>Ctrl+Shift+E</strong>: Edits the focused contact.</li>" +
+	"<li><strong>Tab / Shift+Tab</strong>: Moves cleanly through First name, Last name, Company, Job title, Email, Phone, Address, Birthday month, Notes, and Save, skipping Remove and clutter buttons.</li>" +
+	"<li><strong>Alt+Shift+T</strong>: Toggles between Streamlined Outlook Tab Order and Full Native Google Contacts Tab Order.</li>" +
+	"<li><strong>Alt+0 or Alt+Shift+O</strong>: Opens Advanced Options (Manage labels, Add email, Add phone, Add address, Show more fields, Add to favorites, Set contact photo).</li>" +
+	"<li><strong>Ctrl+S or Ctrl+Enter</strong>: Saves and waits for positive Google Contacts confirmation.</li>" +
+	"<li><strong>Escape</strong>: Closes immediately if untouched, or asks Keep editing / Save changes / Discard changes if modified.</li>" +
+	"</ul>"
+
+h = h +
+	"<h2 id=\"search\">Searching, Labels, Duplicates, and Organization</h2><ul>" +
+	"<li><strong>Ctrl+E</strong>: Focuses Google Contacts Search and selects any previous query.</li>" +
+	"<li><strong>Alt+Shift+V</strong>: Opens Views and Labels chooser (Contacts, Frequent, Other contacts, Merge & fix, Trash, and all user labels).</li>" +
+	"<li><strong>Alt+Shift+M</strong>: Opens Merge & fix for native duplicate review (never auto-merges without your approval).</li>" +
+	"<li><strong>Alt+Shift+I</strong>: Opens Import, Export, and Print chooser.</li>" +
+	"<li><strong>Delete or Ctrl+D</strong> (outside edit fields): Confirms moving the focused or selected contact(s) to Trash. Inside edit fields, Delete edits text normally.</li>" +
+	"<li><strong>Alt+Shift+U</strong>: Activates Google Contacts' Undo button when available.</li>" +
+	"</ul>"
+
+h = h +
+	"<h2 id=\"workspace\">Gmail and Calendar Integration</h2><ul>" +
+	"<li><strong>Alt+Shift+W</strong>: Opens a confirmed Gmail Compose draft addressed to the open contact (with a chooser if multiple email addresses exist; never sends automatically).</li>" +
+	"<li><strong>Alt+Shift+K</strong>: Opens a confirmed draft Google Calendar appointment with the open contact as guest (never saves or sends invitations automatically).</li>" +
+	"<li><strong>Ctrl+Alt+G</strong>: Opens the optional Google Workspace Launcher (Mail, Calendar, Contacts, Drive, Tasks).</li>" +
+	"</ul>"
+
+h = h +
+	"<h2 id=\"help\">Help, Training, and Controls</h2><ul>" +
+	"<li><strong>JAWS Key+H</strong>: This Keyboard Command Reference.</li>" +
+	"<li><strong>JAWS Key+F1</strong>: Context-Sensitive Help (or current step hint during Safe Practice Mode).</li>" +
+	"<li><strong>Alt+Shift+F1</strong>: 12-chapter Google Workspace for JAWS Help Center.</li>" +
+	"<li><strong>Alt+Shift+F2</strong>: Interactive Google Contacts Learning Center (7 Safe Practice Lessons).</li>" +
+	"<li><strong>Alt+Shift+L</strong>: Temporarily suspend or resume Google Contacts scripts.</li>" +
+	"<li><strong>Ctrl+Shift+F12</strong>: Speak live version and diagnostic status.</li>" +
+	"</ul>"
+return h
+EndFunction
+
+void function GconShowHelpCenter()
+var string items =
+	"1. Welcome to Google Workspace for JAWS|" +
+	"2. Getting Started with Google Contacts|" +
+	"3. Contact List Navigation and Selection|" +
+	"4. Reading Contact Details and Copying Fields|" +
+	"5. Creating and Editing Contacts (Outlook Tab Order)|" +
+	"6. Complete Contacts Keyboard Reference|" +
+	"7. Searching, Labels, and Views|" +
+	"8. Duplicates (Merge & Fix), Import, Export, and Trash|" +
+	"9. Gmail and Google Calendar Integration|" +
+	"10. Interactive Learning Center (Alt+Shift+F2)|" +
+	"11. Troubleshooting and Privacy|" +
+	"12. About Google Workspace for JAWS " + gconVersion
+var int choice = DlgSelectItemInList(items, "Google Contacts for JAWS " + gconVersion + " - Help Center", false)
+if choice <= 0
+	if !gbGconHelpPrevVpc && IsVirtualPCCursor()
+		GconSilentlyToggleVPC(0)
+	endIf
+	return
+endIf
+if choice == 6
+	GconShowHtmlHelp("Google Contacts Keyboard Command Reference - Google Workspace for JAWS " + gconVersion, GconBuildHotKeyHelpHtml())
+	return
+endIf
+if choice == 10
+	PerformScript GconLearningCenter()
+	return
+endIf
+var string title = "Google Contacts Help Center - Google Workspace for JAWS " + gconVersion
+var string body = cscNull
+if choice == 1
+	title = "Welcome - Google Workspace for JAWS " + gconVersion
+	body = "<h1>Welcome to Google Workspace for JAWS " + gconVersion + "</h1><h2>Outlook-Style Mail, Calendar, and Contacts</h2><p>Google Workspace for JAWS brings a unified, fast, Outlook-inspired experience to Gmail, Google Calendar, and Google Contacts using pure native JAWS scripts with zero browser extensions or companion apps.</p><h2>Closing</h2><p>Press <strong>Escape</strong> to return to Google Contacts.</p>"
+elif choice == 2
+	title = "Getting Started - Google Contacts for JAWS " + gconVersion
+	body = "<h1>Getting Started with Google Contacts</h1><h2>Quick Checklist</h2><ol><li>Open <code>contacts.google.com</code> in Chrome or Edge.</li><li>Press <strong>Ctrl+Shift+F12</strong> to confirm <em>Google Contacts standalone " + gconVersion + "</em> is loaded.</li><li>Use <strong>Up/Down</strong> to browse contacts, <strong>Enter</strong> to read details, <strong>Ctrl+N</strong> to create a contact, and <strong>Alt+Shift+F2</strong> for Safe Practice Training.</li></ol><h2>Closing</h2><p>Press <strong>Escape</strong> to close.</p>"
+elif choice == 3
+	title = "Contact List and Selection - Google Contacts"
+	body = "<h1>Contact List Navigation and Selection</h1><h2>Moving and Selecting</h2><p>Virtual PC Cursor stays off in the list for fast desktop-style browsing. Use <strong>Up/Down</strong>, <strong>Home/End</strong>, <strong>Page Up/Down</strong>, <strong>Ctrl+Space</strong> to select contacts, and <strong>Alt+Shift+S</strong> for list status.</p><h2>Closing</h2><p>Press <strong>Escape</strong> to close.</p>"
+elif choice == 4
+	title = "Reading Contact Details - Google Contacts"
+	body = "<h1>Reading Contact Details and Direct Fields</h1><h2>Direct Shortcuts</h2><p>Press <strong>Enter</strong> to open Contact Details in a restricted Virtual Cursor reader. Press <strong>Alt+1</strong> (Name), <strong>Alt+2</strong> (Email), <strong>Alt+3</strong> (Phone), <strong>Alt+4</strong> (Company/Title), <strong>Alt+5</strong> (Address), <strong>Alt+6</strong> (Birthday), <strong>Alt+7</strong> (Notes), <strong>Alt+8</strong> (Labels), or <strong>Alt+9</strong> (Website). Double-tap any shortcut to copy to clipboard. Press <strong>Escape</strong> to return to your exact list row.</p>"
+elif choice == 5
+	title = "Creating and Editing Contacts - Google Contacts"
+	body = "<h1>Creating and Editing Contacts</h1><h2>Streamlined Outlook Tab Order</h2><p>Press <strong>Ctrl+N</strong> (new) or <strong>Ctrl+Shift+E</strong> (edit). <strong>Tab</strong> and <strong>Shift+Tab</strong> step cleanly through First name, Last name, Company, Job title, Email, Phone, Address, Birthday month, Notes, and Save. Press <strong>Alt+Shift+T</strong> for Full Native Tab Order, <strong>Alt+0</strong> for Advanced Options, <strong>Ctrl+S</strong> to save, and <strong>Escape</strong> to cancel safely with unsaved-changes protection.</p>"
+elif choice == 7
+	title = "Searching and Labels - Google Contacts"
+	body = "<h1>Searching, Labels, and Views</h1><h2>Finding People and Groups</h2><p>Press <strong>Ctrl+E</strong> to focus Google Contacts Search. Press <strong>Alt+Shift+V</strong> to switch between Contacts, Frequent, Other contacts, Merge &amp; fix, Trash, and your custom labels.</p>"
+elif choice == 8
+	title = "Duplicates, Import, Export, and Trash"
+	body = "<h1>Duplicates, Import, Export, and Trash</h1><h2>Safe Contact Maintenance</h2><p>Press <strong>Alt+Shift+M</strong> to review native Merge &amp; fix duplicate suggestions (never auto-merged). Press <strong>Alt+Shift+I</strong> for Import, Export, and Print. Press <strong>Delete</strong> or <strong>Ctrl+D</strong> (outside edit fields) for confirmed Trash deletion, and <strong>Alt+Shift+U</strong> to Undo.</p>"
+elif choice == 9
+	title = "Gmail and Calendar Integration"
+	body = "<h1>Using Google Contacts with Gmail and Calendar</h1><h2>Safe Draft Workflows</h2><p>On an open contact with an email address, press <strong>Alt+Shift+W</strong> to open a Gmail Compose draft (never auto-sent) or <strong>Alt+Shift+K</strong> to open a draft Google Calendar appointment (never auto-saved or emailed). When a contact has multiple email addresses, JAWS lets you pick the exact address first.</p>"
+elif choice == 11
+	title = "Troubleshooting and Privacy"
+	body = "<h1>Troubleshooting and Privacy</h1><h2>Zero Local Contact Database</h2><p>Google Contacts for JAWS never stores your contact names, emails, phones, or notes in INI files or local databases. If a shortcut does not respond, press <strong>Ctrl+Shift+F12</strong> to check script status or <strong>Alt+Shift+L</strong> to resume if suspended.</p>"
+else
+	title = "About Google Workspace for JAWS " + gconVersion
+	body = "<h1>About Google Workspace for JAWS " + gconVersion + "</h1><p>Version " + gconVersion + " includes Outlook-style Gmail, Google Calendar, Google Contacts, Semantic HTML Help Center, and Interactive Learning Center using pure native JAWS scripts. Not affiliated with Google, Microsoft, or Freedom Scientific.</p>"
+endIf
+GconShowHtmlHelp(title, body)
+EndFunction
+
+Script GconHelpCenter ()
+if GconLearnIsActive()
+	GconLearnHandleAction("help_center")
+	return
+endIf
+if gbGconSuspended || (!GconInContacts() && !(UserBufferIsActiveResultsViewer() && gbGconHelpViewerActive) && !(UserBufferIsActive() && gbGconHelpViewerActive))
+	TypeCurrentScriptKey()
+	return
+endIf
+GconShowHelpCenter()
+EndScript
+
+Script HotKeyHelp ()
+if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGconHelpViewerActive && IsSameScript()
+	GconShowHelpCenter()
+	return
+endIf
+if gbGconSuspended || !GconInContacts()
+	PerformScript HotKeyHelp()
+	return
+endIf
+if IsSameScript()
+	GconShowHelpCenter()
+	return
+endIf
+GconShowHtmlHelp("Google Contacts Keyboard Command Reference - Google Workspace for JAWS " + gconVersion, GconBuildHotKeyHelpHtml())
+EndScript
+
+Script ScreenSensitiveHelp ()
+if GconLearnSpeakHintIfActive() return endIf
+if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGconHelpViewerActive && IsSameScript()
+	GconShowHelpCenter()
+	return
+endIf
+if gbGconSuspended || !GconInContacts()
+	PerformScript ScreenSensitiveHelp()
+	return
+endIf
+if IsSameScript()
+	GconShowHelpCenter()
+	return
+endIf
+var object doc = GconDoc()
+var string ctxTitle = "Google Contacts List"
+var string about = "You are browsing Google Contacts with Virtual PC Cursor off for fast desktop-style navigation."
+var string cmds =
+	"<li><strong>Up/Down, Home, End, Page Up/Down</strong>: Browse contacts.</li>" +
+	"<li><strong>Enter</strong>: Open Contact Details.</li>" +
+	"<li><strong>Ctrl+N / Ctrl+Shift+E</strong>: Create or edit a contact.</li>" +
+	"<li><strong>Ctrl+E / Alt+Shift+V / Alt+Shift+M</strong>: Search, Views/Labels, or Merge &amp; fix.</li>" +
+	"<li><strong>Ctrl+Space / Delete</strong>: Select or move to Trash with confirmation.</li>"
+var string tips = "Press <strong>Alt+Shift+F2</strong> anytime for Safe Practice Training."
+var string fldName = StringLower(GconCleanText(GetObjectName(SOURCE_CACHED_DATA)))
+if StringContains(fldName, "search")
+	ctxTitle = "Google Contacts Search Field"
+	about = "You are in Google Contacts Search. Type a name, email, phone, or company and press Enter."
+	cmds = "<li><strong>Enter</strong>: Show matching contacts.</li><li><strong>Escape</strong>: Clear or exit search.</li>"
+	tips = "Contacts with identical names are distinguished by email and details in the list."
+elif doc && GconIsEditorPage(doc)
+	ctxTitle = "Google Contacts Editor"
+	if fldName ctxTitle = "Contact Editor - " + GconCleanText(GetObjectName(SOURCE_CACHED_DATA)) endIf
+	about = "You are creating or editing a contact using Streamlined Outlook Tab Order."
+	cmds =
+		"<li><strong>Tab / Shift+Tab</strong>: Step cleanly through Name, Company, Job title, Email, Phone, Address, Birthday, Notes, and Save.</li>" +
+		"<li><strong>Alt+1 through Alt+9</strong>: Jump directly to First name, Email, Phone, Company, Address, Birthday, Notes, Labels, or Job title.</li>" +
+		"<li><strong>Alt+0 / Alt+Shift+T</strong>: Open Advanced Options or toggle Full Native Tab Order.</li>" +
+		"<li><strong>Ctrl+S / Ctrl+Enter</strong>: Save with positive confirmation.</li>" +
+		"<li><strong>Escape</strong>: Close immediately if untouched, or Keep / Save / Discard if modified.</li>"
+	tips = "Inside edit fields, Delete edits text normally and never deletes the contact."
+elif gbGconInDetailsReader || (doc && GconIsDetailsPage(doc))
+	ctxTitle = "Contact Details Reader"
+	about = "You are reading a contact's details with Virtual PC Cursor restricted to the contact card."
+	cmds =
+		"<li><strong>Up/Down, Say All</strong>: Read all available fields natively.</li>" +
+		"<li><strong>Alt+1 through Alt+9</strong>: Read Name, Email, Phone, Company, Address, Birthday, Notes, Labels, or Website (double-tap copies).</li>" +
+		"<li><strong>Ctrl+Shift+E</strong>: Edit this contact.</li>" +
+		"<li><strong>Alt+Shift+W / Alt+Shift+K</strong>: Start a Gmail draft or Calendar appointment with this contact.</li>" +
+		"<li><strong>Escape</strong>: Return to your exact originating row in the contact list.</li>"
+	tips = "Organization directory entries may be read-only."
+endIf
+var string h =
+	"<h1>Context Help: " + ctxTitle + "</h1>" +
+	"<h2>About This Area</h2><p>" + about + "</p>" +
+	"<h2>Essential Keyboard Commands</h2><ul>" + cmds + "</ul>" +
+	"<h2>Tips</h2><p>" + tips + "</p>" +
+	"<h2>More Help</h2><ul>" +
+	"<li><strong>Escape</strong>: Close this help window and return to " + ctxTitle + ".</li>" +
+	"<li><strong>JAWS Key+H</strong>: Complete Google Contacts Keyboard Command Reference.</li>" +
+	"<li><strong>Alt+Shift+F1</strong>: 12-chapter Help Center.</li>" +
+	"<li><strong>Alt+Shift+F2</strong>: Interactive Learning Center (Safe Practice Mode).</li>" +
+	"</ul>"
+GconShowHtmlHelp("Context Help: " + ctxTitle + " - Google Workspace for JAWS " + gconVersion, h)
+EndScript

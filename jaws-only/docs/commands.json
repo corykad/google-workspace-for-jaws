@@ -1,6 +1,6 @@
 {
   "product": "Google Workspace for JAWS",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "gmail": [
     {"script": "GfjPlainUp", "key": "UpArrow", "context": "Message list / Search results", "name": "Previous message", "summary": "Moves to the previous conversation row, clears selection, and announces the message header once."},
     {"script": "GfjPlainDown", "key": "DownArrow", "context": "Message list / Search results", "name": "Next message", "summary": "Moves to the next conversation row, clears selection, and announces the message header once."},
@@ -94,5 +94,36 @@
     {"script": "GcalHelpCenter", "key": "Alt+Shift+F1", "context": "Google Calendar", "name": "Interactive Help Center", "summary": "Opens the 12-chapter semantic HTML Help Center directly (also reachable by double-pressing JAWS Key+H or JAWS Key+F1)."},
     {"script": "GcalLearningCenter", "key": "Alt+Shift+F2", "context": "Google Calendar", "name": "Interactive Learning Center", "summary": "Opens the 10-lesson Interactive Learning Center with Safe Practice Mode (press again during practice for Training Controls)."},
     {"script": "GcalProfileCheck", "key": "Control+Shift+F12", "context": "Google Calendar", "name": "Live diagnostic status", "summary": "Speaks the installed version and current Calendar cursor and state diagnostic."}
+  ],
+  "contacts": [
+    {"script": "GconNewContact", "key": "Control+N", "context": "Google Contacts", "name": "New contact", "summary": "Opens the New Contact editor and places focus directly in First name."},
+    {"script": "GconNewBrowserWindow", "key": "Alt+Control+N", "context": "Google Contacts", "name": "New browser window", "summary": "Opens a new browser window while keeping Ctrl+N for New Contact."},
+    {"script": "GconEditContact", "key": "Control+Shift+E", "context": "Contacts list / Contact details", "name": "Edit contact", "summary": "Opens the focused contact in the streamlined Contact Editor."},
+    {"script": "GconSaveContact", "key": "Control+S", "altKey": "Control+Enter", "context": "Contact editor", "name": "Save contact", "summary": "Saves the open contact and waits for positive Google Contacts confirmation."},
+    {"script": "GconSearch", "key": "Control+E", "context": "Google Contacts", "name": "Search contacts", "summary": "Focuses Google Contacts Search and selects any previous query."},
+    {"script": "GconToggleSelect", "key": "Control+Space", "context": "Contacts list", "name": "Toggle selection", "summary": "Selects or unselects the focused contact without moving focus."},
+    {"script": "JAWSDelete", "key": "Delete", "altKey": "Control+D", "context": "Contacts list / Contact details", "name": "Delete contact (confirmed)", "summary": "Prompts before moving the focused or selected contact(s) to Trash; edits text normally inside input fields."},
+    {"script": "GconUndo", "key": "Alt+Shift+U", "context": "Google Contacts", "name": "Undo", "summary": "Activates Google Contacts Undo button when available."},
+    {"script": "GconViewsAndLabels", "key": "Alt+Shift+V", "context": "Google Contacts", "name": "Views and Labels chooser", "summary": "Opens an accessible list of Contacts, Frequent, Other contacts, Merge & fix, Trash, and custom labels."},
+    {"script": "GconMergeAndFix", "key": "Alt+Shift+M", "context": "Google Contacts", "name": "Merge & fix duplicates", "summary": "Opens Google Contacts native duplicate suggestions for user review."},
+    {"script": "GconImportExport", "key": "Alt+Shift+I", "context": "Google Contacts", "name": "Import, Export, and Print", "summary": "Opens a chooser for native CSV/vCard Import, Export, and Print dialogs."},
+    {"script": "GconEmailContact", "key": "Alt+Shift+W", "context": "Contact details", "name": "Write email in Gmail", "summary": "Opens a confirmed Gmail Compose draft addressed to the contact (chooser if multiple emails; never sends automatically)."},
+    {"script": "GconScheduleWithContact", "key": "Alt+Shift+K", "context": "Contact details", "name": "Schedule meeting in Calendar", "summary": "Opens a confirmed draft Google Calendar appointment with the contact (never saves or invites automatically)."},
+    {"script": "GconStatusSummary", "key": "Alt+Shift+S", "context": "Google Contacts", "name": "Status summary", "summary": "Announces current view, visible contact count, position, and selection count."},
+    {"script": "GconToggleEditorTabMode", "key": "Alt+Shift+T", "context": "Contact editor", "name": "Toggle streamlined vs full Tab order", "summary": "Switches between Streamlined Outlook Tab Order and Full Native Google Contacts Tab Order."},
+    {"script": "GconAdvancedOptions", "key": "Alt+0", "altKey": "Alt+Shift+O", "context": "Contact editor", "name": "Advanced editor options", "summary": "Opens a chooser for Manage labels, Add email, Add phone, Add address, Show more fields, Add to favorites, and Set contact photo."},
+    {"script": "GconField1", "key": "Alt+1", "context": "Contact details / Editor", "name": "Name / First name", "summary": "Reads full name in Details (double-tap copies) or focuses First name in Editor."},
+    {"script": "GconField2", "key": "Alt+2", "context": "Contact details / Editor", "name": "Email addresses", "summary": "Reads email addresses in Details (double-tap copies) or focuses Email in Editor."},
+    {"script": "GconField3", "key": "Alt+3", "context": "Contact details / Editor", "name": "Phone numbers", "summary": "Reads phone numbers in Details (double-tap copies) or focuses Phone in Editor."},
+    {"script": "GconField4", "key": "Alt+4", "context": "Contact details / Editor", "name": "Company & job title", "summary": "Reads company and title in Details (double-tap copies) or focuses Company in Editor."},
+    {"script": "GconField5", "key": "Alt+5", "context": "Contact details / Editor", "name": "Mailing address", "summary": "Reads address in Details (double-tap copies) or focuses Address in Editor."},
+    {"script": "GconField6", "key": "Alt+6", "context": "Contact details / Editor", "name": "Birthday", "summary": "Reads birthday in Details (double-tap copies) or focuses Birthday month in Editor."},
+    {"script": "GconField7", "key": "Alt+7", "context": "Contact details / Editor", "name": "Notes", "summary": "Reads notes in Details (double-tap copies) or focuses Notes in Editor."},
+    {"script": "GconField8", "key": "Alt+8", "context": "Contact details / Editor", "name": "Labels", "summary": "Reads labels in Details or focuses Manage labels in Editor."},
+    {"script": "GconField9", "key": "Alt+9", "context": "Contact details / Editor", "name": "Website / Job title", "summary": "Reads website in Details (double-tap copies) or focuses Job title in Editor."},
+    {"script": "GconToggleStandalone", "key": "Alt+Shift+L", "context": "Google Contacts", "name": "Toggle Contacts scripts", "summary": "Temporarily suspends or resumes Google Contacts for JAWS enhancements."},
+    {"script": "GconHelpCenter", "key": "Alt+Shift+F1", "context": "Google Contacts", "name": "Interactive Help Center", "summary": "Opens the 12-chapter semantic HTML Help Center for Google Contacts."},
+    {"script": "GconLearningCenter", "key": "Alt+Shift+F2", "context": "Google Contacts", "name": "Interactive Learning Center", "summary": "Opens the 7-lesson Interactive Contacts Learning Center with Safe Practice Mode."},
+    {"script": "GconProfileCheck", "key": "Control+Shift+F12", "context": "Google Contacts", "name": "Live diagnostic status", "summary": "Speaks the installed version and current Google Contacts state diagnostic."}
   ]
 }

@@ -54,7 +54,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 1.2.0 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 2.0.0 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -548,6 +548,33 @@ Assert-Equal ($source.Contains('curFocus != ghGfjLearnFocus || curBrowser != ghG
 Assert-Equal ($source.Contains('IniReadString("Session", "LastWindowTitle"') -and $calSource.Contains('IniReadString("Session", "LastWindowTitle"')) $true 'Both First-Run guards silently skip existing upgraders'
 Write-Output 'PASS: Interactive Learning Center and Safe Simulation Isolation checks.'
 
+# Group 9: Google Contacts 2.0.0 structural, command drift, Help, and Safe Practice Isolation checks
+$conDir = Join-Path $PSScriptRoot 'contacts'
+$conScriptFiles = 'GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss'
+$conSource = ($conScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $conDir $_) -Raw }) -join "`r`n"
+$conKeymapPath = Join-Path $conDir 'contacts.google.com.jkm'
+$conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -match '=' }
+$conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
+Assert-Equal ($conSource.Contains('gconVersion = "2.0.0"')) $true 'Google Contacts version is synchronized at 2.0.0'
+Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
+Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)') -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements semantic HTML Help Center, TOC, and headings'
+Assert-Equal ($conSource.Contains('Script GconLearningCenter ()') -and $conSource.Contains('GconLearnShowWelcome') -and $conSource.Contains('curFocus != ghGconLearnFocus || curBrowser != ghGconLearnBrowser')) $true 'GconLearn.jss provides 7-lesson Learning Center and strict HWND ownership verification'
+foreach ($mutCon in @('Script GconSaveContact ()', 'Script GconDeleteContact ()', 'Script JAWSDelete ()', 'Script GconNewContact ()', 'Script GconEditContact ()', 'Script GconEmailContact ()', 'Script GconScheduleWithContact ()', 'Script GconMergeAndFix ()')) {
+    $idx = $conSource.IndexOf($mutCon)
+    Assert-Equal ($idx -ge 0) $true "Contacts mutating script exists: $mutCon"
+    $slice = $conSource.Substring($idx, [Math]::Min(160, $conSource.Length - $idx))
+    Assert-Equal ($slice.Contains('if GconLearnIsActive()') -and $slice.Contains('GconLearnHandleAction(')) $true "Contacts mutating script $mutCon enforces strict Safe Practice isolation guard"
+}
+Assert-Equal ($conSource.Contains('if GconInEditor() || !GconInContacts() || gbGconSuspended')) $true 'Contacts Delete never hijacks text editing inside input fields'
+foreach ($cmd in $cmdInv.contacts) {
+    $sc = [string]$cmd.script
+    if ($sc -and $sc -like 'Gcon*') {
+        Assert-Equal ($conSource -match ('(?im)^Script\s+' + [regex]::Escape($sc) + '\s*\(')) $true "commands.json Contacts script $sc exists in source"
+        Assert-Equal ($conBoundScripts -contains $sc) $true "commands.json Contacts script $sc is bound in contacts.google.com.jkm"
+    }
+}
+Write-Output "PASS: Google Contacts 2.0.0 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
+
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
 $tempRoot = (Resolve-Path -LiteralPath $env:TEMP).Path
@@ -572,6 +599,11 @@ try {
     New-Item -ItemType Directory -Path $pkgCal -Force | Out-Null
     foreach ($name in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'GcalLearn.jss', 'calendar.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $calDir $name) -Destination $pkgCal
+    }
+    $pkgCon = Join-Path $package 'contacts'
+    New-Item -ItemType Directory -Path $pkgCon -Force | Out-Null
+    foreach ($name in @('GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss', 'contacts.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $conDir $name) -Destination $pkgCon
     }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
     $receipt = Join-Path $env:LOCALAPPDATA 'GmailForJAWS/Standalone/active.json'
@@ -761,7 +793,7 @@ public static class GwlTestWinMsg {
     }
 
     # Regression guard: never rely on vendor-update-only GetXMLDomDocItemText in Gmail, Calendar, or Manager prototypes.
-    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss')) {
+    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss', 'contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss')) {
         $rawSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $srcFile) -Raw
         Assert-Equal ($rawSrc.IndexOf('GetXMLDomDocItemText', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) $true "$srcFile does not depend on JAWS-2027-update-only GetXMLDomDocItemText"
     }
@@ -842,6 +874,9 @@ public static class GwlTestWinMsg {
 
         $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $calSrcPaths @() 'Google Calendar'
+
+        $conSrcPaths = @('contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        & $assertResolvedCalls $conSrcPaths @() 'Google Contacts'
 
         # Also validate every prototype injected by Manage-GmailStandalone.ps1.
         $mgrRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw

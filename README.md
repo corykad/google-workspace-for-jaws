@@ -1,8 +1,8 @@
-# Google Workspace for JAWS 1.2.0
+# Google Workspace for JAWS 2.0.0 (Version 2 — Mail, Calendar & Contacts)
 
-**Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
+**Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`), Google Calendar (`calendar.google.com`), and Google Contacts (`contacts.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
 
-Version 1.2.0 is the first public release candidate (including the Interactive Learning Center and Safe Practice Mode). The [release checklist](RELEASE_CHECKLIST.md) records independent runtime verification and the remaining post-restart/hardware checks. Google Contacts is planned for Version 2 ([ROADMAP_V2_CONTACTS.md](ROADMAP_V2_CONTACTS.md)).
+Version 2.0.0 (`v2-google-contacts` branch) adds Outlook-inspired Google Contacts while Version 1 (`1.2.0`) remains frozen on `master`. See [HANDOFF.md](HANDOFF.md) and [CONTACTS_TEST_MATRIX.csv](CONTACTS_TEST_MATRIX.csv) for verification status.
 
 > **Independent Community Project:** Google Workspace for JAWS is not affiliated with, endorsed by, or officially supported by Google, Microsoft, or Freedom Scientific.
 
@@ -21,12 +21,13 @@ Version 1.2.0 is the first public release candidate (including the Interactive L
 - **Gmail Keyboard Reference:** [jaws-only/SHORTCUTS.txt](jaws-only/SHORTCUTS.txt)
 - **Google Calendar Keyboard Reference:** [jaws-only/CALENDAR_SHORTCUTS.txt](jaws-only/CALENDAR_SHORTCUTS.txt)
 - **Portable Extraction Install Guide:** [jaws-only/PORTABLE_INSTALL.txt](jaws-only/PORTABLE_INSTALL.txt)
+- **Google Contacts Keyboard Reference:** [jaws-only/CONTACTS_SHORTCUTS.txt](jaws-only/CONTACTS_SHORTCUTS.txt)
 - **Standalone Project README:** [jaws-only/README.md](jaws-only/README.md)
 
 ## Installation
 
-1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-1.2.0-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
-2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-1.2.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
+1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
+2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (includes prebuilt binaries for JAWS 2026 and JAWS 2027).
 3. **Prerequisites:** Turn **Keyboard shortcuts ON** in Gmail Settings (*See all settings -> General -> Keyboard shortcuts*) and Google Calendar Settings (*Settings -> Keyboard shortcuts*). Restart JAWS after installing.
 
 ## Supported Environments (Honest Verification Matrix)

@@ -31,7 +31,7 @@ Write-Output "Compiling unified installer with $iscc ..."
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.2.0' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.0' }
 $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"
@@ -50,8 +50,8 @@ $isoLocal = Join-Path $stageRoot 'IsoLocalAppData'
 $prevApp = $env:APPDATA
 $prevLocal = $env:LOCALAPPDATA
 try {
-    New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'launcher'), (Join-Path $pkgDir 'docs'), $isoApp, $isoLocal -Force | Out-Null
-    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'README.md',
+    New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'contacts'), (Join-Path $pkgDir 'launcher'), (Join-Path $pkgDir 'docs'), $isoApp, $isoLocal -Force | Out-Null
+    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'README.md',
         'Manage-GmailStandalone.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
         'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjRvShared.jss', 'ResultsViewer.jkm',
         'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
@@ -62,6 +62,9 @@ try {
     }
     foreach ($cf in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'GcalLearn.jss', 'calendar.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "calendar\$cf") -Destination (Join-Path $pkgDir "calendar\$cf") -Force
+    }
+    foreach ($cnf in @('GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss', 'contacts.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "contacts\$cnf") -Destination (Join-Path $pkgDir "contacts\$cnf") -Force
     }
     Copy-Item -LiteralPath (Join-Path $jawsOnlyDir 'launcher\GoogleWorkspaceLauncher.ps1') -Destination (Join-Path $pkgDir 'launcher\GoogleWorkspaceLauncher.ps1') -Force
 
@@ -119,7 +122,8 @@ start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidde
         New-Item -ItemType Directory -Path $prebuiltDir -Force | Out-Null
         foreach ($pf in @('Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GmailConfirmSend.ps1',
             'GfjRvShared.jss', 'myExtensions.jss', 'myExtensions.jsb', 'ResultsViewer.jkm',
-            'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm')) {
+            'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm',
+            'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm')) {
             $srcP = Join-Path $isoSettings $pf
             if (Test-Path -LiteralPath $srcP -PathType Leaf) {
                 Copy-Item -LiteralPath $srcP -Destination (Join-Path $prebuiltDir $pf) -Force

@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.2.0 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 2.0.0 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; Installs Gmail for JAWS, Google Calendar for JAWS, offline documentation, and the Ctrl+Alt+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -37,7 +37,8 @@ FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease r
 [Components]
 Name: "gmail"; Description: "Gmail for JAWS (mail.google.com)"; Types: full compact custom
 Name: "calendar"; Description: "Google Calendar for JAWS (calendar.google.com)"; Types: full compact custom
-Name: "launcher"; Description: "Google Workspace Launcher (Ctrl+Alt+G Mail & Calendar chooser)"; Types: full compact custom
+Name: "contacts"; Description: "Google Contacts for JAWS (contacts.google.com)"; Types: full compact custom
+Name: "launcher"; Description: "Google Workspace Launcher (Ctrl+Alt+G Mail, Calendar & Contacts chooser)"; Types: full compact custom
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a Desktop shortcut for Google Workspace Launcher"; Components: launcher
@@ -64,7 +65,13 @@ Source: "..\calendar\GcalHelp.jss"; DestDir: "{app}\calendar"; Flags: ignorevers
 Source: "..\calendar\GcalLearn.jss"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\calendar\calendar.google.com.jkm"; DestDir: "{app}\calendar"; Flags: ignoreversion; Components: calendar
 Source: "..\CALENDAR_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: calendar
-Source: "..\Manage-GmailStandalone.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail or calendar
+Source: "..\contacts\GconCore.jss"; DestDir: "{app}\contacts"; Flags: ignoreversion; Components: contacts
+Source: "..\contacts\GconActions.jss"; DestDir: "{app}\contacts"; Flags: ignoreversion; Components: contacts
+Source: "..\contacts\GconHelp.jss"; DestDir: "{app}\contacts"; Flags: ignoreversion; Components: contacts
+Source: "..\contacts\GconLearn.jss"; DestDir: "{app}\contacts"; Flags: ignoreversion; Components: contacts
+Source: "..\contacts\contacts.google.com.jkm"; DestDir: "{app}\contacts"; Flags: ignoreversion; Components: contacts
+Source: "..\CONTACTS_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: contacts
+Source: "..\Manage-GmailStandalone.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail or calendar or contacts
 Source: "..\launcher\GoogleWorkspaceLauncher.ps1"; DestDir: "{app}"; Flags: ignoreversion; Components: launcher
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\USER_GUIDE.html"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -80,6 +87,7 @@ Name: "{group}\Google Workspace for JAWS User Guide"; Filename: "{app}\docs\USER
 Name: "{group}\Quick-Start Guide"; Filename: "{app}\docs\QUICK_START.txt"
 Name: "{group}\Gmail Shortcuts Guide"; Filename: "{app}\SHORTCUTS.txt"; Components: gmail
 Name: "{group}\Google Calendar Shortcuts Guide"; Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Components: calendar
+Name: "{group}\Google Contacts Shortcuts Guide"; Filename: "{app}\CONTACTS_SHORTCUTS.txt"; Components: contacts
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 
 [Run]
@@ -169,7 +177,7 @@ end;
 
 function NeedsJawsScripts(): Boolean;
 begin
-  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar');
+  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts');
 end;
 
 function InitializeSetup(): Boolean;
@@ -292,12 +300,16 @@ begin
     end;
     if SelectedCsv = '' then Exit;
 
-    if WizardIsComponentSelected('gmail') and WizardIsComponentSelected('calendar') then
+    if WizardIsComponentSelected('gmail') and WizardIsComponentSelected('calendar') and WizardIsComponentSelected('contacts') then
       ComponentArg := 'All'
-    else if WizardIsComponentSelected('calendar') then
+    else if WizardIsComponentSelected('contacts') and (not WizardIsComponentSelected('gmail')) and (not WizardIsComponentSelected('calendar')) then
+      ComponentArg := 'Contacts'
+    else if WizardIsComponentSelected('calendar') and (not WizardIsComponentSelected('gmail')) then
       ComponentArg := 'Calendar'
+    else if WizardIsComponentSelected('gmail') and (not WizardIsComponentSelected('calendar')) and (not WizardIsComponentSelected('contacts')) then
+      ComponentArg := 'Gmail'
     else
-      ComponentArg := 'Gmail';
+      ComponentArg := 'All';
 
     PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
     ScriptPath := ExpandConstant('{app}\Manage-GmailStandalone.ps1');

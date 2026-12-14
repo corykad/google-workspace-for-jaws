@@ -1,5 +1,18 @@
 # Changelog
 
+## Google Workspace for JAWS 2.0.0 (v2-google-contacts — Outlook-Inspired Google Contacts)
+
+- **Outlook-Inspired Google Contacts (`jaws-only/contacts/GconCore.jss`, `GconActions.jss`, `GconHelp.jss`, `GconLearn.jss`, `contacts.google.com.jkm`, `CONTACTS_SHORTCUTS.txt`):**
+  - Built directly from a live UIA accessibility audit of authenticated `contacts.google.com` and `contacts.google.com/new` using 100% native JAWS scripts (zero companion executables, extensions, WebView2, or local contact databases).
+  - **List & Identity:** Automatic VPC off in contact list, single-spoken concise summaries (`Up`/`Down`/`Home`/`End`/`Page Up`/`Page Down`), `Ctrl+Space` selection, `Alt+Shift+S` status, and fingerprint-based identity (`GconRowFingerprint`) distinguishing contacts with identical names.
+  - **Contact Details Reader & Direct Fields:** `Enter` opens a restricted native Virtual PC Cursor reader (`Escape` returns to exact originating contact row). `Alt+1`–`Alt+9` read Name, Email, Phone, Company/Title, Address, Birthday, Notes, Labels, and Website (double-tap copies to clipboard with explicit user action only).
+  - **Streamlined Outlook Contact Editor:** `Ctrl+N` (New Contact) and `Ctrl+Shift+E` (Edit Contact) land directly in `First name` with streamlined `Tab`/`Shift+Tab` (`First -> Last -> Company -> Job title -> Email -> Phone -> Address -> Birthday -> Notes -> Save`, `Alt+Shift+T` Full Native Tab toggle, `Alt+0`/`Alt+Shift+O` Advanced Options, `Alt+1`–`Alt+9` direct field jumps). Positive-evidence `Ctrl+S`/`Ctrl+Enter` save + smart `Escape` (`Keep editing | Save changes | Discard changes`).
+  - **Search, Organization & Workspace Integration:** `Ctrl+E` Quick Search, `Alt+Shift+V` Views & Labels chooser (`Contacts`, `Frequent`, `Other contacts`, `Merge & fix`, `Trash`, and custom labels), `Alt+Shift+M` native Merge & fix duplicate review, `Alt+Shift+I` Import/Export/Print, confirmed `Delete`/`Ctrl+D` (never hijacks text `Delete` inside input fields), `Alt+Shift+U` Undo, `Alt+Shift+W` confirmed Gmail Compose draft (never auto-sends), and `Alt+Shift+K` confirmed draft Calendar meeting (never auto-invites).
+  - **Semantic HTML5 Help & 7-Lesson Interactive Contacts Learning Center:** Real `<h1>`/`<h2>` + TOC `JAWSKey+H`, granular `JAWSKey+F1`, 12-chapter `Alt+Shift+F1` Help Center, and 7 Safe Simulated Practice lessons (`Alt+Shift+F2`) with strict HWND ownership isolation and separate `[Learning] ContactsCompletedMask` preserving Version 1 Gmail/Calendar progress.
+- **Installer, Portable Packaging & 9-Group Regression Suite (`2.0.0`):**
+  - Added selectable `contacts` component to `GoogleWorkspaceForJAWS.iss`, `Manage-GmailStandalone.ps1 -Component Contacts`, `Build-Installer.ps1` (`Prebuilt\JAWS-2026` & `Prebuilt\JAWS-2027`), `docs/commands.json` (119 total commands verified), `CONTACTS_TEST_MATRIX.csv`, and `Test-Standalone.ps1` (**9/9 groups PASS** across JAWS 2026 & 2027, 0 unresolved JSL calls, 0 dangling prototypes).
+  - Built `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (`2,237,273` B) and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` (`742,103` B) while preserving Version 1 (`1.2.0`) artifacts untouched.
+
 ## Google Workspace for JAWS 1.2.0 (First Public Release Candidate)
 
 - **Interactive First-Run Onboarding & 10-Lesson Learning Center (`jaws-only/GmailLearn.jss`, `jaws-only/calendar/GcalLearn.jss`, `GmailStandalone.jkm`, `calendar.google.com.jkm`):**

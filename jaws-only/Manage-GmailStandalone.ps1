@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Build', 'Install', 'Update', 'InstallOrUpdate', 'Restore', 'ListVersions')]
     [string] $Mode = 'Build',
-    [ValidateSet('Gmail', 'Calendar', 'All')]
+    [ValidateSet('Gmail', 'Calendar', 'Contacts', 'All')]
     [string] $Component = 'Gmail',
     [string[]] $JawsVersion = @(),
     [string] $Language = '',
@@ -11,12 +11,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.2.0'
+$scriptVersion = '2.0.0'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
 $names = @('Gmail.jss', 'Gmail.jsb', 'Gmail.jkm')
 $calendarNames = @('calendar.google.com.jss', 'calendar.google.com.jsb', 'calendar.google.com.jkm')
+$contactsNames = @('contacts.google.com.jss', 'contacts.google.com.jsb', 'contacts.google.com.jkm')
 
 function Get-JawsProgramDir([string] $Version) {
     foreach ($view in @([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32)) {
@@ -82,6 +83,9 @@ function Get-ReceiptPath([string] $Version, [string] $Lang, [string] $Comp = 'Gm
     if ($Comp -eq 'Calendar') {
         return Join-Path $stateDirectory "calendar-active-$Version-$Lang.json"
     }
+    if ($Comp -eq 'Contacts') {
+        return Join-Path $stateDirectory "contacts-active-$Version-$Lang.json"
+    }
     $legacy = Join-Path $stateDirectory 'active.json'
     if ($Version -eq '2027' -and $Lang.Equals('enu', [StringComparison]::OrdinalIgnoreCase)) {
         if ((Test-Path -LiteralPath $legacy -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $stateDirectory "active-$Version-$Lang.json") -PathType Leaf)) {
@@ -130,7 +134,7 @@ function Restore-OriginalFiles([string] $SettingsDir, $Record) {
 }
 
 function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $ReceiptPath, [string] $Comp = 'Gmail') {
-    $label = if ($Comp -eq 'Calendar') { 'Google Calendar' } else { 'Gmail' }
+    $label = if ($Comp -eq 'Calendar') { 'Google Calendar' } elseif ($Comp -eq 'Contacts') { 'Google Contacts' } else { 'Gmail' }
     $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
     if (!(Test-Path -LiteralPath $ReceiptPath -PathType Leaf)) {
         throw "No active $label for JAWS installation has been recorded for JAWS $Version ($Lang)."
@@ -734,6 +738,142 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
     }
 }
 
+function Build-ContactsSource([string] $Version, [string] $Lang) {
+    $conDir = Join-Path $PSScriptRoot 'contacts'
+    $corePath = Join-Path $conDir 'GconCore.jss'
+    $actionsPath = Join-Path $conDir 'GconActions.jss'
+    $helpPath = Join-Path $conDir 'GconHelp.jss'
+    $learnPath = Join-Path $conDir 'GconLearn.jss'
+    foreach ($p in $corePath, $actionsPath, $helpPath, $learnPath) {
+        if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Required Contacts build file missing: $p" }
+    }
+    $core = (Get-Content -LiteralPath $corePath -Raw).Replace("`r`n", "`n")
+    $actions = (Get-Content -LiteralPath $actionsPath -Raw).Replace("`r`n", "`n")
+    $help = (Get-Content -LiteralPath $helpPath -Raw).Replace("`r`n", "`n")
+    $learn = (Get-Content -LiteralPath $learnPath -Raw).Replace("`r`n", "`n")
+    $shims = ""
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetFSXMLDomDocUnrestricted')) {
+        $shims += "`nobject function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)`nreturn GetFSXMLDomDoc(XMLString)`nEndFunction`n"
+    }
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
+        $shims += "`nstring function GetObjectIA2Attribute(string attributeName, optional int level)`nreturn cscNull`nEndFunction`n"
+    }
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart())
+}
+
+function Invoke-ContactsInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
+    $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $jawsDir = Get-JawsProgramDir $Version
+    $compiler = if ($jawsDir) { Join-Path $jawsDir 'scompile.exe' } else { Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe" }
+    if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw "JAWS $Version script compiler not found: $compiler"
+    }
+    $receipt = Get-ReceiptPath $Version $Lang 'Contacts'
+    $effectiveMode = $TargetMode
+    if ($TargetMode -eq 'InstallOrUpdate') {
+        $effectiveMode = if (Test-Path -LiteralPath $receipt -PathType Leaf) { 'Update' } else { 'Install' }
+    }
+    if ($effectiveMode -eq 'Install' -and (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+        throw "Google Contacts for JAWS is already installed for JAWS $Version ($Lang). Use -Mode Update or -Mode InstallOrUpdate."
+    }
+    $previous = $null
+    if ($effectiveMode -eq 'Update') {
+        if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) {
+            throw "Install Google Contacts for JAWS for JAWS $Version ($Lang) before updating it."
+        }
+        $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        if (!$Force) {
+            foreach ($file in $previous.Files) {
+                Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
+                if ($file.OriginalHash) {
+                    Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+                }
+            }
+        }
+    }
+    $conDir = Join-Path $PSScriptRoot 'contacts'
+    $keymap = Join-Path $conDir 'contacts.google.com.jkm'
+    if (!(Test-Path -LiteralPath $keymap -PathType Leaf)) { throw "Required Contacts keymap missing: $keymap" }
+
+    New-Item -ItemType Directory -Path $compilerSettings -Force | Out-Null
+    $id = [Guid]::NewGuid().ToString('N')
+    $source = Join-Path $compilerSettings "GconStandalone$id.jss"
+    $binary = Join-Path $compilerSettings "GconStandalone$id.jsb"
+    $merged = Build-ContactsSource $Version $Lang
+
+    try {
+        [IO.File]::WriteAllText($source, $merged, [Text.UTF8Encoding]::new($false))
+        & $compiler $source
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath $binary -PathType Leaf)) {
+            throw "JAWS $Version could not compile Google Contacts for JAWS."
+        }
+
+        $build = Join-Path $PSScriptRoot 'build'
+        New-Item -ItemType Directory -Path $build -Force | Out-Null
+        Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'contacts.google.com.jsb') -Force
+        Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'contacts.google.com.jkm') -Force
+        if ($effectiveMode -eq 'Build') {
+            Write-Output "Built Google Contacts for JAWS $scriptVersion for JAWS $Version ($Lang) in $build. Active JAWS scripts were left in place."
+            return
+        }
+
+        New-Item -ItemType Directory -Path $settings -Force | Out-Null
+        $snapshot = Join-Path $stateDirectory ("con-" + $id)
+        New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+        $backup = $snapshot
+        if ($previous) { $backup = $previous.Backup }
+        $outputs = @{
+            'contacts.google.com.jss' = $source
+            'contacts.google.com.jsb' = $binary
+            'contacts.google.com.jkm' = $keymap
+        }
+        $files = foreach ($name in $contactsNames) {
+            $priorHash = $null
+            $active = Join-Path $settings $name
+            if (Test-Path -LiteralPath $active -PathType Leaf) {
+                $copy = Join-Path $snapshot $name
+                Copy-Item -LiteralPath $active -Destination $copy
+                $priorHash = (Get-FileHash -LiteralPath $copy).Hash
+                Assert-FileHash $active $priorHash
+            }
+            $originalHash = $priorHash
+            $previousStandaloneHash = $null
+            if ($previous) {
+                $priorEntry = $previous.Files | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+                $originalHash = $priorEntry.OriginalHash
+                $previousStandaloneHash = $priorEntry.StandaloneHash
+            }
+            Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
+            [ordered]@{
+                Name = $name
+                OriginalHash = $originalHash
+                PreviousStandaloneHash = $previousStandaloneHash
+                StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
+            }
+        }
+        $record = [ordered]@{
+            Component = 'Contacts'
+            Version = $scriptVersion
+            JawsVersion = $Version
+            Language = $Lang
+            Backup = $backup
+            InstalledAt = (Get-Date).ToString('o')
+            Files = $files
+        }
+        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
+        if ($previous -and (Test-Path -LiteralPath $snapshot)) {
+            Remove-Item -LiteralPath $snapshot -Recurse -Force
+        }
+        Write-Output "Installed Google Contacts for JAWS $scriptVersion for JAWS $Version ($Lang). Previous files are backed up in $backup."
+        Write-Output "Restart JAWS $Version to load the scripts."
+    } finally {
+        foreach ($temp in $source, $binary) {
+            if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force }
+        }
+    }
+}
+
 function Build-CalendarSource([string] $Version, [string] $Lang) {
     $calDir = Join-Path $PSScriptRoot 'calendar'
     $corePath = Join-Path $calDir 'GcalCore.jss'
@@ -880,6 +1020,142 @@ function Invoke-CalendarInstallOrBuildTarget([string] $TargetMode, [string] $Ver
     }
 }
 
+function Build-ContactsSource([string] $Version, [string] $Lang) {
+    $conDir = Join-Path $PSScriptRoot 'contacts'
+    $corePath = Join-Path $conDir 'GconCore.jss'
+    $actionsPath = Join-Path $conDir 'GconActions.jss'
+    $helpPath = Join-Path $conDir 'GconHelp.jss'
+    $learnPath = Join-Path $conDir 'GconLearn.jss'
+    foreach ($p in $corePath, $actionsPath, $helpPath, $learnPath) {
+        if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Required Contacts build file missing: $p" }
+    }
+    $core = (Get-Content -LiteralPath $corePath -Raw).Replace("`r`n", "`n")
+    $actions = (Get-Content -LiteralPath $actionsPath -Raw).Replace("`r`n", "`n")
+    $help = (Get-Content -LiteralPath $helpPath -Raw).Replace("`r`n", "`n")
+    $learn = (Get-Content -LiteralPath $learnPath -Raw).Replace("`r`n", "`n")
+    $shims = ""
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetFSXMLDomDocUnrestricted')) {
+        $shims += "`nobject function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)`nreturn GetFSXMLDomDoc(XMLString)`nEndFunction`n"
+    }
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
+        $shims += "`nstring function GetObjectIA2Attribute(string attributeName, optional int level)`nreturn cscNull`nEndFunction`n"
+    }
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart())
+}
+
+function Invoke-ContactsInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
+    $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $jawsDir = Get-JawsProgramDir $Version
+    $compiler = if ($jawsDir) { Join-Path $jawsDir 'scompile.exe' } else { Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe" }
+    if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw "JAWS $Version script compiler not found: $compiler"
+    }
+    $receipt = Get-ReceiptPath $Version $Lang 'Contacts'
+    $effectiveMode = $TargetMode
+    if ($TargetMode -eq 'InstallOrUpdate') {
+        $effectiveMode = if (Test-Path -LiteralPath $receipt -PathType Leaf) { 'Update' } else { 'Install' }
+    }
+    if ($effectiveMode -eq 'Install' -and (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+        throw "Google Contacts for JAWS is already installed for JAWS $Version ($Lang). Use -Mode Update or -Mode InstallOrUpdate."
+    }
+    $previous = $null
+    if ($effectiveMode -eq 'Update') {
+        if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) {
+            throw "Install Google Contacts for JAWS for JAWS $Version ($Lang) before updating it."
+        }
+        $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        if (!$Force) {
+            foreach ($file in $previous.Files) {
+                Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
+                if ($file.OriginalHash) {
+                    Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+                }
+            }
+        }
+    }
+    $conDir = Join-Path $PSScriptRoot 'contacts'
+    $keymap = Join-Path $conDir 'contacts.google.com.jkm'
+    if (!(Test-Path -LiteralPath $keymap -PathType Leaf)) { throw "Required Contacts keymap missing: $keymap" }
+
+    New-Item -ItemType Directory -Path $compilerSettings -Force | Out-Null
+    $id = [Guid]::NewGuid().ToString('N')
+    $source = Join-Path $compilerSettings "GconStandalone$id.jss"
+    $binary = Join-Path $compilerSettings "GconStandalone$id.jsb"
+    $merged = Build-ContactsSource $Version $Lang
+
+    try {
+        [IO.File]::WriteAllText($source, $merged, [Text.UTF8Encoding]::new($false))
+        & $compiler $source
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath $binary -PathType Leaf)) {
+            throw "JAWS $Version could not compile Google Contacts for JAWS."
+        }
+
+        $build = Join-Path $PSScriptRoot 'build'
+        New-Item -ItemType Directory -Path $build -Force | Out-Null
+        Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'contacts.google.com.jsb') -Force
+        Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'contacts.google.com.jkm') -Force
+        if ($effectiveMode -eq 'Build') {
+            Write-Output "Built Google Contacts for JAWS $scriptVersion for JAWS $Version ($Lang) in $build. Active JAWS scripts were left in place."
+            return
+        }
+
+        New-Item -ItemType Directory -Path $settings -Force | Out-Null
+        $snapshot = Join-Path $stateDirectory ("con-" + $id)
+        New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+        $backup = $snapshot
+        if ($previous) { $backup = $previous.Backup }
+        $outputs = @{
+            'contacts.google.com.jss' = $source
+            'contacts.google.com.jsb' = $binary
+            'contacts.google.com.jkm' = $keymap
+        }
+        $files = foreach ($name in $contactsNames) {
+            $priorHash = $null
+            $active = Join-Path $settings $name
+            if (Test-Path -LiteralPath $active -PathType Leaf) {
+                $copy = Join-Path $snapshot $name
+                Copy-Item -LiteralPath $active -Destination $copy
+                $priorHash = (Get-FileHash -LiteralPath $copy).Hash
+                Assert-FileHash $active $priorHash
+            }
+            $originalHash = $priorHash
+            $previousStandaloneHash = $null
+            if ($previous) {
+                $priorEntry = $previous.Files | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+                $originalHash = $priorEntry.OriginalHash
+                $previousStandaloneHash = $priorEntry.StandaloneHash
+            }
+            Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
+            [ordered]@{
+                Name = $name
+                OriginalHash = $originalHash
+                PreviousStandaloneHash = $previousStandaloneHash
+                StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
+            }
+        }
+        $record = [ordered]@{
+            Component = 'Contacts'
+            Version = $scriptVersion
+            JawsVersion = $Version
+            Language = $Lang
+            Backup = $backup
+            InstalledAt = (Get-Date).ToString('o')
+            Files = $files
+        }
+        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
+        if ($previous -and (Test-Path -LiteralPath $snapshot)) {
+            Remove-Item -LiteralPath $snapshot -Recurse -Force
+        }
+        Write-Output "Installed Google Contacts for JAWS $scriptVersion for JAWS $Version ($Lang). Previous files are backed up in $backup."
+        Write-Output "Restart JAWS $Version to load the scripts."
+    } finally {
+        foreach ($temp in $source, $binary) {
+            if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force }
+        }
+    }
+}
+
 if ($Mode -eq 'ListVersions') {
     $installed = Get-InstalledJawsVersions
     if ($installed.Count -eq 0) {
@@ -910,6 +1186,16 @@ if ($Mode -eq 'Restore' -and $All) {
                 $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
                 $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
                 Invoke-RestoreTarget $ver $lang $rFile.FullName 'Calendar'
+                $restoredAny = $true
+            }
+        }
+        if ($Component -in 'Contacts', 'All') {
+            $conReceipts = @(Get-ChildItem -LiteralPath $stateDirectory -Filter 'contacts-active*.json' -File -ErrorAction SilentlyContinue)
+            foreach ($rFile in $conReceipts) {
+                $rec = Get-Content -LiteralPath $rFile.FullName -Raw | ConvertFrom-Json
+                $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
+                $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
+                Invoke-RestoreTarget $ver $lang $rFile.FullName 'Contacts'
                 $restoredAny = $true
             }
         }
@@ -947,7 +1233,7 @@ if ($JawsVersion.Count -gt 0) {
     }
 }
 
-$targetComponents = if ($Component -eq 'All') { @('Gmail', 'Calendar') } else { @($Component) }
+$targetComponents = if ($Component -eq 'All') { @('Gmail', 'Calendar', 'Contacts') } else { @($Component) }
 foreach ($ver in $targetVersions) {
     $langs = Get-JawsLanguages $ver $Language
     foreach ($lang in $langs) {
@@ -957,6 +1243,8 @@ foreach ($ver in $targetVersions) {
                 Invoke-RestoreTarget $ver $lang $rPath $comp
             } elseif ($comp -eq 'Calendar') {
                 Invoke-CalendarInstallOrBuildTarget $Mode $ver $lang
+            } elseif ($comp -eq 'Contacts') {
+                Invoke-ContactsInstallOrBuildTarget $Mode $ver $lang
             } else {
                 Invoke-InstallOrBuildTarget $Mode $ver $lang
             }
