@@ -4,6 +4,8 @@ When contacts were selected, the scripted Export chooser looked only for a sideb
 
 ## CONT-BUG-009 — Reader state leaks to another Contacts tab (open; candidate incomplete)
 
+Reconsideration: installed JAWS 2027 Chrome.jss exposes `BrowserTabChangedEvent(int tabID, handle hWnd)` and `GetTabID()`. Instrument event delivery and ID/handle stability before choosing a tab-owned buffer or fail-closed approach; current path/UserBuffer inference is insufficient.
+
 A second Contacts list tab inherited stale reader state and virtual cursor mode. Initial guard cleared the stale flag but lost arrow reading when returning. Current JAWS 2027 JSB `06F5EDF5...` parks the reader for a different document and restores the cached reader on return to its original person path and browser. Live list navigation, reader Down and correct Twin 2 email succeeded; Escape reached Twin 2 but announced nearby fallback. More tab/account/window and identity regression is required. On later JSB `59546616...`, opening another Contacts list again reported virtual 1 and details 1; the guard can miss a switch when UserBuffer remains active. Reconsider the shared UserBuffer and document ownership mechanism before another repair; do not claim this fixed.
 
 ## CONT-BUG-008 — Unknown Google account default (source repair, partial live verification)
