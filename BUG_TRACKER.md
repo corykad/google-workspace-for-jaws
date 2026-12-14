@@ -70,3 +70,35 @@ Root cause found and fixed in `jaws-only/GmailActions.jss`: `GfjUiaDraftContaine
 ### SEARCH-03 (Fixed + enhanced with preview snippets in 1.1.39): Conversation result can open a newer nonmatching reply
 
 Preserves explicit message-choice protection (`gbGfjSearchNeedsMessageChoice` blocks `Ctrl+R`/`Ctrl+Shift+R`/`Ctrl+F` until a message is chosen via `Alt+Shift+T`). Enhanced `GfjShowThread` in `GmailStandalone.jss` so search-route thread chooser items include a concise ~72-character body preview snippet (`GfjRvBodySnippet`) and native highlight check (`.il`/`mark`) when present, allowing users to identify the matching message in multi-message search threads without opening each message individually.
+
+---
+
+## Version 2.0.0 — Google Contacts Defects (Dec 14, 2026, `CORYLONOVO` live JAWS 2027)
+
+### CONT-BUG-001 (Priority One — Fixed & live-verified in Batch 2): `Enter` on contact row did not open Contact Details reader
+
+- **Root Cause (3 compounding bugs found via live UIA + OS-key repro):**
+  1. `GconActions.jss` (`Script Enter`) attempted to activate `.//*[contains(@class,' JcPRM ')]`, which live UIA proved is an empty, non-focusable, non-interactive spacer `<div>`. The actual focusable/invocable contact row button is `Button Class="d5NbRd-EScbFb-JIbuQc dgqZp"`.
+  2. `GconCore.jss` (`GconCleanText`) used an unbounded `while StringContains(s, "  ")` loop that hung the JAWS script thread on Google Contacts' employment line (`pgIK8e`, containing Unicode bullet `•` / NBSP), aborting both `GconHandleDetailsOpen` and `Alt+4` (`GconField4`).
+  3. Restricting the native webpage DOM via `RestrictToElementsWithUniqueIDs` on the same tick as `GconSilentlyToggleVPC(1)` exposed top-of-page clutter (`Press question mark`, `Main menu`, `Search`, toolbar buttons, `History`) instead of a dedicated reading experience.
+- **Fix:** Activated `gconRowOpenBtn` (`dgqZp` / `d5NbRd-EScbFb-JIbuQc`); bounded `GconCleanText` with explicit NBSP/bullet normalization; replaced raw webpage restriction with a **Dedicated Structured Contact Details Virtual Reader** (`UserBufferActivate()` inside `contacts.google.com.jsb` — zero `ResultsViewer.exe`/`myExtensions` dependency, zero webpage clutter, empty sections omitted, `Up`/`Down`, `H`/`Shift+H` section jumping, 0ms `Alt+1`–`Alt+9`, `Ctrl+Shift+E`/`Alt+Shift+W`/`Alt+Shift+K`/`Delete`/`Insert+H`/`Insert+F1` active, Help restores Details card on `Escape`, and `Escape` closes and returns to the exact originating contact).
+- **Live Verification:** Verified Dec 14, 2026 via physical OS keys on disposable `GCONQA2026 Alpha` (`contacts.google.com.jsb` `1DF0049B...`).
+
+### CONT-BUG-002 (Fixed & live-verified in Batch 2): Modern Google Contacts emails (`W7Nbnf`) and addresses (`Copy address`) missed by `Alt+2`/`Alt+5`/`Alt+7`/`Alt+Shift+W`/`Alt+Shift+K`
+
+- **Root Cause:** Modern `contacts.google.com` renders email addresses as `Button Class="W7Nbnf" Name="Email: ..."` (not `<a href="mailto:">`), renders addresses inside `urwqv`/`TU41jc` beside a `Button` with `@fsText="Copy address"` (not a Google Maps link), and displays `"Add birthday"` / `"Manage labels"` prompts when empty.
+- **Fix:** Updated `GconCollectEmails`, `GconCollectAddresses`, `GconCollectBirthday`, `GconCollectNotes`, `GconCollectLabels`, and `GconRowSummary` to parse `W7Nbnf`, `TU41jc`, and `@fsText`/`@aria-label`/`@fsPrompt`, omitting empty prompts. Verified live across all 9 `Alt+1`–`Alt+9` fields on `GCONQA2026 Alpha`.
+
+### CONT-BUG-003 (Fixed & live-verified in Batch 2): `GconEmailContact` (`Alt+Shift+W`) corrupted clipboard before user confirmation
+
+- **Root Cause:** `GconEmailContact` called `CopyToClipboard(email)` prior to showing `DlgSelectItemInList`, overwriting the user's clipboard even when Cancel was selected.
+- **Fix:** Moved `CopyToClipboard` strictly inside the explicit `"Copy email address only"` branch with `GetClipboardText()` verification, and added `authuser`/account-index detection (`GconDetectAccountIndex`). Verified live that canceling `Alt+Shift+W` and `Alt+Shift+K` preserved sentinel `PRIOR_CLIP_SENTINEL_999`.
+
+### CONT-BUG-004 (Fixed in Batch 3 — awaiting compile & live retest): `Ctrl+N` failed with `"Create contact control not found."`
+
+- **Root Cause:** Live UIA proved `Create contact` (`Class="... gNYdCf"`) is an `ExpandCollapse` menu button opening a 2-item popup menu (`Create a contact` / `Create multiple contacts`), and its FSXMLDOM tag did not match `self::Button or self::MenuButton`.
+- **Fix:** Relaxed `gconCreateBtn` and `gconCreateOneItem` XPath selectors to match any tag with class `gNYdCf` / label `Create contact` and menu item `Create a contact`, chained through `gconJobCreateMenu -> gconJobOpenEditor`.
+
+### CONT-BUG-005 (Fixed in Batch 1 & verified by `Test-Standalone.ps1`): Malformed CSV rows in `CONTACTS_TEST_MATRIX.csv` and blank row in `TEST_MATRIX.csv`
+
+- **Fix:** Quoted `Feature` fields in `CONT-17`, `CONT-20`, `CONT-23`, removed blank row 251 in `TEST_MATRIX.csv`, and added automated CSV parser integrity validation to `jaws-only/Test-Standalone.ps1`.

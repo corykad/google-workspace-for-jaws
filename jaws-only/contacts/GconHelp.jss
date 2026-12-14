@@ -2,6 +2,9 @@
 ; Uses native JAWS Results Viewer HTML APIs (zero myExtensions/ResultsViewer.jkm required).
 
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
+if GconInDetailsVirtualReader()
+	gbGconRestoreDetailsAfterHelp = true
+endIf
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()
 elif UserBufferIsActive()
@@ -58,7 +61,7 @@ h = h +
 
 h = h +
 	"<h2 id=\"details\">Reading Contact Details and Direct Fields</h2><ul>" +
-	"<li><strong>Enter</strong>: Opens the contact in a restricted Virtual PC Cursor reader so sidebars stay out of your way.</li>" +
+	"<li><strong>Enter</strong>: Opens the focused contact in a dedicated clutter-free Contact Details reader with structured sections (Name and Employment, Email Addresses, Phone Numbers, Mailing Addresses, Birthday, Websites, Notes, Labels). Press <strong>H</strong> / <strong>Shift+H</strong> to jump between sections, or <strong>Up/Down</strong> and <strong>Say All</strong> to read.</li>" +
 	"<li><strong>Alt+1</strong>: Name (Editor: First name).</li>" +
 	"<li><strong>Alt+2</strong>: Email addresses (Editor: Email). Double-tap in Details to copy.</li>" +
 	"<li><strong>Alt+3</strong>: Phone numbers (Editor: Phone). Double-tap in Details to copy.</li>" +
@@ -246,14 +249,14 @@ elif doc && GconIsEditorPage(doc)
 	tips = "Inside edit fields, Delete edits text normally and never deletes the contact."
 elif gbGconInDetailsReader || (doc && GconIsDetailsPage(doc))
 	ctxTitle = "Contact Details Reader"
-	about = "You are reading a contact's details with Virtual PC Cursor restricted to the contact card."
+	about = "You are reading a contact's structured Contact Details card with all webpage clutter removed."
 	cmds =
-		"<li><strong>Up/Down, Say All</strong>: Read all available fields natively.</li>" +
-		"<li><strong>Alt+1 through Alt+9</strong>: Read Name, Email, Phone, Company, Address, Birthday, Notes, Labels, or Website (double-tap copies).</li>" +
+		"<li><strong>Up/Down, Say All, H / Shift+H</strong>: Read all fields and jump cleanly between contact sections.</li>" +
+		"<li><strong>Alt+1 through Alt+9</strong>: Read Name, Email, Phone, Company, Address, Birthday, Notes, Labels, or Website (double-tap copies; opens a chooser when multiple values exist).</li>" +
 		"<li><strong>Ctrl+Shift+E</strong>: Edit this contact.</li>" +
-		"<li><strong>Alt+Shift+W / Alt+Shift+K</strong>: Start a Gmail draft or Calendar appointment with this contact.</li>" +
-		"<li><strong>Escape</strong>: Return to your exact originating row in the contact list.</li>"
-	tips = "Organization directory entries may be read-only."
+		"<li><strong>Alt+Shift+W / Alt+Shift+K</strong>: Start a confirmed Gmail draft or Calendar appointment with this contact.</li>" +
+		"<li><strong>Escape</strong>: Return to your exact originating row in the contact list or search results.</li>"
+	tips = "Closing Help with Escape returns you right back to this Contact Details card."
 endIf
 var string h =
 	"<h1>Context Help: " + ctxTitle + "</h1>" +

@@ -72,7 +72,8 @@ project and is not affiliated with Google, Microsoft, or Freedom Scientific.
 -----------------------------------------------------
 - Open Google Contacts:        https://contacts.google.com (or Ctrl+Alt+G -> O)
 - Browse contacts:             Up Arrow / Down Arrow (Home / End / Page Up / Page Down)
-- Open contact details:        Enter (restricted reader; Escape returns to exact row)
+- Open contact details:        Enter (dedicated clutter-free Contact Details reader;
+                               Up/Down to read, H/Shift+H for sections, Escape returns to exact row)
 - Read or copy direct fields:  Alt + 1 (Name), Alt + 2 (Email), Alt + 3 (Phone),
                                Alt + 4 (Company/Title), Alt + 5 (Address),
                                Alt + 6 (Birthday), Alt + 7 (Notes), Alt + 8 (Labels),

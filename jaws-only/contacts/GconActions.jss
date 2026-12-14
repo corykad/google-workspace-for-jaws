@@ -9,6 +9,308 @@ if !v v = GetXMLDomNodeText(node) endIf
 return GconCleanText(v)
 EndFunction
 
+int function GconIsNodeDisabled(object ByRef node)
+if !node return true endIf
+if GconAttr(node, "disabled") == "true" || GconAttr(node, "aria-disabled") == "true"
+	return true
+endIf
+return false
+EndFunction
+
+string function GconGetDetailsHeading(object ByRef doc)
+if !doc return cscNull endIf
+var object h = doc.selectSingleNode(gconDetailsNameHeading)
+if !h h = doc.selectSingleNode("(//MainRegion//Heading[@fsText!=''] | //MainRegion//H1[@fsText!=''] | //Heading[@fsText!=''] | //H1[@fsText!=''])[1]") endIf
+return GconCleanText(GconNodeText(h))
+EndFunction
+
+string function GconStripPrefix(string text, string prefix)
+if StringStartsWith(text, prefix)
+	return GconCleanText(StringChopLeft(text, StringLength(prefix)))
+endIf
+return GconCleanText(text)
+EndFunction
+
+; Extract active Google account index ("0", "1", ...) from URL path or native Contacts links.
+string function GconDetectAccountIndex(object ByRef doc)
+var string p = GetDocumentPath()
+if StringStartsWith(p, "/u/")
+	var string rest = StringChopLeft(p, 3)
+	var int slashPos = StringContains(rest, "/")
+	var string idx = rest
+	if slashPos > 1 idx = StringLeft(rest, slashPos - 1) endIf
+	if idx && StringLength(idx) <= 2 return idx endIf
+endIf
+if doc
+	var object calLink = doc.selectSingleNode("(//Link[contains(@href,'authuser=')])[1]")
+	if calLink
+		var string href = GconAttr(calLink, "href")
+		var int pos = StringContains(href, "authuser=")
+		if pos > 0
+			var string tail = StringChopLeft(href, pos + 8)
+			var int amp = StringContains(tail, "&")
+			if amp > 1 tail = StringLeft(tail, amp - 1) endIf
+			if tail && StringLength(tail) <= 2 return tail endIf
+		endIf
+	endIf
+	var object uLink = doc.selectSingleNode("(//Link[contains(@href,'/u/')])[1]")
+	if uLink
+		var string uh = GconAttr(uLink, "href")
+		var int upos = StringContains(uh, "/u/")
+		if upos > 0
+			var string ut = StringChopLeft(uh, upos + 2)
+			var int us = StringContains(ut, "/")
+			if us > 1 ut = StringLeft(ut, us - 1) endIf
+			if ut && StringLength(ut) <= 2 return ut endIf
+		endIf
+	endIf
+endIf
+return "0"
+EndFunction
+
+string function GconUrlEncodeParam(string raw)
+var string s = GconCleanText(raw)
+s = StringReplaceSubStrings(s, "%", "%25")
+s = StringReplaceSubStrings(s, "+", "%2B")
+s = StringReplaceSubStrings(s, " ", "%20")
+s = StringReplaceSubStrings(s, "&", "%26")
+s = StringReplaceSubStrings(s, "#", "%23")
+return s
+EndFunction
+
+; Extract sibling label (e.g. Work, Home, Mobile, Other) inside an urwqv Contact Details row.
+string function GconDetailRowLabel(object ByRef urwqvNode, string valueText)
+if !urwqvNode return cscNull endIf
+var object txts = urwqvNode.selectNodes(".//*[contains(concat(' ',@class,' '),' TU41jc ')]//*[(self::Static or self::Text) and @fsText!='']")
+if !txts || !txts.length
+	txts = urwqvNode.selectNodes(".//*[(self::Static or self::Text) and @fsText!='']")
+endIf
+var object t
+if txts
+	ForEach t in txts
+		var string tv = GconCleanText(GconAttr(t, "fsText"))
+		if tv && tv != valueText && !StringContainsCaseInsensitive(tv, valueText) && !StringStartsWith(tv, "Copy ") && !StringStartsWith(tv, "Email:") && !StringStartsWith(tv, "Phone:")
+			return tv
+		endIf
+	EndForEach
+endIf
+return cscNull
+EndFunction
+
+; Collect labeled emails or raw pipe-delimited emails from the Contact Details card (or focused list row).
+; When pipeMode=1 returns raw emails separated by "|"; when pipeMode=0 returns human-readable "Home a@b.com; Work c@d.com".
+string function GconCollectEmails(object ByRef doc, int pipeMode)
+if !doc return cscNull endIf
+var object scope = doc.selectSingleNode(gconDetailsCard)
+if !scope
+	if GconIsDetailsPage(doc)
+		scope = doc.selectSingleNode("(//MainRegion | //*[@role='main'])[1]")
+	else
+		var object rows = doc.selectNodes(gconRowContainers)
+		var int cur = GconFocusedRowIndex(rows)
+		if cur > 0 scope = rows.item(cur - 1) endIf
+	endIf
+endIf
+if !scope return cscNull endIf
+var string out = cscNull
+var string seen = "|"
+; Modern Google Contacts renders emails as Button class='W7Nbnf' Name='Email: addr' (or plain addr in list rows).
+var object btns = scope.selectNodes(".//*[(self::Button or self::Link or @role='button' or @role='link') and (contains(concat(' ',@class,' '),' W7Nbnf ') or starts-with(@href,'mailto:')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
+var object b
+if btns
+	ForEach b in btns
+		var string raw = GconNodeText(b)
+		var string href = GconAttr(b, "href")
+		var int isEmail = false
+		if StringStartsWith(href, "mailto:") || StringStartsWith(raw, "Email:") || StringContains(raw, "@")
+			isEmail = true
+		endIf
+		if isEmail
+			var string addr = GconStripPrefix(raw, "Email:")
+			if !addr && StringStartsWith(href, "mailto:")
+				addr = GconStripPrefix(href, "mailto:")
+			endIf
+			if addr && StringContains(addr, "@") && !StringContainsCaseInsensitive(seen, "|" + addr + "|")
+				seen = seen + addr + "|"
+				if pipeMode
+					if out out = out + LIST_ITEM_SEPARATOR endIf
+					out = out + addr
+				else
+					var object urw = b.selectSingleNode("ancestor::*[contains(concat(' ',@class,' '),' urwqv ')][1]")
+					var string lbl = GconDetailRowLabel(urw, addr)
+					var string entry = addr
+					if lbl entry = lbl + ": " + addr endIf
+					if out out = out + "; " endIf
+					out = out + entry
+				endIf
+			endIf
+		endIf
+	EndForEach
+endIf
+return out
+EndFunction
+
+; Collect labeled phone numbers or raw pipe-delimited phones.
+string function GconCollectPhones(object ByRef doc, int pipeMode)
+if !doc return cscNull endIf
+var object scope = doc.selectSingleNode(gconDetailsCard)
+if !scope
+	if GconIsDetailsPage(doc)
+		scope = doc.selectSingleNode("(//MainRegion | //*[@role='main'])[1]")
+	else
+		var object rows = doc.selectNodes(gconRowContainers)
+		var int cur = GconFocusedRowIndex(rows)
+		if cur > 0 scope = rows.item(cur - 1) endIf
+	endIf
+endIf
+if !scope return cscNull endIf
+var string out = cscNull
+var string seen = "|"
+var object nodes = scope.selectNodes(".//*[(self::Link or self::Button or @role='link' or @role='button') and (starts-with(@href,'tel:') or starts-with(@aria-label,'Phone:') or starts-with(@fsPrompt,'Phone:')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
+var object n
+if nodes
+	ForEach n in nodes
+		var string raw = GconNodeText(n)
+		var string href = GconAttr(n, "href")
+		var string num = GconStripPrefix(raw, "Phone:")
+		if !num && StringStartsWith(href, "tel:")
+			num = GconStripPrefix(href, "tel:")
+		endIf
+		if num && !StringContainsCaseInsensitive(seen, "|" + num + "|")
+			seen = seen + num + "|"
+			if pipeMode
+				if out out = out + LIST_ITEM_SEPARATOR endIf
+				out = out + num
+			else
+				var object urw = n.selectSingleNode("ancestor::*[contains(concat(' ',@class,' '),' urwqv ')][1]")
+				var string lbl = GconDetailRowLabel(urw, num)
+				var string entry = num
+				if lbl entry = lbl + ": " + num endIf
+				if out out = out + "; " endIf
+				out = out + entry
+			endIf
+		endIf
+	EndForEach
+endIf
+return out
+EndFunction
+
+string function GconCollectAddresses(object ByRef doc)
+if !doc return cscNull endIf
+var object card = doc.selectSingleNode(gconDetailsCard)
+if !card return cscNull endIf
+var string out = cscNull
+var object rows = card.selectNodes(".//*[contains(concat(' ',@class,' '),' urwqv ') and (.//*[(self::Button or @role='button') and (contains(@aria-label,'Copy address') or contains(@fsText,'Copy address') or contains(@fsPrompt,'Copy address'))] or .//Link[contains(@href,'google.com/maps') or contains(@href,'maps.google.com')])]")
+var object r
+if rows
+	ForEach r in rows
+		var object box = r.selectSingleNode(".//*[contains(concat(' ',@class,' '),' TU41jc ')]")
+		var string addr = cscNull
+		if box
+			var object parts = box.selectNodes(".//*[(self::Static or self::Text) and @fsText!='']")
+			var object p
+			if parts && parts.length
+				ForEach p in parts
+					var string pv = GconCleanText(GconAttr(p, "fsText"))
+					if pv && !StringContainsCaseInsensitive(addr, pv)
+						if addr && StringContainsCaseInsensitive(pv, addr)
+							addr = pv
+						else
+							if addr addr = addr + ", " endIf
+							addr = addr + pv
+						endIf
+					endIf
+				EndForEach
+			endIf
+			if !addr addr = GconCleanText(GetXMLDomNodeText(box)) endIf
+		else
+			var object mLink = r.selectSingleNode(".//Link[contains(@href,'maps')]")
+			addr = GconNodeText(mLink)
+		endIf
+		if addr && !StringContainsCaseInsensitive(out, addr)
+			if out out = out + "; " endIf
+			out = out + addr
+		endIf
+	EndForEach
+endIf
+return out
+EndFunction
+
+string function GconCollectBirthday(object ByRef doc)
+if !doc return cscNull endIf
+var object card = doc.selectSingleNode(gconDetailsCard)
+if !card return cscNull endIf
+var object rows = card.selectNodes(".//*[contains(concat(' ',@class,' '),' urwqv ') and not(.//*[(self::Button or @role='button') and (@aria-label='Add birthday' or @fsText='Add birthday' or @fsPrompt='Add birthday')])]")
+var object r
+if rows
+	ForEach r in rows
+		var string txt = GconCleanText(GetXMLDomNodeText(r))
+		if txt && StringContainsCaseInsensitive(txt, "birthday")
+			return txt
+		endIf
+	EndForEach
+endIf
+return cscNull
+EndFunction
+
+string function GconCollectNotes(object ByRef doc)
+if !doc return cscNull endIf
+var object card = doc.selectSingleNode(gconDetailsCard)
+if !card return cscNull endIf
+var object rows = card.selectNodes(".//*[contains(concat(' ',@class,' '),' urwqv ') and not(.//*[contains(concat(' ',@class,' '),' W7Nbnf ')]) and not(.//*[(self::Button or @role='button') and (contains(@aria-label,'Copy ') or contains(@fsText,'Copy ') or contains(@fsPrompt,'Copy '))]) and not(.//Link[starts-with(@href,'http') or starts-with(@href,'tel:') or starts-with(@href,'mailto:')])]")
+var object r
+var string out = cscNull
+if rows
+	ForEach r in rows
+		var string txt = GconCleanText(GetXMLDomNodeText(r))
+		if txt && !StringContainsCaseInsensitive(txt, "birthday") && !StringStartsWith(txt, "Add ") && !StringStartsWith(txt, "Last edited") && !StringStartsWith(txt, "Added to contacts")
+			if out out = out + "; " endIf
+			out = out + txt
+		endIf
+	EndForEach
+endIf
+return out
+EndFunction
+
+string function GconCollectLabels(object ByRef doc)
+if !doc return cscNull endIf
+var object bar = doc.selectSingleNode("(//*[contains(concat(' ',@class,' '),' UAXfHc ') or contains(concat(' ',@class,' '),' QQpbQ ')])[1]")
+if !bar return cscNull endIf
+var object chips = bar.selectNodes(".//*[(self::Link or self::Button or @role='link' or @role='button') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
+var object c
+var string out = cscNull
+if chips
+	ForEach c in chips
+		var string nm = GconNodeText(c)
+		if nm && nm != "Manage labels" && !StringContainsCaseInsensitive(nm, "Manage labels") && !StringStartsWith(nm, "Remove label") && !StringContainsCaseInsensitive(out, nm)
+			if out out = out + ", " endIf
+			out = out + nm
+		endIf
+	EndForEach
+endIf
+return out
+EndFunction
+
+string function GconCollectWebsites(object ByRef doc)
+if !doc return cscNull endIf
+var object card = doc.selectSingleNode(gconDetailsCard)
+if !card return cscNull endIf
+var object links = card.selectNodes(".//Link[starts-with(@href,'http') and not(contains(@href,'google.com/maps')) and not(contains(@href,'maps.google.com')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
+var object l
+var string out = cscNull
+if links
+	ForEach l in links
+		var string v = GconNodeText(l)
+		if !v v = GconAttr(l, "href") endIf
+		if v && !StringContainsCaseInsensitive(out, v)
+			if out out = out + "; " endIf
+			out = out + v
+		endIf
+	EndForEach
+endIf
+return out
+EndFunction
+
 void function GconCaptureEditorSnapshot(object ByRef doc)
 gbGconEditorSnapshotValid = false
 if !doc return endIf
@@ -18,6 +320,11 @@ gsGconInitCompany = GconEditorFieldValue(doc.selectSingleNode(gconEdCompany))
 gsGconInitTitle = GconEditorFieldValue(doc.selectSingleNode(gconEdJobTitle))
 gsGconInitEmail = GconEditorFieldValue(doc.selectSingleNode(gconEdEmail))
 gsGconInitPhone = GconEditorFieldValue(doc.selectSingleNode(gconEdPhone))
+gsGconInitStreet = GconEditorFieldValue(doc.selectSingleNode(gconEdStreet))
+gsGconInitBdayMonth = GconEditorFieldValue(doc.selectSingleNode(gconEdBirthdayMonth))
+gsGconInitBdayDay = GconEditorFieldValue(doc.selectSingleNode(gconEdBirthdayDay))
+gsGconInitBdayYear = GconEditorFieldValue(doc.selectSingleNode(gconEdBirthdayYear))
+gsGconInitWebsite = GconEditorFieldValue(doc.selectSingleNode(gconEdWebsite))
 gsGconInitNotes = GconEditorFieldValue(doc.selectSingleNode(gconEdNotes))
 gbGconEditorSnapshotValid = true
 EndFunction
@@ -30,38 +337,188 @@ if GconEditorFieldValue(doc.selectSingleNode(gconEdCompany)) != gsGconInitCompan
 if GconEditorFieldValue(doc.selectSingleNode(gconEdJobTitle)) != gsGconInitTitle return true endIf
 if GconEditorFieldValue(doc.selectSingleNode(gconEdEmail)) != gsGconInitEmail return true endIf
 if GconEditorFieldValue(doc.selectSingleNode(gconEdPhone)) != gsGconInitPhone return true endIf
+if GconEditorFieldValue(doc.selectSingleNode(gconEdStreet)) != gsGconInitStreet return true endIf
+if GconEditorFieldValue(doc.selectSingleNode(gconEdBirthdayMonth)) != gsGconInitBdayMonth return true endIf
+if GconEditorFieldValue(doc.selectSingleNode(gconEdBirthdayDay)) != gsGconInitBdayDay return true endIf
+if GconEditorFieldValue(doc.selectSingleNode(gconEdBirthdayYear)) != gsGconInitBdayYear return true endIf
+if GconEditorFieldValue(doc.selectSingleNode(gconEdWebsite)) != gsGconInitWebsite return true endIf
 if GconEditorFieldValue(doc.selectSingleNode(gconEdNotes)) != gsGconInitNotes return true endIf
 return false
 EndFunction
 
+void function GconClearCardCache()
+gsGconCardName = cscNull
+gsGconCardEmployment = cscNull
+gsGconCardEmails = cscNull
+gsGconCardEmailsPipe = cscNull
+gsGconCardPhones = cscNull
+gsGconCardPhonesPipe = cscNull
+gsGconCardAddress = cscNull
+gsGconCardBirthday = cscNull
+gsGconCardNotes = cscNull
+gsGconCardLabels = cscNull
+gsGconCardWebsite = cscNull
+gsGconCardAccount = "0"
+gsGconCardBodyText = cscNull
+gsGconActivePersonPath = cscNull
+EndFunction
+
+int function GconIsCardSectionLine(string lineText)
+var string s = GconCleanText(lineText)
+if s == "Name and Employment" || s == "Email Addresses" || s == "Phone Numbers" || s == "Mailing Addresses" || s == "Birthday" || s == "Websites" || s == "Notes" || s == "Labels" || StringContains(s, " - Contact Details")
+	return true
+endIf
+return false
+EndFunction
+
+string function GconFormatSemicolonLines(string semiList)
+if !semiList return cscNull endIf
+var string nl = "\r\n"
+return StringReplaceSubStrings(semiList, "; ", nl)
+EndFunction
+
+void function GconReopenDetailsCardFromMemory()
+if !gsGconCardBodyText return endIf
+if UserBufferIsActiveResultsViewer()
+	UserBufferDeactivateResultsViewer()
+elif UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+gbGconHelpViewerActive = false
+gbGconInDetailsReader = true
+UserBufferClear()
+UserBufferAddText(gsGconCardBodyText)
+UserBufferActivate()
+JAWSTopOfFile()
+EndFunction
+
+; Dedicated Structured Contact Details Reader (pure native JAWS Virtual Viewer inside contacts.google.com.jsb).
+; Zero webpage clutter, zero ResultsViewer/myExtensions dependency, full Contacts keyboard shortcuts active.
 void function GconHandleDetailsOpen(object ByRef doc)
 if !doc return endIf
+GconClearCardCache()
 gbGconInDetailsReader = true
-GconArmQuiet(8)
-GconSilentlyToggleVPC(1)
-var object mainReg = doc.selectSingleNode("(//MainRegion | //*[@role='main'])[1]")
-if mainReg
-	var string mid = GconAttr(mainReg, "fsID")
-	if mid
-		var int decID = hexToDec(mid)
-		var intArray ids = new intArray[1]
-		ids[1] = decID
-		RestrictToElementsWithUniqueIDs(ids, 1)
-		MoveToElementWithUniqueID(decID)
-	endIf
+gsGconActivePersonPath = GetDocumentPath()
+gsGconCardAccount = GconDetectAccountIndex(doc)
+var object empNode = doc.selectSingleNode(gconDetailsEmployment)
+gsGconCardName = GconGetDetailsHeading(doc)
+if !gsGconCardName gsGconCardName = gsGconOriginName endIf
+gsGconCardEmployment = GconCleanText(GconNodeText(empNode))
+gsGconCardEmails = GconCollectEmails(doc, false)
+gsGconCardEmailsPipe = GconCollectEmails(doc, true)
+gsGconCardPhones = GconCollectPhones(doc, false)
+gsGconCardPhonesPipe = GconCollectPhones(doc, true)
+gsGconCardAddress = GconCollectAddresses(doc)
+gsGconCardBirthday = GconCollectBirthday(doc)
+gsGconCardNotes = GconCollectNotes(doc)
+gsGconCardLabels = GconCollectLabels(doc)
+gsGconCardWebsite = GconCollectWebsites(doc)
+
+var string nl = "\r\n"
+var string body = cscNull
+if gsGconCardName
+	body = gsGconCardName + " - Contact Details" + nl
+else
+	body = "Contact Details" + nl
 endIf
-var string name = GconCleanText(GconNodeText(doc.selectSingleNode("(//Heading[@fsText!=''] | //H1[@fsText!=''])[1]")))
-if !name name = gsGconOriginName endIf
-var string email = GconCleanText(GconNodeText(doc.selectSingleNode("(//Link[starts-with(@href,'mailto:')])[1]")))
-var string phone = GconCleanText(GconNodeText(doc.selectSingleNode("(//Link[starts-with(@href,'tel:')])[1]")))
+body = body + "Name and Employment" + nl
+if gsGconCardName body = body + "Full name: " + gsGconCardName + nl endIf
+if gsGconCardEmployment body = body + "Employment: " + gsGconCardEmployment + nl endIf
+if gsGconCardEmails
+	body = body + "Email Addresses" + nl + GconFormatSemicolonLines(gsGconCardEmails) + nl
+endIf
+if gsGconCardPhones
+	body = body + "Phone Numbers" + nl + GconFormatSemicolonLines(gsGconCardPhones) + nl
+endIf
+if gsGconCardAddress
+	body = body + "Mailing Addresses" + nl + GconFormatSemicolonLines(gsGconCardAddress) + nl
+endIf
+if gsGconCardBirthday
+	body = body + "Birthday" + nl + gsGconCardBirthday + nl
+endIf
+if gsGconCardWebsite
+	body = body + "Websites" + nl + GconFormatSemicolonLines(gsGconCardWebsite) + nl
+endIf
+if gsGconCardNotes
+	body = body + "Notes" + nl + GconFormatSemicolonLines(gsGconCardNotes) + nl
+endIf
+if gsGconCardLabels
+	body = body + "Labels" + nl + gsGconCardLabels + nl
+endIf
+body = body + "Shortcuts: Up/Down to read, H for sections, Alt+1 to Alt+9 for direct fields (double-tap copies), Ctrl+Shift+E to edit, Alt+Shift+W to email, Alt+Shift+K to schedule, Escape to return."
+gsGconCardBodyText = body
+
+GconArmQuiet(10)
+GconArmLiveMute(12)
+if UserBufferIsActiveResultsViewer()
+	UserBufferDeactivateResultsViewer()
+elif UserBufferIsActive()
+	UserBufferDeactivate()
+endIf
+UserBufferClear()
+UserBufferAddText(gsGconCardBodyText)
+UserBufferActivate()
+JAWSTopOfFile()
+
 var string out = "Contact details. "
-if name out = out + name endIf
-if email out = out + ", " + email endIf
-if phone out = out + ", " + phone endIf
+if gsGconCardName out = out + gsGconCardName endIf
+if gsGconCardEmployment out = out + ", " + gsGconCardEmployment endIf
+if gsGconCardEmails out = out + ", " + gsGconCardEmails endIf
+if gsGconCardPhones out = out + ", " + gsGconCardPhones endIf
 GconClearQuiet()
 StopSpeech()
 Say(out, ot_screen_message)
 EndFunction
+
+Script MoveToNextHeading ()
+if GconInDetailsVirtualReader()
+	var int steps = 0
+	var string prevLine = GetLine()
+	while steps < 80
+		NextLine()
+		steps = steps + 1
+		var string curLine = GetLine()
+		if curLine == prevLine && steps > 1
+			Say("No more contact sections.", ot_screen_message)
+			return
+		endIf
+		if GconIsCardSectionLine(curLine)
+			StopSpeech()
+			Say(GconCleanText(curLine), ot_screen_message)
+			return
+		endIf
+		prevLine = curLine
+	endWhile
+	Say("No more contact sections.", ot_screen_message)
+	return
+endIf
+PerformScript MoveToNextHeading()
+EndScript
+
+Script MoveToPriorHeading ()
+if GconInDetailsVirtualReader()
+	var int steps = 0
+	var string prevLine = GetLine()
+	while steps < 80
+		PriorLine()
+		steps = steps + 1
+		var string curLine = GetLine()
+		if curLine == prevLine && steps > 1
+			Say("No previous contact sections.", ot_screen_message)
+			return
+		endIf
+		if GconIsCardSectionLine(curLine)
+			StopSpeech()
+			Say(GconCleanText(curLine), ot_screen_message)
+			return
+		endIf
+		prevLine = curLine
+	endWhile
+	Say("No previous contact sections.", ot_screen_message)
+	return
+endIf
+PerformScript MoveToPriorHeading()
+EndScript
 
 void function GconHandleEditorOpen(object ByRef doc)
 if !doc return endIf
@@ -69,17 +526,23 @@ gbGconInDetailsReader = false
 if IsVirtualDocumentViewRestricted() Refresh() endIf
 if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
 GconCaptureEditorSnapshot(doc)
+GconArmQuiet(8)
 var object first = doc.selectSingleNode(gconEdFirstName)
 if first
 	GconFocusNodeByID(GconAttr(first, "fsID"))
 endIf
-GconClearQuiet()
+var string initVal = GconEditorFieldValue(first)
 StopSpeech()
-Say("Contact editor. First name edit.", ot_screen_message)
+if initVal
+	Say("Contact editor. First name edit: " + initVal, ot_screen_message)
+else
+	Say("Contact editor. First name edit.", ot_screen_message)
+endIf
 EndFunction
 
 void function GconHandleSaveConfirm(object ByRef doc)
 gbGconEditorSnapshotValid = false
+gsGconPendingSaveName = cscNull
 GconClearQuiet()
 StopSpeech()
 Say("Contact saved.", ot_screen_message)
@@ -91,6 +554,7 @@ EndFunction
 void function GconHandleSearchSubmit(object ByRef doc)
 var object sb = doc.selectSingleNode(gconSearchCombo)
 if !sb return endIf
+GconArmQuiet(8)
 GconFocusNodeByID(GconAttr(sb, "fsID"))
 TypeKey("Control+A")
 StopSpeech()
@@ -99,7 +563,8 @@ EndFunction
 
 ; Streamlined Outlook-style Tab order in Contact Editor:
 ; 1: First name, 2: Last name, 3: Company, 4: Job title, 5: Email, 6: Phone,
-; 7: Street / Add address, 8: Birthday Month, 9: Notes, 10: Save.
+; 7: Street / Add address, 8: Birthday month, 9: Birthday day, 10: Birthday year,
+; 11: Notes, 12: Save (when enabled).
 object function GconEditorSlotNode(object ByRef doc, int slot)
 if !doc return Null() endIf
 if slot == 1 return doc.selectSingleNode(gconEdFirstName) endIf
@@ -114,8 +579,14 @@ if slot == 7
 	return doc.selectSingleNode(gconEdAddAddress)
 endIf
 if slot == 8 return doc.selectSingleNode(gconEdBirthdayMonth) endIf
-if slot == 9 return doc.selectSingleNode(gconEdNotes) endIf
-if slot == 10 return doc.selectSingleNode(gconSaveBtn) endIf
+if slot == 9 return doc.selectSingleNode(gconEdBirthdayDay) endIf
+if slot == 10 return doc.selectSingleNode(gconEdBirthdayYear) endIf
+if slot == 11 return doc.selectSingleNode(gconEdNotes) endIf
+if slot == 12
+	var object sv = doc.selectSingleNode(gconSaveBtn)
+	if sv && !GconIsNodeDisabled(sv) return sv endIf
+	return Null()
+endIf
 return Null()
 EndFunction
 
@@ -128,8 +599,10 @@ if slot == 5 return "Email" endIf
 if slot == 6 return "Phone" endIf
 if slot == 7 return "Address" endIf
 if slot == 8 return "Birthday month" endIf
-if slot == 9 return "Notes" endIf
-if slot == 10 return "Save button" endIf
+if slot == 9 return "Birthday day" endIf
+if slot == 10 return "Birthday year" endIf
+if slot == 11 return "Notes" endIf
+if slot == 12 return "Save button" endIf
 return "Field"
 EndFunction
 
@@ -142,7 +615,7 @@ if !doc || !GconIsEditorPage(doc) return false endIf
 var int liveID = GetObjectIA2UniqueID(0)
 var int curSlot = 0
 var int i = 1
-while i <= 10
+while i <= 12
 	var object n = GconEditorSlotNode(doc, i)
 	if n
 		var string nid = GconAttr(n, "fsID")
@@ -155,23 +628,27 @@ endWhile
 if curSlot == 0 return false endIf
 var int stepCount = 0
 var int idx = curSlot
-while stepCount < 10
+while stepCount < 12
 	idx = idx + dir
-	if idx > 10 idx = 1 endIf
-	if idx < 1 idx = 10 endIf
+	if idx > 12 idx = 1 endIf
+	if idx < 1 idx = 12 endIf
 	stepCount = stepCount + 1
 	var object target = GconEditorSlotNode(doc, idx)
 	if target
 		var string tid = GconAttr(target, "fsID")
-		if tid && GconFocusNodeByID(tid)
-			var string val = GconEditorFieldValue(target)
-			StopSpeech()
-			if val
-				Say(GconEditorSlotLabel(idx) + ": " + val, ot_screen_message)
-			else
-				Say(GconEditorSlotLabel(idx), ot_screen_message)
+		if tid
+			GconArmQuiet(6)
+			if GconFocusNodeByID(tid)
+				var string val = GconEditorFieldValue(target)
+				StopSpeech()
+				if val && idx != 12
+					Say(GconEditorSlotLabel(idx) + ": " + val, ot_screen_message)
+				else
+					Say(GconEditorSlotLabel(idx), ot_screen_message)
+				endIf
+				return true
 			endIf
-			return true
+			GconClearQuiet()
 		endIf
 	endIf
 endWhile
@@ -215,81 +692,168 @@ elif fieldNum == 9
 endIf
 if target
 	var string tid = GconAttr(target, "fsID")
-	if tid && GconFocusNodeByID(tid)
-		var string val = GconEditorFieldValue(target)
-		StopSpeech()
-		if val
-			Say(label + ": " + val, ot_screen_message)
-		else
-			Say(label, ot_screen_message)
+	if tid
+		GconArmQuiet(6)
+		if GconFocusNodeByID(tid)
+			var string val = GconEditorFieldValue(target)
+			StopSpeech()
+			if val && fieldNum != 8
+				Say(label + ": " + val, ot_screen_message)
+			else
+				Say(label, ot_screen_message)
+			endIf
+			return true
 		endIf
-		return true
+		GconClearQuiet()
 	endIf
 endIf
 Say(label + " field not available in this contact editor.", ot_screen_message)
 return true
 EndFunction
 
-string function GconCollectLinkValues(object ByRef doc, string prefix)
-if !doc return cscNull endIf
-var object links = doc.selectNodes("//Link[starts-with(@href,'" + prefix + "') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
-if !links || !links.length return cscNull endIf
-var string out = cscNull
-var object l
-ForEach l in links
-	var string v = GconNodeText(l)
-	if v && !StringContainsCaseInsensitive(out, v)
-		if out out = out + ", " endIf
-		out = out + v
+; Copy a verified value to clipboard (with chooser when multiple values exist in pipeList).
+; Canceling the chooser never modifies the clipboard.
+void function GconCopyFieldValue(string label, string singleVal, string pipeList)
+var string toCopy = singleVal
+if pipeList && StringContains(pipeList, LIST_ITEM_SEPARATOR)
+	var int pick = DlgSelectItemInList(pipeList, "Copy " + label + " to clipboard", false)
+	if pick <= 0
+		StopSpeech()
+		Say("Copy canceled.", ot_screen_message)
+		return
 	endIf
-EndForEach
-return out
+	toCopy = StringSegment(pipeList, LIST_ITEM_SEPARATOR, pick)
+elif pipeList
+	toCopy = pipeList
+endIf
+if !toCopy
+	Say(label + " not available to copy.", ot_screen_message)
+	return
+endIf
+CopyToClipboard(toCopy)
+var string verified = GetClipboardText()
+StopSpeech()
+if verified == toCopy
+	Say("Copied " + label + ": " + toCopy, ot_screen_message)
+else
+	Say("Could not verify clipboard copy for " + label + ".", ot_error)
+endIf
 EndFunction
 
 int function GconReadDetailField(int fieldNum)
 if gbGconSuspended || !GconInContacts() return false endIf
+var string label = cscNull
+var string val = cscNull
+var string pipeVals = cscNull
+if GconInDetailsVirtualReader()
+	if fieldNum == 1
+		label = "Name"
+		val = gsGconCardName
+	elif fieldNum == 2
+		label = "Email"
+		val = gsGconCardEmails
+		pipeVals = gsGconCardEmailsPipe
+	elif fieldNum == 3
+		label = "Phone"
+		val = gsGconCardPhones
+		pipeVals = gsGconCardPhonesPipe
+	elif fieldNum == 4
+		label = "Company and title"
+		val = gsGconCardEmployment
+	elif fieldNum == 5
+		label = "Address"
+		val = gsGconCardAddress
+	elif fieldNum == 6
+		label = "Birthday"
+		val = gsGconCardBirthday
+	elif fieldNum == 7
+		label = "Notes"
+		val = gsGconCardNotes
+	elif fieldNum == 8
+		label = "Labels"
+		val = gsGconCardLabels
+	elif fieldNum == 9
+		label = "Website"
+		val = gsGconCardWebsite
+	endIf
+	var int nowR = GetTickCount()
+	if val && giGconLastHeaderField == fieldNum && (nowR - giGconLastHeaderTime) <= 900 && val == gsGconLastHeaderVal
+		giGconLastHeaderField = 0
+		GconCopyFieldValue(label, val, pipeVals)
+		return true
+	endIf
+	giGconLastHeaderField = fieldNum
+	giGconLastHeaderTime = nowR
+	gsGconLastHeaderVal = val
+	StopSpeech()
+	if val
+		Say(label + ": " + val, ot_screen_message)
+	else
+		Say(label + " not available.", ot_screen_message)
+	endIf
+	return true
+endIf
 var object doc = GconDoc()
 if !doc return false endIf
 if GconIsEditorPage(doc)
 	return GconJumpEditorField(fieldNum)
 endIf
-var string label = cscNull
-var string val = cscNull
+var int inDetails = GconIsDetailsPage(doc)
 if fieldNum == 1
 	label = "Name"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//Heading[@fsText!=''] | //H1[@fsText!=''])[1]")))
-	if !val val = gsGconOriginName endIf
+	if inDetails
+		val = GconGetDetailsHeading(doc)
+	else
+		var object rows1 = doc.selectNodes(gconRowContainers)
+		var int cur1 = GconFocusedRowIndex(rows1)
+		if cur1 > 0
+			var object cb1 = rows1.item(cur1 - 1).selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
+			val = GconNodeText(cb1)
+		endIf
+	endIf
 elif fieldNum == 2
 	label = "Email"
-	val = GconCollectLinkValues(doc, "mailto:")
+	val = GconCollectEmails(doc, false)
+	pipeVals = GconCollectEmails(doc, true)
 elif fieldNum == 3
 	label = "Phone"
-	val = GconCollectLinkValues(doc, "tel:")
+	val = GconCollectPhones(doc, false)
+	pipeVals = GconCollectPhones(doc, true)
 elif fieldNum == 4
 	label = "Company and title"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//*[contains(@aria-label,'Company') or contains(@aria-label,'Job title') or contains(@fsText,' at ')])[1]")))
+	if inDetails
+		val = GconCleanText(GconNodeText(doc.selectSingleNode(gconDetailsEmployment)))
+	endIf
 elif fieldNum == 5
 	label = "Address"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//Link[contains(@href,'maps.google.com') or contains(@href,'google.com/maps')])[1]")))
+	if inDetails
+		val = GconCollectAddresses(doc)
+	endIf
 elif fieldNum == 6
 	label = "Birthday"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//*[contains(@aria-label,'Birthday') or contains(@fsText,'Birthday')])[1]")))
+	if inDetails
+		val = GconCollectBirthday(doc)
+	endIf
 elif fieldNum == 7
 	label = "Notes"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//*[contains(@aria-label,'Notes') or contains(@fsText,'Notes')])[1]")))
+	if inDetails
+		val = GconCollectNotes(doc)
+	endIf
 elif fieldNum == 8
 	label = "Labels"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//Button[contains(@aria-label,'Label') or contains(@aria-label,'Manage labels')])[1]")))
+	if inDetails
+		val = GconCollectLabels(doc)
+	endIf
 elif fieldNum == 9
 	label = "Website"
-	val = GconCleanText(GconNodeText(doc.selectSingleNode("(//MainRegion//Link[starts-with(@href,'http') and not(contains(@href,'google.com/maps'))])[1]")))
+	if inDetails
+		val = GconCollectWebsites(doc)
+	endIf
 endIf
 var int now = GetTickCount()
 if val && giGconLastHeaderField == fieldNum && (now - giGconLastHeaderTime) <= 900 && val == gsGconLastHeaderVal
-	CopyToClipboard(val)
 	giGconLastHeaderField = 0
-	StopSpeech()
-	Say("Copied " + label + ": " + val, ot_screen_message)
+	GconCopyFieldValue(label, val, pipeVals)
 	return true
 endIf
 giGconLastHeaderField = fieldNum
@@ -298,6 +862,8 @@ gsGconLastHeaderVal = val
 StopSpeech()
 if val
 	Say(label + ": " + val, ot_screen_message)
+elif !inDetails && fieldNum >= 4
+	Say(label + " not shown in list. Press Enter to open contact details.", ot_screen_message)
 else
 	Say(label + " not available.", ot_screen_message)
 endIf
@@ -372,15 +938,19 @@ if GconCanNavigateList()
 			var object row = rows.item(cur - 1)
 			giGconOriginIndex = cur
 			gsGconOriginFingerprint = GconRowFingerprint(row)
+			gsGconOriginPath = GetDocumentPath()
 			var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 			gsGconOriginName = GconNodeText(cb)
-			var object clickTarget = row.selectSingleNode(".//*[contains(concat(' ',@class,' '),' JcPRM ')]")
+			; Activate the real focusable contact button (dgqZp / d5NbRd-EScbFb-JIbuQc).
+			var object clickTarget = row.selectSingleNode(gconRowOpenBtn)
 			if !clickTarget clickTarget = row endIf
-			GconArmQuiet(14)
+			GconArmQuiet(16)
+			GconArmLiveMute(14)
 			if GconActivateNodeByID(GconAttr(clickTarget, "fsID"))
-				GconStartJob(gconJobOpenDetails, 25, 2)
+				GconStartJob(gconJobOpenDetails, 35, 2)
 				return
 			endIf
+			GconClearQuiet()
 		endIf
 	endIf
 endIf
@@ -400,10 +970,41 @@ if GconLearnIsActive()
 endIf
 if UserBufferIsActive() && gbGconHelpViewerActive
 	gbGconHelpViewerActive = false
-	UserBufferDeactivate()
+	if UserBufferIsActiveResultsViewer()
+		UserBufferDeactivateResultsViewer()
+	else
+		UserBufferDeactivate()
+	endIf
+	if gbGconRestoreDetailsAfterHelp && gsGconCardBodyText
+		gbGconRestoreDetailsAfterHelp = false
+		GconReopenDetailsCardFromMemory()
+		StopSpeech()
+		Say("Returned to Contact Details: " + gsGconCardName + ".", ot_screen_message)
+		return
+	endIf
+	gbGconRestoreDetailsAfterHelp = false
 	if !gbGconHelpPrevVpc && IsVirtualPCCursor()
 		GconSilentlyToggleVPC(0)
 	endIf
+	return
+endIf
+if GconInDetailsVirtualReader()
+	gbGconInDetailsReader = false
+	UserBufferDeactivate()
+	GconClearCardCache()
+	if IsVirtualDocumentViewRestricted() Refresh() endIf
+	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
+	var object docRet = GconDoc()
+	var object backFromCard = Null()
+	if docRet backFromCard = docRet.selectSingleNode(gconBackBtn) endIf
+	if backFromCard
+		GconArmQuiet(6)
+		GconActivateNodeByID(GconAttr(backFromCard, "fsID"))
+		GconStartJob(gconJobReturnList, 30, 1)
+		return
+	endIf
+	StopSpeech()
+	Say("Closed contact details.", ot_screen_message)
 	return
 endIf
 if UserBufferIsActive() || InHJDialog()
@@ -415,6 +1016,24 @@ if gbGconSuspended || !GconInContacts()
 	return
 endIf
 var object doc = GconDoc()
+; Exiting Google Contacts Search returns focus cleanly to the contact list.
+var string curObjName = StringLower(GconCleanText(GetObjectName(SOURCE_CACHED_DATA)))
+if GconInEditor() && StringContains(curObjName, "search") && doc && !GconIsEditorPage(doc)
+	var object clrBtn = doc.selectSingleNode(gconClearSearchBtn)
+	if clrBtn
+		GconArmQuiet(10)
+		GconActivateNodeByID(GconAttr(clrBtn, "fsID"))
+		GconStartJob(gconJobReturnList, 20, 2)
+		StopSpeech()
+		Say("Search cleared.", ot_screen_message)
+		return
+	endIf
+	var object sRows = doc.selectNodes(gconRowContainers)
+	if sRows && sRows.length
+		GconFocusRowByIndex(sRows, 1)
+		return
+	endIf
+endIf
 if doc && GconIsEditorPage(doc)
 	if GconEditorHasUnsavedChanges(doc)
 		var int choice = DlgSelectItemInList("Keep editing|Save changes|Discard changes", "Unsaved changes to this contact", false)
@@ -424,7 +1043,10 @@ if doc && GconIsEditorPage(doc)
 		elif choice == 3
 			gbGconEditorSnapshotValid = false
 			var object bBtn = doc.selectSingleNode(gconBackBtn)
-			if bBtn GconActivateNodeByID(GconAttr(bBtn, "fsID")) endIf
+			if bBtn
+				GconArmQuiet(10)
+				GconActivateNodeByID(GconAttr(bBtn, "fsID"))
+			endIf
 			GconStartJob(gconJobReturnList, 25, 2)
 			StopSpeech()
 			Say("Changes discarded.", ot_screen_message)
@@ -446,6 +1068,7 @@ if doc && GconIsEditorPage(doc)
 endIf
 if gbGconInDetailsReader || (doc && GconIsDetailsPage(doc))
 	gbGconInDetailsReader = false
+	gsGconActivePersonPath = cscNull
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
 	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
 	var object backDet = doc.selectSingleNode(gconBackBtn)
@@ -527,11 +1150,11 @@ elif choice == 5 targetName = "Show more"
 elif choice == 6 targetName = "Add to favorites"
 elif choice == 7 targetName = "Set contact photo"
 endIf
-var object btn = doc.selectSingleNode("(//*[(self::Button or @role='button') and (@aria-label='" + targetName + "' or @fsText='" + targetName + "' or @fsPrompt='" + targetName + "')])[1]")
+var object btn = doc.selectSingleNode("(//*[(self::Button or @role='button') and (@aria-label='" + targetName + "' or @fsText='" + targetName + "' or @fsPrompt='" + targetName + "') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
 if btn
-	GconFocusNodeByID(GconAttr(btn, "fsID"))
+	GconActivateNodeByID(GconAttr(btn, "fsID"))
 	StopSpeech()
-	Say(targetName + " button.", ot_screen_message)
+	Say("Activated " + targetName + ".", ot_screen_message)
 else
 	Say(targetName + " is not available here.", ot_screen_message)
 endIf
@@ -548,16 +1171,21 @@ if gbGconSuspended || !GconInContacts()
 endIf
 var object doc = GconDoc()
 if !doc return endIf
+if GconIsEditorPage(doc)
+	GconJumpEditorField(1)
+	return
+endIf
 var object btn = doc.selectSingleNode(gconCreateBtn)
 if btn
 	gbGconInDetailsReader = false
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
 	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
-	GconArmQuiet(12)
+	GconArmQuiet(16)
 	GconActivateNodeByID(GconAttr(btn, "fsID"))
-	GconStartJob(gconJobOpenEditor, 30, 2)
+	; Create contact opens a 2-item menu (Create a contact / Create multiple contacts); select Create a contact automatically.
+	GconStartJob(gconJobCreateMenu, 25, 2)
 else
-	Say("Create contact control not found.", ot_error)
+	Say("Create contact control not found. Open the Main menu if the sidebar is hidden.", ot_error)
 endIf
 EndScript
 
@@ -569,6 +1197,11 @@ endIf
 if gbGconSuspended || !GconInContacts()
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
+endIf
+if GconInDetailsVirtualReader()
+	gbGconInDetailsReader = false
+	UserBufferDeactivate()
+	GconClearCardCache()
 endIf
 var object doc = GconDoc()
 if !doc return endIf
@@ -584,6 +1217,10 @@ else
 	var int cur = GconFocusedRowIndex(rows)
 	if cur > 0
 		var object row = rows.item(cur - 1)
+		giGconOriginIndex = cur
+		gsGconOriginFingerprint = GconRowFingerprint(row)
+		var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
+		gsGconOriginName = GconNodeText(cb)
 		editBtn = row.selectSingleNode(".//*[(self::Button or @role='button') and (@aria-label='Edit contact' or @fsText='Edit contact' or @fsPrompt='Edit contact')]")
 	endIf
 endIf
@@ -591,9 +1228,9 @@ if editBtn
 	gbGconInDetailsReader = false
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
 	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
-	GconArmQuiet(12)
+	GconArmQuiet(14)
 	GconActivateNodeByID(GconAttr(editBtn, "fsID"))
-	GconStartJob(gconJobOpenEditor, 30, 2)
+	GconStartJob(gconJobOpenEditor, 35, 2)
 else
 	Say("Focus an editable contact first. Organization directory entries may be read-only.", ot_screen_message)
 endIf
@@ -618,11 +1255,30 @@ if !saveBtn
 	Say("Save button not available.", ot_error)
 	return
 endIf
+if GconIsNodeDisabled(saveBtn)
+	Say("Nothing to save yet. Enter contact information first.", ot_screen_message)
+	return
+endIf
+var string fName = GconEditorFieldValue(doc.selectSingleNode(gconEdFirstName))
+var string lName = GconEditorFieldValue(doc.selectSingleNode(gconEdLastName))
+var string cName = GconEditorFieldValue(doc.selectSingleNode(gconEdCompany))
+var string eName = GconEditorFieldValue(doc.selectSingleNode(gconEdEmail))
+if fName && lName
+	gsGconPendingSaveName = fName + " " + lName
+elif fName
+	gsGconPendingSaveName = fName
+elif lName
+	gsGconPendingSaveName = lName
+elif cName
+	gsGconPendingSaveName = cName
+else
+	gsGconPendingSaveName = eName
+endIf
 gbGconLiveSaveConfirmed = false
 GconArmQuiet(16)
 GconArmLiveMute(20)
 if GconActivateNodeByID(GconAttr(saveBtn, "fsID"))
-	GconStartJob(gconJobConfirmSave, 40, 2)
+	GconStartJob(gconJobConfirmSave, 45, 2)
 else
 	GconClearQuiet()
 	Say("Could not activate the Save button.", ot_error)
@@ -669,8 +1325,8 @@ if !links || !links.length
 endIf
 var int count = 0
 var string labels = cscNull
-var stringArray ids = new stringArray[links.length]
-var stringArray names = new stringArray[links.length]
+var stringArray ids = new stringArray[links.length + 1]
+var stringArray names = new stringArray[links.length + 1]
 var object l
 ForEach l in links
 	var string nm = GconNodeText(l)
@@ -683,6 +1339,17 @@ ForEach l in links
 		labels = labels + StringReplaceSubStrings(nm, LIST_ITEM_SEPARATOR, " ")
 	endIf
 EndForEach
+var object createLblBtn = doc.selectSingleNode("(//*[(self::Button or @role='button') and (@aria-label='Create label' or @fsText='Create label' or @fsPrompt='Create label') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
+if createLblBtn
+	var string clid = GconAttr(createLblBtn, "fsID")
+	if clid
+		count = count + 1
+		ids[count] = clid
+		names[count] = "Create label"
+		if count > 1 labels = labels + LIST_ITEM_SEPARATOR endIf
+		labels = labels + "Create new label"
+	endIf
+endIf
 if !count
 	Say("No contact views or labels found.", ot_screen_message)
 	return
@@ -738,6 +1405,8 @@ if cur > 0
 	var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 	if cb
 		var int wasChecked = (GconAttr(cb, "checked") == "true" || GconAttr(cb, "aria-checked") == "true")
+		GconArmQuiet(5)
+		GconArmLiveMute(8)
 		GconActivateNodeByID(GconAttr(cb, "fsID"))
 		StopSpeech()
 		if wasChecked
@@ -755,42 +1424,72 @@ if gbGconSuspended || !GconInContacts() || GconInEditor() || GconIsFocusOnMenu()
 	PerformScript JAWSDelete()
 	return
 endIf
+var int wasVirtualReader = GconInDetailsVirtualReader()
+var string cardNameBackup = gsGconCardName
+if wasVirtualReader
+	gbGconInDetailsReader = false
+	UserBufferDeactivate()
+endIf
 var object doc = GconDoc()
 if !doc return endIf
-var int selCount = GconSelectedCount(doc)
+var int inDetails = GconIsDetailsPage(doc)
+var int selCount = 0
+if !inDetails selCount = GconSelectedCount(doc) endIf
+var string targetName = cscNull
+var object focusedRow = Null()
+if inDetails
+	targetName = GconGetDetailsHeading(doc)
+	if !targetName targetName = cardNameBackup endIf
+elif selCount == 0
+	var object rows = doc.selectNodes(gconRowContainers)
+	var int cur = GconFocusedRowIndex(rows)
+	if cur > 0
+		focusedRow = rows.item(cur - 1)
+		var object cb = focusedRow.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
+		targetName = GconNodeText(cb)
+	endIf
+endIf
+if !inDetails && selCount == 0 && !focusedRow
+	Say("Focus or select a specific contact before deleting.", ot_screen_message)
+	return
+endIf
 var string promptText = cscNull
 if selCount > 1
 	promptText = "Delete " + IntToString(selCount) + " selected contacts? They will move to Trash."
 elif selCount == 1
 	promptText = "Delete 1 selected contact? It will move to Trash."
 else
-	var string targetName = gsGconOriginName
 	if !targetName targetName = "this contact" endIf
 	promptText = "Delete " + targetName + "? It will move to Trash."
 endIf
 var int confirm = DlgSelectItemInList("Cancel|Confirm delete", promptText, false)
 if confirm != 2
+	if wasVirtualReader && gsGconCardBodyText
+		GconReopenDetailsCardFromMemory()
+	endIf
 	StopSpeech()
 	Say("Delete canceled.", ot_screen_message)
 	return
 endIf
-; Activate native More actions or toolbar Delete control safely.
+GconClearCardCache()
+gsGconPendingDeleteName = targetName
+gbGconLiveDeleteConfirmed = false
 var object delBtn = doc.selectSingleNode("(//*[(self::Button or @role='button') and (@aria-label='Delete' or @fsText='Delete' or @fsPrompt='Delete') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
 if delBtn
+	gbGconInDetailsReader = false
+	if IsVirtualDocumentViewRestricted() Refresh() endIf
+	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
+	GconArmQuiet(12)
 	GconActivateNodeByID(GconAttr(delBtn, "fsID"))
-	StopSpeech()
-	Say("Delete requested. Confirm Google Contacts dialog if shown, or press Alt+Shift+U to undo.", ot_screen_message)
+	GconStartJob(gconJobConfirmDelete, 30, 2)
 	return
 endIf
-var object rows = doc.selectNodes(gconRowContainers)
-var int cur = GconFocusedRowIndex(rows)
-if cur > 0
-	var object row = rows.item(cur - 1)
-	var object moreBtn = row.selectSingleNode(".//*[(self::Button or @role='button') and (@aria-label='More actions' or @fsPrompt='More actions')]")
+if focusedRow
+	var object moreBtn = focusedRow.selectSingleNode(".//*[(self::Button or @role='button') and (@aria-label='More actions' or @fsPrompt='More actions')]")
 	if moreBtn
 		GconActivateNodeByID(GconAttr(moreBtn, "fsID"))
 		StopSpeech()
-		Say("Opened More actions menu. Choose Delete to move this contact to Trash.", ot_screen_message)
+		Say("Opened More actions menu for " + targetName + ". Choose Delete to move to Trash.", ot_screen_message)
 		return
 	endIf
 endIf
@@ -862,29 +1561,22 @@ else
 endIf
 EndScript
 
-; Pick a verified email address from the open contact (chooser if multiple). Never guesses or auto-sends.
+; Pick a verified email address from the open contact reader, open details page, or focused list row.
+; Never copies to clipboard and never guesses.
 string function GconPickVerifiedEmail(object ByRef doc)
-if !doc return cscNull endIf
-var object links = doc.selectNodes("//Link[starts-with(@href,'mailto:') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]")
-if !links || !links.length return cscNull endIf
-var int count = 0
-var string listItems = cscNull
-var stringArray addrs = new stringArray[links.length]
-var object l
-ForEach l in links
-	var string em = GconNodeText(l)
-	if em && StringContains(em, "@")
-		count = count + 1
-		addrs[count] = em
-		if count > 1 listItems = listItems + LIST_ITEM_SEPARATOR endIf
-		listItems = listItems + em
-	endIf
-EndForEach
-if count == 0 return cscNull endIf
-if count == 1 return addrs[1] endIf
-var int pick = DlgSelectItemInList(listItems, "Choose email address", false)
-if pick >= 1 && pick <= count return addrs[pick] endIf
-return cscNull
+var string pipeEmails = cscNull
+if GconInDetailsVirtualReader()
+	pipeEmails = gsGconCardEmailsPipe
+elif doc
+	pipeEmails = GconCollectEmails(doc, true)
+endIf
+if !pipeEmails return cscNull endIf
+if !StringContains(pipeEmails, LIST_ITEM_SEPARATOR)
+	return pipeEmails
+endIf
+var int pick = DlgSelectItemInList(pipeEmails, "Choose email address", false)
+if pick <= 0 return cscNull endIf
+return StringSegment(pipeEmails, LIST_ITEM_SEPARATOR, pick)
 EndFunction
 
 Script GconEmailContact ()
@@ -893,21 +1585,32 @@ if GconLearnIsActive()
 	return
 endIf
 if gbGconSuspended || !GconInContacts() return endIf
-var object doc = GconDoc()
+var object doc = Null()
+if !GconInDetailsVirtualReader() doc = GconDoc() endIf
 var string email = GconPickVerifiedEmail(doc)
 if !email
-	Say("Open a contact with an email address first to compose an email in Gmail.", ot_screen_message)
+	Say("Open or focus a contact with an email address first to compose an email in Gmail.", ot_screen_message)
 	return
 endIf
-CopyToClipboard(email)
-var int confirm = DlgSelectItemInList("Open Gmail Compose draft (will NOT send automatically)|Copy email address only (" + email + ")|Cancel", "Email " + email, false)
+var string acct = "0"
+if GconInDetailsVirtualReader()
+	acct = gsGconCardAccount
+else
+	acct = GconDetectAccountIndex(doc)
+endIf
+var int confirm = DlgSelectItemInList("Open Gmail Compose draft (account " + acct + ", will NOT send automatically)|Copy email address only (" + email + ")|Cancel", "Email " + email, false)
 if confirm == 1
 	StopSpeech()
 	Say("Opening Gmail Compose draft for " + email + ". Nothing will be sent automatically.", ot_screen_message)
-	Run("https://mail.google.com/mail/?view=cm&fs=1&to=" + email)
+	Run("https://mail.google.com/mail/u/" + acct + "/?view=cm&fs=1&to=" + GconUrlEncodeParam(email))
 elif confirm == 2
+	CopyToClipboard(email)
 	StopSpeech()
-	Say("Copied " + email + " to clipboard.", ot_screen_message)
+	if GetClipboardText() == email
+		Say("Copied " + email + " to clipboard.", ot_screen_message)
+	else
+		Say("Could not verify clipboard copy for " + email + ".", ot_error)
+	endIf
 else
 	StopSpeech()
 	Say("Canceled.", ot_screen_message)
@@ -920,21 +1623,32 @@ if GconLearnIsActive()
 	return
 endIf
 if gbGconSuspended || !GconInContacts() return endIf
-var object doc = GconDoc()
+var object doc = Null()
+if !GconInDetailsVirtualReader() doc = GconDoc() endIf
 var string email = GconPickVerifiedEmail(doc)
 if !email
-	Say("Open a contact with an email address first to schedule a Google Calendar appointment.", ot_screen_message)
+	Say("Open or focus a contact with an email address first to schedule a Google Calendar appointment.", ot_screen_message)
 	return
 endIf
-var int confirm = DlgSelectItemInList("Open draft Calendar appointment (will NOT save or send invitations)|Copy email address only (" + email + ")|Cancel", "Schedule meeting with " + email, false)
+var string acct = "0"
+if GconInDetailsVirtualReader()
+	acct = gsGconCardAccount
+else
+	acct = GconDetectAccountIndex(doc)
+endIf
+var int confirm = DlgSelectItemInList("Open draft Calendar appointment (account " + acct + ", will NOT save or send invitations)|Copy email address only (" + email + ")|Cancel", "Schedule meeting with " + email, false)
 if confirm == 1
 	StopSpeech()
 	Say("Opening draft Google Calendar appointment with " + email + ". Nothing will be saved or sent automatically.", ot_screen_message)
-	Run("https://calendar.google.com/calendar/render?action=TEMPLATE&add=" + email)
+	Run("https://calendar.google.com/calendar/u/" + acct + "/r/eventedit?add=" + GconUrlEncodeParam(email))
 elif confirm == 2
 	CopyToClipboard(email)
 	StopSpeech()
-	Say("Copied " + email + " to clipboard.", ot_screen_message)
+	if GetClipboardText() == email
+		Say("Copied " + email + " to clipboard.", ot_screen_message)
+	else
+		Say("Could not verify clipboard copy for " + email + ".", ot_error)
+	endIf
 else
 	StopSpeech()
 	Say("Canceled.", ot_screen_message)
@@ -957,7 +1671,7 @@ if GconIsEditorPage(doc)
 	return
 endIf
 if GconIsDetailsPage(doc)
-	var string nm = GconCleanText(GconNodeText(doc.selectSingleNode("(//Heading[@fsText!=''] | //H1[@fsText!=''])[1]")))
+	var string nm = GconGetDetailsHeading(doc)
 	StopSpeech()
 	Say("Contact details: " + nm + ".", ot_screen_message)
 	return

@@ -23,6 +23,9 @@ prototype void function GconHandleSearchSubmit(object ByRef doc)
 prototype void function GconCaptureEditorSnapshot(object ByRef doc)
 prototype int function GconJumpEditorField(int fieldNum)
 prototype int function GconReadDetailField(int fieldNum)
+prototype string function GconGetDetailsHeading(object ByRef doc)
+prototype void function GconReopenDetailsCardFromMemory()
+prototype int function GconInDetailsVirtualReader()
 prototype int function GconLearnIsActive()
 prototype int function GconLearnSpeakHintIfActive()
 prototype void function GconLearnHandleAction(string actionKey)
@@ -41,16 +44,24 @@ const
 	gconJobSearchFocus = 5,
 	gconJobDeleteRow = 6,
 	gconJobViewNav = 7,
+	gconJobCreateMenu = 8,
+	gconJobConfirmDelete = 9,
 	; Verified contacts.google.com DOM/XML selectors (live UIA audit Dec 14, 2026)
 	gconRowCheckboxes = "//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gconRowContainers = "//*[contains(concat(' ',@class,' '),' zYQnTe ') and .//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')] and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
+	gconRowOpenBtn = ".//*[(self::Button or @role='button') and (contains(concat(' ',@class,' '),' dgqZp ') or contains(concat(' ',@class,' '),' d5NbRd-EScbFb-JIbuQc '))]",
 	gconSidebarLinks = "//Link[contains(concat(' ',@class,' '),' V0CX1c ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gconSearchCombo = "(//*[(self::ComboBox or self::EditCombo or self::Edit or @role='combobox' or @role='searchbox') and (@aria-label='Search' or @label='Search' or @fsPrompt='Search' or contains(concat(' ',@class,' '),' Ax4B8 ')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
-	gconCreateBtn = "(//*[(self::Button or @role='button') and (@aria-label='Create contact' or @fsText='Create contact' or @fsPrompt='Create contact') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
+	gconClearSearchBtn = "(//*[(self::Button or @role='button') and (@aria-label='Clear search' or @fsText='Clear search' or @fsPrompt='Clear search') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
+	gconCreateBtn = "(//*[(contains(concat(' ',@class,' '),' gNYdCf ') or @aria-label='Create contact' or @fsText='Create contact' or @fsPrompt='Create contact') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
+	gconCreateOneItem = "(//*[(contains(@aria-label,'Create a contact') or contains(@fsText,'Create a contact') or contains(@fsPrompt,'Create a contact')) and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
 	gconSaveBtn = "(//*[(self::Button or @role='button') and (@aria-label='Save' or @fsText='Save' or @fsPrompt='Save') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
 	gconBackBtn = "(//*[(self::Button or @role='button') and (@aria-label='Back' or @fsText='Back' or @fsPrompt='Back') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
 	gconEditBtn = "(//*[(self::Button or @role='button') and (@aria-label='Edit' or @aria-label='Edit contact' or @fsText='Edit' or @fsText='Edit contact') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
 	gconUndoBtn = "(//*[(self::Button or self::Link or @role='button' or @role='link') and (@fsText='Undo' or @aria-label='Undo' or @fsPrompt='Undo') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
+	gconDetailsNameHeading = "(//*[contains(concat(' ',@class,' '),' qhML4e ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
+	gconDetailsEmployment = "(//*[contains(concat(' ',@class,' '),' pgIK8e ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
+	gconDetailsCard = "(//*[contains(concat(' ',@class,' '),' j3urvf ') and .//*[contains(concat(' ',@class,' '),' xDRIr ') and (contains(@fsText,'Contact details') or contains(@aria-label,'Contact details') or contains(@fsPrompt,'Contact details'))] and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]",
 	gconEdFirstName = "(//Edit[@aria-label='First name' or @fsPrompt='First name' or @label='First name'])[1]",
 	gconEdLastName = "(//Edit[@aria-label='Last name' or @fsPrompt='Last name' or @label='Last name'])[1]",
 	gconEdCompany = "(//Edit[@aria-label='Company' or @fsPrompt='Company' or @label='Company'])[1]",
@@ -60,6 +71,9 @@ const
 	gconEdAddAddress = "(//*[(self::Button or @role='button') and (@aria-label='Add address' or @fsText='Add address' or @fsPrompt='Add address')])[1]",
 	gconEdStreet = "(//Edit[contains(@aria-label,'Street') or contains(@fsPrompt,'Street') or contains(@label,'Street')])[1]",
 	gconEdBirthdayMonth = "(//*[(self::ComboBox or self::EditCombo or @role='combobox') and (@aria-label='Month' or @fsPrompt='Month' or @label='Month')])[1]",
+	gconEdBirthdayDay = "(//Edit[contains(@aria-label,'day') or contains(@fsPrompt,'day') or contains(@label,'day') or contains(@aria-label,'Day') or contains(@fsPrompt,'Day')])[1]",
+	gconEdBirthdayYear = "(//Edit[contains(@aria-label,'year') or contains(@fsPrompt,'year') or contains(@label,'year') or contains(@aria-label,'Year') or contains(@fsPrompt,'Year')])[1]",
+	gconEdWebsite = "(//Edit[contains(@aria-label,'Website') or contains(@fsPrompt,'Website') or contains(@label,'Website')])[1]",
 	gconEdNotes = "(//Edit[@aria-label='Notes' or @fsPrompt='Notes' or @label='Notes'])[1]",
 	gconEdManageLabels = "(//*[(self::Button or @role='button') and (@aria-label='Manage labels' or @fsText='Manage labels' or @fsPrompt='Manage labels')])[1]",
 	gconAlertRegion = "(//*[(self::Alert or @role='alert' or @role='status') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]"
@@ -80,19 +94,43 @@ globals
 	int gbGconInDetailsReader,
 	int gbGconNativeTabBypass,
 	int gbGconLiveSaveConfirmed,
+	int gbGconLiveDeleteConfirmed,
 	int gbGconEditorSnapshotValid,
 	int giGconOriginIndex,
 	string gsGconOriginFingerprint,
 	string gsGconOriginName,
+	string gsGconOriginPath,
+	string gsGconActivePersonPath,
+	string gsGconPendingSaveName,
+	string gsGconPendingDeleteName,
 	string gsGconInitFirst,
 	string gsGconInitLast,
 	string gsGconInitCompany,
 	string gsGconInitTitle,
 	string gsGconInitEmail,
 	string gsGconInitPhone,
+	string gsGconInitStreet,
+	string gsGconInitBdayMonth,
+	string gsGconInitBdayDay,
+	string gsGconInitBdayYear,
+	string gsGconInitWebsite,
 	string gsGconInitNotes,
 	int gbGconHelpViewerActive,
 	int gbGconHelpPrevVpc,
+	int gbGconRestoreDetailsAfterHelp,
+	string gsGconCardName,
+	string gsGconCardEmployment,
+	string gsGconCardEmails,
+	string gsGconCardEmailsPipe,
+	string gsGconCardPhones,
+	string gsGconCardPhonesPipe,
+	string gsGconCardAddress,
+	string gsGconCardBirthday,
+	string gsGconCardNotes,
+	string gsGconCardLabels,
+	string gsGconCardWebsite,
+	string gsGconCardAccount,
+	string gsGconCardBodyText,
 	int giGconLastHeaderField,
 	int giGconLastHeaderTime,
 	string gsGconLastHeaderVal
@@ -116,12 +154,18 @@ EndFunction
 
 string function GconCleanText(string raw)
 if !raw return cscNull endIf
-var string s = StringReplaceSubStrings(raw, "\r", " ")
-s = StringReplaceSubStrings(s, "\n", " ")
-s = StringReplaceSubStrings(s, "\t", " ")
-while StringContains(s, "  ")
+var string s = StringReplaceSubStrings(raw, MakeCharacterFromValue(160), " ")
+s = StringReplaceSubStrings(s, MakeCharacterFromValue(8239), " ")
+s = StringReplaceSubStrings(s, MakeCharacterFromValue(8226), ",")
+s = StringReplaceSubStrings(s, MakeCharacterFromValue(13), " ")
+s = StringReplaceSubStrings(s, MakeCharacterFromValue(10), " ")
+s = StringReplaceSubStrings(s, MakeCharacterFromValue(9), " ")
+var int pass = 0
+while pass < 4 && StringContains(s, "  ")
 	s = StringReplaceSubStrings(s, "  ", " ")
+	pass = pass + 1
 endWhile
+s = StringReplaceSubStrings(s, " ,", ",")
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
@@ -135,8 +179,15 @@ if !t t = GetXMLDomNodeText(node) endIf
 return GconCleanText(t)
 EndFunction
 
+int function GconInDetailsVirtualReader()
+return gbGconInDetailsReader && UserBufferIsActive() && !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+EndFunction
+
 int function GconInContacts()
-if InHJDialog() || UserBufferIsActive() return false endIf
+if InHJDialog() return false endIf
+if UserBufferIsActive()
+	return GconInDetailsVirtualReader()
+endIf
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
 return IsOnWebPage() && StringLower(GetDomainName()) == "contacts.google.com"
 EndFunction
@@ -184,7 +235,7 @@ EndFunction
 int function GconIsDetailsPage(object ByRef doc)
 if !doc return false endIf
 if GconIsEditorPage(doc) return false endIf
-if doc.selectSingleNode(gconBackBtn) && doc.selectSingleNode(gconEditBtn)
+if doc.selectSingleNode(gconBackBtn) && (doc.selectSingleNode(gconEditBtn) || doc.selectSingleNode(gconDetailsNameHeading) || doc.selectSingleNode(gconDetailsCard))
 	return true
 endIf
 return false
@@ -324,6 +375,10 @@ string function GconRowSummary(object ByRef rowNode, int index, int total)
 if !rowNode return cscNull endIf
 var object cb = rowNode.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 var string name = GconNodeText(cb)
+if !name
+	var object ob = rowNode.selectSingleNode(gconRowOpenBtn)
+	name = GconNodeText(ob)
+endIf
 var int isChecked = false
 if cb
 	if GconAttr(cb, "checked") == "true" || GconAttr(cb, "aria-checked") == "true"
@@ -331,18 +386,35 @@ if cb
 	endIf
 endIf
 var string extra = cscNull
-var object texts = rowNode.selectNodes(".//Static[@fsText!=''] | .//Text[@fsText!=''] | .//Link[@fsText!='']")
-var object tn
 var int added = 0
-if texts
-	ForEach tn in texts
-		var string tv = GconCleanText(GconAttr(tn, "fsText"))
-		if tv && tv != name && added < 2 && !StringContainsCaseInsensitive(extra, tv)
+var object wBtns = rowNode.selectNodes(".//*[contains(concat(' ',@class,' '),' W7Nbnf ')]")
+var object wb
+if wBtns
+	ForEach wb in wBtns
+		var string wv = GconNodeText(wb)
+		if StringStartsWith(wv, "Email: ") wv = StringChopLeft(wv, 7) endIf
+		if StringStartsWith(wv, "Phone: ") wv = StringChopLeft(wv, 7) endIf
+		wv = GconCleanText(wv)
+		if wv && wv != name && added < 2 && !StringContainsCaseInsensitive(extra, wv)
 			if extra extra = extra + ", " endIf
-			extra = extra + tv
+			extra = extra + wv
 			added = added + 1
 		endIf
 	EndForEach
+endIf
+if added < 2
+	var object texts = rowNode.selectNodes(".//Static[@fsText!=''] | .//Text[@fsText!=''] | .//Link[@fsText!='']")
+	var object tn
+	if texts
+		ForEach tn in texts
+			var string tv = GconCleanText(GconAttr(tn, "fsText"))
+			if tv && tv != name && tv != "Copy email" && tv != "Edit contact" && tv != "Add to favorites" && tv != "More actions" && added < 2 && !StringContainsCaseInsensitive(extra, tv)
+				if extra extra = extra + ", " endIf
+				extra = extra + tv
+				added = added + 1
+			endIf
+		EndForEach
+	endIf
 endIf
 var string out = cscNull
 if isChecked out = "Selected, " endIf
@@ -358,13 +430,27 @@ endIf
 return out
 EndFunction
 
-; Identity fingerprint combines checkbox name + row visible details (distinguishes contacts with identical names).
+; Identity fingerprint combines checkbox name + all visible row details & emails/phones (memory-only, never persisted).
 string function GconRowFingerprint(object ByRef rowNode)
 if !rowNode return cscNull endIf
 var object cb = rowNode.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 var string base = GconNodeText(cb)
+var string extra = cscNull
+var object wBtns = rowNode.selectNodes(".//*[contains(concat(' ',@class,' '),' W7Nbnf ')]")
+var object wb
+if wBtns
+	ForEach wb in wBtns
+		var string wv = GconNodeText(wb)
+		if wv extra = extra + ";" + wv endIf
+	EndForEach
+endIf
+var string dataId = GconAttr(rowNode, "data-id")
+if !dataId
+	var object openBtn = rowNode.selectSingleNode(gconRowOpenBtn)
+	if openBtn dataId = GconAttr(openBtn, "data-id") endIf
+endIf
 var string allTxt = GconCleanText(GetXMLDomNodeText(rowNode))
-return base + "|" + StringLeft(allTxt, 120)
+return base + "|" + dataId + "|" + extra + "|" + allTxt
 EndFunction
 
 int function GconFocusedRowIndex(object ByRef rows)
@@ -382,8 +468,18 @@ if liveID
 			var string cbid = GconAttr(cb, "fsID")
 			if cbid && hexToDec(cbid) == liveID return i endIf
 		endIf
-		if r.selectSingleNode(".//*[@fsID='" + DecToHex(liveID) + "']")
-			return i
+		var object ob = r.selectSingleNode(gconRowOpenBtn)
+		if ob
+			var string obid = GconAttr(ob, "fsID")
+			if obid && hexToDec(obid) == liveID return i endIf
+		endIf
+		var object anyKids = r.selectNodes(".//*[@fsID]")
+		var object kid
+		if anyKids
+			ForEach kid in anyKids
+				var string kidId = GconAttr(kid, "fsID")
+				if kidId && hexToDec(kidId) == liveID return i endIf
+			EndForEach
 		endIf
 	EndForEach
 endIf
@@ -404,7 +500,7 @@ EndForEach
 return count
 EndFunction
 
-int function GconFocusRowByIndex(object ByRef rows, int targetIdx)
+int function GconFocusRowByIndex(object ByRef rows, int targetIdx, optional int quietTicks)
 if !rows || !rows.length || targetIdx < 1 || targetIdx > rows.length return false endIf
 var object row = rows.item(targetIdx - 1)
 if !row return false endIf
@@ -412,7 +508,9 @@ var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '
 var string targetID = GconAttr(cb, "fsID")
 if !targetID targetID = GconAttr(row, "fsID") endIf
 if !targetID return false endIf
-GconArmQuiet(8)
+var int qTicks = quietTicks
+if qTicks <= 0 qTicks = 8 endIf
+GconArmQuiet(qTicks)
 if GconFocusNodeByID(targetID)
 	giGconOriginIndex = targetIdx
 	gsGconOriginFingerprint = GconRowFingerprint(row)
@@ -492,6 +590,11 @@ if giGconJob == gconJobConfirmSave && text
 		gbGconLiveSaveConfirmed = true
 	endIf
 endIf
+if giGconJob == gconJobConfirmDelete && text
+	if StringContainsCaseInsensitive(text, "deleted") || StringContainsCaseInsensitive(text, "moved to trash") || StringContainsCaseInsensitive(text, "trash")
+		gbGconLiveDeleteConfirmed = true
+	endIf
+endIf
 if GconQuietActive() || (giGconLiveMuteTimer && GconInContacts()) return false endIf
 return ShouldProcessLiveRegion(text, attribs)
 EndFunction
@@ -500,6 +603,11 @@ int function SpeakLiveRegionEvent(string text, int suggestedOutputType, int cont
 if giGconJob == gconJobConfirmSave && text
 	if StringContainsCaseInsensitive(text, "saved") || StringContainsCaseInsensitive(text, "created") || StringContainsCaseInsensitive(text, "updated")
 		gbGconLiveSaveConfirmed = true
+	endIf
+endIf
+if giGconJob == gconJobConfirmDelete && text
+	if StringContainsCaseInsensitive(text, "deleted") || StringContainsCaseInsensitive(text, "moved to trash") || StringContainsCaseInsensitive(text, "trash")
+		gbGconLiveDeleteConfirmed = true
 	endIf
 endIf
 if GconQuietActive() || (giGconLiveMuteTimer && GconInContacts()) return true endIf
@@ -525,7 +633,21 @@ if gbGconSuspended || !GconInContacts() || GetAppMainWindow(GetFocus()) != ghGco
 	return
 endIf
 var object doc = GconDoc()
-if giGconJob == gconJobOpenDetails
+if giGconJob == gconJobCreateMenu
+	if doc
+		if GconIsEditorPage(doc)
+			GconCancelJob()
+			GconHandleEditorOpen(doc)
+			return
+		endIf
+		var object oneItem = doc.selectSingleNode(gconCreateOneItem)
+		if oneItem
+			GconActivateNodeByID(GconAttr(oneItem, "fsID"))
+			GconStartJob(gconJobOpenEditor, 35, 2)
+			return
+		endIf
+	endIf
+elif giGconJob == gconJobOpenDetails
 	if doc && GconIsDetailsPage(doc)
 		GconCancelJob()
 		GconHandleDetailsOpen(doc)
@@ -541,17 +663,48 @@ elif giGconJob == gconJobConfirmSave
 	if doc
 		var object alert = doc.selectSingleNode(gconAlertRegion)
 		var string aTxt = GconNodeText(alert)
-		if aTxt && (StringContainsCaseInsensitive(aTxt, "error") || StringContainsCaseInsensitive(aTxt, "invalid") || StringContainsCaseInsensitive(aTxt, "required") || StringContainsCaseInsensitive(aTxt, "failed"))
+		if aTxt && (StringContainsCaseInsensitive(aTxt, "error") || StringContainsCaseInsensitive(aTxt, "invalid") || StringContainsCaseInsensitive(aTxt, "required") || StringContainsCaseInsensitive(aTxt, "failed") || StringContainsCaseInsensitive(aTxt, "duplicate") || StringContainsCaseInsensitive(aTxt, "already exists"))
 			GconCancelJob()
 			GconClearQuiet()
 			StopSpeech()
 			Say("Contact not saved: " + aTxt, ot_error)
 			return
 		endIf
-		if gbGconLiveSaveConfirmed || (GconIsDetailsPage(doc) && !GconIsEditorPage(doc))
+		var int verifiedDetails = false
+		if GconIsDetailsPage(doc) && !GconIsEditorPage(doc)
+			var string curPath = GetDocumentPath()
+			var string detName = GconGetDetailsHeading(doc)
+			if StringContainsCaseInsensitive(curPath, "/person/")
+				if !gsGconPendingSaveName || (detName && StringContainsCaseInsensitive(detName, gsGconPendingSaveName)) || (detName && StringContainsCaseInsensitive(gsGconPendingSaveName, detName))
+					verifiedDetails = true
+				endIf
+			endIf
+		endIf
+		if gbGconLiveSaveConfirmed || verifiedDetails
 			GconCancelJob()
 			GconHandleSaveConfirm(doc)
 			return
+		endIf
+	endIf
+elif giGconJob == gconJobConfirmDelete
+	if doc
+		if gbGconLiveDeleteConfirmed
+			GconCancelJob()
+			GconClearQuiet()
+			StopSpeech()
+			if gsGconPendingDeleteName
+				Say("Moved " + gsGconPendingDeleteName + " to Trash. Press Alt+Shift+U to undo.", ot_screen_message)
+			else
+				Say("Moved to Trash. Press Alt+Shift+U to undo.", ot_screen_message)
+			endIf
+			if !GconIsDetailsPage(doc) && !GconIsEditorPage(doc)
+				GconStartJob(gconJobReturnList, 15, 2)
+			endIf
+			return
+		endIf
+		var object dlgDel = doc.selectSingleNode("(//Dialog//*[(self::Button or @role='button') and (@aria-label='Delete' or @fsText='Delete' or @fsPrompt='Delete' or @aria-label='Move to trash' or @fsText='Move to trash') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
+		if dlgDel
+			GconActivateNodeByID(GconAttr(dlgDel, "fsID"))
 		endIf
 	endIf
 elif giGconJob == gconJobReturnList
@@ -560,21 +713,39 @@ elif giGconJob == gconJobReturnList
 		if rows && rows.length
 			GconCancelJob()
 			var int targetIdx = 0
+			var int matchCount = 0
+			var int bestDist = 999999
 			if gsGconOriginFingerprint
 				var int i = 0
 				var object r
 				ForEach r in rows
 					i = i + 1
 					if GconRowFingerprint(r) == gsGconOriginFingerprint
-						targetIdx = i
+						matchCount = matchCount + 1
+						var int dist = i - giGconOriginIndex
+						if dist < 0 dist = 0 - dist endIf
+						if matchCount == 1 || dist < bestDist
+							bestDist = dist
+							targetIdx = i
+						endIf
 					endIf
 				EndForEach
 			endIf
+			var int usedPositionFallback = false
 			if !targetIdx && giGconOriginIndex >= 1 && giGconOriginIndex <= rows.length
 				targetIdx = giGconOriginIndex
+				usedPositionFallback = true
 			endIf
-			if !targetIdx targetIdx = 1 endIf
-			GconFocusRowByIndex(rows, targetIdx)
+			if !targetIdx
+				targetIdx = 1
+				usedPositionFallback = true
+			endIf
+			GconFocusRowByIndex(rows, targetIdx, 16)
+			if matchCount > 1
+				Say("Multiple contacts share identical visible details.", ot_screen_message)
+			elif usedPositionFallback && gsGconOriginName
+				Say("Restored nearby list position.", ot_screen_message)
+			endIf
 			return
 		endIf
 	endIf
@@ -598,6 +769,12 @@ else
 	if timedOutJob == gconJobConfirmSave
 		StopSpeech()
 		Say("Google Contacts did not confirm saving the contact.", ot_error)
+	elif timedOutJob == gconJobOpenDetails
+		StopSpeech()
+		Say("Contact details did not finish opening.", ot_error)
+	elif timedOutJob == gconJobOpenEditor || timedOutJob == gconJobCreateMenu
+		StopSpeech()
+		Say("Could not open the contact editor.", ot_error)
 	endIf
 endIf
 EndFunction

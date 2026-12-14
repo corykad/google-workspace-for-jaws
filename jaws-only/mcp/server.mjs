@@ -30,6 +30,19 @@ const TOOLS = [
     }
   },
   {
+    name: 'jaws_activate_window',
+    description: 'Bring an open Chrome/Edge/desktop window matching titlePattern (e.g. "Google Contacts", "Google Calendar", "Gmail") to the foreground on WinSta0\\Default and return its current UIA focus.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        titlePattern: { type: 'string', description: 'Substring of the target window title (e.g. "Google Contacts", "Google Calendar", "Gmail").' },
+        waitMs: { type: 'integer', minimum: 0, maximum: 5000, default: 600, description: 'Milliseconds to wait after activating the window.' }
+      },
+      required: ['titlePattern'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'jaws_get_focus',
     description: 'Read the currently focused UI Automation element (window title, ControlType, Name, AutomationId, ClassName, ToggleState, ancestors).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
@@ -116,6 +129,7 @@ const TOOLS = [
 const TOOL_TO_CMD = {
   jaws_preflight: 'preflight',
   jaws_activate_gmail: 'activate_gmail',
+  jaws_activate_window: 'activate_window',
   jaws_get_focus: 'get_focus',
   jaws_run_script: 'run_script',
   jaws_send_keys: 'send_keys',

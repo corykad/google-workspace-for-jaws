@@ -13,6 +13,8 @@ globals
 	int gbGconLearnActive,
 	handle ghGconLearnFocus,
 	handle ghGconLearnBrowser,
+	string gsGconLearnDocPath,
+	string gsGconLearnWinTitle,
 	int giGconLearnLesson,
 	int giGconLearnStep,
 	int gbGconLearnEscWarned,
@@ -93,6 +95,8 @@ var int wasActive = gbGconLearnActive
 gbGconLearnActive = false
 ghGconLearnFocus = Null()
 ghGconLearnBrowser = Null()
+gsGconLearnDocPath = cscNull
+gsGconLearnWinTitle = cscNull
 gbGconLearnEscWarned = false
 if wasActive && announcePause
 	GconLearnSaveProgress(giGconLearnLesson, giGconLearnStep)
@@ -122,6 +126,13 @@ endIf
 var handle curFocus = GetFocus()
 var handle curBrowser = GetAppMainWindow(curFocus)
 if !ghGconLearnFocus || !ghGconLearnBrowser || curFocus != ghGconLearnFocus || curBrowser != ghGconLearnBrowser
+	GconLearnStop(true)
+	return false
+endIf
+; Tab-level and account-level isolation within the same browser window:
+var string curPath = GetDocumentPath()
+var string curTitle = GetWindowName(curBrowser)
+if (gsGconLearnDocPath && curPath != gsGconLearnDocPath) || (gsGconLearnWinTitle && curTitle != gsGconLearnWinTitle)
 	GconLearnStop(true)
 	return false
 endIf
@@ -304,6 +315,8 @@ endIf
 gbGconLearnActive = true
 ghGconLearnFocus = originFocus
 ghGconLearnBrowser = originBrowser
+gsGconLearnDocPath = GetDocumentPath()
+gsGconLearnWinTitle = GetWindowName(originBrowser)
 giGconLearnLesson = lesson
 if startStep >= 1 && startStep <= GconLearnLessonTotalSteps(lesson)
 	giGconLearnStep = startStep
@@ -324,6 +337,8 @@ if giGconLearnStep >= total
 	gbGconLearnActive = false
 	ghGconLearnFocus = Null()
 	ghGconLearnBrowser = Null()
+	gsGconLearnDocPath = cscNull
+	gsGconLearnWinTitle = cscNull
 	var int doneCount = GconLearnCompletedCount()
 	StopSpeech()
 	Say(feedback + " Congratulations! You completed " + GconLearnLessonTitle(doneLesson) + ". Contacts progress: " + IntToString(doneCount) + " of 7 lessons complete. Press Alt+Shift+F2 to choose another lesson.", ot_screen_message)

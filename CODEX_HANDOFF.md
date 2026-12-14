@@ -1,23 +1,30 @@
 # Operational Guide for Cross-Agent Handoff (`CODEX_HANDOFF.md`)
 
-> **Authoritative Status:** Always check [HANDOFF.md](HANDOFF.md) for current build version, binary SHA256 hashes, test counts, and remaining acceptance gates. This file is the concise operational runbook for compiling, testing, and safely interacting with JAWS. *(Historical 1.1.38 investigations have been archived in Git history and `CHANGELOG.md`.)*
+> **Authoritative Status:** Always check [HANDOFF.md](HANDOFF.md) for current build version, binary SHA256 hashes, test counts, and remaining acceptance gates, and [RELEASE_CHECKLIST_V2.md](RELEASE_CHECKLIST_V2.md) for Version 2 release status. *(Previous `H:\` machine notes and PID `30276` references are archived; current machine is `CORYLONOVO`.)*
 
-## 1. Repository & Strict Deployment Rules
+## 1. Current Machine & Strict Deployment Rules
 
-- **Workspace:** `h:\My Drive\gmail scripts` (production scripts live in `jaws-only/`).
+- **Current Machine:** `CORYLONOVO` (`ckadl`, Windows NT `10.0.26340.0`), repository at `J:\My Drive\gmail scripts` (production scripts live in `jaws-only/`).
+- **JAWS Compiler & Settings:** JAWS `2027` (`enu`) at `C:\Program Files\Freedom Scientific\JAWS\2027\scompile.exe` and `%APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu`. *(JAWS 2026 compiler is not installed on this machine.)*
+- **Pre-dev Backup:** 330 files backed up at `%LOCALAPPDATA%\GmailForJAWS\Backups\corylonovo-bootstrap-20261214`.
 - **Preserve untracked files:** Never delete or stage untracked root `Test-Standalone.ps1`.
-- **Script-only production requirement:** Ordinary production Gmail, Calendar, and Semantic HTML Help must work by extracting JAWS scripts into `%APPDATA%\Freedom Scientific\JAWS\<ver>\Settings\<lang>\` with zero companion executables, WebView2, browser extensions, Leasey, or mandatory PowerShell.
+- **Script-only production requirement:** Ordinary production Gmail, Calendar, Contacts, Help, and Learning Center must work by extracting JAWS scripts into `%APPDATA%\Freedom Scientific\JAWS\<ver>\Settings\<lang>\` with zero companion executables, WebView2, browser extensions, Leasey, or mandatory PowerShell.
 
-## 2. Build, Test, Install & Packaging Commands
+## 2. Portable Bootstrap, Build, Test, Install & Packaging Commands
 
 Run all PowerShell commands with `-NoProfile -ExecutionPolicy Bypass`:
 
-- **Full 7-group offline regression & JAWS 2026/2027 compile suite:**
+- **Bootstrap / check new Windows machine & configure Gemini MCP (`~/.gemini/config/mcp_config.json`):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File "jaws-only\Bootstrap-DevEnvironment.ps1" -ConfigureGeminiMcp -CheckMcpHealth
+  ```
+- **Full 9-group offline regression, CSV integrity & JAWS compile suite:**
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File "jaws-only\Test-Standalone.ps1"
   ```
-- **Install/Update to JAWS 2027 `enu` (including optional Results Viewer):**
+- **Install/Update Contacts (or All) to JAWS 2027 `enu`:**
   ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File "jaws-only\Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component Contacts -JawsVersion 2027 -Force
   powershell -NoProfile -ExecutionPolicy Bypass -File "jaws-only\Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component All -JawsVersion 2027 -IncludeResultsViewer -Force
   ```
 - **Clean Restore / Rollback:**
@@ -31,12 +38,17 @@ Run all PowerShell commands with `-NoProfile -ExecutionPolicy Bypass`:
 
 ## 3. Live JAWS Verification (`jaws-live-test` MCP) & Safety Hazards
 
-- **Verify runtime health first:** Call `jaws_preflight` before sending keys. Confirm `ready: true`, `jawsApiClearSpeechOk: true`, and `installedScript`.
-- **Never call `FreedomSci.JawsApi.RunFunction("ReloadAllConfigs")` repeatedly:** Hot COM reloads are known to wedge elevated `jfw.exe` (`Responding = False`). Prefer a clean JAWS restart by the user after installing updated `.jsb`/`.jkm` files.
+- **Start MCP server on `WinSta0\Default`:** `jaws-only\mcp\Start-JawsTestMcp.cmd` (or `node jaws-only\mcp\server.mjs` listening strictly on `127.0.0.1:8765`). Configured for Gemini Antigravity in `C:\Users\ckadl\.gemini\config\mcp_config.json`.
+- **Available MCP tools:** `jaws_preflight`, `jaws_activate_gmail`, `jaws_activate_window` (multi-window Chrome support via Win32 `EnumWindows` — use `titlePattern="Google Contacts"`, `"Search results"`, `"Google Calendar"`, etc.), `jaws_get_focus`, `jaws_run_script`, `jaws_send_keys`, `jaws_select_dialog`, `jaws_get_inbox_rows`, `jaws_read_speech_history`, `jaws_run_audit`.
+- **Safe JAWS script reload without wedging `jfw.exe`:**
+  - Never spam `FreedomSci.JawsApi.RunFunction("ReloadAllConfigs")` (known to wedge elevated `jfw.exe`).
+  - For per-domain web scripts (`contacts.google.com.jsb`), switch focus to another domain (e.g., Gmail `mail.google.com`), install the updated `.jsb`, invoke `Insert+Q` in Gmail, then switch back to `contacts.google.com` to reload cleanly without restarting JAWS. If a full JAWS restart is ever needed, verify `jfw.exe` returns `Responding = True` and `FreedomSci.JawsApi.SayString` succeeds.
 - **High-integrity JAWS dialogs & Results Viewer (UIPI):**
-  - `#32770` JAWS dialogs (`DlgSelectItemInList`, e.g., Thread Chooser / Help Center) cannot receive medium-integrity `jaws_send_keys`; use `jaws_select_dialog` (`action: "ok"` / `"cancel"`).
-  - Elevated `ResultsViewer.exe` windows (used by `GmailHelp.jss` / `GcalHelp.jss`) can be navigated via `jaws_run_script("MoveToNextHeading")`, `MoveToPriorHeading`, `Tab`, `Enter`, and dismissed cleanly via `jaws_run_script("UpALevel")`.
-- **Test data safety:** Never delete, archive, or modify real emails or calendar events, and never send invitations to real recipients. Use only approved disposable self-addressed fixtures (e.g., `GFJQA41K8Q`) and disposable test drafts/events.
+  - `#32770` JAWS dialogs (`DlgSelectItemInList`) cannot receive medium-integrity `jaws_send_keys`; use `jaws_select_dialog` (`action: "OK"` / `"Cancel"`).
+  - Elevated `ResultsViewer.exe` windows can be navigated via `jaws_run_script("MoveToNextHeading")`, `MoveToPriorHeading`, `Tab`, `Enter`, and dismissed cleanly via `jaws_run_script("UpALevel")`.
+- **Test data safety:** Never delete, archive, or modify real emails, calendar events, or contacts, and never send real invitations. Use disposable fictional fixtures only (e.g., Contacts `GCONQA2026` namespace with `@example.com` addresses; Gmail `GFJQA41K8Q`).
 - **JSL pitfalls:**
   - Never use `obj != Null()` in JSL (evaluates false on objects); bind `var object x = ...; if x`.
+  - Never write unbounded `while StringContains(s, "  ")` loops in JSL (caused a 30s hang on Google Contacts' `pgIK8e` bullet/NBSP string); always use a bounded pass counter and `MakeCharacterFromValue(...)`.
+  - Never use unary minus (`-dist`) in JSL; use `0 - dist`.
   - Never use UTF-8 em-dashes (`—`) or en-dashes (`–`) in `.jss` files (`scompile.exe` compiles as ANSI Windows-1252, producing `â€”`). Use pure ASCII `-` (enforced by `Test-Standalone.ps1`).

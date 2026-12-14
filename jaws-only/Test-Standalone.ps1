@@ -566,6 +566,29 @@ foreach ($mutCon in @('Script GconSaveContact ()', 'Script GconDeleteContact ()'
     Assert-Equal ($slice.Contains('if GconLearnIsActive()') -and $slice.Contains('GconLearnHandleAction(')) $true "Contacts mutating script $mutCon enforces strict Safe Practice isolation guard"
 }
 Assert-Equal ($conSource.Contains('if GconInEditor() || !GconInContacts() || gbGconSuspended')) $true 'Contacts Delete never hijacks text editing inside input fields'
+Assert-Equal ($conSource.Contains('gconRowOpenBtn') -and $conSource.Contains('dgqZp') -and (-not $conSource.Contains('JcPRM'))) $true 'Contacts Enter activates real focusable dgqZp contact button, never empty JcPRM spacer'
+Assert-Equal ($conSource.Contains('W7Nbnf') -and $conSource.Contains('gconDetailsCard') -and $conSource.Contains('gconDetailsNameHeading') -and $conSource.Contains('gconDetailsEmployment')) $true 'Contacts reader and field commands target verified W7Nbnf, qhML4e, pgIK8e, and j3urvf Contact details card'
+Assert-Equal ($conSource.Contains('gconJobCreateMenu') -and $conSource.Contains('gconCreateOneItem')) $true 'Ctrl+N handles Google Contacts Create contact menu item (Create a contact)'
+Assert-Equal ($conSource.Contains('gsGconLearnDocPath') -and $conSource.Contains('gsGconLearnWinTitle')) $true 'Contacts Safe Practice enforces tab-level document path and window title isolation'
+$emailFnMatch = [regex]::Match($conSource, '(?ims)^Script GconEmailContact \(\)(.*?)^EndScript').Groups[1].Value
+Assert-Equal ($emailFnMatch.IndexOf('CopyToClipboard') -gt $emailFnMatch.IndexOf('DlgSelectItemInList')) $true 'GconEmailContact never copies to clipboard before explicit user confirmation'
+# CSV structural integrity validation (prevents unquoted commas shifting columns)
+$repoRootPath = Split-Path -Parent $PSScriptRoot
+foreach ($csvRel in @('CONTACTS_TEST_MATRIX.csv', 'TEST_MATRIX.csv')) {
+    $csvFull = Join-Path $repoRootPath $csvRel
+    if (Test-Path -LiteralPath $csvFull -PathType Leaf) {
+        $csvLines = @(Get-Content -LiteralPath $csvFull | Where-Object { ![string]::IsNullOrWhiteSpace($_) })
+        $parsed = $csvLines | ConvertFrom-Csv
+        Assert-Equal ($parsed.Count -gt 0) $true "$csvRel has valid rows"
+        $idsSeen = @{}
+        foreach ($row in $parsed) {
+            Assert-Equal ([string]::IsNullOrWhiteSpace($row.ID)) $false "$csvRel row has non-empty ID"
+            Assert-Equal ($idsSeen.ContainsKey($row.ID)) $false "$csvRel unique ID $($row.ID)"
+            $idsSeen[$row.ID] = $true
+            Assert-Equal (@('Pass','Fail','Not tested','Blocked') -contains $row.Status) $true "$csvRel $($row.ID) valid Status ('$($row.Status)')"
+        }
+    }
+}
 foreach ($cmd in $cmdInv.contacts) {
     $sc = [string]$cmd.script
     if ($sc -and $sc -like 'Gcon*') {
@@ -679,6 +702,14 @@ try {
     & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion 2027
     & $installer -Mode Restore -Component Calendar -All
     foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $false "JAWS 2027 Calendar clean rollback $cn" }
+
+    # Google Contacts native JAWS 2027 compile, install, update, and clean rollback.
+    $conNames = 'contacts.google.com.jss', 'contacts.google.com.jsb', 'contacts.google.com.jkm'
+    & $installer -Mode InstallOrUpdate -Component Contacts -JawsVersion 2027
+    foreach ($kn in $conNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $kn)) $true "JAWS 2027 Contacts installed $kn" }
+    & $installer -Mode InstallOrUpdate -Component Contacts -JawsVersion 2027
+    & $installer -Mode Restore -Component Contacts -All
+    foreach ($kn in $conNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $kn)) $false "JAWS 2027 Contacts clean rollback $kn" }
 
     # Multi-version JAWS 2024-2027 verification: test JAWS 2026 compiler (Gmail + Calendar) if installed.
     $jaws2026Compiler = Join-Path $env:ProgramFiles 'Freedom Scientific\JAWS\2026\scompile.exe'

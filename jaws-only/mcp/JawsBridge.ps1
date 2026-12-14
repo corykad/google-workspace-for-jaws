@@ -20,10 +20,57 @@ public static class GfjWin32 {
     public static extern bool GetUserObjectInformation(IntPtr hObj, int nIndex, StringBuilder pvInfo, int nLength, out int lpnLengthNeeded);
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     public static extern IntPtr FindWindow(string cls, string title);
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
+
+    public class WinInfo {
+        public long Hwnd;
+        public uint Pid;
+        public string Title;
+        public string ClassName;
+    }
+
+    public static WinInfo[] ListVisibleWindows() {
+        var list = new System.Collections.Generic.List<WinInfo>();
+        EnumWindows((h, lp) => {
+            if (!IsWindowVisible(h)) return true;
+            var sb = new StringBuilder(512);
+            int len = GetWindowTextW(h, sb, sb.Capacity);
+            if (len <= 0) return true;
+            var cb = new StringBuilder(256);
+            GetClassNameW(h, cb, cb.Capacity);
+            uint pid;
+            GetWindowThreadProcessId(h, out pid);
+            list.Add(new WinInfo { Hwnd = h.ToInt64(), Pid = pid, Title = sb.ToString(), ClassName = cb.ToString() });
+            return true;
+        }, IntPtr.Zero);
+        return list.ToArray();
+    }
+
+    public static bool ForceForeground(IntPtr targetHwnd) {
+        if (targetHwnd == IntPtr.Zero) return false;
+        if (IsIconic(targetHwnd)) ShowWindowAsync(targetHwnd, SW_RESTORE);
+        if (GetForegroundWindow() == targetHwnd) return true;
+        AllowSetForegroundWindow(-1);
+        BringWindowToTop(targetHwnd);
+        if (SetForegroundWindow(targetHwnd)) return true;
+        // Fallback: brief Alt press unlocks foreground lock without AttachThreadInput deadlock
+        SendKeyEvent(0x12, false);
+        SendKeyEvent(0x12, true);
+        BringWindowToTop(targetHwnd);
+        return SetForegroundWindow(targetHwnd);
+    }
     [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
@@ -255,6 +302,28 @@ function Get-JawsSpeech {
     }
 }
 
+function Get-ChromeTopWindows {
+    $wins = @()
+    try {
+        foreach ($w in [GfjWin32]::ListVisibleWindows()) {
+            $cls = $w.ClassName
+            $nm = $w.Title
+            if ($w.Hwnd -ne 0 -and $nm -and ($cls -eq 'Chrome_WidgetWin_1' -or $nm -like '*Google Chrome*' -or $nm -like '*Microsoft*Edge*')) {
+                $wins += [ordered]@{
+                    pid = $w.Pid
+                    hwnd = $w.Hwnd
+                    title = $nm
+                    className = $cls
+                    isGmail = ($nm -like '*Gmail*' -or $nm -like '*Mail - Google Chrome*' -or $nm -like '*Mail - Microsoft*Edge*')
+                    isCalendar = ($nm -like '*Google Calendar*')
+                    isContacts = ($nm -like '*Google Contacts*')
+                }
+            }
+        }
+    } catch {}
+    return $wins
+}
+
 function Invoke-Preflight {
     $winsta = [GfjWin32]::GetObjectName([GfjWin32]::GetProcessWindowStation())
     $desk = [GfjWin32]::GetObjectName([GfjWin32]::GetThreadDesktop([GfjWin32]::GetCurrentThreadId()))
@@ -275,16 +344,36 @@ function Invoke-Preflight {
     $jfwProc = @(Get-Process -Name jfw -ErrorAction SilentlyContinue | ForEach-Object {
         [ordered]@{ pid = $_.Id; startTime = $_.StartTime.ToString('o') }
     })
-    $chromeWins = @(Get-Process -Name chrome -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.MainWindowTitle } |
-        ForEach-Object { [ordered]@{ pid = $_.Id; title = $_.MainWindowTitle; isGmail = ($_.MainWindowTitle -like '*Gmail*' -or $_.MainWindowTitle -like '*Mail - Google Chrome*') } })
+    $chromeWins = Get-ChromeTopWindows
 
-    $settingsDir = Join-Path $env:APPDATA 'Freedom Scientific\JAWS\2027\Settings\enu'
+    $activeJawsVer = '2027'
+    $jawsSettingsRoot = Join-Path $env:APPDATA 'Freedom Scientific\JAWS'
+    foreach ($v in @('2027', '2026', '2025', '2024')) {
+        if (Test-Path -LiteralPath (Join-Path $jawsSettingsRoot "$v\Settings\enu") -PathType Container) {
+            if (Test-Path -LiteralPath "C:\Program Files\Freedom Scientific\JAWS\$v\scompile.exe" -PathType Leaf) {
+                $activeJawsVer = $v
+                break
+            }
+        }
+    }
+    $settingsDir = Join-Path $jawsSettingsRoot "$activeJawsVer\Settings\enu"
     $installedJss = Join-Path $settingsDir 'Gmail.jss'
     $installedVer = '<missing>'
     if (Test-Path -LiteralPath $installedJss) {
         $m = Select-String -LiteralPath $installedJss -Pattern 'Gmail standalone [0-9.]+' | Select-Object -First 1
         if ($m) { $installedVer = $m.Matches[0].Value }
+    }
+    $contactsJss = Join-Path $settingsDir 'contacts.google.com.jss'
+    $contactsVer = '<missing>'
+    if (Test-Path -LiteralPath $contactsJss) {
+        $cm = Select-String -LiteralPath $contactsJss -Pattern 'gconVersion\s*=\s*"([0-9.]+)"' | Select-Object -First 1
+        if ($cm) { $contactsVer = "Google Contacts standalone $($cm.Matches[0].Groups[1].Value)" }
+    }
+    $calendarJss = Join-Path $settingsDir 'calendar.google.com.jss'
+    $calendarVer = '<missing>'
+    if (Test-Path -LiteralPath $calendarJss) {
+        $lm = Select-String -LiteralPath $calendarJss -Pattern 'gcalVersion\s*=\s*"([0-9.]+)"' | Select-Object -First 1
+        if ($lm) { $calendarVer = "Google Calendar standalone $($lm.Matches[0].Groups[1].Value)" }
     }
     $jcfStatus = [ordered]@{}
     foreach ($jcf in 'Gmail.JCF', 'Chrome.JCF') {
@@ -313,35 +402,50 @@ function Invoke-Preflight {
         jawsApiClearSpeechOk = $jawsClearOk
         jawsProcesses = $jfwProc
         chromeWindows = $chromeWins
+        activeJawsVersion = $activeJawsVer
+        settingsDir = $settingsDir
         installedScript = $installedVer
+        installedCalendarScript = $calendarVer
+        installedContactsScript = $contactsVer
         jcf = $jcfStatus
         currentFocus = (Get-FocusInfo)
     }
 }
 
-function Invoke-ActivateGmail([int] $WaitMs = 600) {
-    $chrome = Get-Process -Name chrome -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.MainWindowTitle -like '*Gmail*' } |
-        Select-Object -First 1
-    if (!$chrome) {
-        $chrome = Get-Process -Name chrome -ErrorAction SilentlyContinue |
-            Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.MainWindowTitle } |
-            Select-Object -First 1
+function Invoke-ActivateWindow([string] $TitlePattern, [int] $WaitMs = 600) {
+    if ([string]::IsNullOrWhiteSpace($TitlePattern)) {
+        return (Invoke-ActivateGmail $WaitMs)
     }
-    if (!$chrome) {
-        return [ordered]@{ ok = $false; error = 'No visible Chrome window found on this desktop.' }
+    $targetHwnd = [IntPtr]::Zero
+    $targetPid = 0
+    $targetTitle = ''
+    foreach ($w in [GfjWin32]::ListVisibleWindows()) {
+        if ($w.Title -like "*$TitlePattern*") {
+            $targetHwnd = [IntPtr]$w.Hwnd
+            $targetPid = $w.Pid
+            $targetTitle = $w.Title
+            break
+        }
     }
-    $hwnd = $chrome.MainWindowHandle
-    if ([GfjWin32]::IsIconic($hwnd)) { [void][GfjWin32]::ShowWindow($hwnd, [GfjWin32]::SW_RESTORE) }
-    try { [Microsoft.VisualBasic.Interaction]::AppActivate($chrome.Id) } catch {}
-    [void][GfjWin32]::SetForegroundWindow($hwnd)
+    if ($targetHwnd -eq [IntPtr]::Zero) {
+        return [ordered]@{ ok = $false; error = "No visible window matching '*$TitlePattern*' found on this desktop." }
+    }
+    $activated = [GfjWin32]::ForceForeground($targetHwnd)
     if ($WaitMs -gt 0) { Start-Sleep -Milliseconds $WaitMs }
     return [ordered]@{
-        ok = $true
-        pid = $chrome.Id
-        title = $chrome.MainWindowTitle
+        ok = ($activated -or ([GfjWin32]::GetForegroundWindow() -eq $targetHwnd))
+        pid = $targetPid
+        hwnd = [int64]$targetHwnd
+        title = $targetTitle
         focus = (Get-FocusInfo)
     }
+}
+
+function Invoke-ActivateGmail([int] $WaitMs = 600) {
+    $res = Invoke-ActivateWindow 'Gmail' $WaitMs
+    if (!$res.ok) { $res = Invoke-ActivateWindow 'Mail - Google Chrome' $WaitMs }
+    if (!$res.ok) { $res = Invoke-ActivateWindow 'Google Chrome' $WaitMs }
+    return $res
 }
 
 function Watch-FocusTimeline([int] $WaitMs, $Before) {
@@ -414,6 +518,8 @@ $vkMap = @{
     'K' = 0x4B; 'L' = 0x4C; 'M' = 0x4D; 'N' = 0x4E; 'O' = 0x4F
     'P' = 0x50; 'Q' = 0x51; 'R' = 0x52; 'S' = 0x53; 'T' = 0x54
     'U' = 0x55; 'V' = 0x56; 'W' = 0x57; 'X' = 0x58; 'Y' = 0x59; 'Z' = 0x5A
+    'PERIOD' = 0xBE; 'DOT' = 0xBE; 'COMMA' = 0xBC; 'MINUS' = 0xBD; 'SLASH' = 0xBF
+    'SEMICOLON' = 0xBA; 'EQUALS' = 0xBB; 'APOSTROPHE' = 0xDE
 }
 
 function Send-KeyChord([string] $Chord) {
@@ -598,8 +704,6 @@ function Invoke-RunAudit($ArgsObj) {
             $targetAudit = [string]$ArgsObj.auditScriptPath
         } elseif ($env:GFJ_AUDIT_SCRIPT -and (Test-Path -LiteralPath $env:GFJ_AUDIT_SCRIPT -PathType Leaf)) {
             $targetAudit = $env:GFJ_AUDIT_SCRIPT
-        } elseif (Test-Path -LiteralPath 'H:\My Drive\gmail scripts\jaws-only\Run-GmailAudit.ps1' -PathType Leaf) {
-            $targetAudit = 'H:\My Drive\gmail scripts\jaws-only\Run-GmailAudit.ps1'
         }
     }
     if (!(Test-Path -LiteralPath $targetAudit -PathType Leaf)) {
@@ -662,6 +766,11 @@ while ($true) {
             'activate_gmail' {
                 $w = if ($null -ne $a.waitMs) { [int]$a.waitMs } else { 600 }
                 Invoke-ActivateGmail $w
+            }
+            'activate_window' {
+                $tp = if ($null -ne $a.titlePattern) { [string]$a.titlePattern } else { '' }
+                $w = if ($null -ne $a.waitMs) { [int]$a.waitMs } else { 600 }
+                Invoke-ActivateWindow $tp $w
             }
             'get_focus' { Get-FocusInfo }
             'run_script' { Invoke-RunScript $a }
