@@ -399,7 +399,7 @@ if IsSameScript()
 endIf
 var string fldRaw = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
 var string fldName = StringLower(fldRaw)
-var int isSearchBox = (GfjSearchEditFocused() || StringContains(fldName, "search mail") || StringContains(fldName, "search in mail") || StringContains(fldName, "search all") || fldName == "search")
+var int isSearchBox = (GfjSearchEditFocused() || StringContains(fldName, "search mail") || StringContains(fldName, "search in mail") || StringContains(fldName, "search all") || StringContains(fldName, "ask gmail") || fldName == "search")
 var string ctxName = ""
 var string about = ""
 var string cmds = ""

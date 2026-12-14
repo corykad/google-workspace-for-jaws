@@ -10,7 +10,7 @@
 - **Documentation & Acceptance Reconciliation (`RELEASE_CHECKLIST.md`, `SHORTCUTS.txt`, `CALENDAR_SHORTCUTS.txt`, `docs/commands.json`, `TEST_MATRIX.csv`):**
   - Reconciled stale `1.1.39` checklist entries to `1.1.41` (7/7 offline groups PASS, 53 Gmail + 35 Calendar = 88 commands verified in `docs/commands.json`).
   - Added `SRCH-21` (`Pass`, formally documenting persistent native `Most recent` via `Alt+Shift+E` while preserving `SRCH-03` as historical evidence) and `HELP-09`. Corrected outdated Results Viewer default wording in `SHORTCUTS.txt`.
-  - Rebuilt synchronized `GoogleWorkspaceForJAWS-1.1.41-Setup.exe` and `GoogleWorkspaceForJAWS-1.1.41-Portable.zip`.
+  - Live-verified `HELP-01`–`HELP-06`, `HELP-09`, `KEY-006`, `KEY-030`, `KEY-118`, and `KEY-138` on JAWS 2027 `enu` + Chrome (`TEST_MATRIX.csv`: **202/249 Pass, 1 historical Fail [`SRCH-03`], 46 Not tested**), added `"Ask Gmail"` search-box detection (`GmailHelp.jss`, `GmailActions.jss`) and optional Results Viewer email restoration on `Escape` from Help (`GfjRvShared.jss`), and rebuilt synchronized `GoogleWorkspaceForJAWS-1.1.41-Setup.exe` and `GoogleWorkspaceForJAWS-1.1.41-Portable.zip`.
 
 ## Google Workspace for JAWS 1.1.40 (Final Release Candidate)
 

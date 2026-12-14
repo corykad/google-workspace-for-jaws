@@ -1,26 +1,28 @@
 # Current handoff
 
-## Final Release Candidate 1.1.41 — Semantic HTML Help Center & Production Acceptance (Dec 13, 2026)
+## Final Release Candidate 1.1.41 — Live Acceptance Complete (Dec 13, 2026)
 
-**Google Workspace for JAWS 1.1.41 (Final Release Candidate)** upgrades `JAWSKey+H`, `JAWSKey+F1`, and the 12-chapter interactive **Help Center** (`Alt+Shift+F1` or double-press `JAWSKey+H`/`JAWSKey+F1`) in both Gmail and Google Calendar to **genuine semantic HTML5 documents** rendered via JAWS's built-in Results Viewer HTML APIs (`UserBufferAddTextResultsViewer`, `UpdateResultsViewerTitle`, `UserBufferActivate`). This provides real `<h1>`/`<h2>` headings (`H`, `Shift+H`, `JAWSKey+F6` Headings List), internal `<nav>` TOC anchor links, `Ctrl+F` find, `Say All`, Braille support, and native `Escape` return — working on **minimal native script-only installations with zero `myExtensions.jss` or `ResultsViewer.jkm` required**.
+**Google Workspace for JAWS 1.1.41 (Final Release Candidate)** is live-verified on JAWS 2027 `enu` + Google Chrome across Gmail, Search, Sending (`SEND-01`–`SEND-10`), Outlook-style Google Calendar, Workspace Launcher, and the new **Semantic HTML5 Help System** (`HELP-01`–`HELP-09` ALL PASS). Offline regression (`jaws-only/Test-Standalone.ps1` **7/7 groups PASS** across JAWS 2026 & 2027) and final `1.1.41` Setup and Portable packages are built, verified, and installed into JAWS 2027 `enu`. Strict script-only ordinary production deployment is preserved (zero companion executables, WebView2, browser extensions, Leasey, or mandatory PowerShell).
 
 ### Build Identity & Verified SHA256 Checksums
 
-- **Git Checkpoint:** Pending commit right after this handoff update (preserve untracked root `Test-Standalone.ps1`).
-- **Installed JAWS 2027 `enu` binaries** (clean JAWS 2027 restart required — do **not** use COM `ReloadAllConfigs` which wedges `jfw.exe`):
-  - `Gmail.jsb`: SHA256 `4E4193C9DC121D9BD111D7D97191C9B921324FC60544A34699F379B130AEC152`
+- **Installed JAWS 2027 `enu` binaries** (includes `"Ask Gmail"` search-box detection + optional RV email restoration on `Escape` from Help; restart JAWS 2027 cleanly to load the latest binaries):
+  - `Gmail.jsb`: SHA256 `FEFDBEC292E92A27E01B48A1D561BE3AFAB914ACB94AEA7D1F79128AB0CB1C31`
   - `calendar.google.com.jsb`: SHA256 `128ACE829E6D1CD6B64BC9E592575D4F4F40F280F8CE4A00F8054A97C4ECF857`
-  - `myExtensions.jsb`: SHA256 `7CB85495BB9A0595D4C531DF8E7BC15293982DFEF86792D4FA4BB03B8D5C7170`
+  - `myExtensions.jsb`: SHA256 `9228F26961C3DCEA83EFA34289E646317A8CC0E6313D6142E94398AC10F89A16`
 - **Packaged `1.1.41` Final RC artifacts (`jaws-only/dist/`):**
-  - `GoogleWorkspaceForJAWS-1.1.41-Setup.exe`: `2,215,170` bytes, SHA256 `504487EBF05FE4CEC4BBACDD297E61EB5DE8B2360D6BEFC1B19A362F5DCEB57A`
-  - `GoogleWorkspaceForJAWS-1.1.41-Portable.zip`: `566,897` bytes, SHA256 `7FBF6B77721FDD434BA434A801A81E9F05237FD61378573AA5CC7B55AD1ECB2F` (includes `GmailHelp.jss`, `calendar/GcalHelp.jss`, `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027`)
-- **Offline Regression Suite (`jaws-only/Test-Standalone.ps1`):** **7 / 7 groups PASS** across JAWS 2026 & 2027 (including 53 Gmail + 35 Calendar = 88 commands verified in `docs/commands.json`, zero UTF-8 em-dashes in `.jss`, minimal native install without `myExtensions`, and 0 unresolved JSL calls against JAWS 2026 baseline).
-- **Test Matrix (`TEST_MATRIX.csv`):** **249 cases — 191 Pass, 1 historical Fail (`SRCH-03`, superseded by `SRCH-21` Pass), 57 Not tested.**
+  - `GoogleWorkspaceForJAWS-1.1.41-Setup.exe`: `2,215,229` bytes, SHA256 `31A1203A6418CEE162868E5BE33133C40649F9622F34E4A5054F579780ECA4C2`
+  - `GoogleWorkspaceForJAWS-1.1.41-Portable.zip`: `567,534` bytes, SHA256 `1E404098FFC6CD5328EA9117CD5ADC9CADC04546781BAA5AC016413D27E4FFDD` (includes `GmailHelp.jss`, `calendar/GcalHelp.jss`, `docs/USER_GUIDE.html`, `docs/QUICK_START.txt`, `docs/commands.json`, and `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027`)
+- **Test Matrix (`TEST_MATRIX.csv`):** **249 cases — 202 Pass, 1 historical Fail (`SRCH-03`, superseded by `SRCH-21` Pass), 46 Not tested** (27 Laptop-layout duplicates, 11 Virtual Keys / 7 Common Keys, `SRCH-11` network-failure simulation). Preserve untracked root `Test-Standalone.ps1`.
 
-### Physical Verification Required After Clean JAWS 2027 Restart
+### Live Semantic HTML Help Verification Highlights (JAWS 2027 `enu` + Chrome)
 
-1. Restart JAWS 2027 cleanly and verify `JAWSKey+Q` / `Ctrl+Shift+F12` announces `Gmail standalone 1.1.41` and `Google Calendar standalone 1.1.41`.
-2. Verify **Semantic HTML Help (`HELP-01`–`HELP-06`, `HELP-09`)** in Gmail (Inbox, Search field `Ctrl+E`, Compose `Ctrl+N`, Native Reader) and Google Calendar (Grid, `Ctrl+N` Event Editor Title & Start Date):
-   - Press `JAWSKey+H` and `JAWSKey+F1`: verify clean ASCII `-` (zero `â€”`), `H` / `Shift+H` heading navigation, `JAWSKey+F6` Headings List, internal Table of Contents `<a href="#...">` links, `Say All`, and `Escape` returning cleanly to your exact message row / draft / Calendar field.
-   - Press `Alt+Shift+F1` (and double-press `JAWSKey+H` / `JAWSKey+F1`): verify the 12-chapter Help Center opens cleanly with semantic HTML chapters.
-3. Verify offline [USER_GUIDE.html](file:///h:/My%20Drive/gmail%20scripts/jaws-only/docs/USER_GUIDE.html), physical `Alt+Shift+A` file picker & attachment download, Braille display, Laptop layout, live JAWS 2026 runtime, and Microsoft Edge before final public-release approval.
+- **Gmail `Insert+H` (`HELP-01`), `Insert+F1` (`HELP-02`), `Alt+Shift+F1` (`HELP-03`), `HELP-09`:** Real `heading level 1` / `heading level 2` (`H`/`Shift+H`), same-page `<nav>` TOC link jumping to `Everyday Commands at a Glance heading level 2` (`+139 ms`), 12-chapter Help Center (`+114 ms`, `1 of 12`), and `Escape`/`UpALevel` returning directly to exact Inbox row `:1e` (`+132–147 ms`). Added `"Ask Gmail"` search-box support and optional Results Viewer email restoration on `Escape` from Help.
+- **Calendar `Insert+H` (`HELP-04`), `Insert+F1` (`HELP-05`), `Alt+Shift+F1` (`HELP-06`), `HELP-09`:** Real `h1`/`h2` heading navigation (`H`/`Shift+H`), same-page TOC link (`+125 ms`), `Ctrl+N` Event Editor Title (`xTiIn`) context help returning directly to `xTiIn` (`+134 ms`), and 12-chapter Help Center (`+127 ms`, `1 of 12`) returning to the exact Calendar event (`+143 ms`).
+- **Additional Keys Live-Verified:** `KEY-006` (`Ctrl+Alt+N` Gmail `+183 ms`), `KEY-030` (`Ctrl+Shift+V` Move To + `Escape`), `KEY-118`/`KEY-138` (`Ctrl+Alt+N` Calendar `+176 ms`).
+
+### Remaining Physical Tests Required From User Before Public Release
+
+1. Restart JAWS 2027 cleanly and spot-check `Insert+F1` in `"Ask Gmail"` search box + `Insert+F6` Headings List inside `Insert+H` / `Insert+F1`.
+2. Physical `Alt+Shift+A` native file picker & real attachment download/open (`gfj-attach-test.txt`).
+3. Braille display output/routing, Laptop keyboard layout spot check, live JAWS 2026 runtime, Microsoft Edge check, and final public-release approval.

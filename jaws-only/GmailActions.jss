@@ -1131,7 +1131,7 @@ EndScript
 int function GfjSearchEditFocused()
 if !GfjInEditor() return false endIf
 var object field = FSUIAGetFocusedElement()
-return field && field.controlType == UIA_EditControlTypeId && field.name == "Search mail"
+return field && field.controlType == UIA_EditControlTypeId && (field.name == "Search mail" || field.name == "Ask Gmail")
 EndFunction
 
 object function GfjSearchControl(string name, int controlType)

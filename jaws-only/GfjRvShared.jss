@@ -415,6 +415,16 @@ GfjRvRunBoundCommand("Forward")
 EndScript
 
 Script GfjRvBack ()
+if UserBufferIsActiveResultsViewer() && !StringIsBlank(gsGfjRvSessionMarker) && !StringIsBlank(gsGfjRvCachedHtml) && ghGfjRvOriginBrowser && IsWindowVisible(ghGfjRvOriginBrowser)
+	var object helpDoc = GetFSXMLDomDoc()
+	if helpDoc && helpDoc.selectSingleNode("/Document/Div[@id='gfj-help-doc']")
+		UserBufferClearResultsViewer()
+		UpdateResultsViewerTitle(gsGfjRvCachedTitle)
+		UserBufferAddTextResultsViewer(gsGfjRvCachedHtml)
+		UserBufferActivate()
+		return
+	endIf
+endIf
 if !GfjRvRequestGmailAction("Back")
 	PerformScript UpALevel()
 endIf
