@@ -23,9 +23,12 @@
   2. Added `Script ControlEnter ()` delegating to `GfjSend()` in Gmail, and added `Control+Enter=GfjSend` to `[Desktop Keys]` in `GmailStandalone.jkm` (all 4 keymap sections now bind `Control+Enter=GfjSend`).
   3. Added `Alt+Shift+F1=GfjRvHelp` in `ResultsViewer.jkm` + `Script GfjRvHelp ()` in `GfjRvShared.jss` so optional Results Viewer email reader users have Workspace-specific semantic HTML help that restores the open email on `Escape`.
 
+- **Post-restart live verification on JAWS 2027 `enu` (`PID 30276`):**
+  1. `"Ask Gmail"` search box `Insert+F1` -> `Context Help: Gmail Search Field - Google Workspace for JAWS 1.1.41` (`UpALevel` restored `Ask Gmail` in `+137 ms`).
+  2. Inline reply `Ctrl+R` on `GFJQA41K8Q` -> `Message Body` (`:up`) had `virtual 0, forms 0, vpcOpt 0, restricted 0`; **OS-level `Ctrl+Enter`** immediately delivered (`+610 ms`), spoke **exactly one `"Message sent."`**, and restored the exact original message (`9:22 PM`).
+  3. Optional Results Viewer `Alt+Shift+F1` (`GfjRvHelp`) -> opened `Optional Results Viewer Reader Help - Google Workspace for JAWS` (`+266 ms`); `Escape` (`GfjRvBack`) automatically restored `GFJQA41K8Q Self-test - Gmail Reader` (`+154 ms`, `"GFJQA41K8Q disposable reader body."`). Restored `UseResultsViewer=0` (Native Gmail reader).
+
 ### Remaining Physical Verification Before Public Release
 
-1. **Restart JAWS 2027 cleanly** and verify physical `Ctrl+R` -> type reply -> physical **`Ctrl+Enter`** on `GFJQA41K8Q` delivers immediately with `"Message sent."` and restores the original message.
-2. Spot-check `Alt+Shift+F1` Workspace Help inside the optional Results Viewer email reader + `Escape` restoring the email, plus `Insert+F6` Headings List & `Say All` inside `Insert+H`/`Insert+F1`.
-3. Capture physical JAWS speech right after committing a file in `Alt+Shift+A` native file picker.
-4. Remaining secondary/hardware checks: Laptop keyboard layout spot check, live JAWS 2026 runtime, authenticated Gmail/Calendar in Edge, Braille reading/routing, `SRCH-11` isolated network-failure simulation, and final public-release approval.
+1. Spot-check `Insert+F6` Headings List items & `Say All` inside `Insert+H`/`Insert+F1`, plus physical JAWS speech right after committing a file in `Alt+Shift+A` native file picker.
+2. Secondary/hardware environments: Laptop keyboard layout spot check, live JAWS 2026 Gmail runtime, authenticated Gmail/Calendar in Microsoft Edge, Braille display reading/routing, `SRCH-11` isolated network-failure simulation, and your final public-release approval.
