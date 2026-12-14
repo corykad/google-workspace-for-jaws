@@ -2003,7 +2003,7 @@ if UserBufferIsActive()
 endIf
 if ghGfjMoveDocument && ghGfjMoveDocument == GetFocus() && GfjInGmail() && !gbGfjSuspended
 	var object moveFocus = FSUIAGetFocusedElement()
-	if IsFocusOnMenu() || (moveFocus && (StringContainsCaseInsensitive(moveFocus.name, "Move-to") || StringContainsCaseInsensitive(moveFocus.name, "Label as")))
+	if IsFocusOnMenu() || (moveFocus && (StringContainsCaseInsensitive(moveFocus.name, "Move-to") || StringContainsCaseInsensitive(moveFocus.name, "Label-as") || StringContainsCaseInsensitive(moveFocus.name, "Label as")))
 		ghGfjMoveDocument = Null()
 		TypeKey("Escape")
 		GfjStartJob(gfjResumeList)
