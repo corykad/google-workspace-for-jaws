@@ -1,5 +1,7 @@
 # Release stabilization plan
 
+The active 1.1.41 work is independent sign-off under a feature freeze. Current gates and evidence are in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [TEST_MATRIX.csv](TEST_MATRIX.csv) and [HANDOFF.md](HANDOFF.md). The phases below describe the stabilization plan and historical milestones.
+
 Targeted UX & performance release phase (previous strict feature freeze relaxed for Outlook-style Calendar & Gmail usability and responsiveness improvements; no unrelated features or unnecessary complexity). Continuous autonomous execution is authorized through release-candidate preparation. Initial baseline is 6629f54 plus existing local edits; current active baseline is 1.1.37 (`bc602cd`) with Improved Native Gmail Reader default (`UseResultsViewer=0`). Preserve existing work. Keep private logs out of source control. Follow MASTER_TEST_PROMPT.md and ACCESSIBILITY_CONTRACT.md. Ordinary production deployment is strictly script-only (extracting JAWS scripts into the user settings directory; WebView2 and companion executables are explicitly rejected; no browser extensions, extra runtimes, Leasey dependency, or mandatory PowerShell).
 
 | Phase | Priority and dependency | Acceptance gate | Recommended model |

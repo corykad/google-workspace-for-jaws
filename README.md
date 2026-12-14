@@ -2,6 +2,8 @@
 
 **Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`) and Google Calendar (`calendar.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
 
+Version 1.1.41 is the packaged release candidate. The [release checklist](RELEASE_CHECKLIST.md) records independent runtime verification and the remaining production gates.
+
 > **Independent Community Project:** Google Workspace for JAWS is not affiliated with, endorsed by, or officially supported by Google, Microsoft, or Freedom Scientific.
 
 ## Highlights
