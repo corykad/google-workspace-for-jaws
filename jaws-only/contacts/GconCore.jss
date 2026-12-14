@@ -19,6 +19,7 @@ prototype void function MoveToElementWithUniqueID(int id)
 prototype void function GconHandleDetailsOpen(object ByRef doc)
 prototype void function GconHandleEditorOpen(object ByRef doc)
 prototype void function GconHandleSaveConfirm(object ByRef doc)
+prototype int function GconSavedDetailsReady(object ByRef doc)
 prototype void function GconHandleSearchSubmit(object ByRef doc)
 prototype void function GconCaptureEditorSnapshot(object ByRef doc)
 prototype int function GconJumpEditorField(int fieldNum)
@@ -46,6 +47,7 @@ const
 	gconJobViewNav = 7,
 	gconJobCreateMenu = 8,
 	gconJobConfirmDelete = 9,
+	gconJobExportMenu = 10,
 	; Verified contacts.google.com DOM/XML selectors (live UIA audit Dec 14, 2026)
 	gconRowCheckboxes = "//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gconRowContainers = "//*[contains(concat(' ',@class,' '),' zYQnTe ') and .//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')] and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
@@ -70,11 +72,11 @@ const
 	gconEdPhone = "(//Edit[@aria-label='Phone' or @fsPrompt='Phone' or @label='Phone'])[1]",
 	gconEdAddAddress = "(//*[(self::Button or @role='button') and (@aria-label='Add address' or @fsText='Add address' or @fsPrompt='Add address')])[1]",
 	gconEdStreet = "(//Edit[contains(@aria-label,'Street') or contains(@fsPrompt,'Street') or contains(@label,'Street')])[1]",
-	gconEdBirthdayMonth = "(//*[(self::ComboBox or self::EditCombo or @role='combobox') and (@aria-label='Month' or @fsPrompt='Month' or @label='Month')])[1]",
+	gconEdBirthdayMonth = "(//*[(self::ComboBox or self::EditCombo or @role='combobox') and (@aria-label='Month' or @fsPrompt='Month' or @label='Month' or contains(concat(' ',@class,' '),' rHGeGc-TkwUic '))])[1]",
 	gconEdBirthdayDay = "(//Edit[contains(@aria-label,'day') or contains(@fsPrompt,'day') or contains(@label,'day') or contains(@aria-label,'Day') or contains(@fsPrompt,'Day')])[1]",
 	gconEdBirthdayYear = "(//Edit[contains(@aria-label,'year') or contains(@fsPrompt,'year') or contains(@label,'year') or contains(@aria-label,'Year') or contains(@fsPrompt,'Year')])[1]",
 	gconEdWebsite = "(//Edit[contains(@aria-label,'Website') or contains(@fsPrompt,'Website') or contains(@label,'Website')])[1]",
-	gconEdNotes = "(//Edit[@aria-label='Notes' or @fsPrompt='Notes' or @label='Notes'])[1]",
+	gconEdNotes = "(//*[(self::Edit or self::MultilineEdit or @role='textbox') and (@aria-label='Notes' or @fsPrompt='Notes' or @label='Notes')])[1]",
 	gconEdManageLabels = "(//*[(self::Button or @role='button') and (@aria-label='Manage labels' or @fsText='Manage labels' or @fsPrompt='Manage labels')])[1]",
 	gconAlertRegion = "(//*[(self::Alert or @role='alert' or @role='status') and not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])])[1]"
 
@@ -92,8 +94,11 @@ globals
 	int giGconVpcOffTimer,
 	int giGconVpcOffPasses,
 	int gbGconInDetailsReader,
+	int gbGconReaderParked,
+	handle ghGconReaderBrowser,
 	int gbGconNativeTabBypass,
 	int gbGconLiveSaveConfirmed,
+	int gbGconAwaitSavedDetails,
 	int gbGconLiveDeleteConfirmed,
 	int gbGconEditorSnapshotValid,
 	int giGconOriginIndex,
@@ -102,6 +107,8 @@ globals
 	string gsGconOriginPath,
 	string gsGconActivePersonPath,
 	string gsGconPendingSaveName,
+	string gsGconPendingSaveEmail,
+	string gsGconPendingSaveCompany,
 	string gsGconPendingDeleteName,
 	string gsGconInitFirst,
 	string gsGconInitLast,
@@ -217,9 +224,19 @@ int function GconHasModalDialog()
 var int i, int depth = GetAncestorCount()
 for i = 0 to depth
 	var int role = GetObjectRole(i)
-	if role == ROLE_SYSTEM_DIALOG || role == ROLE_SYSTEM_ALERT return true endIf
+	if role == ROLE_SYSTEM_DIALOG || role == ROLE_SYSTEM_ALERT
+		var string dName = StringLower(GetObjectName(SOURCE_CACHED_DATA, i))
+		if !StringContains(dName, "navigational drawer")
+			return true
+		endIf
+	endIf
 	if role == ROLE_SYSTEM_TABLE || GetObjectSubtypeCode(SOURCE_CACHED_DATA, i) == wt_Main_Region return false endIf
-	if StringContains(GetObjectIA2Attribute("xml-roles", i), "dialog") return true endIf
+	if StringContains(GetObjectIA2Attribute("xml-roles", i), "dialog")
+		var string xName = StringLower(GetObjectName(SOURCE_CACHED_DATA, i))
+		if !StringContains(xName, "navigational drawer")
+			return true
+		endIf
+	endIf
 endFor
 return false
 EndFunction
@@ -342,6 +359,7 @@ EndFunction
 
 void function GconStartJob(int job, optional int attempts, optional int delayTicks)
 GconCancelJob()
+if job != gconJobOpenDetails gbGconAwaitSavedDetails = false endIf
 ghGconDocument = GetFocus()
 ghGconBrowser = GetAppMainWindow(ghGconDocument)
 giGconJob = job
@@ -544,8 +562,25 @@ endIf
 return GconFocusRowByIndex(rows, nextIdx)
 EndFunction
 
+; A reader belongs to its person document, not every Contacts tab in Chrome.
+; Leave an active UserBuffer alone; clear stale state only on a different live document.
+void function GconDropStaleReaderContext()
+if UserBufferIsActive() || !gsGconActivePersonPath return endIf
+if !IsOnWebPage() || StringLower(GetDomainName()) != "contacts.google.com" return endIf
+var string currentPath = GetDocumentPath()
+if !currentPath return endIf
+if gbGconInDetailsReader && currentPath != gsGconActivePersonPath
+	gbGconInDetailsReader = false
+	gbGconReaderParked = true
+elif gbGconReaderParked && currentPath == gsGconActivePersonPath && ghGconReaderBrowser == GetAppMainWindow(GetFocus())
+	gbGconReaderParked = false
+	GconReopenDetailsCardFromMemory()
+endIf
+EndFunction
+
 void function AutoStartEvent()
 AutoStartEvent()
+GconDropStaleReaderContext()
 GconLearnCheckContextGuard()
 ghGconLastAutoOffDoc = Null()
 GconScheduleVpcOff()
@@ -558,6 +593,7 @@ AutoFinishEvent()
 EndFunction
 
 void function DocumentLoadedEvent()
+GconDropStaleReaderContext()
 if !gbGconSuspended && GconInContacts() && !GconShouldKeepVirtualCursor()
 	GconScheduleVpcOff()
 	return
@@ -569,6 +605,7 @@ int function FocusRedirectedOnFocusChangedEventEx (
 	handle hwndFocus, int nObject, int nChild,
 	handle hwndPrevFocus, int nPrevObject, int nPrevChild,
 	int nChangeDepth)
+GconDropStaleReaderContext()
 if !gbGconSuspended && GconInContacts()
 	if hwndFocus != ghGconLastAutoOffDoc
 		ghGconLastAutoOffDoc = hwndFocus
@@ -634,22 +671,44 @@ if gbGconSuspended || !GconInContacts() || GetAppMainWindow(GetFocus()) != ghGco
 endIf
 var object doc = GconDoc()
 if giGconJob == gconJobCreateMenu
-	if doc
-		if GconIsEditorPage(doc)
-			GconCancelJob()
-			GconHandleEditorOpen(doc)
-			return
+	if doc && GconIsEditorPage(doc)
+		GconCancelJob()
+		GconHandleEditorOpen(doc)
+		return
+	endIf
+	var object focMenu = FSUIAGetFocusedElement()
+	if focMenu && StringContainsCaseInsensitive(focMenu.name, "Create a contact")
+		var object inv = focMenu.GetInvokePattern()
+		if inv
+			inv.Invoke()
+		else
+			TypeKey("Enter")
 		endIf
-		var object oneItem = doc.selectSingleNode(gconCreateOneItem)
-		if oneItem
-			GconActivateNodeByID(GconAttr(oneItem, "fsID"))
-			GconStartJob(gconJobOpenEditor, 35, 2)
-			return
+		GconStartJob(gconJobOpenEditor, 35, 2)
+		return
+	elif focMenu && StringContainsCaseInsensitive(focMenu.name, "Create multiple contacts")
+		TypeKey("UpArrow")
+	endIf
+elif giGconJob == gconJobExportMenu
+	var object exportMenuFocus = FSUIAGetFocusedElement()
+	if exportMenuFocus && StringContainsCaseInsensitive(exportMenuFocus.name, "Export")
+		var object exportInvoke = exportMenuFocus.GetInvokePattern()
+		if exportInvoke
+			exportInvoke.Invoke()
+		else
+			TypeKey("Enter")
 		endIf
+		GconCancelJob()
+		StopSpeech()
+		Say("Opened Export dialog.", ot_screen_message)
+		return
+	elif exportMenuFocus && StringContainsCaseInsensitive(exportMenuFocus.name, "Print")
+		TypeKey("DownArrow")
 	endIf
 elif giGconJob == gconJobOpenDetails
-	if doc && GconIsDetailsPage(doc)
+	if doc && GconIsDetailsPage(doc) && (!gbGconAwaitSavedDetails || GconSavedDetailsReady(doc))
 		GconCancelJob()
+		gbGconAwaitSavedDetails = false
 		GconHandleDetailsOpen(doc)
 		return
 	endIf
@@ -770,8 +829,12 @@ else
 		StopSpeech()
 		Say("Google Contacts did not confirm saving the contact.", ot_error)
 	elif timedOutJob == gconJobOpenDetails
+		gbGconAwaitSavedDetails = false
 		StopSpeech()
 		Say("Contact details did not finish opening.", ot_error)
+	elif timedOutJob == gconJobExportMenu
+		StopSpeech()
+		Say("Could not open the selected contacts Export dialog.", ot_error)
 	elif timedOutJob == gconJobOpenEditor || timedOutJob == gconJobCreateMenu
 		StopSpeech()
 		Say("Could not open the contact editor.", ot_error)

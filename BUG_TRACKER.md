@@ -1,3 +1,29 @@
+## CONT-BUG-010 — Selected-contact Export unavailable (targeted repair live-verified)
+
+When contacts were selected, the scripted Export chooser looked only for a sidebar Export button; Google exposes Export in the selection toolbar More actions menu. JAWS 2027 JSB `0DF0E1F4...` opens that menu, selects Export, and presented `Selected contacts (2)` for two fictional records. Actual exported CSV contained exactly those two records. Further UI variations remain untested.
+
+## CONT-BUG-009 — Reader state leaks to another Contacts tab (targeted candidate; broader regression pending)
+
+A second Contacts list tab inherited stale reader state and virtual cursor mode. Initial guard cleared the stale flag but lost arrow reading when returning. Current JAWS 2027 JSB `06F5EDF5...` parks the reader for a different document and restores the cached reader on return to its original person path and browser. Live list navigation, reader Down and correct Twin 2 email succeeded; Escape reached Twin 2 but announced nearby fallback. More tab/account/window and identity regression is required.
+
+## CONT-BUG-008 — Unknown Google account default (source repair, partial live verification)
+
+The account detector silently returned `0` when it could not establish an index. Current source returns no index and requires the user to select an index or copy the address for manual account selection. JAWS 2027 JSB `0B3D31AE...` displayed the unknown-account chooser and canceled safely; a detected-account Gmail draft opened to the correct fictional recipient in the verified Perkins account. Full chooser and cross-account regressions remain open.
+
+## Training shortcut dispatch uncertainty (open)
+
+After JAWS lesson chooser selection, synthetic Shift sometimes remained down, and Ctrl+N reached Chrome even after Shift was cleared; practice then paused. No live contact was created. Direct JAWS simulation scripts worked, but do not establish OS-key isolation. The attempted bridge Shift mapping change did not resolve the entire issue and was reverted. Investigate JAWS dialog return, actual foreground and key dispatch before asserting a product defect or release readiness.
+
+Post-save repair: JAWS 2027 JSB `766FF2B1...` waits for the saved editor email/company values before caching Details, bounded by the existing job timeout. Live retest of fictional Twin 1 announced one save and immediately read the correct email and updated company. Broader field combinations and timeout behavior remain pending.
+
+## CONT-BUG-007 — Incomplete reader immediately after saving (targeted repair live-verified; broader regression pending)
+
+JAWS 2027 JSB `2D917DC9...`: edited fictional Twin 1 and saved. Positive save was announced, but immediate reader reported email and company unavailable. Escape and reopening its verified row exposed `gconqa.twin1@example.com` and `GCONQA Twin One`. `GconIsDetailsPage` accepts Back plus Edit or heading before details fields are present; investigate save-to-reader readiness and positive field evidence.
+
+## CONT-BUG-006 — Editor Notes and birthday Month selectors (repaired; broader regression pending)
+
+On JAWS 2027 and Chrome, Alt+7 said Notes unavailable and streamlined Tab skipped Notes and Month although native controls existed. Live JAWS XML showed `MultilineEdit` (not `MultiLineEdit`) and an unlabeled Month ComboBox with class `rHGeGc-TkwUic`. Corrected selectors in GconCore.jss. After offline nine-group pass, installed JSB `2D917DC9...`; Alt+6 and Alt+7 focused the corresponding native controls, and Tab/Shift+Tab reached Notes and enabled Save. Full editor acceptance remains pending.
+
 # Bug tracker
 
 ## SEND-01 · Post-send reply focus · [Historical — Resolved & live-verified in 1.1.39]

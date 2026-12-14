@@ -1,3 +1,11 @@
+## December 14 — live Contacts editor follow-up
+
+On JAWS 2027, loaded JSB `2D917DC9...`, OS Alt+6 focused Month and Alt+7 focused Notes after targeted XML selector repairs; Tab/Shift+Tab reached Notes and enabled Save. Ctrl+Enter saved fictional CodexBeta with delayed positive speech and correct Alt+1 name. OS Enter opened the matching first fictional search row and Escape restored it. Insert+H exposed genuine semantic headings and UpALevel returned to the correct reader. These observations do not complete their broader acceptance cases. All nine offline groups passed using JAWS 2027.
+
+## December 14, 2026 — checkpoint audit
+
+Recounted 25 Contacts cases: 5 Pass, 20 Not tested after CONT-07, 09, 10, 11, 14, 15, 22 and 23 were downgraded for incomplete acceptance evidence; their prior observations remain in the matrix. Workspace: 225 Pass, 31 Not tested, one historical superseded Fail. All nine offline groups passed using the installed JAWS 2027 compiler; the generic dual-version message is not proof of JAWS 2026 compilation. MCP live infrastructure passed preflight, Chrome activation, OS Insert+Q, direct Gmail profile script and speech-history capture. No new Contacts functional acceptance is claimed.
+
 # Baseline test results
 
 December 10, 2026. Source is working tree 1.1.5 over 6629f54 (1.1.3). Local edits predate this phase. The standalone suite completed with six PASS groups: Gmail fixtures and source checks, Calendar fixtures and source checks, native 2026/2027 compile and isolated install lifecycle, launcher native Windows control behavior, static call graph, synthetic newer vendor compile. Evidence: private jaws-only/logs/release-baseline.txt. These are suite groups rather than individual pass counts.

@@ -4,6 +4,7 @@
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
 if GconInDetailsVirtualReader()
 	gbGconRestoreDetailsAfterHelp = true
+	gbGconInDetailsReader = false
 endIf
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()

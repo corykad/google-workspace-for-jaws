@@ -1,3 +1,5 @@
+> **December 14 checkpoint correction:** Contacts is 5 Pass / 20 Not tested after eight partially evidenced cases were returned to Not tested. Current-source JAWS 2026 compilation is unverified; old 2026 and 2027 Contacts package binaries predate current repairs. Nine offline groups passed on this machine with JAWS 2027. Live final-build acceptance, release packaging and verification remain open. See HANDOFF.md.
+
 # Version 2.0.0 Release Checklist (`v2-google-contacts`)
 
 > **Version 1 Protection:** The stable Version `1.2.0` release checklist remains preserved in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), `master` remains frozen at `e859808`, and `1.2.0` packages in `jaws-only/dist/` are untouched.

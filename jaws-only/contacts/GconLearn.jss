@@ -298,6 +298,13 @@ EndFunction
 
 void function GconLearnAnnounceCurrent()
 if !gbGconLearnActive return endIf
+; Refresh settled document path and browser title now that DlgSelectItemInList has closed.
+if GconInContacts()
+	ghGconLearnFocus = GetFocus()
+	ghGconLearnBrowser = GetAppMainWindow(ghGconLearnFocus)
+	gsGconLearnDocPath = GetDocumentPath()
+	gsGconLearnWinTitle = GetWindowName(ghGconLearnBrowser)
+endIf
 StopSpeech()
 Say(GconLearnStepPrompt(giGconLearnLesson, giGconLearnStep) + " Press JAWS Key+F1 for a hint, or Alt+Shift+F2 for training controls.", ot_screen_message)
 EndFunction

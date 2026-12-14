@@ -1,3 +1,19 @@
+## Current Contacts build
+
+Installed live JSB is `0DF0E1F44FC27E1C7435C120FFA2E304B16FF54A77CEB5E6C5E796F19019F82C`; see HANDOFF.md for selected-export evidence and fixture cleanup.
+
+## Most recent reader checkpoint
+
+Current installed JSB is `06F5EDF53B0C09B3D531C66BDB9C86A16EDB5F5FC04979858DA08B232476A589`; see HANDOFF.md for live cross-tab results and caveats.
+
+## Later live checkpoint — December 14, 2026
+
+See top of HANDOFF.md for current Contacts JSB `0B3D31AE...`, 9 Pass / 16 Not tested, fictional fixtures, copy/Gmail results, unknown-account repair, and unresolved training dispatch. MCP server PID 27884 on loopback. Temporary bridge changes were reverted. After JAWS `jaws_select_dialog`, inspect Shift state before OS keystrokes: it was observed stuck down; `keybd_event` Shift key-up clears it. Ctrl+N also reached Chrome after Shift was cleared, requiring further investigation. Do not use consequential live keys on real data.
+
+## Latest checkpoint — December 14, 2026
+
+See the correction at the top of HANDOFF.md. Codex `jaws-live-test` global registration points to `http://127.0.0.1:8765/mcp`; server PID 17360 was started in interactive session 1, bound to loopback only. MCP HTTP tools/list and live Gmail activation, physical OS Insert+Q, direct `GfjProfileCheck`, focus and speech history succeeded. Native tool discovery in this already-running session was not established. Check the listener before starting another. Source/build/installed hashes and corrected acceptance counts are in HANDOFF.md.
+
 # Operational Guide for Cross-Agent Handoff (`CODEX_HANDOFF.md`)
 
 > **Authoritative Status:** Always check [HANDOFF.md](HANDOFF.md) for current build version, binary SHA256 hashes, test counts, and remaining acceptance gates, and [RELEASE_CHECKLIST_V2.md](RELEASE_CHECKLIST_V2.md) for Version 2 release status. *(Previous `H:\` machine notes and PID `30276` references are archived; current machine is `CORYLONOVO`.)*

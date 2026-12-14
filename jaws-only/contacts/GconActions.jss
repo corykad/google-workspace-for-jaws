@@ -65,7 +65,7 @@ if doc
 		endIf
 	endIf
 endIf
-return "0"
+return cscNull
 EndFunction
 
 string function GconUrlEncodeParam(string raw)
@@ -358,7 +358,7 @@ gsGconCardBirthday = cscNull
 gsGconCardNotes = cscNull
 gsGconCardLabels = cscNull
 gsGconCardWebsite = cscNull
-gsGconCardAccount = "0"
+gsGconCardAccount = cscNull
 gsGconCardBodyText = cscNull
 gsGconActivePersonPath = cscNull
 EndFunction
@@ -397,7 +397,9 @@ EndFunction
 void function GconHandleDetailsOpen(object ByRef doc)
 if !doc return endIf
 GconClearCardCache()
+gbGconReaderParked = false
 gbGconInDetailsReader = true
+ghGconReaderBrowser = GetAppMainWindow(GetFocus())
 gsGconActivePersonPath = GetDocumentPath()
 gsGconCardAccount = GconDetectAccountIndex(doc)
 var object empNode = doc.selectSingleNode(gconDetailsEmployment)
@@ -540,15 +542,31 @@ else
 endIf
 EndFunction
 
+; After saving, wait for the values that were present in the editor before caching
+; the reader. The Details heading can appear before the contact fields arrive.
+int function GconSavedDetailsReady(object ByRef doc)
+if !doc return false endIf
+if gsGconPendingSaveEmail
+	var string emails = GconCollectEmails(doc, true)
+	if !StringContainsCaseInsensitive(emails, gsGconPendingSaveEmail) return false endIf
+endIf
+if gsGconPendingSaveCompany
+	var object emp = doc.selectSingleNode(gconDetailsEmployment)
+	var string employment = GconCleanText(GconNodeText(emp))
+	if !StringContainsCaseInsensitive(employment, gsGconPendingSaveCompany) return false endIf
+endIf
+return true
+EndFunction
+
 void function GconHandleSaveConfirm(object ByRef doc)
 gbGconEditorSnapshotValid = false
 gsGconPendingSaveName = cscNull
 GconClearQuiet()
+GconArmLiveMute(14)
 StopSpeech()
 Say("Contact saved.", ot_screen_message)
-if doc && GconIsDetailsPage(doc)
-	GconHandleDetailsOpen(doc)
-endIf
+gbGconAwaitSavedDetails = true
+GconStartJob(gconJobOpenDetails, 45, 2)
 EndFunction
 
 void function GconHandleSearchSubmit(object ByRef doc)
@@ -1181,9 +1199,10 @@ if btn
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
 	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
 	GconArmQuiet(16)
-	GconActivateNodeByID(GconAttr(btn, "fsID"))
+	GconFocusNodeByID(GconAttr(btn, "fsID"))
+	TypeKey("Enter")
 	; Create contact opens a 2-item menu (Create a contact / Create multiple contacts); select Create a contact automatically.
-	GconStartJob(gconJobCreateMenu, 25, 2)
+	GconStartJob(gconJobCreateMenu, 30, 3)
 else
 	Say("Create contact control not found. Open the Main menu if the sidebar is hidden.", ot_error)
 endIf
@@ -1229,7 +1248,14 @@ if editBtn
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
 	if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
 	GconArmQuiet(14)
-	GconActivateNodeByID(GconAttr(editBtn, "fsID"))
+	var string editId = GconAttr(editBtn, "fsID")
+	if GconIsDetailsPage(doc)
+		GconActivateNodeByID(editId)
+	else
+		; On list rows, hover Edit contact button activates reliably via focus + Enter.
+		GconFocusNodeByID(editId)
+		TypeKey("Enter")
+	endIf
 	GconStartJob(gconJobOpenEditor, 35, 2)
 else
 	Say("Focus an editable contact first. Organization directory entries may be read-only.", ot_screen_message)
@@ -1263,6 +1289,8 @@ var string fName = GconEditorFieldValue(doc.selectSingleNode(gconEdFirstName))
 var string lName = GconEditorFieldValue(doc.selectSingleNode(gconEdLastName))
 var string cName = GconEditorFieldValue(doc.selectSingleNode(gconEdCompany))
 var string eName = GconEditorFieldValue(doc.selectSingleNode(gconEdEmail))
+gsGconPendingSaveEmail = eName
+gsGconPendingSaveCompany = cName
 if fName && lName
 	gsGconPendingSaveName = fName + " " + lName
 elif fName
@@ -1362,6 +1390,12 @@ if choice >= 1 && choice <= count
 	GconActivateNodeByID(ids[choice])
 	StopSpeech()
 	Say("Opened " + names[choice] + ".", ot_screen_message)
+	if names[choice] != "Create label"
+		gsGconOriginFingerprint = cscNull
+		gsGconOriginName = cscNull
+		giGconOriginIndex = 1
+		GconStartJob(gconJobReturnList, 30, 4)
+	endIf
 endIf
 EndScript
 
@@ -1556,6 +1590,15 @@ if btn
 	GconActivateNodeByID(GconAttr(btn, "fsID"))
 	StopSpeech()
 	Say("Opened " + lbl + " dialog.", ot_screen_message)
+elif choice == 2 && GconSelectedCount(doc) > 0
+	; Google places Export in the selection toolbar's More actions menu.
+	var object more = doc.selectSingleNode("(//*[contains(concat(' ',@class,' '),' H1IxX ')]//*[(self::Button or @role='button') and (@aria-label='More actions' or @fsText='More actions' or @fsPrompt='More actions')])[1]")
+	if more && GconFocusNodeByID(GconAttr(more, "fsID"))
+		TypeKey("Enter")
+		GconStartJob(gconJobExportMenu, 25, 2)
+	else
+		Say("Selected contacts Export control is not visible in this view.", ot_screen_message)
+	endIf
 else
 	Say(lbl + " control is not visible in this view.", ot_screen_message)
 endIf
@@ -1579,6 +1622,23 @@ if pick <= 0 return cscNull endIf
 return StringSegment(pipeEmails, LIST_ITEM_SEPARATOR, pick)
 EndFunction
 
+; Unknown account must never silently become account 0. Offer a deliberate
+; index selection or copy-only fallback when the Contacts URL has no index.
+string function GconChooseIntegrationAccount(string detected, string email)
+if detected return detected endIf
+var int pick = DlgSelectItemInList("Account 0|Account 1|Account 2|Account 3|Copy address and choose account manually|Cancel", "Google account not verified - choose an account index", false)
+if pick >= 1 && pick <= 4 return IntToString(pick - 1) endIf
+if pick == 5
+	CopyToClipboard(email)
+	if GetClipboardText() == email
+		Say("Copied " + email + ". Open the intended account manually.", ot_screen_message)
+	else
+		Say("Could not verify clipboard copy for " + email + ".", ot_error)
+	endIf
+endIf
+return cscNull
+EndFunction
+
 Script GconEmailContact ()
 if GconLearnIsActive()
 	GconLearnHandleAction("email_contact")
@@ -1592,12 +1652,14 @@ if !email
 	Say("Open or focus a contact with an email address first to compose an email in Gmail.", ot_screen_message)
 	return
 endIf
-var string acct = "0"
+var string acct = cscNull
 if GconInDetailsVirtualReader()
 	acct = gsGconCardAccount
 else
 	acct = GconDetectAccountIndex(doc)
 endIf
+acct = GconChooseIntegrationAccount(acct, email)
+if !acct return endIf
 var int confirm = DlgSelectItemInList("Open Gmail Compose draft (account " + acct + ", will NOT send automatically)|Copy email address only (" + email + ")|Cancel", "Email " + email, false)
 if confirm == 1
 	StopSpeech()
@@ -1630,12 +1692,14 @@ if !email
 	Say("Open or focus a contact with an email address first to schedule a Google Calendar appointment.", ot_screen_message)
 	return
 endIf
-var string acct = "0"
+var string acct = cscNull
 if GconInDetailsVirtualReader()
 	acct = gsGconCardAccount
 else
 	acct = GconDetectAccountIndex(doc)
 endIf
+acct = GconChooseIntegrationAccount(acct, email)
+if !acct return endIf
 var int confirm = DlgSelectItemInList("Open draft Calendar appointment (account " + acct + ", will NOT save or send invitations)|Copy email address only (" + email + ")|Cancel", "Schedule meeting with " + email, false)
 if confirm == 1
 	StopSpeech()

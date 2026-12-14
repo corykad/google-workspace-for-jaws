@@ -1,3 +1,63 @@
+## Latest live status — December 14, 2026
+
+JAWS 2027 current installed JSB `0DF0E1F44FC27E1C7435C120FFA2E304B16FF54A77CEB5E6C5E796F19019F82C`; Contacts 10 Pass / 15 Not tested; Workspace 225 Pass / 31 Not tested / 1 historical superseded Fail. Merge & fix showed one duplicate suggestion containing exactly the fictional Twin 1 (two example.com emails) and Twin 2; left unmerged for identity tests. After navigating from Merge & fix to imported label, JAWS shortcuts and direct Contacts scripts intermittently stopped responding/appeared unloaded; investigate profile/foreground and bridge dispatch before asserting a product defect. Avoid repeated ReloadAllConfigs.
+
+All seven Contacts lessons were completed via OS-level steps after confirming the active profile; simulated Save/Delete/Merge/Email/Invite did not perform real actions in successful runs, and switching from Contacts practice to Gmail announced pause. Full cross-account/window isolation and inconsistent chooser-return dispatch remain open. Two empty-subject unsent Gmail test drafts remain; one contained a nonempty message body (likely signature), so it was not deleted. The two imported contacts and label, two Twins, Alpha, Beta and two test CSV exports remain for acceptance and later safe cleanup.
+
+## Selected export checkpoint — December 14, 2026
+
+Current installed and live-loaded Contacts JSB SHA256 `0DF0E1F44FC27E1C7435C120FFA2E304B16FF54A77CEB5E6C5E796F19019F82C`; nine offline groups passed with JAWS 2027. Contacts matrix 10 Pass / 15 Not tested. Imported `gconqa2026_codex_import.csv` with only fictional ImportOne and ImportTwo, verified their names and example.com emails. Scripted Export initially failed when rows selected because Google moved Export under selection toolbar More actions. Added bounded menu job; live scripted chooser opened Export scoped to `Selected contacts (2)`, then actual exported CSV contained exactly those two records. Both `Downloads/contacts.csv` and `Downloads/contacts (1).csv` are test-only exports, SHA256 `227DC3397BA1E84BD4C3FF2F2F7D7B8AEC03078D25272004883B6F3BBC454445`. The test-created `Imported on 12/14` label contains those two records; preserve until tests finish, then safely clean up.
+
+A separate full-address-book Export dialog was opened accidentally during testing and immediately canceled; no full-book export was performed.
+
+## Cross-tab reader checkpoint — December 14, 2026
+
+Current installed and live-loaded JAWS 2027 Contacts JSB SHA256 `06F5EDF53B0C09B3D531C66BDB9C86A16EDB5F5FC04979858DA08B232476A589`. All nine offline groups passed against current code with JAWS 2027. Reproduced stale reader state on a separate Contacts list tab. First context guard restored list navigation but failed to restore the original reader. Second candidate parks the reader when switching to another Contacts document and restores its cached UserBuffer on return to the same person path and browser window. Live test: new list reported virtual 0/details 0 and Down navigated; returning to fictional Twin 2 spoke its reader, Down read Name and Employment, Alt+2 read its correct email. Escape returned to Twin 2 but announced nearby-position fallback; identity restoration after reordering remains open. Further account/window/tab regressions are needed.
+
+Training: all seven lessons now completed with OS-level step keys after confirming profile; hints, pause/cancel and a Contacts-to-Gmail tab switch that paused practice were observed. Inconsistent post-dialog key dispatch without profile confirmation remains unresolved; keep CONT-21/22 open until full live isolation and other context switches are verified.
+
+## Account and training checkpoint — December 14, 2026
+
+Installed current Contacts JSB SHA256 `0B3D31AE6D85862744144501BDEA6201A9619A143399522B6EBD4C0CDB9B49C0` after nine offline groups passed on JAWS 2027. Removed the silent unknown-account-to-0 fallback; when no index can be detected, a chooser asks for account 0–3 or offers copy-only/manual account selection. Live Gmail flow showed the unknown-account chooser and cancellation, then in a detected-account context opened a fictional-address draft in the verified Perkins account, with exact recipient and Subject focus. Calendar chooser cancellation also verified; exact Calendar guest address remains unproven. Regress all branches and document this behavior before release.
+
+Learning mask now 127 (7/7); lessons 4–7 completed in this session, with direct COM used for one action in lessons 3 and 4. Simulated Merge/Delete/Undo and Email/Invite remained in the fictional search. UserBuffer and key-dispatch isolation is NOT fully established: after a JAWS chooser, synthetic Shift sometimes remained down, and even after clearing it Ctrl+N reached Chrome and paused practice. No live contact was created; observed helper behavior needs isolation from product behavior. Do not claim CONT-21 or CONT-22 pass. The experimental bridge edit was reverted; loopback server PID 27884. Original Gmail/Calendar progress requires full comparison.
+
+Two unsent test Gmail drafts exist (fictional twin1 and twin1.alt); delete only after verifying each recipient. Test event was discarded without inviting.
+
+## Copy and integration checkpoint — December 14, 2026
+
+Contacts matrix now 9 Pass / 16 Not tested. Twin 1 has `gconqa.twin1@example.com` and `gconqa.twin1.alt@example.com`. CONT-05: double Alt+2 chooser Cancel preserved a sentinel; second selection copied the exact alternate email; original clipboard restored. CONT-18: selected alternate email opened an unsent Gmail draft in verified Perkins account, recipient chip exact, Subject focused. Draft remains in browser/account for later cleanup. CONT-19 partial: alternate-email URL opened unsaved Calendar editor in verified Perkins account, Title focused and Twin guest visible; UIA exposed name but not address, so exact guest remains unproven. Event discarded without saving.
+
+A bridge-driven Shift modifier became stuck and caused Chrome Task Manager to open; released synthetic Shift via key-up and confirmed state zero. Check modifier state if subsequent shortcuts behave unexpectedly.
+
+## Post-save repair checkpoint — December 14, 2026
+
+Installed and live-loaded JAWS 2027 Contacts JSB SHA256 `766FF2B15A37A8A62758CF9541BFA3CB20349ADD6C8C49775C3664C3804705FE`; all nine offline groups passed before deployment (JAWS 2027 only). Repaired CONT-BUG-007 by waiting, after positive save confirmation, for the editor's saved email and company values to appear in Details before caching the reader, with bounded timeout. Verified by editing only Twin 1 after checking its email, saving company `GCONQA Twin One Updated`, and immediately hearing the correct email and company in the opened reader. Further field combinations and timeout behavior remain untested.
+
+## Later live fixture checkpoint — December 14, 2026
+
+Current Contacts matrix: 7 Pass, 18 Not tested. Fresh list/search exposed both fictional contacts; CONT-02 passed Home/End/PageUp/PageDown and arrow navigation with correct identities; CONT-14 passed actual two-contact selection/status and deselection. Created additional same-name fictional `GCONQA2026 Twin` fixtures, `gconqa.twin1@example.com` and `gconqa.twin2@example.com`. Each opened and restored its own search row; edited Twin 1 company to `GCONQA Twin One` after checking editor email; Twin 2 company remained empty. Continue duplicate/reorder/consequential tests.
+
+Confirmed additional post-save defect: after editing Twin 1 and announcing save, the immediately opened reader omitted its email and company; reopening the exact row showed both. The details-ready check accepts a Back button plus Edit/heading before all fields load. Investigate and repair without relying on a fixed delay; no repair yet. Preserve all four test-owned fixtures for remaining acceptance and clean up afterward.
+
+## Live editor follow-up — December 14, 2026
+
+Recorded Alpha URL from earlier handoff now says Contact not found in the Perkins account; GCONQA2026 search initially returned no results. Created two fictional records in that account: `GCONQA2026gconqa2026 CodexAlphacodexalpha` and `GCONQA2026 CodexBeta`. Preserve until acceptance/cleanup; verify identity before changes. Search initially showed only the first even after Beta save; investigate indexing/refresh before multi-row tests.
+
+Reproduced Alt+7 Notes unavailable and streamlined Tab skipping Notes and birthday Month. JAWS XML identifies Notes as case-sensitive `MultilineEdit` and month as an unlabeled `ComboBox` class `rHGeGc-TkwUic`; targeted selectors corrected in GconCore.jss. Offline nine groups passed with JAWS 2027, installed current no-diagnostic Contacts JSB SHA256 `2D917DC99E814E0546BAE884BA0552804A0ACF0D2D8226C4D5AA7DC8CC947745`. Live loaded Alt+6 focused Month, Alt+7 focused Notes, Shift+Tab/Tab moved Year/Notes and enabled Save. Ctrl+Enter saved CodexBeta; delayed history captured one Contact saved and its reader, Alt+1 confirmed the name. OS Enter on first fictional search row opened matching Details; Escape restored exact row. Insert+H from CodexBeta reader opened semantic heading help; JAWS heading scripts read h1/h2 and UpALevel returned to a reader whose Alt+1 confirmed CodexBeta. Full cases remain open.
+
+A temporary diagnostic was removed before final install. Continued testing and cleanup are required; existing 2.0 packages remain stale.
+
+## Latest checkpoint correction — December 14, 2026
+
+HEAD `477eb7a` (`v2-google-contacts`); uncommitted Batch 4e/5 source and matrix changes remain in the working tree. Preserve untracked root `Test-Standalone.ps1`. The prior seven-pass summary below is historical. After reviewing acceptance evidence, Contacts has **5 Pass, 20 Not tested, 0 Fail**: CONT-07, 09, 10, 11, 14, 15, 22 and 23 retain useful partial evidence but lack one or more required criteria. Workspace remains 225 Pass, 31 Not tested, 1 historical superseded Fail.
+
+Current source includes the Batch 5 Notes selector, create/edit, help, learning and keymap changes. `jaws-only/build/contacts.google.com.jsb` and installed JAWS 2027 enu binary both hash `76CEC71B66128F8E9C921774EE76B85CF594F78FC1B0CBAA8CC9DAE971E7A233`; their timestamp follows the modified source. Installed and source keymaps both hash `56A4E613D73350002BEF2C69A410462D33C630C79D4D0D8CD9C7DEFCD22DA75B`. This is evidence of compilation and installation, not proof that each Batch 5 change is loaded or verified. Latest-build Contacts Enter regression remains pending.
+
+Offline `jaws-only/Test-Standalone.ps1` passed all nine groups on December 14; only JAWS 2027 is installed. Its generic “2026 + 2027” output does not establish current-source 2026 compilation. The old 2.0.0 packages contain Contacts binaries dated 09:42, preceding the latest changes, and are not release candidates.
+
+Loopback MCP server PID 17360 was started in session 1 on `127.0.0.1:8765`; Codex global MCP registration `jaws-live-test` was added using `codex mcp add`. HTTP MCP tools/list and preflight succeeded on WinSta0/Default with JAWS 2027 responding. Chrome activation, OS Insert+Q, direct `GfjProfileCheck`, focus and speech history worked in Gmail. Registration may require a new Codex session for native tool discovery; current session used the supported local HTTP interface. Continue with disposable Contacts fixtures, complete outstanding and partial cases, live isolation and regressions, then package only after acceptance. Do not claim final release readiness.
+
 # Current handoff
 
 ## Version 2.0.0 (`v2-google-contacts`) — New Machine Bootstrap Complete & Priority-One `Enter` Contact Reader Fixed (Dec 14, 2026)
