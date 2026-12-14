@@ -1,3 +1,5 @@
+> **Current gate:** Contacts 11 Pass / 14 Not tested. `CONT-BUG-009` remains open: reader state leaked into a new Contacts list tab even after the candidate guard. Current JAWS 2027 build is `59546616...`; final acceptance and packages remain open.
+
 > **Latest checkpoint:** Contacts 9 Pass / 16 Not tested; current JSB `59546616...` compiled and installed on JAWS 2027 but not live-verified. Live input/foreground reliability, remaining acceptance and compatibility gates, and fresh release packages remain open. The existing packages are not release candidates. See HANDOFF.md.
 
 > **December 14 checkpoint correction:** Contacts is 5 Pass / 20 Not tested after eight partially evidenced cases were returned to Not tested. Current-source JAWS 2026 compilation is unverified; old 2026 and 2027 Contacts package binaries predate current repairs. Nine offline groups passed on this machine with JAWS 2027. Live final-build acceptance, release packaging and verification remain open. See HANDOFF.md.

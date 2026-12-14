@@ -1,3 +1,11 @@
+## Open reader ownership blocker
+
+Despite a successful earlier two-tab test, the current `59546616...` build later opened a fresh Contacts list with `virtual 1, details 1`; the stale-reader guard is incomplete, likely because it deliberately returns while a UserBuffer is active. Reader state may be shared across tabs. This is a release blocker and must be investigated for wrong-contact consequences. Two candidate adjustments have been attempted: first cleared stale state but failed return, second restored return in one run but missed a later switch. Reconsider the shared UserBuffer/document ownership mechanism and supported alternatives before further changes; do not claim CONT-BUG-009 fixed.
+
+## Latest integration verification
+
+Contacts matrix now **11 Pass / 14 Not tested**; Workspace unchanged. After closing an unintended empty Feedback window, OS Insert+Q and Ctrl+E worked again. On installed JSB `59546616...`, fictional Twin 1's alternate email opened a Gmail draft after explicit unverified-account selection; verified Perkins account, exact recipient and Subject focus. Calendar draft used the alternate email; verified Perkins account, Title focus and guest hover's exact email; discarded unsaved event without invitations. At least three unsent fictional-address Gmail drafts remain for carefully verified cleanup. Intermittent chooser/foreground dispatch and broader live isolation remain open.
+
 ## Compatibility guidance checkpoint
 
 Corrected Version 2 root/standalone README, user guide and portable extraction guidance to identify existing 2.0.0 packages as stale, restrict current evidence to partial JAWS 2027/Chrome testing, and mark current-source JAWS 2026 compilation/runtime unverified. Portable backup, copy and rollback instructions now include Contacts. Nine offline groups passed after the initial documentation edits; a final wording-only clarification followed. No new package was built. See prior section for current installed JSB, counts, live-input limitation and open gates.
