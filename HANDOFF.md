@@ -1,3 +1,13 @@
+## Current source and runtime checkpoint — December 14, 2026
+
+Prior checkpoint `c2d6afb`; account validation and documentation are in the following checkpoint. Run `git log -1` for HEAD. Contacts matrix **9 Pass / 16 Not tested**, after returning CONT-18 to Not tested until its latest numeric-account-validation build is live-verified; prior successful draft evidence is retained. Workspace remains 225 Pass / 31 Not tested / 1 historical superseded Fail.
+
+Current source was compiled and installed to JAWS 2027 enu; build and installed JSB SHA256 `595466167DA10C2F838C3F790B87BB4B155E435E4ED01E6678FB9E4116171D7A`. It adds numeric validation for detected account indexes and updates the Contacts help, guide, quick reference and commands.json. All nine offline groups passed using JAWS 2027. Actual loading and integration behavior of this exact binary remain unverified. Prior build `0DF0E1F4...` was live-loaded and verified selected-only export.
+
+Live input is currently unreliable: after navigation the bridge sometimes failed to dispatch JAWS shortcuts, Insert+Q affected a Gmail chat search, and a direct JAWS search sequence landed in Chrome Feedback. No message, invitation, event, or real-contact mutation was intentionally submitted. Avoid consequential actions until actual foreground, JAWS profile, OS key dispatch and modifier state are re-established; do not confuse COM success with keyboard proof. No JAWS restart or Windows restart was performed.
+
+The project remains unreleased: identity after reordering, additional editor/save/escape cases, live isolation across account/window changes, full help and Workspace cases, final Gmail/Calendar regressions, current JAWS 2026 compatibility, package rebuild and hashes all remain open. Preserve fixtures and the root untracked Test-Standalone.ps1.
+
 ## Latest live status — December 14, 2026
 
 JAWS 2027 current installed JSB `0DF0E1F44FC27E1C7435C120FFA2E304B16FF54A77CEB5E6C5E796F19019F82C`; Contacts 10 Pass / 15 Not tested; Workspace 225 Pass / 31 Not tested / 1 historical superseded Fail. Merge & fix showed one duplicate suggestion containing exactly the fictional Twin 1 (two example.com emails) and Twin 2; left unmerged for identity tests. After navigating from Merge & fix to imported label, JAWS shortcuts and direct Contacts scripts intermittently stopped responding/appeared unloaded; investigate profile/foreground and bridge dispatch before asserting a product defect. Avoid repeated ReloadAllConfigs.

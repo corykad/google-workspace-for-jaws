@@ -1,3 +1,7 @@
+## December 14 — latest build and acceptance checkpoint
+
+Nine offline groups passed on current source with JAWS 2027; installed/build Contacts JSB `59546616...` is not yet live-verified. Contacts 9 Pass / 16 Not tested; Workspace 225 Pass / 31 Not tested / 1 historical superseded Fail. Earlier build `0DF0E1F4...` passed selected-only import/export, and earlier live runs established the limited editor, reader, help and training observations in the Contacts matrix. Live dispatch reliability became uncertain; see HANDOFF.md and BUG_TRACKER.md.
+
 ## December 14 — live Contacts editor follow-up
 
 On JAWS 2027, loaded JSB `2D917DC9...`, OS Alt+6 focused Month and Alt+7 focused Notes after targeted XML selector repairs; Tab/Shift+Tab reached Notes and enabled Save. Ctrl+Enter saved fictional CodexBeta with delayed positive speech and correct Alt+1 name. OS Enter opened the matching first fictional search row and Escape restored it. Insert+H exposed genuine semantic headings and UpALevel returned to the correct reader. These observations do not complete their broader acceptance cases. All nine offline groups passed using JAWS 2027.

@@ -31,6 +31,17 @@ endIf
 return GconCleanText(text)
 EndFunction
 
+; Only numeric Google account indexes are safe to place in a draft URL.
+int function GconValidAccountIndex(string idx)
+if !idx || StringLength(idx) > 2 return false endIf
+while idx
+	var string digit = StringLeft(idx, 1)
+	if !StringContains("0123456789", digit) return false endIf
+	idx = StringChopLeft(idx, 1)
+endWhile
+return true
+EndFunction
+
 ; Extract active Google account index ("0", "1", ...) from URL path or native Contacts links.
 string function GconDetectAccountIndex(object ByRef doc)
 var string p = GetDocumentPath()
@@ -39,7 +50,7 @@ if StringStartsWith(p, "/u/")
 	var int slashPos = StringContains(rest, "/")
 	var string idx = rest
 	if slashPos > 1 idx = StringLeft(rest, slashPos - 1) endIf
-	if idx && StringLength(idx) <= 2 return idx endIf
+	if GconValidAccountIndex(idx) return idx endIf
 endIf
 if doc
 	var object calLink = doc.selectSingleNode("(//Link[contains(@href,'authuser=')])[1]")
@@ -50,7 +61,7 @@ if doc
 			var string tail = StringChopLeft(href, pos + 8)
 			var int amp = StringContains(tail, "&")
 			if amp > 1 tail = StringLeft(tail, amp - 1) endIf
-			if tail && StringLength(tail) <= 2 return tail endIf
+			if GconValidAccountIndex(tail) return tail endIf
 		endIf
 	endIf
 	var object uLink = doc.selectSingleNode("(//Link[contains(@href,'/u/')])[1]")
@@ -61,7 +72,7 @@ if doc
 			var string ut = StringChopLeft(uh, upos + 2)
 			var int us = StringContains(ut, "/")
 			if us > 1 ut = StringLeft(ut, us - 1) endIf
-			if ut && StringLength(ut) <= 2 return ut endIf
+			if GconValidAccountIndex(ut) return ut endIf
 		endIf
 	endIf
 endIf

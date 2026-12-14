@@ -1,3 +1,7 @@
+## Current build and live-input limitation
+
+Current installed/build Contacts JSB `595466167DA10C2F838C3F790B87BB4B155E435E4ED01E6678FB9E4116171D7A`; compiled on JAWS 2027, not live-verified. Account validation and documentation are checkpointed after `c2d6afb`; run `git log -1` for HEAD; see HANDOFF.md for latest counts and unreliable live-input observations.
+
 ## Current Contacts build
 
 Installed live JSB is `0DF0E1F44FC27E1C7435C120FFA2E304B16FF54A77CEB5E6C5E796F19019F82C`; see HANDOFF.md for selected-export evidence and fixture cleanup.

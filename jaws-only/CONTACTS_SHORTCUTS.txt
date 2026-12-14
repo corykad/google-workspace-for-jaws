@@ -1,5 +1,5 @@
 Google Contacts for JAWS 2.0.0 - Keyboard Shortcuts & Quick Start
-Supported: JAWS 2024, 2025, 2026, and 2027 with Google Contacts (Chrome / Edge)
+Development candidate: JAWS 2027 English with Chrome has partial live verification; other versions and Edge remain unverified for this build.
 
 BEFORE YOU START
 ----------------
@@ -57,6 +57,7 @@ GMAIL & CALENDAR INTEGRATION
 Alt + Shift + W           Start a confirmed Gmail Compose draft to the open contact (never auto-sends)
 Alt + Shift + K           Start a confirmed draft Calendar meeting with the open contact (never auto-invites)
 Ctrl + Alt + G            Open Google Workspace Launcher (Mail, Calendar, Contacts, Drive, Tasks)
+If the account cannot be verified, choose its account index explicitly, or copy the address and use the intended account manually.
 
 HELP & INTERACTIVE LEARNING
 ---------------------------
