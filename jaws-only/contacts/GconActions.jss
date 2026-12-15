@@ -1506,7 +1506,10 @@ if gbGconSuspended || !GconInContacts() || GconInEditor() || GconIsFocusOnMenu()
 	return
 endIf
 var int wasVirtualReader = GconInDetailsVirtualReader()
-var string cardNameBackup = gsGconCardName
+var int targetTab = GconCurrentTabIdentity()
+var handle targetBrowser = GetAppMainWindow(GetFocus())
+var string targetPath = GetDocumentPath()
+var string rowIdentity = cscNull
 if wasVirtualReader
 	gbGconInDetailsReader = false
 	UserBufferDeactivate()
@@ -1520,12 +1523,12 @@ var string targetName = cscNull
 var object focusedRow = Null()
 if inDetails
 	targetName = GconGetDetailsHeading(doc)
-	if !targetName targetName = cardNameBackup endIf
 elif selCount == 0
 	var object rows = doc.selectNodes(gconRowContainers)
 	var int cur = GconFocusedRowIndex(rows)
 	if cur > 0
 		focusedRow = rows.item(cur - 1)
+		rowIdentity = GconRowFingerprint(focusedRow)
 		var object cb = focusedRow.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 		targetName = GconNodeText(cb)
 	endIf
@@ -1545,17 +1548,44 @@ else
 endIf
 var int confirm = DlgSelectItemInList("Cancel|Confirm delete", promptText, false)
 if confirm != 2
-	if wasVirtualReader && gsGconCardBodyText
+	if wasVirtualReader && GconReaderOwnsCurrentDocument() && gsGconCardBodyText
 		GconReopenDetailsCardFromMemory()
 	endIf
 	StopSpeech()
 	Say("Delete canceled.", ot_screen_message)
 	return
 endIf
+; Dialog dismissal can return to a different document or row.
+if !targetTab || targetTab != GconCurrentTabIdentity() || targetBrowser != GetAppMainWindow(GetFocus()) || !targetPath || targetPath != GetDocumentPath() || !GconInContacts()
+	GconInvalidateReader()
+	Say("Contact context changed. Delete canceled.", ot_screen_message)
+	return
+endIf
+doc = GconDoc()
+if !doc || GconIsDetailsPage(doc) != inDetails || (!inDetails && GconSelectedCount(doc) != selCount)
+	Say("Contact selection changed. Delete canceled.", ot_screen_message)
+	return
+endIf
+if rowIdentity
+	var object liveRows = doc.selectNodes(gconRowContainers)
+	var int liveRow = GconFocusedRowIndex(liveRows)
+	if liveRow <= 0
+		Say("Contact focus changed. Delete canceled.", ot_screen_message)
+		return
+	endIf
+	focusedRow = liveRows.item(liveRow - 1)
+	if GconRowFingerprint(focusedRow) != rowIdentity
+		Say("Contact focus changed. Delete canceled.", ot_screen_message)
+		return
+	endIf
+endIf
 GconClearCardCache()
 gsGconPendingDeleteName = targetName
 gbGconLiveDeleteConfirmed = false
-var object delBtn = doc.selectSingleNode("(//*[(self::Button or @role='button') and (@aria-label='Delete' or @fsText='Delete' or @fsPrompt='Delete') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
+var object delBtn = Null()
+if inDetails || selCount
+	delBtn = doc.selectSingleNode("(//*[(self::Button or @role='button') and (@aria-label='Delete' or @fsText='Delete' or @fsPrompt='Delete') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
+endIf
 if delBtn
 	gbGconInDetailsReader = false
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
@@ -1566,9 +1596,9 @@ if delBtn
 	return
 endIf
 if focusedRow
-	var object moreBtn = focusedRow.selectSingleNode(".//*[(self::Button or @role='button') and (@aria-label='More actions' or @fsPrompt='More actions')]")
-	if moreBtn
-		GconActivateNodeByID(GconAttr(moreBtn, "fsID"))
+	var object moreBtn = focusedRow.selectSingleNode(".//*[(self::Button or @role='button') and (@aria-label='More actions' or @fsPrompt='More actions' or @fsText='More actions' or @label='More actions')]")
+	if moreBtn && GconFocusNodeByID(GconAttr(moreBtn, "fsID"))
+		TypeKey("Enter")
 		StopSpeech()
 		Say("Opened More actions menu for " + targetName + ". Choose Delete to move to Trash.", ot_screen_message)
 		return

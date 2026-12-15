@@ -1,3 +1,9 @@
+## December 15 deletion and practice checkpoint
+
+Current installed/loaded JAWS 2027 Contacts JSB `85C12B014F0E1DE1C6C942308D2F7A543C53F2F88FEE9976C7C82FD85D46B2B2`. All nine offline groups passed with JAWS 2027. Confirming Delete on ImportOne initially could not locate Delete. Scope to the confirmed row, verify tab/browser/path/fingerprint again after the modal, and match native More actions labels. Live Cancel restored the exact row. The repaired route opened that row's native menu and confirmed deletion. Undo reported Undone and restored the exact address. The fixture remains available. Contacts **12 Pass / 13 Not tested**.
+
+ImportTwo's search-result editor focused First name and all nine direct commands landed in the expected controls. Advanced chooser open/cancel and native/streamlined switch passed. Remaining advanced action branches and read-only directory are open. Contacts practice start on ImportTwo followed by switch to Calendar announced pause; returning restored ordinary list status. Broader training isolation remains open.
+
 ## December 15 checkpoint
 
 CORYLONOVO, interactive session 1, JAWS 2027 English, Chrome 159 and Edge 160 installed. Only the JAWS 2027 compiler is present. Work and personal Chrome profiles were authenticated. Codex discovered the native loopback JAWS MCP tools. Its server was already running from this checkout with Gemini's atomic key dispatch. Browser activation can lose focus to Codex between calls. Use a guarded batch with an explicit test window and verify actual focus before sending each key.

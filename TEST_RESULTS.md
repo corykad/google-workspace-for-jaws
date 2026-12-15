@@ -1,3 +1,7 @@
+## December 15 — editor, deletion and continued practice
+
+Contacts JSB `85C12B01...`, JAWS 2027, Chrome: nine offline groups passed. Live fictional ImportOne deletion gave positive native confirmation; keyboard Undo restored exact row and address. Earlier in the batch, ImportTwo editor jumps Alt+1 to Alt+9, Advanced Options open/cancel, and both Tab modes worked. Contacts practice paused entering Calendar and returned to the ordinary list. Contacts 12 Pass / 13 Not tested.
+
 ## December 15 — Contacts ownership and Calendar smoke
 
 JAWS 2027 English on WinSta0/Default, Chrome 159. Current JSB `106D9143...`: three same-window departures left reader/VPC off and Alt+2 reported no email; explicitly reopened Twin 1 twice. Switch focus was observed around 132–311 ms. Search-result row focus was observed around 158–178 ms. Reader document appeared around 648–735 ms in the sampled runs. Insert+H opened semantic Help. JAWS UpALevel closed it and OS Down and Alt+2 read the correct original reader. Previous candidate `2FA382A9...`: Twin 2 opened correctly and Escape returned row 2, and switching to a separate personal profile did not expose work-contact email.

@@ -1,3 +1,7 @@
+## CONT-BUG-011 — Confirmed delete could not find the selected row action
+
+The single unselected fictional ImportOne row exposed More actions but the shortcut reported that Delete was missing. JSB `85C12B01...` rechecks tab, window, document and row fingerprint after confirmation and opens the row's own native menu. Live Cancel, Move to trash and Undo succeeded on ImportOne. The exact restored email matched. Bulk and read-only variants require further coverage.
+
 ## CONT-BUG-009 — December 15 retest
 
 The new candidate removes automatic tab-return restoration and invalidates cached reader data on departure. Exact tab, browser and person route are required for cached access. JAWS Chrome tab events supplied stable tab IDs where GetTabID returned zero. Contacts JSB `106D9143...` passed three same-window reader-to-list transitions and explicit reopening. A preceding candidate passed work-to-personal window isolation. Help now restores only to the owning document and was read successfully after dismissal. Keep the broader release gate open for cross-app, rapid transition and consequential-action checks.
