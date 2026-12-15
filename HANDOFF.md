@@ -1,3 +1,7 @@
+## Latest cross-application reader regression
+
+Current JSB `D4E798CF...`: reader started on Twin 1. Contacts → Calendar → Contacts had reader and VPC off on return; Enter explicitly reopened Twin 1 and read both correct emails. Contacts → Gmail → Calendar → Contacts also ended with reader/VPC off. One bridge observation in the latter path took 7.5 seconds; earlier same-window observations were 132–311 ms. Keep the broader timing and isolation gates open. Edge requires authenticated Google access, and JAWS 2026 is unavailable on this machine.
+
 ## December 15 Gmail mode and Edge checks
 
 Gmail Search/Help initially appeared to fail because the live profile was in Standard Gmail navigation mode. Temporarily enabling standalone mode allowed the OS Insert+F1 Gmail Search Field overlay and dismissal back to Search mail; the original Standard Gmail navigation mode was then restored. Full Help and send/read workflows remain open. Edge Beta launched Google Accounts sign-in rather than an authenticated Contacts page. Testing signed-in Edge requires signing into the intended browser profile. Continue primary authenticated Chrome acceptance independently. An explicitly approved recipient is required for actual Gmail delivery testing.

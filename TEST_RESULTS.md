@@ -1,3 +1,7 @@
+## December 15 — cross-application reader
+
+Current build `D4E798CF...` cleared reader/VPC across Contacts → Calendar → Contacts and Contacts → Gmail → Calendar → Contacts. Manual Enter reopened Twin 1 and correct email. One late bridge focus sample was 7.5 s; repeated benchmark and cause isolation remain open.
+
 ## December 15 — Gmail context follow-up
 
 JAWS 2027 and Chrome work account. The existing Gmail mode was suspended. A temporary standalone mode retest produced the Gmail Search Field context help from OS Insert+F1 and JAWS UpALevel restored Search mail. Restored the original suspended mode. HELP-02 remains partial. Edge Beta reached Google Account sign-in; no authenticated Edge acceptance evidence.
