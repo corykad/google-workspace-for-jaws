@@ -1,3 +1,7 @@
+## December 15 unsaved editor checkpoint
+
+Contacts **13 Pass / 12 Not tested**. On JSB `85C12B01...`, ImportTwo passed Keep editing, Cancel, Save changes and Discard changes, verified through the actual Notes value. Restored empty Notes. Blank Ctrl+S retained First name and said Nothing to save. Google accepted and persisted a malformed fixture email, and the exact original email was restored. That test did not establish a negative server save. Delayed/failed save checks still needed. The malformed draft address safeguard is separate from Google's save policy.
+
 ## December 15 deletion and practice checkpoint
 
 Current installed/loaded JAWS 2027 Contacts JSB `85C12B014F0E1DE1C6C942308D2F7A543C53F2F88FEE9976C7C82FD85D46B2B2`. All nine offline groups passed with JAWS 2027. Confirming Delete on ImportOne initially could not locate Delete. Scope to the confirmed row, verify tab/browser/path/fingerprint again after the modal, and match native More actions labels. Live Cancel restored the exact row. The repaired route opened that row's native menu and confirmed deletion. Undo reported Undone and restored the exact address. The fixture remains available. Contacts **12 Pass / 13 Not tested**.

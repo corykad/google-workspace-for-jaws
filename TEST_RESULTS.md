@@ -1,3 +1,7 @@
+## December 15 — unsaved editor outcomes
+
+ImportTwo Keep editing and modal Cancel retained the unsaved Notes edit. Save changes persisted the note across reopened editor. Discard changes left the saved note intact. Ctrl+S restored its original empty Notes value with one positive Contact saved. Blank editor refused save. An invalid-email test value was accepted by native Google and then reverted. CONT-10 passed. CONT-09 remains open for negative and delayed results.
+
 ## December 15 — editor, deletion and continued practice
 
 Contacts JSB `85C12B01...`, JAWS 2027, Chrome: nine offline groups passed. Live fictional ImportOne deletion gave positive native confirmation; keyboard Undo restored exact row and address. Earlier in the batch, ImportTwo editor jumps Alt+1 to Alt+9, Advanced Options open/cancel, and both Tab modes worked. Contacts practice paused entering Calendar and returned to the ordinary list. Contacts 12 Pass / 13 Not tested.
