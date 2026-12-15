@@ -1,3 +1,9 @@
+## Priority Gmail reading blocker and browser reuse
+
+Reuse the user's existing Gmail, Calendar and Contacts windows. The new developer-only `jaws-only/mcp/Select-ExistingApplicationTab.ps1` enumerates existing Chrome contexts and checks account, domain, selected tab and foreground, with an explicit window handle for ambiguous matches. It never creates a tab or window. Tested selecting the existing verified Gmail work window. Avoid closures of unrelated tabs.
+
+Reproduced the user-reported silent Gmail arrows on an already-read result in stock Gmail with physical Enter then Down/Down/Up. Current JAWS 2027 profile is stock Gmail, verified by Insert+Q. Installed Gmail source identifies 1.2.0, Gmail JSB `0280D324839260C6FE5BD53F798330F91F59F215377859A69F90B88C111F1B83`, and the live Gmail and Chrome JCF files both disable app settings. The loopback bridge was restarted on the interactive desktop after detecting no listener. No production settings or binary were replaced. Requested the user identify an affected message and approve any temporary comparison that enables the disabled app profiles. The exact three-line fixture was not positively identified. READ-06 is an open failure. Pause routine Contacts acceptance while investigating this blocker.
+
 ## Latest cross-application reader regression
 
 Current JSB `D4E798CF...`: reader started on Twin 1. Contacts → Calendar → Contacts had reader and VPC off on return; Enter explicitly reopened Twin 1 and read both correct emails. Contacts → Gmail → Calendar → Contacts also ended with reader/VPC off. One bridge observation in the latter path took 7.5 seconds; earlier same-window observations were 132–311 ms. Keep the broader timing and isolation gates open. Edge requires authenticated Google access, and JAWS 2026 is unavailable on this machine.

@@ -1,3 +1,9 @@
+## GFJ-BUG-READ-06 — Gmail message-body arrows produce no reading speech
+
+User reported being unable to arrow through a Gmail message. Reproduced in the existing work Gmail window on a previously read result by physical OS Enter, Down, Down, Up. Enter opened the message and all three arrows dispatched, but focus stayed Text and no reading speech was captured. On this session Insert+Q announced the stock Gmail profile and GfjProfileCheck was unavailable. Both Gmail.jcf and Chrome.jcf contained AppSettingsEnabled=0. Gmail.jsb on disk was `0280D324839260C6FE5BD53F798330F91F59F215377859A69F90B88C111F1B83` with installed Gmail.jss identifying 1.2.0. The earlier Version 2 artifact was `4910A45E...` and was not the running reader for this reproduction. VPC toggle speech was inconclusive; both toggle attempts were paired and no permanent setting was deliberately changed.
+
+Do not attribute the failure to Contacts or the standalone arrow path without a controlled comparison. The historic three-line fixture search did not produce a positively identifiable match. READ-06 owns current acceptance. Prior version-specific passes remain historical evidence and do not certify the current profile.
+
 ## CONT-BUG-012 — Incomplete email accepted as a draft recipient
 
 Native Google Contacts allowed a fictional contact to store a malformed email. The draft picker previously accepted any text containing an at-sign. Current candidate validates that there is a single separator, a nonempty local part and domain, and no embedded spaces before offering a draft address. Exact JSB `D4E798CF...` rejected the malformed value for both integrations and still offered both valid Twin addresses. Restored and verified ImportTwo's valid address. Google's editor validation remains native.

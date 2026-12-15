@@ -1,3 +1,7 @@
+## Reuse existing browser contexts
+
+From the repository, call `powershell -NoProfile -ExecutionPolicy Bypass -File jaws-only/mcp/Select-ExistingApplicationTab.ps1 -Application Gmail -Account <approved-address>`. Use Calendar or Contacts for the other apps. With more than one match, select the intended tab manually or disambiguate with `-WindowHandle` from JAWS preflight or `-ChromeProfile`. The script returns the window handle after verifying the domain and account. Before dispatching each key, check that the returned window remains foreground and the focus is appropriate for the operation. The helper only reuses existing tabs. If no suitable tab exists, verify the profile/account and open a single app tab only where the test requires it. Close temporary contexts by verified identity after their dependent tests.
+
 ## Latest loaded build
 
 `D4E798CF1B4F056E0AC18C92DEC91CE18E9CE4872C7A082170E1077DF570CF11` verified via the new malformed-address speech and positive two-address picker on JAWS 2027. See HANDOFF.md for current gates.

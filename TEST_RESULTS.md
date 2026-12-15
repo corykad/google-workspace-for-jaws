@@ -1,3 +1,7 @@
+## Current Gmail reader incident
+
+JAWS 2027, stock Gmail profile, existing authenticated Chrome window. Used a previously read result. Physical Enter opened a message. Down/Down/Up each sent two events, focus remained a Text element, and speech capture was silent. Actual message content was omitted from the log. Installed Gmail source identifies 1.2.0 and Gmail/Chrome application settings are disabled. No result for the current Version 2 reader, or for SEND-02 on a repaired build. READ-06 records the failure.
+
 ## December 15 — cross-application reader
 
 Current build `D4E798CF...` cleared reader/VPC across Contacts → Calendar → Contacts and Contacts → Gmail → Calendar → Contacts. Manual Enter reopened Twin 1 and correct email. One late bridge focus sample was 7.5 s; repeated benchmark and cause isolation remain open.
