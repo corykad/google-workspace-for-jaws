@@ -1009,7 +1009,8 @@ int function GfjIsNativeRestrictionHolding()
 if !IsVirtualDocumentViewRestricted() return false endIf
 var object rDoc = GetFSXMLDomDoc()
 if !rDoc return false endIf
-if rDoc.selectSingleNode("//MainRegion") return false endIf
+; Chrome can retain the MainRegion wrapper in the restricted XML.
+; Use message-body evidence below so an idle verifier does not reset the reading cursor.
 if rDoc.selectSingleNode("//Button[@aria-label='Compose' or @fsPrompt='Compose']") return false endIf
 ; Reject shell-level restriction (message header buttons) or right-rail sidebar tabs.
 if rDoc.selectSingleNode("//Button[@aria-label='More message options' or @fsPrompt='More message options' or @aria-label='Add reaction' or @fsPrompt='Add reaction']") return false endIf

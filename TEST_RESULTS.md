@@ -1,3 +1,9 @@
+## December 15 Gmail arrow trace and native reader correction
+
+- Enabled standalone 1.2.0 and original 2.0.0 both reached a restricted native message with VPC on, Forms Mode off, and no active reader job. The original Version 2 SHA256 was 4910A45E09097257DA9E232AD01FAD3404A4CB37695C83926C2CDE29B118B105. Physical Down, Down, Up, Up caused four recovery attempts, four post-move relocks, and 15 timer reapplications on the same conversation.
+- Instrumented source recorded 21 MainRegion rejections and nine reapplications across the subsequent idle and two-arrow trial. With only that rejection removed, physical Down and Up both produced speech and there were no arrow recovery, post-move relock, or timer reapplication events. The same native message stayed restricted. Private message text was omitted.
+- The repaired source compiled for JAWS 2027 English as 8F7476A3968DB89FED4C68EB26BD9C47D44AD453127CBA6C8C5942811D256E14. The standalone suite passed all structural, Help, Learning, and isolated compilation and rollback groups. Exact fictional fixture navigation and approved native send and return remain open. The temporarily replaced 1.2.0 binary was restored and its loaded identity verified.
+
 ## Current Gmail reader incident
 
 JAWS 2027, stock Gmail profile, existing authenticated Chrome window. Used a previously read result. Physical Enter opened a message. Down/Down/Up each sent two events, focus remained a Text element, and speech capture was silent. Actual message content was omitted from the log. Installed Gmail source identifies 1.2.0 and Gmail/Chrome application settings are disabled. No result for the current Version 2 reader, or for SEND-02 on a repaired build. READ-06 records the failure.

@@ -52,11 +52,11 @@ $candidates = @(
     }
 )
 if ($candidates.Count -gt 1) {
-    $foreground = @($candidates | Where-Object {
-        $_.Window.hwnd -eq $preflight.foregroundHwnd -and
+    $selected = @($candidates | Where-Object {
+        ($WindowHandle -or $_.Window.hwnd -eq $preflight.foregroundHwnd) -and
         $_.Tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
     })
-    if ($foreground.Count -eq 1) { $candidates = $foreground }
+    if ($selected.Count -eq 1) { $candidates = $selected }
 }
 if ($candidates.Count -ne 1) {
     throw "Found $($candidates.Count) suitable existing $Application tabs. Specify its window handle or Chrome profile, or bring the intended tab to the foreground."
