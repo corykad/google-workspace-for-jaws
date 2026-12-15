@@ -372,6 +372,10 @@ gsGconCardWebsite = cscNull
 gsGconCardAccount = cscNull
 gsGconCardBodyText = cscNull
 gsGconActivePersonPath = cscNull
+gsGconReaderWinTitle = cscNull
+giGconReaderTabID = 0
+ghGconReaderBrowser = Null()
+gbGconReaderParked = false
 EndFunction
 
 int function GconIsCardSectionLine(string lineText)
@@ -408,9 +412,14 @@ EndFunction
 void function GconHandleDetailsOpen(object ByRef doc)
 if !doc return endIf
 GconClearCardCache()
+gbGconHelpViewerActive = false
+gbGconRestoreDetailsAfterHelp = false
 gbGconReaderParked = false
 gbGconInDetailsReader = true
 ghGconReaderBrowser = GetAppMainWindow(GetFocus())
+gsGconReaderWinTitle = GetWindowName(ghGconReaderBrowser)
+giGconReaderTabID = GetTabID()
+if !giGconReaderTabID giGconReaderTabID = giGconLastBrowserTabID endIf
 gsGconActivePersonPath = GetDocumentPath()
 gsGconCardAccount = GconDetectAccountIndex(doc)
 var object empNode = doc.selectSingleNode(gconDetailsEmployment)
@@ -536,6 +545,10 @@ EndScript
 void function GconHandleEditorOpen(object ByRef doc)
 if !doc return endIf
 gbGconInDetailsReader = false
+gbGconReaderParked = false
+gbGconHelpViewerActive = false
+gbGconRestoreDetailsAfterHelp = false
+GconClearCardCache()
 if IsVirtualDocumentViewRestricted() Refresh() endIf
 if IsVirtualPCCursor() GconSilentlyToggleVPC(0) endIf
 GconCaptureEditorSnapshot(doc)
@@ -970,6 +983,10 @@ if GconCanNavigateList()
 			gsGconOriginPath = GetDocumentPath()
 			var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 			gsGconOriginName = GconNodeText(cb)
+			giGconReaderOriginIndex = giGconOriginIndex
+			gsGconReaderOriginFingerprint = gsGconOriginFingerprint
+			gsGconReaderOriginPath = gsGconOriginPath
+			gsGconReaderOriginName = gsGconOriginName
 			; Activate the real focusable contact button (dgqZp / d5NbRd-EScbFb-JIbuQc).
 			var object clickTarget = row.selectSingleNode(gconRowOpenBtn)
 			if !clickTarget clickTarget = row endIf
@@ -1019,6 +1036,7 @@ if UserBufferIsActive() && gbGconHelpViewerActive
 endIf
 if GconInDetailsVirtualReader()
 	gbGconInDetailsReader = false
+	gbGconReaderParked = false
 	UserBufferDeactivate()
 	GconClearCardCache()
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
@@ -1027,6 +1045,7 @@ if GconInDetailsVirtualReader()
 	var object backFromCard = Null()
 	if docRet backFromCard = docRet.selectSingleNode(gconBackBtn) endIf
 	if backFromCard
+		gbGconReturningFromReader = true
 		GconArmQuiet(6)
 		GconActivateNodeByID(GconAttr(backFromCard, "fsID"))
 		GconStartJob(gconJobReturnList, 30, 1)
@@ -1073,12 +1092,10 @@ if doc && GconIsEditorPage(doc)
 			gbGconEditorSnapshotValid = false
 			var object bBtn = doc.selectSingleNode(gconBackBtn)
 			if bBtn
-				GconArmQuiet(10)
+				GconArmQuiet(14)
 				GconActivateNodeByID(GconAttr(bBtn, "fsID"))
 			endIf
-			GconStartJob(gconJobReturnList, 25, 2)
-			StopSpeech()
-			Say("Changes discarded.", ot_screen_message)
+			GconStartJob(gconJobConfirmDiscard, 35, 2)
 			return
 		else
 			StopSpeech()
@@ -1251,6 +1268,9 @@ else
 		gsGconOriginFingerprint = GconRowFingerprint(row)
 		var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 		gsGconOriginName = GconNodeText(cb)
+		giGconReaderOriginIndex = giGconOriginIndex
+		gsGconReaderOriginFingerprint = gsGconOriginFingerprint
+		gsGconReaderOriginName = gsGconOriginName
 		editBtn = row.selectSingleNode(".//*[(self::Button or @role='button') and (@aria-label='Edit contact' or @fsText='Edit contact' or @fsPrompt='Edit contact')]")
 	endIf
 endIf
@@ -1673,6 +1693,7 @@ acct = GconChooseIntegrationAccount(acct, email)
 if !acct return endIf
 var int confirm = DlgSelectItemInList("Open Gmail Compose draft (account " + acct + ", will NOT send automatically)|Copy email address only (" + email + ")|Cancel", "Email " + email, false)
 if confirm == 1
+	if GconInDetailsVirtualReader() GconParkDetailsReader() endIf
 	StopSpeech()
 	Say("Opening Gmail Compose draft for " + email + ". Nothing will be sent automatically.", ot_screen_message)
 	Run("https://mail.google.com/mail/u/" + acct + "/?view=cm&fs=1&to=" + GconUrlEncodeParam(email))
@@ -1713,6 +1734,7 @@ acct = GconChooseIntegrationAccount(acct, email)
 if !acct return endIf
 var int confirm = DlgSelectItemInList("Open draft Calendar appointment (account " + acct + ", will NOT save or send invitations)|Copy email address only (" + email + ")|Cancel", "Schedule meeting with " + email, false)
 if confirm == 1
+	if GconInDetailsVirtualReader() GconParkDetailsReader() endIf
 	StopSpeech()
 	Say("Opening draft Google Calendar appointment with " + email + ". Nothing will be saved or sent automatically.", ot_screen_message)
 	Run("https://calendar.google.com/calendar/u/" + acct + "/r/eventedit?add=" + GconUrlEncodeParam(email))
@@ -1790,5 +1812,5 @@ EndScript
 
 Script GconProfileCheck ()
 StopSpeech()
-Say("Google Contacts standalone " + gconVersion + " diagnostic. Domain " + GetDomainName() + ", virtual " + IntToString(IsVirtualPCCursor()) + ", forms " + IntToString(IsFormsModeActive()) + ", details " + IntToString(gbGconInDetailsReader) + ", suspended " + IntToString(gbGconSuspended) + ".", ot_screen_message)
+Say("Google Contacts standalone " + gconVersion + " diagnostic. Domain " + GetDomainName() + ", virtual " + IntToString(IsVirtualPCCursor()) + ", forms " + IntToString(IsFormsModeActive()) + ", details " + IntToString(gbGconInDetailsReader) + ", parked " + IntToString(gbGconReaderParked) + ", suspended " + IntToString(gbGconSuspended) + ".", ot_screen_message)
 EndScript

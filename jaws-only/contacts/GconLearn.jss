@@ -13,6 +13,7 @@ globals
 	int gbGconLearnActive,
 	handle ghGconLearnFocus,
 	handle ghGconLearnBrowser,
+	int giGconLearnTabID,
 	string gsGconLearnDocPath,
 	string gsGconLearnWinTitle,
 	int giGconLearnLesson,
@@ -95,6 +96,7 @@ var int wasActive = gbGconLearnActive
 gbGconLearnActive = false
 ghGconLearnFocus = Null()
 ghGconLearnBrowser = Null()
+giGconLearnTabID = 0
 gsGconLearnDocPath = cscNull
 gsGconLearnWinTitle = cscNull
 gbGconLearnEscWarned = false
@@ -130,6 +132,11 @@ if !ghGconLearnFocus || !ghGconLearnBrowser || curFocus != ghGconLearnFocus || c
 	return false
 endIf
 ; Tab-level and account-level isolation within the same browser window:
+var int curTab = GetTabID()
+if giGconLearnTabID && curTab && curTab != giGconLearnTabID
+	GconLearnStop(true)
+	return false
+endIf
 var string curPath = GetDocumentPath()
 var string curTitle = GetWindowName(curBrowser)
 if (gsGconLearnDocPath && curPath != gsGconLearnDocPath) || (gsGconLearnWinTitle && curTitle != gsGconLearnWinTitle)
@@ -304,6 +311,8 @@ if GconInContacts()
 	ghGconLearnBrowser = GetAppMainWindow(ghGconLearnFocus)
 	gsGconLearnDocPath = GetDocumentPath()
 	gsGconLearnWinTitle = GetWindowName(ghGconLearnBrowser)
+	var int annTab = GetTabID()
+	if annTab giGconLearnTabID = annTab endIf
 endIf
 StopSpeech()
 Say(GconLearnStepPrompt(giGconLearnLesson, giGconLearnStep) + " Press JAWS Key+F1 for a hint, or Alt+Shift+F2 for training controls.", ot_screen_message)
@@ -322,6 +331,7 @@ endIf
 gbGconLearnActive = true
 ghGconLearnFocus = originFocus
 ghGconLearnBrowser = originBrowser
+giGconLearnTabID = GetTabID()
 gsGconLearnDocPath = GetDocumentPath()
 gsGconLearnWinTitle = GetWindowName(originBrowser)
 giGconLearnLesson = lesson
@@ -344,6 +354,7 @@ if giGconLearnStep >= total
 	gbGconLearnActive = false
 	ghGconLearnFocus = Null()
 	ghGconLearnBrowser = Null()
+	giGconLearnTabID = 0
 	gsGconLearnDocPath = cscNull
 	gsGconLearnWinTitle = cscNull
 	var int doneCount = GconLearnCompletedCount()

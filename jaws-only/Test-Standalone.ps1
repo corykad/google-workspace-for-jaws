@@ -852,7 +852,7 @@ public static class GwlTestWinMsg {
             }
         }
         # Native JAWS engine builtins used in stock Chrome.jss + functions synthesized by Manage-GmailStandalone.ps1.
-        foreach ($builtinFn in @('MoveToElementWithUniqueID', 'RestrictToElementsWithUniqueIDs', 'VirtualFind', 'GMailAppendContextPart', 'SayObjectTypeAndText', 'GetFSXMLDomDocUnrestricted', 'GetObjectIA2Attribute')) {
+        foreach ($builtinFn in @('MoveToElementWithUniqueID', 'RestrictToElementsWithUniqueIDs', 'VirtualFind', 'GMailAppendContextPart', 'SayObjectTypeAndText', 'GetFSXMLDomDocUnrestricted', 'GetObjectIA2Attribute', 'GetTabID')) {
             $null = $baseDefined.Add($builtinFn)
         }
         $jslKeywords = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)

@@ -15,8 +15,10 @@ prototype string function GetXMLDomNodeText(object node)
 prototype string function GetObjectIA2Attribute(string attributeName, optional int level)
 prototype void function RestrictToElementsWithUniqueIDs(intArray ids, int idsCount)
 prototype void function MoveToElementWithUniqueID(int id)
+prototype int function GetTabID()
 
 prototype void function GconHandleDetailsOpen(object ByRef doc)
+prototype void function GconClearCardCache()
 prototype void function GconHandleEditorOpen(object ByRef doc)
 prototype void function GconHandleSaveConfirm(object ByRef doc)
 prototype int function GconSavedDetailsReady(object ByRef doc)
@@ -48,6 +50,7 @@ const
 	gconJobCreateMenu = 8,
 	gconJobConfirmDelete = 9,
 	gconJobExportMenu = 10,
+	gconJobConfirmDiscard = 11,
 	; Verified contacts.google.com DOM/XML selectors (live UIA audit Dec 14, 2026)
 	gconRowCheckboxes = "//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
 	gconRowContainers = "//*[contains(concat(' ',@class,' '),' zYQnTe ') and .//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')] and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])]",
@@ -96,6 +99,16 @@ globals
 	int gbGconInDetailsReader,
 	int gbGconReaderParked,
 	handle ghGconReaderBrowser,
+	int giGconReaderTabID,
+	int giGconLastBrowserTabID,
+	int giGconTabEventCount,
+	string gsGconReaderWinTitle,
+	int giGconReaderReopenTimer,
+	int giGconReaderOriginIndex,
+	string gsGconReaderOriginFingerprint,
+	string gsGconReaderOriginName,
+	string gsGconReaderOriginPath,
+	int gbGconReturningFromReader,
 	int gbGconNativeTabBypass,
 	int gbGconLiveSaveConfirmed,
 	int gbGconAwaitSavedDetails,
@@ -187,7 +200,7 @@ return GconCleanText(t)
 EndFunction
 
 int function GconInDetailsVirtualReader()
-return gbGconInDetailsReader && UserBufferIsActive() && !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+return gbGconInDetailsReader && UserBufferIsActive() && !UserBufferIsActiveResultsViewer()
 EndFunction
 
 int function GconInContacts()
@@ -426,6 +439,8 @@ if added < 2
 	if texts
 		ForEach tn in texts
 			var string tv = GconCleanText(GconAttr(tn, "fsText"))
+			if StringStartsWith(tv, "Email: ") tv = GconCleanText(StringChopLeft(tv, 7)) endIf
+			if StringStartsWith(tv, "Phone: ") tv = GconCleanText(StringChopLeft(tv, 7)) endIf
 			if tv && tv != name && tv != "Copy email" && tv != "Edit contact" && tv != "Add to favorites" && tv != "More actions" && added < 2 && !StringContainsCaseInsensitive(extra, tv)
 				if extra extra = extra + ", " endIf
 				extra = extra + tv
@@ -562,20 +577,147 @@ endIf
 return GconFocusRowByIndex(rows, nextIdx)
 EndFunction
 
-; A reader belongs to its person document, not every Contacts tab in Chrome.
-; Leave an active UserBuffer alone; clear stale state only on a different live document.
-void function GconDropStaleReaderContext()
-if UserBufferIsActive() || !gsGconActivePersonPath return endIf
-if !IsOnWebPage() || StringLower(GetDomainName()) != "contacts.google.com" return endIf
-var string currentPath = GetDocumentPath()
-if !currentPath return endIf
-if gbGconInDetailsReader && currentPath != gsGconActivePersonPath
-	gbGconInDetailsReader = false
-	gbGconReaderParked = true
-elif gbGconReaderParked && currentPath == gsGconActivePersonPath && ghGconReaderBrowser == GetAppMainWindow(GetFocus())
-	gbGconReaderParked = false
-	GconReopenDetailsCardFromMemory()
+; Park the dedicated Contact Details reader when focus moves to another tab or window
+; so the shared JAWS UserBuffer never leaks across Contacts tabs, accounts, or windows.
+void function GconParkDetailsReader()
+if giGconReaderReopenTimer
+	UnScheduleFunction(giGconReaderReopenTimer)
+	giGconReaderReopenTimer = 0
 endIf
+if gbGconInDetailsReader
+	gbGconInDetailsReader = false
+	if gsGconCardBodyText
+		gbGconReaderParked = true
+	else
+		gbGconReaderParked = false
+	endIf
+endIf
+if UserBufferIsActive() && !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+	UserBufferDeactivate()
+endIf
+EndFunction
+
+void function GconTryRestoreParkedReader()
+giGconReaderReopenTimer = 0
+if gbGconSuspended || !gbGconReaderParked || gbGconHelpViewerActive || InHJDialog() || UserBufferIsActive()
+	return
+endIf
+if !gsGconCardBodyText
+	gbGconReaderParked = false
+	return
+endIf
+if !IsOnWebPage() || StringLower(GetDomainName()) != "contacts.google.com"
+	return
+endIf
+var handle curBrowser = GetAppMainWindow(GetFocus())
+if ghGconReaderBrowser && curBrowser != ghGconReaderBrowser
+	return
+endIf
+var int curTab = giGconLastBrowserTabID
+if giGconReaderTabID && curTab && curTab != giGconReaderTabID
+	return
+endIf
+var string currentPath = GetDocumentPath()
+if gsGconActivePersonPath && currentPath && currentPath != gsGconActivePersonPath
+	if giGconReaderTabID && curTab == giGconReaderTabID
+		gbGconReaderParked = false
+		GconClearCardCache()
+		GconScheduleVpcOff()
+	endIf
+	return
+endIf
+var object doc = GconDoc()
+if !doc || !GconIsDetailsPage(doc)
+	if giGconReaderTabID && curTab == giGconReaderTabID
+		; Same tab navigated away from Contact Details: fail closed and clear cache.
+		gbGconReaderParked = false
+		GconClearCardCache()
+		GconScheduleVpcOff()
+	endIf
+	return
+endIf
+var string liveHeading = GconGetDetailsHeading(doc)
+if gsGconCardName && liveHeading && !StringContainsCaseInsensitive(liveHeading, gsGconCardName) && !StringContainsCaseInsensitive(gsGconCardName, liveHeading)
+	; Different contact is open in this tab: fail closed and rebuild fresh if user opens it.
+	gbGconReaderParked = false
+	GconClearCardCache()
+	GconScheduleVpcOff()
+	return
+endIf
+gbGconReaderParked = false
+GconReopenDetailsCardFromMemory()
+StopSpeech()
+if gsGconCardName
+	Say("Contact details. " + gsGconCardName, ot_screen_message)
+else
+	Say("Contact details.", ot_screen_message)
+endIf
+EndFunction
+
+; Clear gbGconHelpViewerActive automatically whenever Results Viewer is no longer active
+; (e.g., after Escape inside elevated ResultsViewer.exe returns focus to Chrome).
+void function GconSyncHelpViewerFlag()
+if gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+	gbGconHelpViewerActive = false
+	if gbGconRestoreDetailsAfterHelp && gsGconCardBodyText && !UserBufferIsActive()
+		gbGconRestoreDetailsAfterHelp = false
+		gbGconReaderParked = true
+	else
+		gbGconRestoreDetailsAfterHelp = false
+	endIf
+endIf
+EndFunction
+
+; Enforce strict tab, browser-window, window-title, and document-path ownership of the dedicated reader.
+void function GconDropStaleReaderContext()
+GconSyncHelpViewerFlag()
+if gbGconHelpViewerActive || UserBufferIsActiveResultsViewer() return endIf
+if gbGconInDetailsReader
+	var string curTitle = cscNull
+	if ghGconReaderBrowser curTitle = GetWindowName(ghGconReaderBrowser) endIf
+	var string activePath = GetDocumentPath()
+	var int titleMismatch = (gsGconReaderWinTitle && curTitle && curTitle != gsGconReaderWinTitle)
+	var int pathMismatch = (gsGconActivePersonPath && activePath && activePath != gsGconActivePersonPath)
+	var int tabMismatch = (giGconReaderTabID && giGconLastBrowserTabID && giGconLastBrowserTabID != giGconReaderTabID)
+	var int noCard = false
+	if !gsGconCardBodyText noCard = true endIf
+	if titleMismatch || pathMismatch || tabMismatch || noCard
+		GconParkDetailsReader()
+		GconScheduleVpcOff()
+	endIf
+	return
+endIf
+if gbGconReaderParked && !UserBufferIsActive() && gsGconCardBodyText
+	if !IsOnWebPage() || StringLower(GetDomainName()) != "contacts.google.com" return endIf
+	var handle curBrowser = GetAppMainWindow(GetFocus())
+	if ghGconReaderBrowser && curBrowser != ghGconReaderBrowser return endIf
+	if giGconReaderTabID && giGconLastBrowserTabID && giGconLastBrowserTabID != giGconReaderTabID return endIf
+	if giGconReaderReopenTimer UnScheduleFunction(giGconReaderReopenTimer) endIf
+	giGconReaderReopenTimer = ScheduleFunction("GconTryRestoreParkedReader", 2)
+endIf
+EndFunction
+
+void function BrowserTabChangedEvent(int tabID, handle hWnd)
+GconSyncHelpViewerFlag()
+giGconTabEventCount = giGconTabEventCount + 1
+giGconLastBrowserTabID = tabID
+if GconLearnIsActive()
+	GconLearnStop(true)
+endIf
+if !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+	if gbGconInDetailsReader
+		if !giGconReaderTabID || tabID != giGconReaderTabID || (ghGconReaderBrowser && hWnd != ghGconReaderBrowser)
+			GconParkDetailsReader()
+			GconScheduleVpcOff()
+		endIf
+	elif gbGconReaderParked && gsGconCardBodyText
+		if (!giGconReaderTabID || tabID == giGconReaderTabID) && (!ghGconReaderBrowser || hWnd == ghGconReaderBrowser)
+			if giGconReaderReopenTimer UnScheduleFunction(giGconReaderReopenTimer) endIf
+			giGconReaderReopenTimer = ScheduleFunction("GconTryRestoreParkedReader", 2)
+		endIf
+	endIf
+endIf
+BrowserTabChangedEvent(tabID, hWnd)
 EndFunction
 
 void function AutoStartEvent()
@@ -588,7 +730,12 @@ GconLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
-GconLearnStop(true)
+if !InHJDialog()
+	GconLearnStop(true)
+	if gbGconInDetailsReader && !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+		GconParkDetailsReader()
+	endIf
+endIf
 AutoFinishEvent()
 EndFunction
 
@@ -766,6 +913,25 @@ elif giGconJob == gconJobConfirmDelete
 			GconActivateNodeByID(GconAttr(dlgDel, "fsID"))
 		endIf
 	endIf
+elif giGconJob == gconJobConfirmDiscard
+	if doc
+		if !GconIsEditorPage(doc)
+			GconCancelJob()
+			GconClearQuiet()
+			StopSpeech()
+			Say("Changes discarded.", ot_screen_message)
+			if GconIsDetailsPage(doc)
+				GconHandleDetailsOpen(doc)
+			else
+				GconStartJob(gconJobReturnList, 25, 1)
+			endIf
+			return
+		endIf
+		var object dlgDisc = doc.selectSingleNode("(//*[self::Dialog or @role='dialog']//*[(self::Button or @role='button') and (@aria-label='Discard' or @fsText='Discard' or @fsPrompt='Discard') and not(ancestor-or-self::*[@display='none' or @aria-hidden='true'])])[1]")
+		if dlgDisc
+			GconActivateNodeByID(GconAttr(dlgDisc, "fsID"))
+		endIf
+	endIf
 elif giGconJob == gconJobReturnList
 	if doc && !GconIsDetailsPage(doc) && !GconIsEditorPage(doc)
 		var object rows = doc.selectNodes(gconRowContainers)
@@ -774,14 +940,23 @@ elif giGconJob == gconJobReturnList
 			var int targetIdx = 0
 			var int matchCount = 0
 			var int bestDist = 999999
-			if gsGconOriginFingerprint
+			var string wantFp = gsGconOriginFingerprint
+			var int wantIdx = giGconOriginIndex
+			var string wantName = gsGconOriginName
+			if gbGconReturningFromReader
+				if gsGconReaderOriginFingerprint wantFp = gsGconReaderOriginFingerprint endIf
+				if giGconReaderOriginIndex > 0 wantIdx = giGconReaderOriginIndex endIf
+				if gsGconReaderOriginName wantName = gsGconReaderOriginName endIf
+				gbGconReturningFromReader = false
+			endIf
+			if wantFp
 				var int i = 0
 				var object r
 				ForEach r in rows
 					i = i + 1
-					if GconRowFingerprint(r) == gsGconOriginFingerprint
+					if GconRowFingerprint(r) == wantFp
 						matchCount = matchCount + 1
-						var int dist = i - giGconOriginIndex
+						var int dist = i - wantIdx
 						if dist < 0 dist = 0 - dist endIf
 						if matchCount == 1 || dist < bestDist
 							bestDist = dist
@@ -791,8 +966,8 @@ elif giGconJob == gconJobReturnList
 				EndForEach
 			endIf
 			var int usedPositionFallback = false
-			if !targetIdx && giGconOriginIndex >= 1 && giGconOriginIndex <= rows.length
-				targetIdx = giGconOriginIndex
+			if !targetIdx && wantIdx >= 1 && wantIdx <= rows.length
+				targetIdx = wantIdx
 				usedPositionFallback = true
 			endIf
 			if !targetIdx
@@ -802,7 +977,7 @@ elif giGconJob == gconJobReturnList
 			GconFocusRowByIndex(rows, targetIdx, 16)
 			if matchCount > 1
 				Say("Multiple contacts share identical visible details.", ot_screen_message)
-			elif usedPositionFallback && gsGconOriginName
+			elif usedPositionFallback && wantName
 				Say("Restored nearby list position.", ot_screen_message)
 			endIf
 			return

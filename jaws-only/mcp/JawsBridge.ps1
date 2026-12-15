@@ -31,6 +31,7 @@ public static class GfjWin32 {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
 
@@ -63,13 +64,10 @@ public static class GfjWin32 {
         if (IsIconic(targetHwnd)) ShowWindowAsync(targetHwnd, SW_RESTORE);
         if (GetForegroundWindow() == targetHwnd) return true;
         AllowSetForegroundWindow(-1);
+        SwitchToThisWindow(targetHwnd, true);
         BringWindowToTop(targetHwnd);
         if (SetForegroundWindow(targetHwnd)) return true;
-        // Fallback: brief Alt press unlocks foreground lock without AttachThreadInput deadlock
-        SendKeyEvent(0x12, false);
-        SendKeyEvent(0x12, true);
-        BringWindowToTop(targetHwnd);
-        return SetForegroundWindow(targetHwnd);
+        return GetForegroundWindow() == targetHwnd;
     }
     [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
     [DllImport("user32.dll", SetLastError = true)]
@@ -150,18 +148,27 @@ public static class GfjWin32 {
         }
     }
 
-    public static uint SendKeyEvent(ushort vk, bool keyUp) {
-        var inp = new INPUT();
-        inp.type = INPUT_KEYBOARD;
-        inp.U.ki.wVk = vk;
-        inp.U.ki.wScan = (ushort)MapVirtualKey(vk, 0);
-        uint flags = 0;
-        if (IsExtendedKey(vk)) flags |= KEYEVENTF_EXTENDEDKEY;
-        if (keyUp) flags |= KEYEVENTF_KEYUP;
-        inp.U.ki.dwFlags = flags;
-        inp.U.ki.time = 0;
-        inp.U.ki.dwExtraInfo = IntPtr.Zero;
-        return SendInput(1, new INPUT[] { inp }, Marshal.SizeOf(typeof(INPUT)));
+    public static uint SendKeyChordAtomic(ushort[] vks) {
+        if (vks == null || vks.Length == 0) return 0;
+        var list = new System.Collections.Generic.List<INPUT>();
+        for (int i = 0; i < vks.Length; i++) {
+            var inp = new INPUT();
+            inp.type = INPUT_KEYBOARD;
+            inp.U.ki.wVk = vks[i];
+            inp.U.ki.wScan = (ushort)MapVirtualKey(vks[i], 0);
+            inp.U.ki.dwFlags = IsExtendedKey(vks[i]) ? KEYEVENTF_EXTENDEDKEY : 0u;
+            list.Add(inp);
+        }
+        for (int i = vks.Length - 1; i >= 0; i--) {
+            var inp = new INPUT();
+            inp.type = INPUT_KEYBOARD;
+            inp.U.ki.wVk = vks[i];
+            inp.U.ki.wScan = (ushort)MapVirtualKey(vks[i], 0);
+            inp.U.ki.dwFlags = (IsExtendedKey(vks[i]) ? KEYEVENTF_EXTENDEDKEY : 0u) | KEYEVENTF_KEYUP;
+            list.Add(inp);
+        }
+        var arr = list.ToArray();
+        return SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(INPUT)));
     }
 }
 '@
@@ -530,26 +537,7 @@ function Send-KeyChord([string] $Chord) {
         if (!$vkMap.ContainsKey($p)) { throw "Unsupported key token '$p' in '$Chord'." }
         $vks.Add([uint16]$vkMap[$p])
     }
-    $pressed = New-Object System.Collections.Generic.List[uint16]
-    $sentCount = 0
-    try {
-        for ($i = 0; $i -lt $vks.Count - 1; $i++) {
-            $sentCount += [GfjWin32]::SendKeyEvent($vks[$i], $false)
-            $pressed.Add($vks[$i])
-            Start-Sleep -Milliseconds 20
-        }
-        $mainVk = $vks[$vks.Count - 1]
-        $sentCount += [GfjWin32]::SendKeyEvent($mainVk, $false)
-        Start-Sleep -Milliseconds 30
-        $sentCount += [GfjWin32]::SendKeyEvent($mainVk, $true)
-        Start-Sleep -Milliseconds 20
-    } finally {
-        for ($i = $pressed.Count - 1; $i -ge 0; $i--) {
-            [void][GfjWin32]::SendKeyEvent($pressed[$i], $true)
-            Start-Sleep -Milliseconds 15
-        }
-    }
-    return $sentCount
+    return [GfjWin32]::SendKeyChordAtomic($vks.ToArray())
 }
 
 function Invoke-SendKeys($ArgsObj) {
