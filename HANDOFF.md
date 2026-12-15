@@ -1,3 +1,9 @@
+## December 15 latest build checkpoint
+
+Contacts `D4E798CF1B4F056E0AC18C92DEC91CE18E9CE4872C7A082170E1077DF570CF11` is compiled, installed and live on JAWS 2027 English. Both OS draft shortcuts refused the malformed fictional ImportTwo email accepted by Google, with no account or draft opened. Restored the valid ImportTwo email and read it back. Twin 1 still offered its two valid addresses in order. Verified the advanced Add email option created and focused a second empty editor field, then left without saving. The regression suite passed in this batch and actual JAWS 2027 compilation/installation succeeded. The suite output's 2026 claim is generic and does not establish JAWS 2026 coverage.
+
+Current totals: Contacts 13 Pass / 12 Not tested. Workspace 225 Pass / 31 Not tested / 1 historical superseded Fail. Continue the mandatory live reader/identity/training matrix and incomplete Gmail and Calendar regressions before packaging.
+
 ## December 15 unsaved editor checkpoint
 
 Contacts **13 Pass / 12 Not tested**. On JSB `85C12B01...`, ImportTwo passed Keep editing, Cancel, Save changes and Discard changes, verified through the actual Notes value. Restored empty Notes. Blank Ctrl+S retained First name and said Nothing to save. Google accepted and persisted a malformed fixture email, and the exact original email was restored. That test did not establish a negative server save. Delayed/failed save checks still needed. The malformed draft address safeguard is separate from Google's save policy.

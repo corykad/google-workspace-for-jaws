@@ -1,3 +1,5 @@
+> **Latest checkpoint:** Contacts 13 Pass / 12 Not tested. JSB `D4E798CF...` verified live on JAWS 2027 + Chrome. Gmail and Calendar final regressions, extended ownership and training cases, installation acceptance and final packages remain open.
+
 > **Latest count:** Contacts 12 Pass / 13 Not tested. Current JSB `85C12B01...` verified fictional Delete and Undo. Production release remains gated by outstanding Contacts and Workspace acceptance.
 
 > **December 15:** 11 Contacts passes and 14 open. Candidate `106D9143...` closes the Contacts reader when leaving its tab, with repeated same-window verification and context-checked Help return. Complete remaining live and packaging gates before release. JAWS 2026 compiler unavailable here.

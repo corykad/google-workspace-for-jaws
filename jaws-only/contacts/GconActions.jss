@@ -1681,8 +1681,15 @@ else
 endIf
 EndScript
 
-; Pick a verified email address from the open contact reader, open details page, or focused list row.
-; Never copies to clipboard and never guesses.
+; Google Contacts can store incomplete values. Drafts require one address
+; with both parts present. Leave any stored text readable in Contact Details.
+int function GconUsableDraftAddress(string address)
+if !address || StringContains(address, " ") return false endIf
+var int atPos = StringContains(address, "@")
+if atPos <= 1 || atPos >= StringLength(address) return false endIf
+return !StringContains(StringChopLeft(address, atPos), "@")
+EndFunction
+
 string function GconPickVerifiedEmail(object ByRef doc)
 var string pipeEmails = cscNull
 if GconInDetailsVirtualReader()
@@ -1691,12 +1698,20 @@ elif doc
 	pipeEmails = GconCollectEmails(doc, true)
 endIf
 if !pipeEmails return cscNull endIf
-if !StringContains(pipeEmails, LIST_ITEM_SEPARATOR)
-	return pipeEmails
-endIf
-var int pick = DlgSelectItemInList(pipeEmails, "Choose email address", false)
+var string choices = cscNull
+var int i
+for i = 1 to StringSegmentCount(pipeEmails, LIST_ITEM_SEPARATOR)
+	var string candidate = StringSegment(pipeEmails, LIST_ITEM_SEPARATOR, i)
+	if GconUsableDraftAddress(candidate)
+		if choices choices = choices + LIST_ITEM_SEPARATOR endIf
+		choices = choices + candidate
+	endIf
+endFor
+if !choices return cscNull endIf
+if !StringContains(choices, LIST_ITEM_SEPARATOR) return choices endIf
+var int pick = DlgSelectItemInList(choices, "Choose email address", false)
 if pick <= 0 return cscNull endIf
-return StringSegment(pipeEmails, LIST_ITEM_SEPARATOR, pick)
+return StringSegment(choices, LIST_ITEM_SEPARATOR, pick)
 EndFunction
 
 ; Unknown account must never silently become account 0. Offer a deliberate
@@ -1728,7 +1743,7 @@ var object doc = Null()
 if !fromReader doc = GconDoc() endIf
 var string email = GconPickVerifiedEmail(doc)
 if !email
-	Say("Open or focus a contact with an email address first to compose an email in Gmail.", ot_screen_message)
+	Say("No usable email address selected for a Gmail draft.", ot_screen_message)
 	return
 endIf
 var string acct = cscNull
@@ -1772,7 +1787,7 @@ var object doc = Null()
 if !fromReader doc = GconDoc() endIf
 var string email = GconPickVerifiedEmail(doc)
 if !email
-	Say("Open or focus a contact with an email address first to schedule a Google Calendar appointment.", ot_screen_message)
+	Say("No usable email address selected for a Calendar draft.", ot_screen_message)
 	return
 endIf
 var string acct = cscNull

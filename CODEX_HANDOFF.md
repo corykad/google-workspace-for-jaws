@@ -1,3 +1,7 @@
+## Latest loaded build
+
+`D4E798CF1B4F056E0AC18C92DEC91CE18E9CE4872C7A082170E1077DF570CF11` verified via the new malformed-address speech and positive two-address picker on JAWS 2027. See HANDOFF.md for current gates.
+
 ## December 15 runtime note
 
 Native Codex JAWS MCP tools are present and loopback preflight reports WinSta0/Default. Gemini's bridge process used the correct checkout and newest atomic key dispatch. Activate a fresh explicit Chrome profile/window in one shell batch and verify foreground by JAWS UIA before each key. Chrome Default is Cory Work, Profile 1 is personal. Only JAWS 2027 English compiler/runtime is available. Current binary and test evidence are at the top of HANDOFF.md.

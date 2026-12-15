@@ -1,3 +1,7 @@
+## CONT-BUG-012 — Incomplete email accepted as a draft recipient
+
+Native Google Contacts allowed a fictional contact to store a malformed email. The draft picker previously accepted any text containing an at-sign. Current candidate validates that there is a single separator, a nonempty local part and domain, and no embedded spaces before offering a draft address. Exact JSB `D4E798CF...` rejected the malformed value for both integrations and still offered both valid Twin addresses. Restored and verified ImportTwo's valid address. Google's editor validation remains native.
+
 ## CONT-BUG-011 — Confirmed delete could not find the selected row action
 
 The single unselected fictional ImportOne row exposed More actions but the shortcut reported that Delete was missing. JSB `85C12B01...` rechecks tab, window, document and row fingerprint after confirmation and opens the row's own native menu. Live Cancel, Move to trash and Undo succeeded on ImportOne. The exact restored email matched. Bulk and read-only variants require further coverage.
