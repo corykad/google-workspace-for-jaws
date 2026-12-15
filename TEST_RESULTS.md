@@ -1,3 +1,9 @@
+## December 15 — Contacts ownership and Calendar smoke
+
+JAWS 2027 English on WinSta0/Default, Chrome 159. Current JSB `106D9143...`: three same-window departures left reader/VPC off and Alt+2 reported no email; explicitly reopened Twin 1 twice. Switch focus was observed around 132–311 ms. Search-result row focus was observed around 158–178 ms. Reader document appeared around 648–735 ms in the sampled runs. Insert+H opened semantic Help. JAWS UpALevel closed it and OS Down and Alt+2 read the correct original reader. Previous candidate `2FA382A9...`: Twin 2 opened correctly and Escape returned row 2, and switching to a separate personal profile did not expose work-contact email.
+
+Calendar Ctrl+N focused Title at about 1,698 ms. Tab moved through Start date and Start time, Shift+Tab returned to Start date, and Escape closed the untouched editor. Gmail Help/Search smoke did not meet the expected outcomes and remains inconclusive. All nine offline groups passed using the installed JAWS 2027 compiler. There is no new matrix pass from this partial batch.
+
 ## Latest integration run
 
 JAWS 2027 JSB `59546616...`: Gmail and Calendar draft integrations verified the fictional alternate email and Perkins account; Gmail focused Subject, Calendar focused Title and exposed exact guest email in its hover details. Calendar draft discarded without saving or inviting. Contacts matrix 11 Pass / 14 Not tested.

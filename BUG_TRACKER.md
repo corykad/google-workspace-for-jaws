@@ -1,3 +1,7 @@
+## CONT-BUG-009 — December 15 retest
+
+The new candidate removes automatic tab-return restoration and invalidates cached reader data on departure. Exact tab, browser and person route are required for cached access. JAWS Chrome tab events supplied stable tab IDs where GetTabID returned zero. Contacts JSB `106D9143...` passed three same-window reader-to-list transitions and explicit reopening. A preceding candidate passed work-to-personal window isolation. Help now restores only to the owning document and was read successfully after dismissal. Keep the broader release gate open for cross-app, rapid transition and consequential-action checks.
+
 ## CONT-BUG-010 — Selected-contact Export unavailable (targeted repair live-verified)
 
 When contacts were selected, the scripted Export chooser looked only for a sidebar Export button; Google exposes Export in the selection toolbar More actions menu. JAWS 2027 JSB `0DF0E1F4...` opens that menu, selects Export, and presented `Selected contacts (2)` for two fictional records. Actual exported CSV contained exactly those two records. Further UI variations remain untested.

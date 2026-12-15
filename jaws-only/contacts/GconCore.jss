@@ -29,6 +29,9 @@ prototype int function GconReadDetailField(int fieldNum)
 prototype string function GconGetDetailsHeading(object ByRef doc)
 prototype void function GconReopenDetailsCardFromMemory()
 prototype int function GconInDetailsVirtualReader()
+prototype int function GconCurrentTabIdentity()
+prototype int function GconReaderOwnsCurrentDocument()
+prototype void function GconDropStaleReaderContext()
 prototype int function GconLearnIsActive()
 prototype int function GconLearnSpeakHintIfActive()
 prototype void function GconLearnHandleAction(string actionKey)
@@ -97,13 +100,11 @@ globals
 	int giGconVpcOffTimer,
 	int giGconVpcOffPasses,
 	int gbGconInDetailsReader,
-	int gbGconReaderParked,
 	handle ghGconReaderBrowser,
 	int giGconReaderTabID,
-	int giGconLastBrowserTabID,
 	int giGconTabEventCount,
-	string gsGconReaderWinTitle,
-	int giGconReaderReopenTimer,
+	int giGconObservedTab,
+	handle ghGconObservedBrowser,
 	int giGconReaderOriginIndex,
 	string gsGconReaderOriginFingerprint,
 	string gsGconReaderOriginName,
@@ -138,6 +139,7 @@ globals
 	int gbGconHelpViewerActive,
 	int gbGconHelpPrevVpc,
 	int gbGconRestoreDetailsAfterHelp,
+	int giGconHelpRestoreTimer,
 	string gsGconCardName,
 	string gsGconCardEmployment,
 	string gsGconCardEmails,
@@ -200,7 +202,12 @@ return GconCleanText(t)
 EndFunction
 
 int function GconInDetailsVirtualReader()
-return gbGconInDetailsReader && UserBufferIsActive() && !UserBufferIsActiveResultsViewer()
+if !gbGconInDetailsReader || !UserBufferIsActive() || UserBufferIsActiveResultsViewer()
+	return false
+endIf
+if GconReaderOwnsCurrentDocument() return true endIf
+GconDropStaleReaderContext()
+return false
 EndFunction
 
 int function GconInContacts()
@@ -577,145 +584,76 @@ endIf
 return GconFocusRowByIndex(rows, nextIdx)
 EndFunction
 
-; Park the dedicated Contact Details reader when focus moves to another tab or window
-; so the shared JAWS UserBuffer never leaks across Contacts tabs, accounts, or windows.
-void function GconParkDetailsReader()
-if giGconReaderReopenTimer
-	UnScheduleFunction(giGconReaderReopenTimer)
-	giGconReaderReopenTimer = 0
+; A cached reader may only be used in the exact tab, browser and person route
+; from which it was built. Unknown identity is not a match.
+int function GconCurrentTabIdentity()
+var int tabID = GetTabID()
+if tabID return tabID endIf
+; The domain profile can receive a tab event even when GetTabID returns zero.
+if ghGconObservedBrowser && ghGconObservedBrowser == GetAppMainWindow(GetFocus())
+	return giGconObservedTab
 endIf
-if gbGconInDetailsReader
-	gbGconInDetailsReader = false
-	if gsGconCardBodyText
-		gbGconReaderParked = true
-	else
-		gbGconReaderParked = false
-	endIf
+return 0
+EndFunction
+
+int function GconReaderOwnsCurrentDocument()
+if !giGconReaderTabID || !ghGconReaderBrowser || !gsGconActivePersonPath return false endIf
+if GconCurrentTabIdentity() != giGconReaderTabID || GetAppMainWindow(GetFocus()) != ghGconReaderBrowser return false endIf
+return StringLower(GetDomainName()) == "contacts.google.com" && GetDocumentPath() == gsGconActivePersonPath
+EndFunction
+
+void function GconInvalidateReader()
+if giGconHelpRestoreTimer
+	UnScheduleFunction(giGconHelpRestoreTimer)
+	giGconHelpRestoreTimer = 0
 endIf
-if UserBufferIsActive() && !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+var int closeOwnedBuffer = gbGconInDetailsReader
+gbGconInDetailsReader = false
+gbGconRestoreDetailsAfterHelp = false
+GconClearCardCache()
+giGconReaderOriginIndex = 0
+gsGconReaderOriginFingerprint = cscNull
+gsGconReaderOriginName = cscNull
+gsGconReaderOriginPath = cscNull
+if closeOwnedBuffer && UserBufferIsActive() && !UserBufferIsActiveResultsViewer()
 	UserBufferDeactivate()
 endIf
 EndFunction
 
-void function GconTryRestoreParkedReader()
-giGconReaderReopenTimer = 0
-if gbGconSuspended || !gbGconReaderParked || gbGconHelpViewerActive || InHJDialog() || UserBufferIsActive()
-	return
-endIf
-if !gsGconCardBodyText
-	gbGconReaderParked = false
-	return
-endIf
-if !IsOnWebPage() || StringLower(GetDomainName()) != "contacts.google.com"
-	return
-endIf
-var handle curBrowser = GetAppMainWindow(GetFocus())
-if ghGconReaderBrowser && curBrowser != ghGconReaderBrowser
-	return
-endIf
-var int curTab = giGconLastBrowserTabID
-if giGconReaderTabID && curTab && curTab != giGconReaderTabID
-	return
-endIf
-var string currentPath = GetDocumentPath()
-if gsGconActivePersonPath && currentPath && currentPath != gsGconActivePersonPath
-	if giGconReaderTabID && curTab == giGconReaderTabID
-		gbGconReaderParked = false
-		GconClearCardCache()
-		GconScheduleVpcOff()
-	endIf
-	return
-endIf
-var object doc = GconDoc()
-if !doc || !GconIsDetailsPage(doc)
-	if giGconReaderTabID && curTab == giGconReaderTabID
-		; Same tab navigated away from Contact Details: fail closed and clear cache.
-		gbGconReaderParked = false
-		GconClearCardCache()
-		GconScheduleVpcOff()
-	endIf
-	return
-endIf
-var string liveHeading = GconGetDetailsHeading(doc)
-if gsGconCardName && liveHeading && !StringContainsCaseInsensitive(liveHeading, gsGconCardName) && !StringContainsCaseInsensitive(gsGconCardName, liveHeading)
-	; Different contact is open in this tab: fail closed and rebuild fresh if user opens it.
-	gbGconReaderParked = false
-	GconClearCardCache()
-	GconScheduleVpcOff()
-	return
-endIf
-gbGconReaderParked = false
-GconReopenDetailsCardFromMemory()
-StopSpeech()
-if gsGconCardName
-	Say("Contact details. " + gsGconCardName, ot_screen_message)
+void function GconRestoreReaderAfterHelp()
+giGconHelpRestoreTimer = 0
+if !gbGconRestoreDetailsAfterHelp return endIf
+gbGconRestoreDetailsAfterHelp = false
+if !gbGconSuspended && !UserBufferIsActive() && GconReaderOwnsCurrentDocument()
+	GconReopenDetailsCardFromMemory()
 else
-	Say("Contact details.", ot_screen_message)
+	GconInvalidateReader()
 endIf
 EndFunction
 
-; Clear gbGconHelpViewerActive automatically whenever Results Viewer is no longer active
-; (e.g., after Escape inside elevated ResultsViewer.exe returns focus to Chrome).
-void function GconSyncHelpViewerFlag()
+void function GconDropStaleReaderContext()
 if gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
 	gbGconHelpViewerActive = false
-	if gbGconRestoreDetailsAfterHelp && gsGconCardBodyText && !UserBufferIsActive()
-		gbGconRestoreDetailsAfterHelp = false
-		gbGconReaderParked = true
-	else
-		gbGconRestoreDetailsAfterHelp = false
+	if gbGconRestoreDetailsAfterHelp && !giGconHelpRestoreTimer
+		; The browser needs to finish reactivating its virtual document first.
+		giGconHelpRestoreTimer = ScheduleFunction("GconRestoreReaderAfterHelp", 3)
 	endIf
 endIf
-EndFunction
-
-; Enforce strict tab, browser-window, window-title, and document-path ownership of the dedicated reader.
-void function GconDropStaleReaderContext()
-GconSyncHelpViewerFlag()
-if gbGconHelpViewerActive || UserBufferIsActiveResultsViewer() return endIf
-if gbGconInDetailsReader
-	var string curTitle = cscNull
-	if ghGconReaderBrowser curTitle = GetWindowName(ghGconReaderBrowser) endIf
-	var string activePath = GetDocumentPath()
-	var int titleMismatch = (gsGconReaderWinTitle && curTitle && curTitle != gsGconReaderWinTitle)
-	var int pathMismatch = (gsGconActivePersonPath && activePath && activePath != gsGconActivePersonPath)
-	var int tabMismatch = (giGconReaderTabID && giGconLastBrowserTabID && giGconLastBrowserTabID != giGconReaderTabID)
-	var int noCard = false
-	if !gsGconCardBodyText noCard = true endIf
-	if titleMismatch || pathMismatch || tabMismatch || noCard
-		GconParkDetailsReader()
-		GconScheduleVpcOff()
-	endIf
-	return
-endIf
-if gbGconReaderParked && !UserBufferIsActive() && gsGconCardBodyText
-	if !IsOnWebPage() || StringLower(GetDomainName()) != "contacts.google.com" return endIf
-	var handle curBrowser = GetAppMainWindow(GetFocus())
-	if ghGconReaderBrowser && curBrowser != ghGconReaderBrowser return endIf
-	if giGconReaderTabID && giGconLastBrowserTabID && giGconLastBrowserTabID != giGconReaderTabID return endIf
-	if giGconReaderReopenTimer UnScheduleFunction(giGconReaderReopenTimer) endIf
-	giGconReaderReopenTimer = ScheduleFunction("GconTryRestoreParkedReader", 2)
+if gbGconInDetailsReader && !GconReaderOwnsCurrentDocument()
+	GconInvalidateReader()
+	GconScheduleVpcOff()
 endIf
 EndFunction
 
 void function BrowserTabChangedEvent(int tabID, handle hWnd)
-GconSyncHelpViewerFlag()
 giGconTabEventCount = giGconTabEventCount + 1
-giGconLastBrowserTabID = tabID
-if GconLearnIsActive()
-	GconLearnStop(true)
-endIf
-if !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
-	if gbGconInDetailsReader
-		if !giGconReaderTabID || tabID != giGconReaderTabID || (ghGconReaderBrowser && hWnd != ghGconReaderBrowser)
-			GconParkDetailsReader()
-			GconScheduleVpcOff()
-		endIf
-	elif gbGconReaderParked && gsGconCardBodyText
-		if (!giGconReaderTabID || tabID == giGconReaderTabID) && (!ghGconReaderBrowser || hWnd == ghGconReaderBrowser)
-			if giGconReaderReopenTimer UnScheduleFunction(giGconReaderReopenTimer) endIf
-			giGconReaderReopenTimer = ScheduleFunction("GconTryRestoreParkedReader", 2)
-		endIf
-	endIf
+giGconObservedTab = tabID
+ghGconObservedBrowser = GetAppMainWindow(hWnd)
+if GconLearnIsActive() GconLearnStop(true) endIf
+if (gbGconInDetailsReader || gbGconRestoreDetailsAfterHelp) && (!tabID || tabID != giGconReaderTabID || ghGconObservedBrowser != ghGconReaderBrowser)
+	GconInvalidateReader()
+	GconCancelJob()
+	GconScheduleVpcOff()
 endIf
 BrowserTabChangedEvent(tabID, hWnd)
 EndFunction
@@ -732,8 +670,9 @@ EndFunction
 void function AutoFinishEvent()
 if !InHJDialog()
 	GconLearnStop(true)
-	if gbGconInDetailsReader && !gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
-		GconParkDetailsReader()
+	if gbGconInDetailsReader
+		GconInvalidateReader()
+		GconCancelJob()
 	endIf
 endIf
 AutoFinishEvent()

@@ -372,10 +372,8 @@ gsGconCardWebsite = cscNull
 gsGconCardAccount = cscNull
 gsGconCardBodyText = cscNull
 gsGconActivePersonPath = cscNull
-gsGconReaderWinTitle = cscNull
 giGconReaderTabID = 0
 ghGconReaderBrowser = Null()
-gbGconReaderParked = false
 EndFunction
 
 int function GconIsCardSectionLine(string lineText)
@@ -401,6 +399,7 @@ elif UserBufferIsActive()
 endIf
 gbGconHelpViewerActive = false
 gbGconInDetailsReader = true
+if !IsVirtualPCCursor() GconSilentlyToggleVPC(1) endIf
 UserBufferClear()
 UserBufferAddText(gsGconCardBodyText)
 UserBufferActivate()
@@ -414,13 +413,16 @@ if !doc return endIf
 GconClearCardCache()
 gbGconHelpViewerActive = false
 gbGconRestoreDetailsAfterHelp = false
-gbGconReaderParked = false
 gbGconInDetailsReader = true
 ghGconReaderBrowser = GetAppMainWindow(GetFocus())
-gsGconReaderWinTitle = GetWindowName(ghGconReaderBrowser)
-giGconReaderTabID = GetTabID()
-if !giGconReaderTabID giGconReaderTabID = giGconLastBrowserTabID endIf
+giGconReaderTabID = GconCurrentTabIdentity()
 gsGconActivePersonPath = GetDocumentPath()
+if !GconReaderOwnsCurrentDocument()
+	gbGconInDetailsReader = false
+	GconClearCardCache()
+	Say("Contact details opened on the page.", ot_screen_message)
+	return
+endIf
 gsGconCardAccount = GconDetectAccountIndex(doc)
 var object empNode = doc.selectSingleNode(gconDetailsEmployment)
 gsGconCardName = GconGetDetailsHeading(doc)
@@ -545,7 +547,6 @@ EndScript
 void function GconHandleEditorOpen(object ByRef doc)
 if !doc return endIf
 gbGconInDetailsReader = false
-gbGconReaderParked = false
 gbGconHelpViewerActive = false
 gbGconRestoreDetailsAfterHelp = false
 GconClearCardCache()
@@ -756,6 +757,7 @@ EndFunction
 ; Copy a verified value to clipboard (with chooser when multiple values exist in pipeList).
 ; Canceling the chooser never modifies the clipboard.
 void function GconCopyFieldValue(string label, string singleVal, string pipeList)
+var int fromReader = GconInDetailsVirtualReader()
 var string toCopy = singleVal
 if pipeList && StringContains(pipeList, LIST_ITEM_SEPARATOR)
 	var int pick = DlgSelectItemInList(pipeList, "Copy " + label + " to clipboard", false)
@@ -770,6 +772,10 @@ elif pipeList
 endIf
 if !toCopy
 	Say(label + " not available to copy.", ot_screen_message)
+	return
+endIf
+if fromReader && !GconReaderOwnsCurrentDocument()
+	Say("Contact changed. Copy canceled.", ot_screen_message)
 	return
 endIf
 CopyToClipboard(toCopy)
@@ -1000,6 +1006,16 @@ if GconCanNavigateList()
 		endIf
 	endIf
 endIf
+; Returning to a native person page allows reopening the reader explicitly.
+if !InHJDialog() && !UserBufferIsActive() && GconInContacts() && !gbGconSuspended
+	if StringContains(GetDocumentPath(), "/person/") && GetObjectRole() == ROLE_SYSTEM_DOCUMENT
+		var object personDoc = GconDoc()
+		if personDoc && GconIsDetailsPage(personDoc)
+			GconHandleDetailsOpen(personDoc)
+			return
+		endIf
+	endIf
+endIf
 if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 	PerformScript Enter()
 elif GetCurrentScriptKeyName()
@@ -1021,13 +1037,14 @@ if UserBufferIsActive() && gbGconHelpViewerActive
 	else
 		UserBufferDeactivate()
 	endIf
-	if gbGconRestoreDetailsAfterHelp && gsGconCardBodyText
+	if gbGconRestoreDetailsAfterHelp && GconReaderOwnsCurrentDocument() && gsGconCardBodyText
 		gbGconRestoreDetailsAfterHelp = false
 		GconReopenDetailsCardFromMemory()
 		StopSpeech()
 		Say("Returned to Contact Details: " + gsGconCardName + ".", ot_screen_message)
 		return
 	endIf
+	if gbGconRestoreDetailsAfterHelp GconInvalidateReader() endIf
 	gbGconRestoreDetailsAfterHelp = false
 	if !gbGconHelpPrevVpc && IsVirtualPCCursor()
 		GconSilentlyToggleVPC(0)
@@ -1036,7 +1053,6 @@ if UserBufferIsActive() && gbGconHelpViewerActive
 endIf
 if GconInDetailsVirtualReader()
 	gbGconInDetailsReader = false
-	gbGconReaderParked = false
 	UserBufferDeactivate()
 	GconClearCardCache()
 	if IsVirtualDocumentViewRestricted() Refresh() endIf
@@ -1655,11 +1671,12 @@ EndFunction
 
 ; Unknown account must never silently become account 0. Offer a deliberate
 ; index selection or copy-only fallback when the Contacts URL has no index.
-string function GconChooseIntegrationAccount(string detected, string email)
+string function GconChooseIntegrationAccount(string detected, string email, int fromReader)
 if detected return detected endIf
 var int pick = DlgSelectItemInList("Account 0|Account 1|Account 2|Account 3|Copy address and choose account manually|Cancel", "Google account not verified - choose an account index", false)
 if pick >= 1 && pick <= 4 return IntToString(pick - 1) endIf
 if pick == 5
+	if fromReader && !GconReaderOwnsCurrentDocument() return cscNull endIf
 	CopyToClipboard(email)
 	if GetClipboardText() == email
 		Say("Copied " + email + ". Open the intended account manually.", ot_screen_message)
@@ -1676,24 +1693,27 @@ if GconLearnIsActive()
 	return
 endIf
 if gbGconSuspended || !GconInContacts() return endIf
+var int fromReader = GconInDetailsVirtualReader()
 var object doc = Null()
-if !GconInDetailsVirtualReader() doc = GconDoc() endIf
+if !fromReader doc = GconDoc() endIf
 var string email = GconPickVerifiedEmail(doc)
 if !email
 	Say("Open or focus a contact with an email address first to compose an email in Gmail.", ot_screen_message)
 	return
 endIf
 var string acct = cscNull
-if GconInDetailsVirtualReader()
+if fromReader && !GconReaderOwnsCurrentDocument() return endIf
+if fromReader
 	acct = gsGconCardAccount
 else
 	acct = GconDetectAccountIndex(doc)
 endIf
-acct = GconChooseIntegrationAccount(acct, email)
+acct = GconChooseIntegrationAccount(acct, email, fromReader)
 if !acct return endIf
 var int confirm = DlgSelectItemInList("Open Gmail Compose draft (account " + acct + ", will NOT send automatically)|Copy email address only (" + email + ")|Cancel", "Email " + email, false)
+if fromReader && !GconReaderOwnsCurrentDocument() return endIf
 if confirm == 1
-	if GconInDetailsVirtualReader() GconParkDetailsReader() endIf
+	if GconInDetailsVirtualReader() GconInvalidateReader() endIf
 	StopSpeech()
 	Say("Opening Gmail Compose draft for " + email + ". Nothing will be sent automatically.", ot_screen_message)
 	Run("https://mail.google.com/mail/u/" + acct + "/?view=cm&fs=1&to=" + GconUrlEncodeParam(email))
@@ -1717,24 +1737,27 @@ if GconLearnIsActive()
 	return
 endIf
 if gbGconSuspended || !GconInContacts() return endIf
+var int fromReader = GconInDetailsVirtualReader()
 var object doc = Null()
-if !GconInDetailsVirtualReader() doc = GconDoc() endIf
+if !fromReader doc = GconDoc() endIf
 var string email = GconPickVerifiedEmail(doc)
 if !email
 	Say("Open or focus a contact with an email address first to schedule a Google Calendar appointment.", ot_screen_message)
 	return
 endIf
 var string acct = cscNull
-if GconInDetailsVirtualReader()
+if fromReader && !GconReaderOwnsCurrentDocument() return endIf
+if fromReader
 	acct = gsGconCardAccount
 else
 	acct = GconDetectAccountIndex(doc)
 endIf
-acct = GconChooseIntegrationAccount(acct, email)
+acct = GconChooseIntegrationAccount(acct, email, fromReader)
 if !acct return endIf
 var int confirm = DlgSelectItemInList("Open draft Calendar appointment (account " + acct + ", will NOT save or send invitations)|Copy email address only (" + email + ")|Cancel", "Schedule meeting with " + email, false)
+if fromReader && !GconReaderOwnsCurrentDocument() return endIf
 if confirm == 1
-	if GconInDetailsVirtualReader() GconParkDetailsReader() endIf
+	if GconInDetailsVirtualReader() GconInvalidateReader() endIf
 	StopSpeech()
 	Say("Opening draft Google Calendar appointment with " + email + ". Nothing will be saved or sent automatically.", ot_screen_message)
 	Run("https://calendar.google.com/calendar/u/" + acct + "/r/eventedit?add=" + GconUrlEncodeParam(email))
@@ -1812,5 +1835,5 @@ EndScript
 
 Script GconProfileCheck ()
 StopSpeech()
-Say("Google Contacts standalone " + gconVersion + " diagnostic. Domain " + GetDomainName() + ", virtual " + IntToString(IsVirtualPCCursor()) + ", forms " + IntToString(IsFormsModeActive()) + ", details " + IntToString(gbGconInDetailsReader) + ", parked " + IntToString(gbGconReaderParked) + ", suspended " + IntToString(gbGconSuspended) + ".", ot_screen_message)
+Say("Google Contacts standalone " + gconVersion + " diagnostic. Domain " + GetDomainName() + ", virtual " + IntToString(IsVirtualPCCursor()) + ", forms " + IntToString(IsFormsModeActive()) + ", details " + IntToString(gbGconInDetailsReader) + ", tab " + IntToString(GetTabID()) + ", observed tab " + IntToString(GconCurrentTabIdentity()) + ", reader tab " + IntToString(giGconReaderTabID) + ", tab events " + IntToString(giGconTabEventCount) + ", suspended " + IntToString(gbGconSuspended) + ".", ot_screen_message)
 EndScript

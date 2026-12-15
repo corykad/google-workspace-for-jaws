@@ -1,3 +1,5 @@
+> **December 15:** 11 Contacts passes and 14 open. Candidate `106D9143...` closes the Contacts reader when leaving its tab, with repeated same-window verification and context-checked Help return. Complete remaining live and packaging gates before release. JAWS 2026 compiler unavailable here.
+
 > **Current gate:** Contacts 11 Pass / 14 Not tested. `CONT-BUG-009` remains open: reader state leaked into a new Contacts list tab even after the candidate guard. Current JAWS 2027 build is `59546616...`; final acceptance and packages remain open.
 
 > **Latest checkpoint:** Contacts 9 Pass / 16 Not tested; current JSB `59546616...` compiled and installed on JAWS 2027 but not live-verified. Live input/foreground reliability, remaining acceptance and compatibility gates, and fresh release packages remain open. The existing packages are not release candidates. See HANDOFF.md.

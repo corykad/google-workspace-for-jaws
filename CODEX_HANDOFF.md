@@ -1,3 +1,7 @@
+## December 15 runtime note
+
+Native Codex JAWS MCP tools are present and loopback preflight reports WinSta0/Default. Gemini's bridge process used the correct checkout and newest atomic key dispatch. Activate a fresh explicit Chrome profile/window in one shell batch and verify foreground by JAWS UIA before each key. Chrome Default is Cory Work, Profile 1 is personal. Only JAWS 2027 English compiler/runtime is available. Current binary and test evidence are at the top of HANDOFF.md.
+
 ## Current build and live-input limitation
 
 Current installed/build Contacts JSB `595466167DA10C2F838C3F790B87BB4B155E435E4ED01E6678FB9E4116171D7A`; compiled on JAWS 2027, not live-verified. Account validation and documentation are checkpointed after `c2d6afb`; run `git log -1` for HEAD; see HANDOFF.md for latest counts and unreliable live-input observations.
