@@ -1,3 +1,7 @@
+## December 15 — Gmail context follow-up
+
+JAWS 2027 and Chrome work account. The existing Gmail mode was suspended. A temporary standalone mode retest produced the Gmail Search Field context help from OS Insert+F1 and JAWS UpALevel restored Search mail. Restored the original suspended mode. HELP-02 remains partial. Edge Beta reached Google Account sign-in; no authenticated Edge acceptance evidence.
+
 ## December 15 — unsaved editor outcomes
 
 ImportTwo Keep editing and modal Cancel retained the unsaved Notes edit. Save changes persisted the note across reopened editor. Discard changes left the saved note intact. Ctrl+S restored its original empty Notes value with one positive Contact saved. Blank editor refused save. An invalid-email test value was accepted by native Google and then reverted. CONT-10 passed. CONT-09 remains open for negative and delayed results.

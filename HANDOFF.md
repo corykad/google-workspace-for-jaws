@@ -1,3 +1,7 @@
+## December 15 Gmail mode and Edge checks
+
+Gmail Search/Help initially appeared to fail because the live profile was in Standard Gmail navigation mode. Temporarily enabling standalone mode allowed the OS Insert+F1 Gmail Search Field overlay and dismissal back to Search mail; the original Standard Gmail navigation mode was then restored. Full Help and send/read workflows remain open. Edge Beta launched Google Accounts sign-in rather than an authenticated Contacts page. Testing signed-in Edge requires signing into the intended browser profile. Continue primary authenticated Chrome acceptance independently. An explicitly approved recipient is required for actual Gmail delivery testing.
+
 ## December 15 latest build checkpoint
 
 Contacts `D4E798CF1B4F056E0AC18C92DEC91CE18E9CE4872C7A082170E1077DF570CF11` is compiled, installed and live on JAWS 2027 English. Both OS draft shortcuts refused the malformed fictional ImportTwo email accepted by Google, with no account or draft opened. Restored the valid ImportTwo email and read it back. Twin 1 still offered its two valid addresses in order. Verified the advanced Add email option created and focused a second empty editor field, then left without saving. The regression suite passed in this batch and actual JAWS 2027 compilation/installation succeeded. The suite output's 2026 claim is generic and does not establish JAWS 2026 coverage.
