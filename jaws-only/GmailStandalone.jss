@@ -919,47 +919,100 @@ while StringIsBlank(StringReplaceSubStrings(GetLine(), MakeCharacterFromValue(16
 endWhile
 EndFunction
 
+; Return the one-based logical line within a native text node, or -1 if repeated.
+int function GfjReaderTextLineOffset(string text, string lineText)
+if !lineText return 0 endIf
+var string lf = MakeCharacterFromValue(10)
+text = StringReplaceSubStrings(text, MakeCharacterFromValue(13), cscNull)
+var int offset = 1, int matchOffset, int br = StringContains(text, lf)
+while br > 0
+	if StringTrimLeadingAndTrailingBlanks(StringLeft(text, br - 1)) == lineText
+		if matchOffset return -1 endIf
+		matchOffset = offset
+	endIf
+	text = SubString(text, br + 1, StringLength(text) - br)
+	offset = offset + 1
+	br = StringContains(text, lf)
+endWhile
+if StringTrimLeadingAndTrailingBlanks(text) == lineText
+	if matchOffset return -1 endIf
+	matchOffset = offset
+endIf
+return matchOffset
+EndFunction
+
+int function GfjMoveToReaderTextLine(string nodeID, int offset, string lineText)
+if !nodeID || offset < 1 return false endIf
+MoveToElementWithUniqueID(hexToDec(nodeID))
+while offset > 1
+	if !NextLine() return false endIf
+	offset = offset - 1
+endWhile
+return StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == lineText
+EndFunction
+
 int function GfjRestoreBodyAnchor(object ByRef body, string nodeID, string lineText)
-if !nodeID || !lineText return false endIf
+if !lineText return false endIf
 ; Resolve in the new body only. Never reuse an XML object across composition.
-var object anchor = body.selectSingleNode(".//*[@fsID='" + nodeID + "']")
-if anchor
-	MoveToElementWithUniqueID(hexToDec(nodeID))
-	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == lineText
-		return true
+if nodeID
+	var object anchor = body.selectSingleNode(".//*[@fsID='" + nodeID + "']")
+	if anchor
+		var int anchorOffset = GfjReaderTextLineOffset(GfjNodeName(anchor), lineText)
+		if anchorOffset > 0 && GfjMoveToReaderTextLine(nodeID, anchorOffset, lineText)
+			return true
+		endIf
 	endIf
 endIf
-; A redraw may replace the text node. Accept only a unique exact match.
+; A redraw may replace the text node. Accept only a unique exact line.
 var object nodes = body.selectNodes(".//*[self::Static or self::Text][@fsID]")
 var object item
 var string matchID
+var int matchOffset
 ForEach item in nodes
-	if StringTrimLeadingAndTrailingBlanks(GfjNodeName(item)) == lineText
+	var int found = GfjReaderTextLineOffset(GfjNodeName(item), lineText)
+	if found < 0 return false endIf
+	if found > 0
 		if matchID return false endIf
 		matchID = GetGMailNodeAttribute(item, "fsID")
+		matchOffset = found
 	endIf
 EndForEach
-if !matchID return false endIf
-MoveToElementWithUniqueID(hexToDec(matchID))
-return StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == lineText
+return GfjMoveToReaderTextLine(matchID, matchOffset, lineText)
 EndFunction
 
 void function GfjIndexReaderBody(object ByRef body)
 giGfjReaderLineCount = 0
 var object nodes = body.selectNodes(".//*[self::Static or self::Text][@fsID][not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
-if !nodes return endIf
-var int capacity = nodes.length
-if capacity < 1 || capacity > 512 return endIf
-gaGfjReaderLineTexts = new stringArray[capacity]
-gaGfjReaderLineIDs = new stringArray[capacity]
+if !nodes || nodes.length < 1 || nodes.length > 512 return endIf
+gaGfjReaderLineTexts = new stringArray[512]
+gaGfjReaderLineIDs = new stringArray[512]
+var string lf = MakeCharacterFromValue(10)
 var object node
 ForEach node in nodes
-	var string text = StringTrimLeadingAndTrailingBlanks(GfjNodeName(node))
-	if text && StringLength(text) <= 160
-		giGfjReaderLineCount = giGfjReaderLineCount + 1
-		gaGfjReaderLineTexts[giGfjReaderLineCount] = text
-		gaGfjReaderLineIDs[giGfjReaderLineCount] = GetGMailNodeAttribute(node, "fsID")
-	endIf
+	var string id = GetGMailNodeAttribute(node, "fsID")
+	var string text = StringReplaceSubStrings(GfjNodeName(node), MakeCharacterFromValue(13), cscNull)
+	var int br
+	var string line
+	while text
+		br = StringContains(text, lf)
+		if br
+			line = StringTrimLeadingAndTrailingBlanks(StringLeft(text, br - 1))
+			text = SubString(text, br + 1, StringLength(text) - br)
+		else
+			line = StringTrimLeadingAndTrailingBlanks(text)
+			text = cscNull
+		endIf
+		if line && StringLength(line) <= 160
+			if giGfjReaderLineCount >= 512
+				; A partial index cannot establish unique line ownership.
+				giGfjReaderLineCount = 0
+				return
+			endIf
+			giGfjReaderLineCount = giGfjReaderLineCount + 1
+			gaGfjReaderLineTexts[giGfjReaderLineCount] = line
+			gaGfjReaderLineIDs[giGfjReaderLineCount] = id
+		endIf
+	endWhile
 EndForEach
 EndFunction
 
