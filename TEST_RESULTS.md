@@ -1,3 +1,7 @@
+## Subsequent fixture retest
+
+JAWS recovered without restart. On candidate 13A39AF1 the user fixture passed physical Enter/Down/Down/Up/Up, exact Inbox Escape return, Ctrl+Home/current line and 12-second idle and refresh tests with VPC 1, Forms 0, restriction 1. Earlier header exposure remains unexplained and aggregate READ-06 remains Fail. Gmail binary and JCFs restored to original hashes after testing.
+
 ## December 18 later — user-provided reader fixture
 
 GFJQA READER TEST in the approved Gmail account was opened by OS Enter on installed candidate `13A39AF1...` and initially spoke ALPHA FIRST. Diagnostic VPC 1, Forms 0, restriction 1, reader positioned. Physical Say Current Line spoke Add reaction, followed by Down/Down/Up/Up speaking ALPHA FIRST, BRAVO MIDDLE, ALPHA FIRST, Add reaction. Ctrl+Home/current line repeated Add reaction. Diagnostic trace contained no arrow recovery or relock and showed `snapshot:1:1:1:1` with `snapshot-body:1:1`; cursor anchoring reported unavailable. The subsequent Escape/reopen trial could not finish because JAWS became nonresponsive. Starting disk profile restored by hash, loaded profile unverified. These results supersede the prior aggregate pass interpretation.

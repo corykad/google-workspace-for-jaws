@@ -1,3 +1,7 @@
+## READ-06 retest
+
+The same user fixture passed an uninterrupted Enter/Down/Down/Up/Up retest and later Ctrl+Home, idle and refresh trials. Earlier Add reaction exposure remains an intermittent unresolved observation. Diagnose conditions before changing the reader; verify actual body bounds and transitions.
+
 ## GFJ-BUG-READ-06 — New user fixture fails strict body containment
 
 On candidate 13A39AF1, physical Enter on GFJQA READER TEST initially said ALPHA FIRST, but Say Current Line reached Add reaction, and Down/Down/Up/Up produced ALPHA FIRST, BRAVO MIDDLE, ALPHA FIRST, Add reaction. Ctrl+Home exposed the same header despite restricted 1. Trace showed no recovery, relock, or verifier reapplication, and the restricted snapshot contained one target Static for the multi-line body. Multiple `app-anchor-unavailable` events indicate per-node exact-line indexing cannot represent this fixture. Determine actual restricted bounds and cursor position with live evidence before changing architecture. The runtime stopped responding during Escape/reopen, so no fix has been attempted for this new manifestation. READ-06 is Fail and READ-07 is Not tested pending revalidation across both fixtures.
