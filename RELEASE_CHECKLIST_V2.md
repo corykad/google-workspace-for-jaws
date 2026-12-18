@@ -1,3 +1,5 @@
+ > **Current blocker:** User-provided GFJQA READER TEST exposed Gmail header while restricted and did not follow expected body lines on candidate 13A39AF1. JAWS became nonresponsive during re-open. READ-06 Fail, READ-07 Not tested; release remains gated. See HANDOFF.md.
+
 > **December 18 checkpoint:** Contacts 14 Pass / 11 Not tested, CONT-23 passed isolated 2026/2027 builds and exact rollback. Native Gmail READ-07 passed on candidate `13A39AF1...`. Full default test suite passed all nine groups. Remaining live acceptance and final packages remain open.
 
 > **Latest count:** Contacts 12 Pass / 13 Not tested. Current JSB `85C12B01...` verified fictional Delete and Undo. Production release remains gated by outstanding Contacts and Workspace acceptance.

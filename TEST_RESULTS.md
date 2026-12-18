@@ -1,3 +1,7 @@
+## December 18 later — user-provided reader fixture
+
+GFJQA READER TEST in the approved Gmail account was opened by OS Enter on installed candidate `13A39AF1...` and initially spoke ALPHA FIRST. Diagnostic VPC 1, Forms 0, restriction 1, reader positioned. Physical Say Current Line spoke Add reaction, followed by Down/Down/Up/Up speaking ALPHA FIRST, BRAVO MIDDLE, ALPHA FIRST, Add reaction. Ctrl+Home/current line repeated Add reaction. Diagnostic trace contained no arrow recovery or relock and showed `snapshot:1:1:1:1` with `snapshot-body:1:1`; cursor anchoring reported unavailable. The subsequent Escape/reopen trial could not finish because JAWS became nonresponsive. Starting disk profile restored by hash, loaded profile unverified. These results supersede the prior aggregate pass interpretation.
+
 ## December 18 — CORYDESKTOP physical Gmail regression and send return
 
 - JAWS 2027 English, Chrome existing authenticated Gmail, no new test-owned browser contexts. Starting stock Gmail, installed binary `3C1DF6E9...`, Gmail/Chrome JCF disabled, `UseResultsViewer=0`. Insert+Q spoke stock Gmail. Physical Enter opened approved fixture, and Down, Down, Up announced label search/remove/search controls. Current corrected native candidate temporarily loaded after enabling customizations with permission. Original files, including preferences, were later restored by identical hashes. When Gmail returned to foreground, OS Insert+Q spoke stock Gmail settings and confirmed the loaded rollback.
