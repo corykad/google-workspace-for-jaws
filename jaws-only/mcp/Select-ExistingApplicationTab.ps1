@@ -48,8 +48,20 @@ $candidates = @(
             Where-Object { $_.Current.ClassName -eq 'BrowserRootView' } | Select-Object -First 1
         $profileTitle = if ($browserPane) { $browserPane.Current.Name.TrimEnd() } else { '' }
         if ($ChromeProfile -and !$profileTitle.EndsWith(" - $ChromeProfile", [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $addressBar = Find-UiType $root ([System.Windows.Automation.ControlType]::Edit) |
+            Where-Object { $_.Current.Name -eq 'Address and search bar' } | Select-Object -First 1
+        $selectedDomainMatches = $false
+        if ($addressBar -and $WindowHandle) {
+            $address = $addressBar.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+            if ($address -notmatch '^https?://') { $address = "https://$address" }
+            $uri = $null
+            $selectedDomainMatches = [Uri]::TryCreate($address, [UriKind]::Absolute, [ref]$uri) -and $uri.Host -eq $hostName
+        }
         foreach ($tab in (Find-UiType $root ([System.Windows.Automation.ControlType]::TabItem))) {
-            if ($tab.Current.ClassName -ne 'Tab' -or $tab.Current.Name -notmatch $applicationTitle) { continue }
+            if ($tab.Current.ClassName -ne 'Tab') { continue }
+            $isSelected = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+            # A selected application tab may use a generic page title, such as Search.
+            if ($tab.Current.Name -notmatch $applicationTitle -and !($isSelected -and $selectedDomainMatches)) { continue }
             if ($Application -eq 'Gmail' -and $tab.Current.Name -notmatch $accountPattern) { continue }
             [pscustomobject]@{ Window=$window; Root=$root; Tab=$tab }
         }

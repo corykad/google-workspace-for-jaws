@@ -1,3 +1,7 @@
+## CONT-BUG-009 — cross-account and physical tab retest
+
+Current Contacts D4E798CF on CORYLONOVO repeatedly invalidated the dedicated reader after context transitions. Work Twin 2 to personal Contacts to work left details 0 and exposed no cached Twin email from personal Alt+2. Physical Enter reopened the correct Twin. Two physical Ctrl+Tab/Ctrl+Shift+Tab Gmail round trips also cleared details state and reopened the verified Twin 2. Direct GetTabID was zero while BrowserTabChangedEvent supplied nonzero observed identifiers and advancing event counts. Training rejected physical Ctrl+D in the simulation, and after switching accounts the main chooser established training was stopped. Retain the same-domain, reordered-list, other-tab closure, and unresolved consequential isolation acceptance requirements.
+
 ## READ-06 retest
 
 The same user fixture passed an uninterrupted Enter/Down/Down/Up/Up retest and later Ctrl+Home, idle and refresh trials. Earlier Add reaction exposure remains an intermittent unresolved observation. Diagnose conditions before changing the reader; verify actual body bounds and transitions.

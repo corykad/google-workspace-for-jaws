@@ -1,3 +1,7 @@
+## Current laptop Contacts regression
+
+CORYLONOVO, JAWS 2027 English, loopback 8765. Current branch is newer than Gemini parking archive; da3766e preserves the untouched Gemini source checkpoint and ef1cc13 implements the simplified lifecycle. See HANDOFF.md and TEST_RESULTS.md for new account isolation, two physical tab round trips, reopening, and training Delete interception. The explicit-handle tab selector supports Contacts search views whose title is generic. The temporary work Contacts tab is closed. All temporary JCF changes were restored and the original Gmail tab selected.
+
 ## December 18 priority continuation
 
 Read the first checkpoint in HANDOFF.md for CORYDESKTOP, final `13A39AF1...` native Gmail binary, new fictional fixtures, exact test evidence, restored profile hashes and outstanding aggregate READ-06/release checks. Current checkout's bridge requires explicit `-McpPort 8766` when the older local service occupies 8765. Use account and handle selection, and `expectedWindowHandle` on every physical key after checking focus. If Remote Incident Manager is foreground, avoid stealing its focus and continue independent offline work. Do not launch duplicate Chrome tabs/windows. The user's approved temporary enablement was restored on disk and physical Insert+Q verified the loaded stock Gmail profile after returning. No production package yet.
