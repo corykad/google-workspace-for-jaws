@@ -1,4 +1,4 @@
-> **December 18 checkpoint:** Contacts 14 Pass / 11 Not tested, CONT-23 passed isolated 2026/2027 builds and exact rollback. Native Gmail READ-07 passed on candidate `13A39AF1...`. Final source noninteractive suite passed with interactive Launcher explicitly skipped. Remaining live acceptance and final packages remain open.
+> **December 18 checkpoint:** Contacts 14 Pass / 11 Not tested, CONT-23 passed isolated 2026/2027 builds and exact rollback. Native Gmail READ-07 passed on candidate `13A39AF1...`. Full default test suite passed all nine groups. Remaining live acceptance and final packages remain open.
 
 > **Latest count:** Contacts 12 Pass / 13 Not tested. Current JSB `85C12B01...` verified fictional Delete and Undo. Production release remains gated by outstanding Contacts and Workspace acceptance.
 
@@ -34,6 +34,6 @@
 - [ ] Representative final-build Gmail & Calendar smoke regressions + Laptop keyboard layout live verification.
 
 ## Final Packaging & Production Readiness Gate
-- [ ] Run full `jaws-only/Test-Standalone.ps1` (all 9 groups PASS) on final code.
+- [x] Current candidate passed full `jaws-only/Test-Standalone.ps1` (all 9 groups PASS) on CORYDESKTOP. Repeat after any further source change before packaging.
 - [ ] Rebuild final `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` via `Build-Installer.ps1` (note: JAWS 2026 compiler is not installed on `CORYLONOVO`; verify whether prebuilt JAWS 2026 binaries need compilation on a JAWS 2026 machine before public release).
 - [ ] Verify package contents, SHA256 checksums, clean-profile install, upgrade, rollback, and unrelated-script preservation.

@@ -1,6 +1,6 @@
 ## December 18 priority continuation
 
-Read the first checkpoint in HANDOFF.md for CORYDESKTOP, final `13A39AF1...` native Gmail binary, new fictional fixtures, exact test evidence, restored profile hashes and outstanding aggregate READ-06/release checks. Current checkout's bridge requires explicit `-McpPort 8766` when the older local service occupies 8765. Use account and handle selection, and `expectedWindowHandle` on every physical key after checking focus. If Remote Incident Manager is foreground, avoid stealing its focus; continue independent offline work. Do not launch duplicate Chrome tabs/windows. The user's approved temporary enablement was restored on disk. Preserve the original backup and verify loaded stock profile when Gmail is safely available. No production package yet.
+Read the first checkpoint in HANDOFF.md for CORYDESKTOP, final `13A39AF1...` native Gmail binary, new fictional fixtures, exact test evidence, restored profile hashes and outstanding aggregate READ-06/release checks. Current checkout's bridge requires explicit `-McpPort 8766` when the older local service occupies 8765. Use account and handle selection, and `expectedWindowHandle` on every physical key after checking focus. If Remote Incident Manager is foreground, avoid stealing its focus and continue independent offline work. Do not launch duplicate Chrome tabs/windows. The user's approved temporary enablement was restored on disk and physical Insert+Q verified the loaded stock Gmail profile after returning. No production package yet.
 
 ## Gmail reader repair checkpoint
 
