@@ -1,4 +1,4 @@
-> **Latest checkpoint:** Contacts 13 Pass / 12 Not tested. JSB `D4E798CF...` verified live on JAWS 2027 + Chrome. Gmail and Calendar final regressions, extended ownership and training cases, installation acceptance and final packages remain open.
+> **December 18 checkpoint:** Contacts 14 Pass / 11 Not tested, CONT-23 passed isolated 2026/2027 builds and exact rollback. Native Gmail READ-07 passed on candidate `13A39AF1...`. Final source noninteractive suite passed with interactive Launcher explicitly skipped. Remaining live acceptance and final packages remain open.
 
 > **Latest count:** Contacts 12 Pass / 13 Not tested. Current JSB `85C12B01...` verified fictional Delete and Undo. Production release remains gated by outstanding Contacts and Workspace acceptance.
 
@@ -28,7 +28,9 @@
 - [ ] Clean up all disposable `GCONQA2026` test fixtures after live verification.
 
 ## Version 1 Regression & Cross-Suite Acceptance (`TEST_MATRIX.csv`)
-- [ ] Complete `LEARN-06`–`LEARN-08` and remaining independently testable Gmail/Calendar cases (`TEST_MATRIX.csv` currently 257 cases: 225 Pass, 1 superseded historical Fail [`SRCH-03`], 31 Not tested).
+- [x] READ-07 focused physical Inbox open/reopen, exact lines, application switches and approved older-message reply/send return on JAWS 2027 candidate `13A39AF1`.
+- [ ] Close aggregate READ-06, including final-build Standard open and physical Help dismissal, remaining content/reader variants, and direct search route focus regression.
+- [ ] Complete `LEARN-06`–`LEARN-08` and the remaining Gmail and Calendar cases. The Workspace matrix has 259 cases with 220 Pass, 38 Not tested, and 1 superseded historical Fail (SRCH-03).
 - [ ] Representative final-build Gmail & Calendar smoke regressions + Laptop keyboard layout live verification.
 
 ## Final Packaging & Production Readiness Gate

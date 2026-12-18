@@ -1578,7 +1578,7 @@ Say("Gmail standalone 2.0.0 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", restricted " + IntToString(IsVirtualDocumentViewRestricted()) +
 	", reader " + gsGfjReaderDiag + ", job " + IntToString(giGfjJob) + ", message " + IntToString(GetFocusedGMailThreadMessageID()) +
 	", attempts " + IntToString(giGfjAttempts) + ", draftDiag " + gsGfjDraftDiag +
-	", search " + gsGfjSearchDiagnostic + ".", ot_screen_message)
+	", search " + gsGfjSearchDiagnostic + ", standard " + IntToString(gbGfjSuspended) + ".", ot_screen_message)
 EndScript
 
 Script GfjToggleStandalone ()
@@ -1603,7 +1603,13 @@ GfjResetRange()
 gbGfjSuspended = !gbGfjSuspended
 if gbGfjSuspended
 	if gbConversationMessageIsVirtualized
+		; The vendor reader restores this saved setting when the message closes.
+		; Replace the standalone list's VPC-off override with the configured setting.
+		giSavedVPCMode = GetJCFOptionFromFile(SECTION_OSM, hKey_UseVirtualPCCursor)
 		SetQuickNavKeyModeForConversationMessage(1)
+	elif !GfjInEditor() && !GfjInInlineDraft() && !IsFocusOnMenu()
+		; Let Standard Gmail inherit the configured browser cursor instead of the standalone list override.
+		SilentlyToggleVPC(GetJCFOptionFromFile(SECTION_OSM, hKey_UseVirtualPCCursor))
 	endIf
 	Say("Standard Gmail navigation.", ot_screen_message)
 else
@@ -1611,6 +1617,7 @@ else
 		gbGfjVendorQuickNavSuppressed = false
 		SetJcfOption(OPT_QUICK_KEY_NAVIGATION_MODE, giSavedQuickNavKeyMode)
 	endIf
+	GfjScheduleVpcOff()
 	Say("Standalone Gmail for JAWS enabled.", ot_screen_message)
 endIf
 EndScript

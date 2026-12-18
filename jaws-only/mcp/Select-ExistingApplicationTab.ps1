@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][ValidateSet('Gmail','Calendar','Contacts')][string] $Application,
     [Parameter(Mandatory)][string] $Account,
     [string] $ChromeProfile,
-    [long] $WindowHandle
+    [long] $WindowHandle,
+    [ValidateRange(1,65535)][int] $McpPort = 8765
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,7 +13,7 @@ Add-Type -AssemblyName UIAutomationClient
 function Invoke-JawsTool([string] $Name, [hashtable] $Arguments = @{}) {
     $body = @{jsonrpc='2.0'; id=1; method='tools/call'; params=@{name=$Name; arguments=$Arguments}} |
         ConvertTo-Json -Depth 8 -Compress
-    $response = Invoke-RestMethod 'http://127.0.0.1:8765/mcp' -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 20
+    $response = Invoke-RestMethod "http://127.0.0.1:$McpPort/mcp" -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 20
     if ($response.error -or $response.result.isError -or !$response.result.structuredContent) {
         throw "The local JAWS bridge could not run $Name."
     }
@@ -34,6 +35,9 @@ $hostName = @{Gmail='mail.google.com'; Calendar='calendar.google.com'; Contacts=
 $accountPattern = '(?i)(?<![\w.+-])' + [regex]::Escape($Account) + '(?![\w.+-])'
 $preflight = Invoke-JawsTool 'jaws_preflight'
 if (!$preflight.ready -or !$preflight.isDefaultDesktop) { throw 'The interactive JAWS desktop is unavailable.' }
+if ($preflight.chromeWindows.Count -gt 0 -and !$preflight.chromeWindows[0].hwnd) {
+    throw 'The local JAWS bridge does not return browser window handles. Start the current repository bridge before selecting application tabs.'
+}
 
 $candidates = @(
     foreach ($window in $preflight.chromeWindows) {
@@ -62,13 +66,13 @@ if ($candidates.Count -ne 1) {
     throw "Found $($candidates.Count) suitable existing $Application tabs. Specify its window handle or Chrome profile, or bring the intended tab to the foreground."
 }
 $target = $candidates[0]
-$before = Invoke-JawsTool 'jaws_activate_window' @{titlePattern=[System.Management.Automation.WildcardPattern]::Escape($target.Window.title)}
+$before = Invoke-JawsTool 'jaws_activate_window' @{titlePattern=[System.Management.Automation.WildcardPattern]::Escape($target.Window.title); windowHandle=$target.Window.hwnd}
 if ($before.hwnd -ne $target.Window.hwnd) { throw 'The activated browser window did not match the selected window.' }
 # Select through Chrome's accessibility tree. This never creates a new browser context.
 $selection = $target.Tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
 if (!$selection.Current.IsSelected) { $selection.Select() }
 
-for ($attempt = 0; $attempt -lt 4; $attempt++) {
+for ($attempt = 0; $attempt -lt 8; $attempt++) {
     Start-Sleep -Milliseconds 350
     $state = Invoke-JawsTool 'jaws_preflight'
     if ($state.foregroundHwnd -ne $target.Window.hwnd -or !$selection.Current.IsSelected) { continue }

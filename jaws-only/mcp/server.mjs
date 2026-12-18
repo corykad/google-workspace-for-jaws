@@ -36,6 +36,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         titlePattern: { type: 'string', description: 'Substring of the target window title (e.g. "Google Contacts", "Google Calendar", "Gmail").' },
+        windowHandle: { type: 'integer', minimum: 1, description: 'Existing window handle from preflight, used to disambiguate matching titles.' },
         waitMs: { type: 'integer', minimum: 0, maximum: 5000, default: 600, description: 'Milliseconds to wait after activating the window.' }
       },
       required: ['titlePattern'],
@@ -69,6 +70,8 @@ const TOOLS = [
       type: 'object',
       properties: {
         keys: { type: 'string', description: 'Key or chord such as "Down", "Ctrl+Shift+F12", "Alt+2", "Shift+Down", "Insert+Q", "Enter", "Escape".' },
+        expectedWindowHandle: { type: 'integer', minimum: 1, description: 'Verified foreground window handle from application-tab selection. Refuse dispatch if foreground changes or a modifier is already held.' },
+        expectedTitlePattern: { type: 'string', description: 'Optional regular expression for the focused application or dialog title. Refuse dispatch when the title does not match.' },
         waitMs: { type: 'integer', minimum: 200, maximum: 15000, default: 1000, description: 'Milliseconds to poll UIA focus changes after sending keys.' },
         captureSpeech: { type: 'boolean', default: true, description: 'Clear and capture JAWS Speech History around the keypress.' },
         activateGmail: { type: 'boolean', default: false, description: 'Bring Chrome Gmail to the foreground before sending keys.' }

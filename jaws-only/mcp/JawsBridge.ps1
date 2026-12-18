@@ -26,6 +26,7 @@ public static class GfjWin32 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -64,9 +65,9 @@ public static class GfjWin32 {
         if (IsIconic(targetHwnd)) ShowWindowAsync(targetHwnd, SW_RESTORE);
         if (GetForegroundWindow() == targetHwnd) return true;
         AllowSetForegroundWindow(-1);
-        SwitchToThisWindow(targetHwnd, true);
-        BringWindowToTop(targetHwnd);
         if (SetForegroundWindow(targetHwnd)) return true;
+        SwitchToThisWindow(targetHwnd, false);
+        BringWindowToTop(targetHwnd);
         return GetForegroundWindow() == targetHwnd;
     }
     [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
@@ -296,7 +297,10 @@ function Get-JawsSpeech {
                 if (!$ok) { return '<CopySpeechHistoryToClipboard returned False>' }
                 Start-Sleep -Milliseconds 300
                 $h = Get-Clipboard -Raw -ErrorAction Stop
-                if ([string]::IsNullOrWhiteSpace($h) -or $h.Trim() -eq 'GFJ_EMPTY_CLIP') { return '<no speech captured>' }
+                if ([string]::IsNullOrWhiteSpace($h) -or $h.Trim() -eq 'GFJ_EMPTY_CLIP') {
+                    if ($attempt -lt 2) { Start-Sleep -Milliseconds 150; continue }
+                    return '<no speech captured>'
+                }
                 return ($h.Trim() -replace '\r?\n', ' | ')
             } catch {
                 if ($attempt -eq 2) { return "<history error: $($_.Exception.Message)>" }
@@ -419,15 +423,15 @@ function Invoke-Preflight {
     }
 }
 
-function Invoke-ActivateWindow([string] $TitlePattern, [int] $WaitMs = 600) {
-    if ([string]::IsNullOrWhiteSpace($TitlePattern)) {
+function Invoke-ActivateWindow([string] $TitlePattern, [int] $WaitMs = 600, [long] $WindowHandle = 0) {
+    if ([string]::IsNullOrWhiteSpace($TitlePattern) -and !$WindowHandle) {
         return (Invoke-ActivateGmail $WaitMs)
     }
     $targetHwnd = [IntPtr]::Zero
     $targetPid = 0
     $targetTitle = ''
     foreach ($w in [GfjWin32]::ListVisibleWindows()) {
-        if ($w.Title -like "*$TitlePattern*") {
+        if ((!$WindowHandle -or $w.Hwnd -eq $WindowHandle) -and $w.Title -like "*$TitlePattern*") {
             $targetHwnd = [IntPtr]$w.Hwnd
             $targetPid = $w.Pid
             $targetTitle = $w.Title
@@ -550,6 +554,19 @@ function Invoke-SendKeys($ArgsObj) {
 
     $before = Get-FocusInfo
     if ($captureSpeech) { [void](Clear-JawsSpeech) }
+    if ($ArgsObj.expectedTitlePattern -and (Get-FocusInfo).title -notmatch [string]$ArgsObj.expectedTitlePattern) {
+        throw 'Focused application title changed before key dispatch. No keys sent.'
+    }
+    if ($ArgsObj.expectedWindowHandle) {
+        if ([int64][GfjWin32]::GetForegroundWindow() -ne [int64]$ArgsObj.expectedWindowHandle) {
+            throw 'Foreground window changed before key dispatch. No keys sent.'
+        }
+        foreach ($modifier in @(0x10, 0x11, 0x12, 0x5B, 0x5C)) {
+            if ([GfjWin32]::GetAsyncKeyState($modifier) -band 0x8000) {
+                throw 'A keyboard modifier is already pressed. No keys sent.'
+            }
+        }
+    }
     $sent = Send-KeyChord $keys
     $timeline = Watch-FocusTimeline $waitMs $before
     $after = Get-FocusInfo
@@ -758,7 +775,7 @@ while ($true) {
             'activate_window' {
                 $tp = if ($null -ne $a.titlePattern) { [string]$a.titlePattern } else { '' }
                 $w = if ($null -ne $a.waitMs) { [int]$a.waitMs } else { 600 }
-                Invoke-ActivateWindow $tp $w
+                Invoke-ActivateWindow $tp $w ([long]$a.windowHandle)
             }
             'get_focus' { Get-FocusInfo }
             'run_script' { Invoke-RunScript $a }

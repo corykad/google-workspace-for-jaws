@@ -1,3 +1,5 @@
+param([switch] $SkipLauncherKeyboard)
+
 $ErrorActionPreference = 'Stop'
 
 function Assert-Equal($Actual, $Expected, [string] $Label) {
@@ -142,6 +144,19 @@ Assert-Equal ($rvJkmSrc.Contains('Alt+2=GfjRvHeaderDate') -and $rvJkmSrc.Contain
 Assert-Equal ($source.Contains('GfjRvOpenMessageShell(doc, shell, messageID)') -and $rvSharedSrc.Contains('Script GfjRvBack ()') -and $source.Contains('elif action == "Back"')) $true 'Message opening supports Results Viewer via GfjRvOpenMessageShell with silent fallback and Escape routes through GfjRvBack'
 Assert-Equal ($source.Contains('int function GfjRvIsPrimaryReader()') -and $source.Contains('Script GfjToggleReaderMode ()') -and $source.Contains('int function GfjIsNativeRestrictionHolding()') -and $source.Contains('void function GfjVerifyNativeReaderBoundary()') -and $source.Contains('gsGfjNativeReaderBodySnippet') -and $source.Contains('origin-volatile-or-empty-fp') -and $source.Contains('gsGfjComposeOriginFingerprint = fp') -and $source.Contains('var object message = GfjRvResolveVerifiedShell(doc, 0, originFp)')) $true 'Improved Native Gmail Reader defaults on with positive body boundary verification, strict non-fallback fingerprint restoration, and opt-in Results Viewer toggle'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jkm') -Raw).Contains('Alt+Shift+R=GfjToggleReaderMode')) $true 'GmailStandalone.jkm exposes Alt+Shift+R accessible reader mode toggle'
+Assert-Equal ($source -match 'if gbGfjSuspended\s+if gbConversationMessageIsVirtualized\s+(?:;[^\r\n]*\r?\n\s*)*giSavedVPCMode = GetJCFOptionFromFile\(SECTION_OSM, hKey_UseVirtualPCCursor\)') $true 'Standard navigation restores the configured VPC setting when the native reader closes'
+$readerBodies = "//*[contains(concat(' ',normalize-space(@class),' '),' a3s ')]"
+$readerText = ".//*[self::Static or self::Text][@fsText!='']"
+Assert-Equal ($source.Contains('var object bodies = rDoc.selectNodes("' + $readerBodies + '")') -and $source.Contains('elif body.selectSingleNode("' + $readerText + '")') -and $source.Contains('hexToDec(id) == giGfjReaderBodyID')) $true 'Native verification checks the intended body and foreign readable content instead of counting shell wrappers'
+[xml]$restrictedFixture = '<Document><MainRegion><ListItem class="h7"><Div class="a3s" fsID="1"><Static fsText="ALPHA FIRST"/><Static fsText="BRAVO MIDDLE"/><Static fsText="CHARLIE LAST"/></Div></ListItem><ListItem class="h7"><Div class="a3s" fsID="2"><Button fsPrompt="Show trimmed content"/></Div></ListItem></MainRegion></Document>'
+$bodies = $restrictedFixture.SelectNodes($readerBodies)
+Assert-Equal $bodies.Count 2 'Restricted multi-message XML can retain two body wrappers'
+Assert-Equal $bodies[0].SelectNodes($readerText).Count 3 'Target body retains its three readable lines'
+Assert-Equal $bodies[1].SelectNodes($readerText).Count 0 'Empty foreign body wrapper does not prove a restriction failure'
+$foreignText = $restrictedFixture.CreateElement('Static')
+$foreignText.SetAttribute('fsText', 'DIFFERENT MESSAGE')
+[void]$bodies[1].AppendChild($foreignText)
+Assert-Equal $bodies[1].SelectNodes($readerText).Count 1 'Exposed foreign message text still invalidates the body restriction'
 # Minimal clean-profile Gmail-only deployment check (NO myExtensions, NO ResultsViewer.jkm, NO Leasey)
 $minIsoRoot = Join-Path $env:TEMP ("gfj-min-native-" + [Guid]::NewGuid().ToString('N'))
 $minIsoApp = Join-Path $minIsoRoot 'Roaming'
@@ -780,35 +795,39 @@ public static class GwlTestWinMsg {
         @{ Label = 'Down + Enter'; Keys = @(0x28, 0x0D); Expected = 'https://calendar.google.com' },
         @{ Label = 'Escape cancel'; Keys = @(0x1B); Expected = '' }
     )
-    foreach ($tc in $launcherCases) {
-        $kLog = Join-Path $trial ('gwl-k-' + [Guid]::NewGuid().ToString('N') + '.txt')
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = $psExe
-        $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" -DryRun -DryRunLog `"$kLog`""
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
-        $kp = [System.Diagnostics.Process]::Start($psi)
-        try {
-            $deadline = [DateTime]::UtcNow.AddSeconds(5)
-            while ($kp.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 50; $kp.Refresh() }
-            Assert-Equal ($kp.MainWindowHandle -ne [IntPtr]::Zero) $true "Launcher window opened for $($tc.Label)"
-            Assert-Equal $kp.MainWindowTitle 'Google Workspace Launcher' "Launcher title for $($tc.Label)"
-            Start-Sleep -Milliseconds 120
-            $lbHwnd = [GwlTestWinMsg]::FindListBox($kp.MainWindowHandle)
-            Assert-Equal ($lbHwnd -ne [IntPtr]::Zero) $true "Launcher exposes native Win32 ListBox for $($tc.Label)"
-            foreach ($vk in $tc.Keys) {
-                [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYDOWN, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
-                [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYUP, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
-                Start-Sleep -Milliseconds 70
+    if ($SkipLauncherKeyboard) {
+        Write-Output 'PASS: Google Workspace Launcher CLI dry runs. SKIPPED interactive Launcher keyboard checks; full suite remains required for release.'
+    } else {
+        foreach ($tc in $launcherCases) {
+            $kLog = Join-Path $trial ('gwl-k-' + [Guid]::NewGuid().ToString('N') + '.txt')
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $psExe
+            $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" -DryRun -DryRunLog `"$kLog`""
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $kp = [System.Diagnostics.Process]::Start($psi)
+            try {
+                $deadline = [DateTime]::UtcNow.AddSeconds(5)
+                while ($kp.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 50; $kp.Refresh() }
+                Assert-Equal ($kp.MainWindowHandle -ne [IntPtr]::Zero) $true "Launcher window opened for $($tc.Label)"
+                Assert-Equal $kp.MainWindowTitle 'Google Workspace Launcher' "Launcher title for $($tc.Label)"
+                Start-Sleep -Milliseconds 120
+                $lbHwnd = [GwlTestWinMsg]::FindListBox($kp.MainWindowHandle)
+                Assert-Equal ($lbHwnd -ne [IntPtr]::Zero) $true "Launcher exposes native Win32 ListBox for $($tc.Label)"
+                foreach ($vk in $tc.Keys) {
+                    [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYDOWN, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
+                    [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYUP, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
+                    Start-Sleep -Milliseconds 70
+                }
+                Assert-Equal ($kp.WaitForExit(3500)) $true "Launcher exited after $($tc.Label)"
+                $got = if (Test-Path -LiteralPath $kLog) { (Get-Content -LiteralPath $kLog -Raw).Trim() } else { '' }
+                Assert-Equal $got $tc.Expected "Launcher $($tc.Label)"
+            } finally {
+                if (-not $kp.HasExited) { $kp.Kill() }
             }
-            Assert-Equal ($kp.WaitForExit(3500)) $true "Launcher exited after $($tc.Label)"
-            $got = if (Test-Path -LiteralPath $kLog) { (Get-Content -LiteralPath $kLog -Raw).Trim() } else { '' }
-            Assert-Equal $got $tc.Expected "Launcher $($tc.Label)"
-        } finally {
-            if (-not $kp.HasExited) { $kp.Kill() }
         }
+        Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
     }
-    Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
     $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
     Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('Show-ProfileOptionsDialog') -and $launcherRaw.Contains('Try-FocusExistingBrowserTab') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, F1 Help, Profile picker, and existing-tab focus switching'
 

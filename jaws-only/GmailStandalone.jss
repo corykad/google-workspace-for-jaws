@@ -298,6 +298,13 @@ var object bodies = doc.selectNodes("//*[contains(concat(' ',normalize-space(@cl
 var object mains = doc.selectNodes("//MainRegion")
 GfjSendTrace("snapshot:" + IntToString(bodies.length) + ":" + IntToString(mains.length) + ":" +
 	IntToString(wasRestricted) + ":" + IntToString(IsVirtualDocumentViewRestricted()))
+var object body
+ForEach body in bodies
+	var string id = GetGMailNodeAttribute(body, "fsID")
+	var int isTarget = (id && hexToDec(id) == giGfjReaderBodyID)
+	var object textNodes = body.selectNodes(".//Static[@fsText!='']")
+	GfjSendTrace("snapshot-body:" + IntToString(isTarget) + ":" + IntToString(textNodes.length))
+EndForEach
 EndScript
 
 void function GfjProbeViewerReturn()
@@ -1006,17 +1013,48 @@ return fragment > 0 && SubString(path, fragment, 8) == "#search/"
 EndFunction
 
 int function GfjIsNativeRestrictionHolding()
-if !IsVirtualDocumentViewRestricted() return false endIf
+if !IsVirtualDocumentViewRestricted()
+	GfjSendTrace("native-boundary-unrestricted")
+	return false
+endIf
 var object rDoc = GetFSXMLDomDoc()
-if !rDoc return false endIf
+if !rDoc
+	GfjSendTrace("native-boundary-no-doc")
+	return false
+endIf
 ; Chrome can retain the MainRegion wrapper in the restricted XML.
 ; Use message-body evidence below so an idle verifier does not reset the reading cursor.
-if rDoc.selectSingleNode("//Button[@aria-label='Compose' or @fsPrompt='Compose']") return false endIf
+if rDoc.selectSingleNode("//Button[@aria-label='Compose' or @fsPrompt='Compose']")
+	GfjSendTrace("native-boundary-compose")
+	return false
+endIf
 ; Reject shell-level restriction (message header buttons) or right-rail sidebar tabs.
-if rDoc.selectSingleNode("//Button[@aria-label='More message options' or @fsPrompt='More message options' or @aria-label='Add reaction' or @fsPrompt='Add reaction']") return false endIf
-if rDoc.selectSingleNode("//Tab[@aria-label='Calendar' or @fsPrompt='Calendar']") return false endIf
-var object rShells = rDoc.selectNodes("//ListItem[contains(concat(' ',@class,' '),' h7 ')]")
-if rShells && rShells.length > 1 return false endIf
+if rDoc.selectSingleNode("//Button[@aria-label='More message options' or @fsPrompt='More message options' or @aria-label='Add reaction' or @fsPrompt='Add reaction']")
+	GfjSendTrace("native-boundary-header")
+	return false
+endIf
+if rDoc.selectSingleNode("//Tab[@aria-label='Calendar' or @fsPrompt='Calendar']")
+	GfjSendTrace("native-boundary-sidebar")
+	return false
+endIf
+; Chrome retains other message shells and empty body wrappers after restriction.
+; Verify the actual target body ID and reject exposed content in any foreign body.
+var object bodies = rDoc.selectNodes("//*[contains(concat(' ',normalize-space(@class),' '),' a3s ')]")
+var object body
+var int targetFound = false
+ForEach body in bodies
+	var string id = GetGMailNodeAttribute(body, "fsID")
+	if id && hexToDec(id) == giGfjReaderBodyID
+		targetFound = true
+	elif body.selectSingleNode(".//*[self::Static or self::Text][@fsText!='']")
+		GfjSendTrace("native-boundary-foreign-body")
+		return false
+	endIf
+EndForEach
+if !targetFound
+	GfjSendTrace("native-boundary-target-missing")
+	return false
+endIf
 ; Positively verify that the restricted virtual document matches the expected message body.
 if gsGfjNativeReaderBodySnippet
 	var object firstSt = rDoc.selectSingleNode("(.//Static[@fsText!=''])[1]")
@@ -1025,6 +1063,7 @@ if gsGfjNativeReaderBodySnippet
 		rSnip = StringLeft(rSnip, 48)
 	endIf
 	if rSnip != gsGfjNativeReaderBodySnippet
+		GfjSendTrace("native-boundary-snippet")
 		return false
 	endIf
 endIf

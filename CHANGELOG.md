@@ -2,6 +2,9 @@
 
 ## Google Workspace for JAWS 2.0.0 (v2-google-contacts — Outlook-Inspired Google Contacts)
 
+- Gmail native reading verifies the target body ID and rejects exposed foreign body text while accepting empty browser XML wrappers. Standard navigation restores the configured Virtual PC Cursor option when leaving a reader. Physical Inbox arrows and older-message reply restoration were verified on JAWS 2027. Final acceptance remains in TEST_MATRIX.csv.
+- Development browser testing reuses existing verified application tabs, supports handle-disambiguated activation and guards physical key dispatch against foreground changes and held modifiers.
+
 - **Outlook-Inspired Google Contacts (`jaws-only/contacts/GconCore.jss`, `GconActions.jss`, `GconHelp.jss`, `GconLearn.jss`, `contacts.google.com.jkm`, `CONTACTS_SHORTCUTS.txt`):**
   - Built directly from a live UIA accessibility audit of authenticated `contacts.google.com` and `contacts.google.com/new` using 100% native JAWS scripts (zero companion executables, extensions, WebView2, or local contact databases).
   - **List & Identity:** Automatic VPC off in contact list, single-spoken concise summaries (`Up`/`Down`/`Home`/`End`/`Page Up`/`Page Down`), `Ctrl+Space` selection, `Alt+Shift+S` status, and fingerprint-based identity (`GconRowFingerprint`) distinguishing contacts with identical names.
