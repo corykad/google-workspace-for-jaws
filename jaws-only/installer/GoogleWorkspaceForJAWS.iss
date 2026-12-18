@@ -30,7 +30,7 @@ ShowLanguageDialog=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] for JAWS 2024, 2025, 2026, and 2027.%n%nIncludes:%n- Gmail for JAWS (Outlook-style scripts, Alt+1..5 headers, direct list reply, spam/star/labels, next unread, Braille)%n- Google Calendar for JAWS (Outlook-style views, schedule briefing, next event, editor field jumps, RSVP, Join Meeting)%n- Google Workspace Launcher (press Ctrl+Alt+G for Mail, Calendar, Drive, Contacts, Tasks with tab focus & Chrome profile choice)%n%nExisting user JAWS scripts are backed up automatically and restored cleanly on uninstall.
+WelcomeLabel2=This will install [name/ver]. Release acceptance targets JAWS 2027 English with Google Chrome. Other versions and browsers require separate validation.%n%nIncludes:%n- Gmail for JAWS (native message reader, Outlook-style navigation, headers, reply and search)%n- Google Calendar for JAWS (appointment details, Outlook-style editor, schedule navigation)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search and labels)%n- Google Workspace Launcher (press Ctrl+Alt+G for Mail, Calendar, Contacts and other Workspace apps)%n%nExisting user JAWS scripts are backed up for restoration.
 FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+G anytime to launch Gmail or Google Calendar in your default browser.
 FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+G anytime to launch Gmail or Google Calendar in your default browser.
 
@@ -227,7 +227,7 @@ begin
     begin
       MsgBox(
         'No supported JAWS installation (JAWS 2024, 2025, 2026, or 2027) was found on this computer.' + #13#10 + #13#10 +
-        'Install JAWS 2024 through 2027 first, or uncheck Gmail and Google Calendar to install only the Google Workspace Launcher.',
+        'Install JAWS 2024 through 2027 first, or uncheck Gmail, Google Calendar and Google Contacts to install only the Google Workspace Launcher.',
         mbError, MB_OK);
       Result := False;
       Exit;
@@ -262,6 +262,8 @@ begin
     S := S + Space + 'Gmail for JAWS (mail.google.com)' + NewLine;
   if WizardIsComponentSelected('calendar') then
     S := S + Space + 'Google Calendar for JAWS (calendar.google.com)' + NewLine;
+  if WizardIsComponentSelected('contacts') then
+    S := S + Space + 'Google Contacts for JAWS (contacts.google.com)' + NewLine;
   if WizardIsComponentSelected('launcher') then
     S := S + Space + 'Google Workspace Launcher (Ctrl+Alt+G)' + NewLine;
 
@@ -300,26 +302,23 @@ begin
     end;
     if SelectedCsv = '' then Exit;
 
-    if WizardIsComponentSelected('gmail') and WizardIsComponentSelected('calendar') and WizardIsComponentSelected('contacts') then
-      ComponentArg := 'All'
-    else if WizardIsComponentSelected('contacts') and (not WizardIsComponentSelected('gmail')) and (not WizardIsComponentSelected('calendar')) then
-      ComponentArg := 'Contacts'
-    else if WizardIsComponentSelected('calendar') and (not WizardIsComponentSelected('gmail')) then
-      ComponentArg := 'Calendar'
-    else if WizardIsComponentSelected('gmail') and (not WizardIsComponentSelected('calendar')) and (not WizardIsComponentSelected('contacts')) then
-      ComponentArg := 'Gmail'
-    else
-      ComponentArg := 'All';
+    ComponentArg := '';
+    if WizardIsComponentSelected('gmail') then
+      ComponentArg := ComponentArg + 'Gmail,';
+    if WizardIsComponentSelected('calendar') then
+      ComponentArg := ComponentArg + 'Calendar,';
+    if WizardIsComponentSelected('contacts') then
+      ComponentArg := ComponentArg + 'Contacts,';
+    Delete(ComponentArg, Length(ComponentArg), 1);
 
     PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
     ScriptPath := ExpandConstant('{app}\Manage-GmailStandalone.ps1');
     LogPath := ExpandConstant('{localappdata}\GoogleWorkspaceForJAWS\install.log');
     ForceDirectories(ExtractFileDir(LogPath));
     CmdParams :=
-      '-NoProfile -ExecutionPolicy Bypass -Command "try { & ''' + ScriptPath +
-      ''' -Mode InstallOrUpdate -Component ''' + ComponentArg +
-      ''' -JawsVersion ''' + SelectedCsv +
-      ''' -IncludeResultsViewer -Force *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
+      '-NoProfile -ExecutionPolicy Bypass -Command "try { & { foreach ($component in (''' + ComponentArg + ''' -split '','')) { & ''' + ScriptPath +
+      ''' -Mode InstallOrUpdate -Component $component -JawsVersion ''' + SelectedCsv +
+      ''' -IncludeResultsViewer -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
       LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
 
     if (not Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
@@ -342,7 +341,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
-  PsExe, ScriptPath, LauncherPath, LogPath, CmdParams: String;
+  PsExe, ScriptPath, LauncherPath, LogPath, CmdParams, ComponentArg: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -353,13 +352,21 @@ begin
       Exec(PsExe, '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + LauncherPath + '" -StopListener', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;
     ScriptPath := ExpandConstant('{app}\Manage-GmailStandalone.ps1');
-    if FileExists(ScriptPath) then
+    ComponentArg := '';
+    if FileExists(ExpandConstant('{app}\GmailStandalone.jss')) then
+      ComponentArg := ComponentArg + 'Gmail,';
+    if FileExists(ExpandConstant('{app}\calendar\GcalCore.jss')) then
+      ComponentArg := ComponentArg + 'Calendar,';
+    if FileExists(ExpandConstant('{app}\contacts\GconCore.jss')) then
+      ComponentArg := ComponentArg + 'Contacts,';
+    if FileExists(ScriptPath) and (ComponentArg <> '') then
     begin
+      Delete(ComponentArg, Length(ComponentArg), 1);
       LogPath := ExpandConstant('{localappdata}\GoogleWorkspaceForJAWS\uninstall.log');
       ForceDirectories(ExtractFileDir(LogPath));
       CmdParams :=
-        '-NoProfile -ExecutionPolicy Bypass -Command "try { & ''' + ScriptPath +
-        ''' -Mode Restore -Component All -All -Force *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
+        '-NoProfile -ExecutionPolicy Bypass -Command "try { & { foreach ($component in (''' + ComponentArg + ''' -split '','')) { & ''' + ScriptPath +
+        ''' -Mode Restore -Component $component -All -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
         LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
       Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;

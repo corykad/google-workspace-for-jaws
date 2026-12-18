@@ -2910,9 +2910,12 @@ if GfjInEditor() || GfjInInlineDraft()
 	endIf
 	return true
 endIf
-if gbGfjReturnPending && GetFocus() == ghGfjReaderBodyDocument && gsGfjReaderAnchorMessage &&
+; A virtual buffer refresh can rebuild the same reader without an application return.
+if (gbGfjReturnPending || !IsVirtualDocumentViewRestricted()) &&
+	GetFocus() == ghGfjReaderBodyDocument && gsGfjReaderAnchorMessage &&
 	GetWindowName(GetAppMainWindow(GetFocus())) == gsGfjReaderBodyTitle &&
-	GetFocusedGMailThreadMessageID() == giGfjReaderShellID
+	gsGfjNativeReaderPath && GfjNormalizeConversationPath(GetDocumentPath()) == gsGfjNativeReaderPath &&
+	giGfjReaderShellID && GetFocusedGMailThreadMessageID() == giGfjReaderShellID
 	gsGfjRequestedMessage = gsGfjReaderAnchorMessage
 	gsGfjSavedReturnMessage = gsGfjReaderAnchorMessage
 	gsGfjSavedReturnNode = gsGfjReaderAnchorNode
@@ -2920,7 +2923,7 @@ if gbGfjReturnPending && GetFocus() == ghGfjReaderBodyDocument && gsGfjReaderAnc
 	giGfjSavedReturnLineNum = giGfjReaderAnchorRow
 	gbGfjReturnPending = false
 	GfjStartJob(gfjVerifyMessage)
-	GfjSendTrace("app-anchor-restore")
+	GfjSendTrace("reader-anchor-restore")
 	return true
 endIf
 if gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() && IsVirtualPCCursor()

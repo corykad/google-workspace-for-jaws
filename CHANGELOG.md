@@ -4,6 +4,9 @@
 
 - Gmail native reading verifies the target body ID and rejects exposed foreign body text while accepting empty browser XML wrappers. Standard navigation restores the configured Virtual PC Cursor option when leaving a reader. Physical Inbox arrows and older-message reply restoration were verified on JAWS 2027. Final acceptance remains in TEST_MATRIX.csv.
 - Development browser testing reuses existing verified application tabs, supports handle-disambiguated activation and guards physical key dispatch against foreground changes and held modifiers.
+- Gmail native line anchors now preserve individual lines in a single LF-delimited text node and restore the verified same-message anchor after a virtual-buffer refresh. JAWS 2027 live READ-01 through READ-05 passed.
+- Contact Details closes when changing browser tabs or applications. Explicit Enter reopens the original contact. Repeated same-window and cross-account isolation tests passed, including training interception of a simulated Delete.
+- The unified installer routes each selected component independently. Fresh release packages remain pending final acceptance.
 
 - **Outlook-Inspired Google Contacts (`jaws-only/contacts/GconCore.jss`, `GconActions.jss`, `GconHelp.jss`, `GconLearn.jss`, `contacts.google.com.jkm`, `CONTACTS_SHORTCUTS.txt`):**
   - Built directly from a live UIA accessibility audit of authenticated `contacts.google.com` and `contacts.google.com/new` using 100% native JAWS scripts (zero companion executables, extensions, WebView2, or local contact databases).
@@ -14,7 +17,7 @@
   - **Semantic HTML5 Help & 7-Lesson Interactive Contacts Learning Center:** Real `<h1>`/`<h2>` + TOC `JAWSKey+H`, granular `JAWSKey+F1`, 12-chapter `Alt+Shift+F1` Help Center, and 7 Safe Simulated Practice lessons (`Alt+Shift+F2`) with strict HWND ownership isolation and separate `[Learning] ContactsCompletedMask` preserving Version 1 Gmail/Calendar progress.
 - **Installer, Portable Packaging & 9-Group Regression Suite (`2.0.0`):**
   - Added selectable `contacts` component to `GoogleWorkspaceForJAWS.iss`, `Manage-GmailStandalone.ps1 -Component Contacts`, `Build-Installer.ps1` (`Prebuilt\JAWS-2026` & `Prebuilt\JAWS-2027`), `docs/commands.json` (119 total commands verified), `CONTACTS_TEST_MATRIX.csv`, and `Test-Standalone.ps1` (**9/9 groups PASS** across JAWS 2026 & 2027, 0 unresolved JSL calls, 0 dangling prototypes).
-  - Built `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (`2,237,273` B) and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` (`742,103` B) while preserving Version 1 (`1.2.0`) artifacts untouched.
+  - Earlier development packages `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` predate the current repairs. Fresh production packages remain pending. Version 1 (`1.2.0`) artifacts are preserved.
 
 ## Google Workspace for JAWS 1.2.0 (First Public Release Candidate)
 

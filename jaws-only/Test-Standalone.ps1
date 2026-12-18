@@ -116,6 +116,10 @@ Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailCon
 $null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
 $issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
 Assert-Equal ($issText.Contains('GmailConfirmSend.ps1')) $true 'GoogleWorkspaceForJAWS.iss packages GmailConfirmSend.ps1'
+foreach ($component in @('Gmail', 'Calendar', 'Contacts')) {
+    Assert-Equal ($issText.Contains("ComponentArg := ComponentArg + '$component,';")) $true "Unified installer routes $component independently"
+}
+Assert-Equal ($issText.Contains('-Mode InstallOrUpdate -Component $component') -and $issText.Contains('-Mode Restore -Component $component') -and !$issText.Contains("ComponentArg := 'All'")) $true 'Unified installer preserves mixed component selections during install and restore'
 $mgrVer = [regex]::Match($managerSource, '\$scriptVersion\s*=\s*''([^'']+)''').Groups[1].Value
 $issVer = [regex]::Match($issText, '#define\s+MyAppVersion\s+"([^"]+)"').Groups[1].Value
 Assert-Equal $issVer $mgrVer 'GoogleWorkspaceForJAWS.iss MyAppVersion matches Manage-GmailStandalone.ps1'

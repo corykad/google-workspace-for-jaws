@@ -1,3 +1,11 @@
+## GFJ-BUG-READ-06 — same-message refresh restoration
+
+0C258D106 reproduced a BRAVO-to-ALPHA reset after physical Insert+Escape. Trace established an automatic read job with body-start after DocumentUpdated cleared restriction. Current B7A801B3 recognizes the exact same document, title, path and message ID and restores the saved anchor in that recovery path. Two physical refresh trials and READ-01–05 passed on JAWS 2027. Prior intermittent header exposure and current approved delivery test remain separately gated by READ-06/07.
+
+## Installer selected-component routing
+
+The Version 2 setup wrapper selected Calendar alone when Calendar and Contacts were checked and used All for other mixed choices, potentially compiling files that were absent or restoring unselected apps. The corrected wrapper invokes the manager individually for the selected components and derives uninstall component scopes from installed source files. Isolated mock testing passed all seven generated install/restore combinations. Actual Inno compile, selected-version uninstall behavior and full installer acceptance are pending.
+
 ## GFJ-BUG-READ-06 — single-node line anchor fix
 
 A single native Static in the user fixture contains all three lines with LF separators. The prior index treated the whole Static as one line, so all actual lines lost their anchors. Reproduced on 13A39AF1 by switching Contacts and Calendar: BRAVO returned to ALPHA although ordinary arrows worked. The candidate now indexes logical lines and restores the uniquely matched native line within its text node. Candidate 0C258D106 verified exact BRAVO restoration across both apps, physical Down and Up, and two physical reopen sequences. No unavailable-anchor or relock trace events. Earlier header exposure was not reproduced in the latest trials. Keep aggregate READ-06 open, and verify final-build native reply return, boundary, formats and Help.

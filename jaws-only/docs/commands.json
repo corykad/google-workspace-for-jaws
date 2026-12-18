@@ -123,7 +123,7 @@
     {"script": "GconField9", "key": "Alt+9", "context": "Contact details / Editor", "name": "Website / Job title", "summary": "Reads website in Details (double-tap copies) or focuses Job title in Editor."},
     {"script": "GconToggleStandalone", "key": "Alt+Shift+L", "context": "Google Contacts", "name": "Toggle Contacts scripts", "summary": "Temporarily suspends or resumes Google Contacts for JAWS enhancements."},
     {"script": "GconHelpCenter", "key": "Alt+Shift+F1", "context": "Google Contacts", "name": "Interactive Help Center", "summary": "Opens the 12-chapter semantic HTML Help Center for Google Contacts."},
-    {"script": "GconLearningCenter", "key": "Alt+Shift+F2", "context": "Google Contacts", "name": "Interactive Learning Center", "summary": "Opens the 7-lesson Interactive Contacts Learning Center with Safe Practice Mode."},
+    {"script": "GconLearningCenter", "key": "Alt+Shift+F2", "context": "Google Contacts", "name": "Interactive Learning Center", "summary": "Opens the 7-lesson Interactive Contacts Learning Center with Safe Practice Mode. Changing browser tabs or applications pauses practice and saves progress."},
     {"script": "GconProfileCheck", "key": "Control+Shift+F12", "context": "Google Contacts", "name": "Live diagnostic status", "summary": "Speaks the installed version and current Google Contacts state diagnostic."}
   ]
 }

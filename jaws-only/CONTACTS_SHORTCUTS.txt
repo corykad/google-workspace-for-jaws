@@ -19,6 +19,7 @@ Ctrl + Space              Toggle selection on the focused contact
 Alt + Shift + S           Announce current view, contact count, position, and selection count
 Enter                     Open Contact Details in a dedicated clutter-free structured reader (H / Shift+H jumps sections)
 Escape                    Close Contact Details, Search, or Editor and return to your exact originating contact
+Changing browser tabs or applications closes the dedicated reader. Return to the same contact and press Enter to reopen it.
 
 DIRECT CONTACT FIELDS (READER & EDITOR)
 ---------------------------------------

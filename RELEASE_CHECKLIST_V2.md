@@ -1,3 +1,5 @@
+> **Current checkpoint:** Native Gmail anchor candidate B7A801B3 passed READ-01–05, including repeated refresh. Workspace 224 Pass / 33 Not tested / 2 Fail (READ-06 active and SRCH-03 superseded). Contacts 14 Pass / 11 Not tested, with repeated physical tab and cross-account isolation evidence. Current approved self-send, remaining primary acceptance, final-source compatibility, Inno Setup compilation and package verification remain open. Mixed installer component routing passed isolated generated-command tests only. See HANDOFF.md.
+
  > **Current blocker:** User-provided GFJQA READER TEST exposed Gmail header while restricted and did not follow expected body lines on candidate 13A39AF1. JAWS became nonresponsive during re-open. READ-06 Fail, READ-07 Not tested; release remains gated. See HANDOFF.md.
 
 > **December 18 checkpoint:** Contacts 14 Pass / 11 Not tested, CONT-23 passed isolated 2026/2027 builds and exact rollback. Native Gmail READ-07 passed on candidate `13A39AF1...`. Full default test suite passed all nine groups. Remaining live acceptance and final packages remain open.
