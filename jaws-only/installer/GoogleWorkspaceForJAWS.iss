@@ -286,7 +286,8 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   I, ResultCode: Integer;
-  SelectedCsv, ComponentArg, PsExe, ScriptPath, LogPath, CmdParams, LogText: String;
+  SelectedCsv, RestoreCsv, ComponentArg, PsExe, ScriptPath, LogPath, CmdParams, LogText: String;
+  PreviousVersions: AnsiString;
   LogLines: TArrayOfString;
 begin
   if (CurStep = ssPostInstall) and NeedsJawsScripts() then
@@ -321,7 +322,21 @@ begin
       ''' -IncludeResultsViewer -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
       LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
 
-    if not SaveStringToFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), SelectedCsv, False) then
+    { Keep versions installed by earlier upgrades of this Setup, while the current
+      install command still touches only the versions checked in this run. }
+    RestoreCsv := SelectedCsv;
+    if LoadStringFromFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), PreviousVersions) then
+    begin
+      if (Pos('2024', String(PreviousVersions)) > 0) and (Pos('2024', RestoreCsv) = 0) then
+        RestoreCsv := RestoreCsv + ',2024';
+      if (Pos('2025', String(PreviousVersions)) > 0) and (Pos('2025', RestoreCsv) = 0) then
+        RestoreCsv := RestoreCsv + ',2025';
+      if (Pos('2026', String(PreviousVersions)) > 0) and (Pos('2026', RestoreCsv) = 0) then
+        RestoreCsv := RestoreCsv + ',2026';
+      if (Pos('2027', String(PreviousVersions)) > 0) and (Pos('2027', RestoreCsv) = 0) then
+        RestoreCsv := RestoreCsv + ',2027';
+    end;
+    if not SaveStringToFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), RestoreCsv, False) then
     begin
       MsgBox('Could not record the selected JAWS versions for exact rollback.', mbError, MB_OK);
       Abort;
