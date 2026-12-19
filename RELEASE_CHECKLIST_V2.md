@@ -41,4 +41,5 @@
 - [x] Current candidate passed full `jaws-only/Test-Standalone.ps1` (all 9 groups PASS) on CORYDESKTOP. Repeat after any further source change before packaging.
 - [ ] Rebuild final `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` via `Build-Installer.ps1` (note: JAWS 2026 compiler is not installed on `CORYLONOVO`; verify whether prebuilt JAWS 2026 binaries need compilation on a JAWS 2026 machine before public release).
 - [x] CORYDESKTOP Inno Setup 6.7.3 compiled a private validation Setup.exe after selected-version uninstall scoping was added; final install/uninstall acceptance is still open.
+- [x] Private detached-worktree 2.0.0 Setup/Portable preview built from `44726d1`; 62 Portable entries include JAWS 2026/2027 Gmail, Calendar and Contacts binaries, and checked sources match the commit. These are not production artifacts.
 - [ ] Verify package contents, SHA256 checksums, clean-profile install, upgrade, rollback, and unrelated-script preservation.
