@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased 2.0.0 stabilization — December 19, 2026
+
+- Recorded the ordinary Gmail body-boundary failure and two unsuccessful, reverted repairs. READ-06 remains release blocking.
+- Scoped Setup uninstall to the JAWS versions selected by that Setup run, with a fallback for older packages without the version manifest. Inno Setup compilation passed; live uninstall behavior remains to be verified.
+
 ## Google Workspace for JAWS 2.0.0 (v2-google-contacts — Outlook-Inspired Google Contacts)
 
 - Gmail native reading verifies the target body ID and rejects exposed foreign body text while accepting empty browser XML wrappers. Standard navigation restores the configured Virtual PC Cursor option when leaving a reader. Physical Inbox arrows and older-message reply restoration were verified on JAWS 2027. Final acceptance remains in TEST_MATRIX.csv.

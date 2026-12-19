@@ -10,6 +10,8 @@ December 19 later: the user approved the visible account and physical Insert+Q/G
 
 ## Installer selected-component routing
 
+December 19 follow-up: uninstall still passed `-All` for every selected component, which would restore all active version receipts rather than only the JAWS versions selected in this Setup run. The `.iss` now saves the selected version list before script installation and reads it on uninstall to pass `-JawsVersion` to the manager; `-All` remains only for older packages without that manifest. Inno Setup 6.7.3 compiled this source to a private temporary Setup.exe. Actual install/uninstall and exact rollback remain unverified.
+
 The Version 2 setup wrapper selected Calendar alone when Calendar and Contacts were checked and used All for other mixed choices, potentially compiling files that were absent or restoring unselected apps. The corrected wrapper invokes the manager individually for the selected components and derives uninstall component scopes from installed source files. Isolated mock testing passed all seven generated install/restore combinations. Actual Inno compile, selected-version uninstall behavior and full installer acceptance are pending.
 
 ## GFJ-BUG-READ-06 — single-node line anchor fix

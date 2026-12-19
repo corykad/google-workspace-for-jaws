@@ -321,6 +321,12 @@ begin
       ''' -IncludeResultsViewer -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
       LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
 
+    if not SaveStringToFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), SelectedCsv, False) then
+    begin
+      MsgBox('Could not record the selected JAWS versions for exact rollback.', mbError, MB_OK);
+      Abort;
+    end;
+
     if (not Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     begin
       LogText := '';
@@ -341,7 +347,8 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
-  PsExe, ScriptPath, LauncherPath, LogPath, CmdParams, ComponentArg: String;
+  PsExe, ScriptPath, LauncherPath, LogPath, CmdParams, ComponentArg, VersionArg: String;
+  VersionManifest: AnsiString;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -364,9 +371,14 @@ begin
       Delete(ComponentArg, Length(ComponentArg), 1);
       LogPath := ExpandConstant('{localappdata}\GoogleWorkspaceForJAWS\uninstall.log');
       ForceDirectories(ExtractFileDir(LogPath));
+      if LoadStringFromFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), VersionManifest) and
+        (Trim(String(VersionManifest)) <> '') then
+        VersionArg := '-JawsVersion ''' + String(VersionManifest) + ''''
+      else
+        VersionArg := '-All';
       CmdParams :=
         '-NoProfile -ExecutionPolicy Bypass -Command "try { & { foreach ($component in (''' + ComponentArg + ''' -split '','')) { & ''' + ScriptPath +
-        ''' -Mode Restore -Component $component -All -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
+        ''' -Mode Restore -Component $component ' + VersionArg + ' -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
         LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
       Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;

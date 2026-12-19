@@ -32,12 +32,13 @@
 - [ ] Clean up all disposable `GCONQA2026` test fixtures after live verification.
 
 ## Version 1 Regression & Cross-Suite Acceptance (`TEST_MATRIX.csv`)
-- [x] READ-07 focused physical Inbox open/reopen, exact lines, application switches and approved older-message reply/send return on JAWS 2027 candidate `13A39AF1`.
+- [ ] Revalidate READ-07 on the final candidate; the earlier focused Inbox/reply pass on `13A39AF1` was downgraded after the later body-containment failure.
 - [ ] Close aggregate READ-06, including final-build Standard open and physical Help dismissal, remaining content/reader variants, and direct search route focus regression.
-- [ ] Complete `LEARN-06`–`LEARN-08` and the remaining Gmail and Calendar cases. The Workspace matrix has 259 cases with 220 Pass, 38 Not tested, and 1 superseded historical Fail (SRCH-03).
+- [ ] Complete `LEARN-06`–`LEARN-08` and the remaining Gmail and Calendar cases. The Workspace matrix has 259 cases with 224 Pass, 33 Not tested, and 2 Fail (READ-06 active; SRCH-03 historical superseded).
 - [ ] Representative final-build Gmail & Calendar smoke regressions + Laptop keyboard layout live verification.
 
 ## Final Packaging & Production Readiness Gate
 - [x] Current candidate passed full `jaws-only/Test-Standalone.ps1` (all 9 groups PASS) on CORYDESKTOP. Repeat after any further source change before packaging.
 - [ ] Rebuild final `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` via `Build-Installer.ps1` (note: JAWS 2026 compiler is not installed on `CORYLONOVO`; verify whether prebuilt JAWS 2026 binaries need compilation on a JAWS 2026 machine before public release).
+- [x] CORYDESKTOP Inno Setup 6.7.3 compiled a private validation Setup.exe after selected-version uninstall scoping was added; final install/uninstall acceptance is still open.
 - [ ] Verify package contents, SHA256 checksums, clean-profile install, upgrade, rollback, and unrelated-script preservation.
