@@ -1,3 +1,7 @@
+## GFJ-BUG-READ-06 — ordinary Gmail body reading remains release blocking
+
+The user personally could not navigate message bodies with Up/Down on CORYLONOVO on December 18. Controlled three-line success does not close this defect. On December 19 CORYDESKTOP, installed Gmail.jsb is `3C1DF6E9...`; Gmail/Chrome JCF files have no explicit `AppSettingsEnabled` flag, and runtime enablement/loaded binary could not be established because JAWS reports unresponsive and the approved Gmail tab is not visible. The full nine-group offline suite passed, but no new live reader result was obtained. Test the latest `B7A801B3...` candidate on both computers across ordinary plain, rich, long, quoted, linked and attachment messages, with body bounds and Up/Down speech captured. Keep READ-06 Fail until ordinary usage is reliable; retain two focused repair attempts per manifestation.
+
 ## GFJ-BUG-READ-06 — same-message refresh restoration
 
 0C258D106 reproduced a BRAVO-to-ALPHA reset after physical Insert+Escape. Trace established an automatic read job with body-start after DocumentUpdated cleared restriction. Current B7A801B3 recognizes the exact same document, title, path and message ID and restores the saved anchor in that recovery path. Two physical refresh trials and READ-01–05 passed on JAWS 2027. Prior intermittent header exposure and current approved delivery test remain separately gated by READ-06/07.
