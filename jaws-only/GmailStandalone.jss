@@ -1190,6 +1190,21 @@ EndFunction
 
 void function GfjRecoverReaderRestriction()
 ; Fast path: if restriction flag is on and we are not on Gmail chrome, zero overhead.
+; JAWS can clear the vendor virtualization flag when returning from another Chrome tab.
+; Reclaim only the same verified reader owner before the first arrow can reach Gmail chrome.
+if !gbConversationMessageIsVirtualized && !IsVirtualDocumentViewRestricted() &&
+	!gbGfjSuspended && !giGfjJob && IsVirtualPCCursor() && !IsFormsModeActive() &&
+	giGfjReaderBodyID && giGfjReaderShellID && gsGfjNativeReaderFingerprint &&
+	GetFocus() == ghGfjReaderBodyDocument &&
+	GetWindowName(GetAppMainWindow(GetFocus())) == gsGfjReaderBodyTitle &&
+	GetFocusedGMailThreadMessageID() == giGfjReaderShellID
+	var string returnAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
+	var string returnPath = GfjNormalizeConversationPath(GetDocumentPath())
+	if returnAccount == gsGfjNativeReaderAccount && returnPath == gsGfjNativeReaderPath
+		GfjSendTrace("return-body-restrict")
+		RestrictToConversationMessage(giGfjReaderBodyID)
+	endIf
+endIf
 if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
 	!IsVirtualPCCursor() || IsFormsModeActive()
 	return

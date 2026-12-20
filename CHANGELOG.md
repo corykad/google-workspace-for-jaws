@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — reader return recovery
+
+- Reclaim the native Gmail body restriction on the first arrow after an application return only when the saved account, document path, title, message and reader mode still match. JAWS can clear its vendor virtualization flag on return while leaving the reader's own position state intact. The December 19 desktop build passed repeated Contacts/Calendar returns on two already-read messages and an Inbox ownership negative control; full everyday-use and CORYLONOVO acceptance remain open.
+
 ## Unreleased 2.0.0 stabilization — December 19, 2026
 
 - Recorded the ordinary Gmail body-boundary failure and two unsuccessful, reverted repairs. READ-06 remains release blocking.
