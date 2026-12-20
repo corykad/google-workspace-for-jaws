@@ -72,6 +72,10 @@ Say("Section unavailable.", ot_screen_message)
 EndFunction
 
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
+if giGconPendingHelpTimer
+	UnScheduleFunction(giGconPendingHelpTimer)
+	giGconPendingHelpTimer = 0
+endIf
 if GconInDetailsVirtualReader()
 	giGconDetailsHelpRow = GetCursorRow()
 	gbGconRestoreDetailsAfterHelp = true
@@ -82,7 +86,9 @@ if UserBufferIsActiveResultsViewer()
 elif UserBufferIsActive()
 	UserBufferDeactivate()
 endIf
-gbGconHelpPrevVpc = IsVirtualPCCursor()
+if !gbGconRestoreDetailsAfterHelp
+	gbGconHelpPrevVpc = IsVirtualPCCursor()
+endIf
 gbGconHelpViewerActive = true
 var string rendered = GconFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
 UserBufferClear()
@@ -210,7 +216,37 @@ h = h +
 return h
 EndFunction
 
+void function GconOpenPendingHtmlHelp()
+giGconPendingHelpTimer = 0
+var string title = gsGconPendingHelpTitle
+var string body = gsGconPendingHelpBody
+gsGconPendingHelpTitle = cscNull
+gsGconPendingHelpBody = cscNull
+if !body || gbGconSuspended return endIf
+if gbGconRestoreDetailsAfterHelp
+	if !GconReaderOwnsCurrentDocument()
+		GconInvalidateReader()
+		return
+	endIf
+elif !GconInContacts()
+	return
+endIf
+GconShowHtmlHelp(title, body)
+EndFunction
+
 void function GconShowHelpCenter()
+var int fromDetails = false
+if GconInDetailsVirtualReader()
+	fromDetails = true
+	giGconDetailsHelpRow = GetCursorRow()
+	gbGconRestoreDetailsAfterHelp = true
+	gbGconInDetailsReader = false
+	gbGconHelpPrevVpc = true
+elif gbGconRestoreDetailsAfterHelp
+	fromDetails = true
+else
+	gbGconHelpPrevVpc = IsVirtualPCCursor()
+endIf
 var string items =
 	"1. Welcome to Google Workspace for JAWS|" +
 	"2. Getting Started with Google Contacts|" +
@@ -226,22 +262,26 @@ var string items =
 	"12. About Google Workspace for JAWS " + gconVersion
 var int choice = DlgSelectItemInList(items, "Google Contacts for JAWS " + gconVersion + " - Help Center", false)
 if choice <= 0
+	if fromDetails && gbGconRestoreDetailsAfterHelp && !giGconHelpRestoreTimer
+		giGconHelpRestoreTimer = ScheduleFunction("GconRestoreReaderAfterHelp", 2)
+		return
+	endIf
 	if !gbGconHelpPrevVpc && IsVirtualPCCursor()
 		GconSilentlyToggleVPC(0)
 	endIf
 	return
 endIf
-if choice == 6
-	GconShowHtmlHelp("Google Contacts Keyboard Command Reference - Google Workspace for JAWS " + gconVersion, GconBuildHotKeyHelpHtml())
-	return
-endIf
 if choice == 10
+	if fromDetails GconInvalidateReader() endIf
 	PerformScript GconLearningCenter()
 	return
 endIf
 var string title = "Google Contacts Help Center - Google Workspace for JAWS " + gconVersion
 var string body = cscNull
-if choice == 1
+if choice == 6
+	title = "Google Contacts Keyboard Command Reference - Google Workspace for JAWS " + gconVersion
+	body = GconBuildHotKeyHelpHtml()
+elif choice == 1
 	title = "Welcome - Google Workspace for JAWS " + gconVersion
 	body = "<h1>Welcome to Google Workspace for JAWS " + gconVersion + "</h1><h2>Outlook-Style Mail, Calendar, and Contacts</h2><p>Google Workspace for JAWS brings a unified, fast, Outlook-inspired experience to Gmail, Google Calendar, and Google Contacts using pure native JAWS scripts with zero browser extensions or companion apps.</p><h2>Closing</h2><p>Press <strong>Escape</strong> to return to Google Contacts.</p>"
 elif choice == 2
@@ -272,7 +312,14 @@ else
 	title = "About Google Workspace for JAWS " + gconVersion
 	body = "<h1>About Google Workspace for JAWS " + gconVersion + "</h1><p>Version " + gconVersion + " includes Outlook-style Gmail, Google Calendar, Google Contacts, Semantic HTML Help Center, and Interactive Learning Center using pure native JAWS scripts. Not affiliated with Google, Microsoft, or Freedom Scientific.</p>"
 endIf
-GconShowHtmlHelp(title, body)
+if giGconPendingHelpTimer
+	UnScheduleFunction(giGconPendingHelpTimer)
+	giGconPendingHelpTimer = 0
+endIf
+gsGconPendingHelpTitle = title
+gsGconPendingHelpBody = body
+; Wait for the modal chooser to return focus to Chrome before activating UserBuffer.
+giGconPendingHelpTimer = ScheduleFunction("GconOpenPendingHtmlHelp", 2)
 EndFunction
 
 Script GconHelpCenter ()

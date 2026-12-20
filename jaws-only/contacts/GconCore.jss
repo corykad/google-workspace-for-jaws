@@ -141,6 +141,9 @@ globals
 	int gbGconRestoreDetailsAfterHelp,
 	int giGconDetailsHelpRow,
 	int giGconHelpRestoreTimer,
+	int giGconPendingHelpTimer,
+	string gsGconPendingHelpTitle,
+	string gsGconPendingHelpBody,
 	string gsGconCardName,
 	string gsGconCardEmployment,
 	string gsGconCardEmails,
@@ -296,7 +299,7 @@ EndFunction
 
 int function GconShouldKeepVirtualCursor()
 if gbGconSuspended || InHJDialog() || UserBufferIsActive() return true endIf
-if gbGconInDetailsReader || IsVirtualDocumentViewRestricted() return true endIf
+if gbGconInDetailsReader || gbGconHelpViewerActive || gbGconRestoreDetailsAfterHelp || giGconPendingHelpTimer || giGconHelpRestoreTimer || IsVirtualDocumentViewRestricted() return true endIf
 return false
 EndFunction
 
@@ -608,6 +611,12 @@ if giGconHelpRestoreTimer
 	UnScheduleFunction(giGconHelpRestoreTimer)
 	giGconHelpRestoreTimer = 0
 endIf
+if giGconPendingHelpTimer
+	UnScheduleFunction(giGconPendingHelpTimer)
+	giGconPendingHelpTimer = 0
+endIf
+gsGconPendingHelpTitle = cscNull
+gsGconPendingHelpBody = cscNull
 var int closeOwnedBuffer = gbGconInDetailsReader
 gbGconInDetailsReader = false
 gbGconRestoreDetailsAfterHelp = false
@@ -634,6 +643,7 @@ endIf
 EndFunction
 
 void function GconDropStaleReaderContext()
+if InHJDialog() return endIf
 if gbGconHelpViewerActive && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer()
 	gbGconHelpViewerActive = false
 	if gbGconRestoreDetailsAfterHelp && !giGconHelpRestoreTimer
