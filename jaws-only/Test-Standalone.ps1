@@ -577,6 +577,14 @@ $conDir = Join-Path $PSScriptRoot 'contacts'
 $conScriptFiles = 'GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss'
 $conSource = ($conScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $conDir $_) -Raw }) -join "`r`n"
 $conKeymapPath = Join-Path $conDir 'contacts.google.com.jkm'
+# Native Help callbacks use the section ordinal. Detect missing or reordered destinations.
+foreach ($helpFile in 'GmailHelp.jss','calendar\GcalHelp.jss','contacts\GconHelp.jss') {
+    $markup = (Get-Content -LiteralPath (Join-Path $PSScriptRoot $helpFile) -Raw).Replace('\"','"')
+    $links = @([regex]::Matches($markup, '<a href="#([^"]+)">') | ForEach-Object { $_.Groups[1].Value })
+    $targets = @([regex]::Matches($markup, '<h2 id="([^"]+)">') | ForEach-Object { $_.Groups[1].Value })
+    Assert-Equal ($links.Count -gt 0) $true "$helpFile has contents entries"
+    Assert-Equal ($links -join ',') ($targets -join ',') "$helpFile contents order matches heading destinations"
+}
 $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -match '=' }
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
 Assert-Equal ($conSource.Contains('gconVersion = "2.0.0"')) $true 'Google Contacts version is synchronized at 2.0.0'

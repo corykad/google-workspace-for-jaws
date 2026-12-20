@@ -52,6 +52,25 @@ s = StringReplaceSubStrings(s, "&amp;", "&")
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
+; The reference lists sections in document order after its contents heading.
+void function GconJumpHelpSection(int target)
+if !gbGconHelpViewerActive || !UserBufferIsActive() || target < 1 return endIf
+JAWSTopOfFile()
+var int steps = 0
+while steps < 500 && NextLine()
+	steps = steps + 1
+	if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if target == 0
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+		target = target - 1
+	endIf
+endWhile
+Say("Section unavailable.", ot_screen_message)
+EndFunction
+
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
 if GconInDetailsVirtualReader()
 	gbGconRestoreDetailsAfterHelp = true
@@ -70,6 +89,8 @@ UserBufferClear()
 ; prefix for the existing H and Shift+H navigation scripts.
 var string nl = cscBufferNewLine
 var int role = WT_HTML_HEADING1
+var int inContents = false
+var int sectionIndex = 0
 while StringLength(rendered) > 0
 	var int stopAt = StringContains(rendered, nl)
 	var string part = rendered
@@ -81,9 +102,14 @@ while StringLength(rendered) > 0
 	endIf
 	if StringStartsWith(part, "Section: ")
 		role = WT_HTML_HEADING2
+		inContents = StringStartsWith(part, "Section: Table of Contents")
 	endIf
 	if role
 		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif inContents && StringStartsWith(part, "  * ")
+		sectionIndex = sectionIndex + 1
+		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 4))
+		UserBufferAddText(label, "GconJumpHelpSection(" + IntToString(sectionIndex) + ")", label)
 	else
 		UserBufferAddText(part)
 	endIf

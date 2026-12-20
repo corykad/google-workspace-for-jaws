@@ -235,9 +235,12 @@ On CORYDESKTOP, JAWS 2027 with loaded Contacts 2.0.0, physical Insert+H opened t
 Investigation: `GconFormatHelpForUserBuffer` strips HTML headings into plain `Section:` text and uses `UserBufferAddText`; the JAWS 2027 `UserBufferAddTextWithHTML` implementation parses links into a text buffer, not heading semantics. Freedom Scientific's Virtual Viewer manual describes this buffer as text with optional keystroke links. A simulated heading chooser would not satisfy the semantic acceptance criterion. The installed builtin.jsd documents the tenth UserBufferAddText argument for control type. The repair supplies WT_HTML_HEADING1 and WT_HTML_HEADING2 directly.
 
 
-JAWS 2027 on CORYDESKTOP, 58b9187. Insert+Q verified 2.0.0. Insert+H, H and Shift+H spoke levels 1, 2 and 1. Insert+F6 opened the native Heading List with 13 Gmail, 10 Calendar and 9 Contacts entries. After bridge Cancel, Insert+Down read Help and physical Escape returned to the app. Dialog selection, TOC links and exact reader return remain open.
+JAWS 2027 on CORYDESKTOP, 58b9187. Insert+Q verified 2.0.0. Insert+H, H and Shift+H spoke levels 1, 2 and 1. Insert+F6 opened the native Heading List with 13 Gmail, 10 Calendar and 9 Contacts entries. After bridge Cancel, Insert+Down read Help and physical Escape returned to the app. Subsequent native contents link verification is recorded below.
 
 
 ## Portable command module resolution (fixed)
 
 Launching the original CMD from PowerShell 7 twice failed to resolve Get-FileHash inside Windows PowerShell. Prioritizing the system module directory within each command fixed the reproduced failure. See TEST_RESULTS.md.
+
+
+Final JAWS 2027 Chrome command references. Insert+F6 listed 13 Gmail, 10 Calendar and 9 Contacts headings. Say All read text. H, Down and Enter activated the first link in each reference and the third in Contacts. Insert+Up confirmed level 2 at the matching destination. Escape returned to the app. List dialog selection, other Help surfaces, minimal install and exact reader return remain unverified.

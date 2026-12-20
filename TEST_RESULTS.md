@@ -1,4 +1,10 @@
-## Final heading candidate package checks
+## Final contents-link candidate
+
+Final JAWS 2027 Chrome command references. Insert+F6 listed 13 Gmail, 10 Calendar and 9 Contacts headings. Say All read text. H, Down and Enter activated the first link in each reference and the third in Contacts. Insert+Up confirmed level 2 at the matching destination. Escape returned to the app. List dialog selection, other Help surfaces, minimal install and exact reader return remain unverified.
+
+Final Setup SHA256 A996139E9E7277CA018C23D6919B2CD04C1E603CFAEAB03CD2DCAC1EFBC4AF6B. Portable SHA256 40024BF5FAA08FAF3C947F2148A3B337F3D759C64F1B19BDA106B19D889D7E7E. Full build with all nine groups, Launcher and contents-order assertions passed. Repeated Portable installation, update, binary comparison and exact rollback passed on both isolated versions. Tested 2027 Gmail FBA06145, Calendar 6DA7AD86 and Contacts 2A4EC775 matched the ZIP. JAWS 2027 heading dialogs were canceled through the bridge. Escape from Help used OS keys. Gmail Inbox and Calendar retained UIA control names and types. Tab in the initial Contacts trial reached a browser button before profile reselection. Verified link route used H and arrows after reselecting. Shift+Tab restored checkbox focus. No message opened. Original application JSBs restored by SHA256. Contacts reloaded with the original unmarked title. Leasey ResultsViewer and myExtensions JSBs matched backups. Windows listed Mantis devices but tactile output is unverified.
+
+## Earlier heading-only package checks
 
 Full Build-Installer.ps1 including Launcher and all nine groups exited 0. Setup SHA256 5D2B87BE5BA33124D8F40995C1F888CCB536B10F15FEDCF51D379A47F45C9887. Portable SHA256 31B3D14B270E6C8E0BBC82F14EF8D7F607CE811E1B37BC3D6AB9ACD722BBD8C2. Both Portable command files now prefer Windows PowerShell modules inside setlocal. The previously failing PowerShell 7 launch passed install, repeat install and exact rollback with isolated 2026 and 2027 settings, unrelated files and a ResultsViewer.jsb sentinel. All six installed application JSBs matched their packaged builds. 2027 binaries matched the tested live files. The isolated Setup trial below used a distinct build, not the shipping executable.
 

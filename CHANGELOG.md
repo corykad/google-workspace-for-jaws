@@ -406,3 +406,6 @@ Capture the originating message and reading anchor before Compose changes VPC, t
 ## 2.0.0 acceptance fixes
 
 JAWS now recognizes the title and sections in all three in-process Help references. Portable install and restore prefer Windows PowerShell modules when launched from PowerShell 7.
+
+
+Enter on a command reference contents link now moves to the corresponding heading inside Help.
