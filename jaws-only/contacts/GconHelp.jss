@@ -66,7 +66,29 @@ gbGconHelpPrevVpc = IsVirtualPCCursor()
 gbGconHelpViewerActive = true
 var string rendered = GconFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
 UserBufferClear()
-UserBufferAddText(rendered)
+; Give the Virtual Viewer actual heading control types. Keep the section
+; prefix for the existing H and Shift+H navigation scripts.
+var string nl = cscBufferNewLine
+var int role = WT_HTML_HEADING1
+while StringLength(rendered) > 0
+	var int stopAt = StringContains(rendered, nl)
+	var string part = rendered
+	if stopAt > 0
+		part = StringLeft(rendered, stopAt - 1 + StringLength(nl))
+		rendered = StringChopLeft(rendered, StringLength(part))
+	else
+		rendered = cscNull
+	endIf
+	if StringStartsWith(part, "Section: ")
+		role = WT_HTML_HEADING2
+	endIf
+	if role
+		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	else
+		UserBufferAddText(part)
+	endIf
+	role = 0
+endWhile
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
