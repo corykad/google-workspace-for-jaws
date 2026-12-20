@@ -495,6 +495,24 @@ Say(out, ot_screen_message)
 EndFunction
 
 Script MoveToNextHeading ()
+if gbGconHelpViewerActive && UserBufferIsActive()
+	var int hSteps = 0
+	while hSteps < 250
+		var int hPrevRow = GetCursorRow()
+		if !NextLine() || GetCursorRow() == hPrevRow
+			Say("No more help sections.", ot_screen_message)
+			return
+		endIf
+		hSteps = hSteps + 1
+		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+	endWhile
+	Say("No more help sections.", ot_screen_message)
+	return
+endIf
 if GconInDetailsVirtualReader()
 	var int steps = 0
 	var string prevLine = GetLine()
@@ -520,6 +538,28 @@ PerformScript MoveToNextHeading()
 EndScript
 
 Script MoveToPriorHeading ()
+if gbGconHelpViewerActive && UserBufferIsActive()
+	var int pSteps = 0
+	while pSteps < 250
+		var int pPrevRow = GetCursorRow()
+		if !PriorLine() || GetCursorRow() == pPrevRow
+			JAWSTopOfFile()
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+		pSteps = pSteps + 1
+		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+	endWhile
+	JAWSTopOfFile()
+	StopSpeech()
+	SayLine()
+	return
+endIf
 if GconInDetailsVirtualReader()
 	var int steps = 0
 	var string prevLine = GetLine()
@@ -1049,6 +1089,7 @@ if UserBufferIsActive() && gbGconHelpViewerActive
 	if !gbGconHelpPrevVpc && IsVirtualPCCursor()
 		GconSilentlyToggleVPC(0)
 	endIf
+	SayObjectTypeAndText()
 	return
 endIf
 if GconInDetailsVirtualReader()

@@ -632,7 +632,7 @@ endIf
 EndFunction
 
 void function GconDropStaleReaderContext()
-if gbGconHelpViewerActive && !UserBufferIsActiveResultsViewer()
+if gbGconHelpViewerActive && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer()
 	gbGconHelpViewerActive = false
 	if gbGconRestoreDetailsAfterHelp && !giGconHelpRestoreTimer
 		; The browser needs to finish reactivating its virtual document first.

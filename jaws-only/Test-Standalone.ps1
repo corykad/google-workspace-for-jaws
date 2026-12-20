@@ -161,25 +161,30 @@ $foreignText = $restrictedFixture.CreateElement('Static')
 $foreignText.SetAttribute('fsText', 'DIFFERENT MESSAGE')
 [void]$bodies[1].AppendChild($foreignText)
 Assert-Equal $bodies[1].SelectNodes($readerText).Count 1 'Exposed foreign message text still invalidates the body restriction'
+$primaryJawsVer = @('2027', '2026', '2025', '2024') | Where-Object {
+    Test-Path -LiteralPath "C:\Program Files\Freedom Scientific\JAWS\$_\scompile.exe" -PathType Leaf
+} | Select-Object -First 1
+if (-not $primaryJawsVer) { $primaryJawsVer = '2027' }
+
 # Minimal clean-profile Gmail-only deployment check (NO myExtensions, NO ResultsViewer.jkm, NO Leasey)
 $minIsoRoot = Join-Path $env:TEMP ("gfj-min-native-" + [Guid]::NewGuid().ToString('N'))
 $minIsoApp = Join-Path $minIsoRoot 'Roaming'
 $minIsoLocal = Join-Path $minIsoRoot 'Local'
-$minIsoSettings = Join-Path $minIsoApp 'Freedom Scientific\JAWS\2027\Settings\enu'
+$minIsoSettings = Join-Path $minIsoApp "Freedom Scientific\JAWS\$primaryJawsVer\Settings\enu"
 New-Item -ItemType Directory -Path $minIsoSettings, $minIsoLocal -Force | Out-Null
 $prevMinApp = $env:APPDATA
 $prevMinLocal = $env:LOCALAPPDATA
 try {
     $env:APPDATA = $minIsoApp
     $env:LOCALAPPDATA = $minIsoLocal
-    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Install -Component Gmail -JawsVersion 2027 -Language enu
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Install -Component Gmail -JawsVersion $primaryJawsVer -Language enu
     Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'Gmail.jsb') -PathType Leaf) $true 'Minimal native install produces Gmail.jsb'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'Gmail.jkm') -PathType Leaf) $true 'Minimal native install produces Gmail.jkm'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'myExtensions.jss')) $false 'Minimal native install does NOT require or touch myExtensions.jss'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'myExtensions.jsb')) $false 'Minimal native install does NOT require or touch myExtensions.jsb'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'ResultsViewer.jkm')) $false 'Minimal native install does NOT require or touch ResultsViewer.jkm'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $minIsoSettings 'GfjRvShared.jss')) $false 'Minimal native install does NOT require or touch GfjRvShared.jss'
-    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Restore -Component Gmail -JawsVersion 2027 -Language enu
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Restore -Component Gmail -JawsVersion $primaryJawsVer -Language enu
 } finally {
     $env:APPDATA = $prevMinApp
     $env:LOCALAPPDATA = $prevMinLocal
@@ -211,7 +216,7 @@ foreach ($rvVer in @('2026', '2027')) {
 $rvIsoRoot = Join-Path $env:TEMP ("gfj-rv-iso-" + [Guid]::NewGuid().ToString('N'))
 $rvIsoAppData = Join-Path $rvIsoRoot 'Roaming'
 $rvIsoLocal = Join-Path $rvIsoRoot 'Local'
-$rvIsoSettings = Join-Path $rvIsoAppData 'Freedom Scientific\JAWS\2027\Settings\enu'
+$rvIsoSettings = Join-Path $rvIsoAppData "Freedom Scientific\JAWS\$primaryJawsVer\Settings\enu"
 New-Item -ItemType Directory -Path $rvIsoSettings -Force | Out-Null
 New-Item -ItemType Directory -Path $rvIsoLocal -Force | Out-Null
 $origLeaseyJkm = "[virtual keys]`r`nalt+n=ALTN`r`nalt+p=ALTP`r`n"
@@ -225,7 +230,7 @@ $savedLocal = $env:LOCALAPPDATA
 try {
     $env:APPDATA = $rvIsoAppData
     $env:LOCALAPPDATA = $rvIsoLocal
-    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Install -Component Gmail -JawsVersion 2027 -Language enu -IncludeResultsViewer
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Install -Component Gmail -JawsVersion $primaryJawsVer -Language enu -IncludeResultsViewer
     $mergedJkm = Get-Content -LiteralPath (Join-Path $rvIsoSettings 'ResultsViewer.jkm') -Raw
     $mergedExt = Get-Content -LiteralPath (Join-Path $rvIsoSettings 'myExtensions.jss') -Raw
     $afterRvJsb = Get-Content -LiteralPath (Join-Path $rvIsoSettings 'ResultsViewer.jsb') -Raw
@@ -233,7 +238,7 @@ try {
     Assert-Equal ($mergedExt.Contains('include "GfjRvShared.jss"') -and $mergedExt.Contains('void function UserKeepMe()')) $true 'Cooperative myExtensions.jss merge preserves existing user functions'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $rvIsoSettings 'myExtensions.jsb') -PathType Leaf) $true 'Cooperative myExtensions.jsb compiled during Install -IncludeResultsViewer'
     Assert-Equal $afterRvJsb $origRvJsb 'ResultsViewer.jsb is never touched or overwritten'
-    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Restore -Component Gmail -JawsVersion 2027 -Language enu
+    $null = & (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Mode Restore -Component Gmail -JawsVersion $primaryJawsVer -Language enu
     Assert-Equal ([IO.File]::ReadAllText((Join-Path $rvIsoSettings 'ResultsViewer.jkm'))) $origLeaseyJkm 'Restore rolls back ResultsViewer.jkm to exact original Leasey content'
     Assert-Equal ([IO.File]::ReadAllText((Join-Path $rvIsoSettings 'myExtensions.jss'))) $origUserExt 'Restore rolls back myExtensions.jss to exact original user content'
     Assert-Equal (Test-Path -LiteralPath (Join-Path $rvIsoSettings 'GfjRvShared.jss')) $false 'Restore removes newly added GfjRvShared.jss'
@@ -525,8 +530,8 @@ $guideHtml = Get-Content -LiteralPath $guideHtmlPath -Raw
 $quickTxt = Get-Content -LiteralPath $quickTxtPath -Raw
 Assert-Equal ($guideHtml.Contains($expectedVer) -and $guideHtml.Contains('<!DOCTYPE html>') -and $guideHtml.Contains('<nav') -and ($guideHtml -notmatch '<script\b')) $true 'docs/USER_GUIDE.html matches version, has semantic nav, and uses zero JavaScript'
 Assert-Equal ($quickTxt.Contains($expectedVer)) $true 'docs/QUICK_START.txt matches version'
-Assert-Equal ($source.Contains('void function GfjShowHelpCenter') -and $source.Contains('UserBufferAddTextResultsViewer(docHtml)') -and $source.Contains('Table of Contents') -and $source.Contains('<h1>Gmail Keyboard Command Reference')) $true 'GmailHelp.jss implements semantic HTML Help Center, TOC, and headings via Results Viewer'
-Assert-Equal ($calSource.Contains('void function GcalShowHelpCenter') -and $calSource.Contains('UserBufferAddTextResultsViewer(docHtml)') -and $calSource.Contains('Table of Contents') -and $calSource.Contains('<h1>Google Calendar Keyboard Command Reference')) $true 'GcalHelp.jss implements semantic HTML Help Center, TOC, and headings via Results Viewer'
+Assert-Equal ($source.Contains('void function GfjShowHelpCenter') -and $source.Contains('GfjFormatHelpForUserBuffer(bodyHtml)') -and $source.Contains('UserBufferAddText(rendered)') -and (-not $source.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $source.Contains('Table of Contents') -and $source.Contains('<h1>Gmail Keyboard Command Reference')) $true 'GmailHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
+Assert-Equal ($calSource.Contains('void function GcalShowHelpCenter') -and $calSource.Contains('GcalFormatHelpForUserBuffer(bodyHtml)') -and $calSource.Contains('UserBufferAddText(rendered)') -and (-not $calSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $calSource.Contains('Table of Contents') -and $calSource.Contains('<h1>Google Calendar Keyboard Command Reference')) $true 'GcalHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
 Assert-Equal ($source.IndexOf([char]0x2014) -lt 0 -and $calSource.IndexOf([char]0x2014) -lt 0) $true 'JSL source files contain zero UTF-8 em-dashes (scompile.exe ANSI mojibake guard)'
 Assert-Equal ($source.Contains('gbGfjHelpViewerActive') -and $source.Contains('if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGfjHelpViewerActive && IsSameScript()') -and $source.Contains('Script GfjHelpCenter ()') -and $source.Contains('StringContains(fldName, "search mail")') -and $source.Contains('elif !hasDraftBox && !GfjInInlineDraft()')) $true 'Gmail Help handles double-tap inside ResultsViewer/UserBuffer, Alt+Shift+F1, Escape list-focus recovery, and Search field detection'
 Assert-Equal ($calSource.Contains('gbGcalHelpViewerActive') -and $calSource.Contains('if (UserBufferIsActiveResultsViewer() || UserBufferIsActive()) && gbGcalHelpViewerActive && IsSameScript()') -and $calSource.Contains('Script GcalHelpCenter ()')) $true 'Calendar Help handles double-tap inside ResultsViewer/UserBuffer, Alt+Shift+F1, and Escape VPC restoration'
@@ -576,7 +581,7 @@ $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -matc
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
 Assert-Equal ($conSource.Contains('gconVersion = "2.0.0"')) $true 'Google Contacts version is synchronized at 2.0.0'
 Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
-Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)') -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements semantic HTML Help Center, TOC, and headings'
+Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('GconFormatHelpForUserBuffer(bodyHtml)') -and $conSource.Contains('UserBufferAddText(rendered)') -and (-not $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
 Assert-Equal ($conSource.Contains('Script GconLearningCenter ()') -and $conSource.Contains('GconLearnShowWelcome') -and $conSource.Contains('curFocus != ghGconLearnFocus || curBrowser != ghGconLearnBrowser')) $true 'GconLearn.jss provides 7-lesson Learning Center and strict HWND ownership verification'
 foreach ($mutCon in @('Script GconSaveContact ()', 'Script GconDeleteContact ()', 'Script JAWSDelete ()', 'Script GconNewContact ()', 'Script GconEditContact ()', 'Script GconEmailContact ()', 'Script GconScheduleWithContact ()', 'Script GconMergeAndFix ()')) {
     $idx = $conSource.IndexOf($mutCon)
@@ -622,7 +627,7 @@ $liveLocal = $env:LOCALAPPDATA
 $tempRoot = (Resolve-Path -LiteralPath $env:TEMP).Path
 $trial = Join-Path $tempRoot ('gfj-standalone-test-' + [Guid]::NewGuid().ToString('N'))
 $names = 'Gmail.jss', 'Gmail.jsb', 'Gmail.jkm'
-$liveSettings = Join-Path $liveApp 'Freedom Scientific/JAWS/2027/Settings/enu'
+$liveSettings = Join-Path $liveApp "Freedom Scientific/JAWS/$primaryJawsVer/Settings/enu"
 $liveBefore = @{}
 foreach ($name in $names) {
     $path = Join-Path $liveSettings $name
@@ -631,7 +636,7 @@ foreach ($name in $names) {
 try {
     $env:APPDATA = Join-Path $trial 'AppData'
     $env:LOCALAPPDATA = Join-Path $trial 'Local'
-    $settings = Join-Path $env:APPDATA 'Freedom Scientific/JAWS/2027/Settings/enu'
+    $settings = Join-Path $env:APPDATA "Freedom Scientific/JAWS/$primaryJawsVer/Settings/enu"
     $package = Join-Path $trial 'package'
     New-Item -ItemType Directory -Path $settings, $package -Force | Out-Null
     foreach ($name in ($scriptFiles + @('GmailCompat.jss', 'GmailStandalone.jkm', 'Manage-GmailStandalone.ps1'))) {
@@ -648,14 +653,15 @@ try {
         Copy-Item -LiteralPath (Join-Path $conDir $name) -Destination $pkgCon
     }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
-    $receipt = Join-Path $env:LOCALAPPDATA 'GmailForJAWS/Standalone/active.json'
+    $receiptName = if ($primaryJawsVer -eq '2027') { 'active.json' } else { "active-$primaryJawsVer-enu.json" }
+    $receipt = Join-Path $env:LOCALAPPDATA "GmailForJAWS/Standalone/$receiptName"
     $expected = @{}
     foreach ($name in $names) {
         $path = Join-Path $settings $name
         Set-Content -LiteralPath $path -Value "original $name"
         $expected[$name] = (Get-FileHash -LiteralPath $path).Hash
     }
-    & $installer -Mode Install
+    & $installer -Mode Install -JawsVersion $primaryJawsVer
     $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
     $mergedSource = Get-Content -LiteralPath (Join-Path $settings 'Gmail.jss') -Raw
     Assert-Equal ([regex]::Matches($mergedSource, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\([^\r\n]*return').Count) 2 'Quiet return and list focus apply to both JAWS announcement hooks'
@@ -688,7 +694,7 @@ try {
     $objStateEv = [regex]::Match($mergedSource, '(?ims)^void function ObjStateChangedEvent\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
     Assert-Equal ($objStateEv.IndexOf('GfjQuietRowChange(') -ge 0) $true 'ObjStateChangedEvent mutes transient row checkbox changes'
     Add-Content -LiteralPath (Join-Path $package 'GmailStandalone.jkm') -Value '; upgrade fixture'
-    & $installer -Mode Update
+    & $installer -Mode Update -JawsVersion $primaryJawsVer
     $current = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
     Assert-Equal $current.Backup $previous.Backup 'Update preserves the original backup location'
     foreach ($entry in $current.Files) {
@@ -699,38 +705,38 @@ try {
     $keys = [IO.File]::ReadAllBytes($activeKeys)
     Add-Content -LiteralPath $activeKeys -Value '; local edit'
     $protected = $false
-    try { & $installer -Mode Update } catch {
+    try { & $installer -Mode Update -JawsVersion $primaryJawsVer } catch {
         if ($_.Exception.Message -notlike '*File missing or changed*') { throw }
         $protected = $true
     }
     Assert-Equal $protected $true 'Updates preserve local edits'
     [IO.File]::WriteAllBytes($activeKeys, $keys)
-    & $installer -Mode Restore
+    & $installer -Mode Restore -JawsVersion $primaryJawsVer
     foreach ($name in $names) {
         Assert-Equal (Get-FileHash -LiteralPath (Join-Path $settings $name)).Hash $expected[$name] 'Restore after upgrade'
     }
     foreach ($name in $names) { Remove-Item -LiteralPath (Join-Path $settings $name) }
-    & $installer -Mode Install
-    & $installer -Mode Restore
+    & $installer -Mode Install -JawsVersion $primaryJawsVer
+    & $installer -Mode Restore -JawsVersion $primaryJawsVer
     foreach ($name in $names) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $name)) $false 'Clean-profile rollback' }
 
-    # Google Calendar native JAWS 2027 compile, install, update, and clean rollback.
+    # Google Calendar native JAWS compile, install, update, and clean rollback.
     $calNames = 'calendar.google.com.jss', 'calendar.google.com.jsb', 'calendar.google.com.jkm'
-    & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion 2027
-    foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $true "JAWS 2027 Calendar installed $cn" }
-    & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion 2027
+    & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion $primaryJawsVer
+    foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $true "JAWS $primaryJawsVer Calendar installed $cn" }
+    & $installer -Mode InstallOrUpdate -Component Calendar -JawsVersion $primaryJawsVer
     & $installer -Mode Restore -Component Calendar -All
-    foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $false "JAWS 2027 Calendar clean rollback $cn" }
+    foreach ($cn in $calNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $cn)) $false "JAWS $primaryJawsVer Calendar clean rollback $cn" }
 
-    # Google Contacts native JAWS 2027 compile, install, update, and clean rollback.
+    # Google Contacts native JAWS compile, install, update, and clean rollback.
     $conNames = 'contacts.google.com.jss', 'contacts.google.com.jsb', 'contacts.google.com.jkm'
-    & $installer -Mode InstallOrUpdate -Component Contacts -JawsVersion 2027
-    foreach ($kn in $conNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $kn)) $true "JAWS 2027 Contacts installed $kn" }
-    & $installer -Mode InstallOrUpdate -Component Contacts -JawsVersion 2027
+    & $installer -Mode InstallOrUpdate -Component Contacts -JawsVersion $primaryJawsVer
+    foreach ($kn in $conNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $kn)) $true "JAWS $primaryJawsVer Contacts installed $kn" }
+    & $installer -Mode InstallOrUpdate -Component Contacts -JawsVersion $primaryJawsVer
     & $installer -Mode Restore -Component Contacts -All
-    foreach ($kn in $conNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $kn)) $false "JAWS 2027 Contacts clean rollback $kn" }
+    foreach ($kn in $conNames) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings $kn)) $false "JAWS $primaryJawsVer Contacts clean rollback $kn" }
 
-    # Multi-version JAWS 2024-2027 verification: test JAWS 2026 compiler (Gmail + Calendar) if installed.
+    # Multi-version JAWS 2024-2027 verification: test JAWS 2026 compiler (Gmail + Calendar + Contacts) if installed.
     $jaws2026Compiler = Join-Path $env:ProgramFiles 'Freedom Scientific\JAWS\2026\scompile.exe'
     if (Test-Path -LiteralPath $jaws2026Compiler -PathType Leaf) {
         $settings26 = Join-Path $env:APPDATA 'Freedom Scientific/JAWS/2026/Settings/enu'
@@ -738,11 +744,12 @@ try {
         & $installer -Mode InstallOrUpdate -Component All -JawsVersion 2026
         Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'Gmail.jsb')) $true 'JAWS 2026 native scompile produced Gmail.jsb'
         Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'calendar.google.com.jsb')) $true 'JAWS 2026 native scompile produced calendar.google.com.jsb'
+        Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 'contacts.google.com.jsb')) $true 'JAWS 2026 native scompile produced contacts.google.com.jsb'
         $merged26 = Get-Content -LiteralPath (Join-Path $settings26 'Gmail.jss') -Raw
         Assert-Equal ([regex]::Matches($merged26, 'if [^\r\n]*GfjQuietBackSpeech\(\)[^\r\n]*GfjQuietListSpeech\([^\r\n]*return').Count) 2 'JAWS 2026 merged source has both quiet announcement hooks'
         & $installer -Mode InstallOrUpdate -Component All -JawsVersion 2026
         & $installer -Mode Restore -Component All -All
-        foreach ($name in ($names + $calNames)) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 $name)) $false "JAWS 2026 Restore -All clean rollback $name" }
+        foreach ($name in ($names + $calNames + $conNames)) { Assert-Equal (Test-Path -LiteralPath (Join-Path $settings26 $name)) $false "JAWS 2026 Restore -All clean rollback $name" }
     }
 
     foreach ($name in $liveBefore.Keys) {
@@ -843,7 +850,7 @@ public static class GwlTestWinMsg {
     $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
     if (Test-Path -LiteralPath $ps32 -PathType Leaf) {
         $ver32 = (& $ps32 -NoProfile -ExecutionPolicy Bypass -File $installer -Mode ListVersions) -join ''
-        Assert-Equal ($ver32 -match '2027') $true "32-bit PowerShell ListVersions still detects 64-bit JAWS 2027 (got '$ver32')"
+        Assert-Equal ($ver32 -match $primaryJawsVer) $true "32-bit PowerShell ListVersions still detects 64-bit JAWS $primaryJawsVer (got '$ver32')"
     }
 
     # Regression guard: never rely on vendor-update-only GetXMLDomDocItemText in Gmail, Calendar, or Manager prototypes.
@@ -1030,20 +1037,20 @@ EndScript
     Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*void\s+function\s+FormsModeEvent\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one FormsModeEvent definition'
     Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*int\s+function\s+BrailleAddObjectName\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one BrailleAddObjectName definition'
     Assert-Equal ([regex]::Matches($synthMerged, '(?im)^[ \t]*Script\s+HotKeyHelp\s*\(').Count) 1 'Synthetic newer vendor Gmail.jss has exactly one HotKeyHelp script'
-    Assert-Equal ($synthMerged.Contains('GfjOnAutoStart()') -and $synthMerged.Contains('if GfjHandleInlineDraftFocus() return false endIf') -and $synthMerged.Contains('GfjHandleFormsMode(bEntering)')) $true 'Synthetic newer vendor Gmail.jss receives all Gfj hooks'
+    Assert-Equal ($synthMerged.Contains('GfjOnAutoStart()') -and $synthMerged.Contains('if GfjHandleInlineDraftFocus() return false endIf') -and $synthMerged.Contains('GfjHandleFormsMode(bEntering)') -and $synthMerged.Contains('&& !GfjOpeningReader()') -and $synthMerged.Contains('GfjRestoreKnownReaderBody()') -and $synthMerged.Contains('IsVirtualDocumentViewRestricted()')) $true 'Synthetic newer vendor Gmail.jss receives all Gfj hooks including JAWS 2027 reader-open and body-restriction parity guards'
     $synthVirt = [regex]::Match($synthMerged, '(?ims)^void function VirtualizeConversationMessage\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
     Assert-Equal ($synthVirt.IndexOf('GfjHandleInlineDraftFocus') -lt 0 -and $synthVirt.IndexOf('messageLevel') -lt 0) $true 'VirtualizeConversationMessage is never polluted by inline-draft hook injection'
-    $jaws27Compiler = 'C:\Program Files\Freedom Scientific\JAWS\2027\scompile.exe'
-    if (Test-Path -LiteralPath $jaws27Compiler -PathType Leaf) {
-        $synthStaging = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Freedom Scientific\JAWS\2027\Settings\enu\GfjSynthVendorTest.jss'
+    $synthCompiler = "C:\Program Files\Freedom Scientific\JAWS\$primaryJawsVer\scompile.exe"
+    if (Test-Path -LiteralPath $synthCompiler -PathType Leaf) {
+        $synthStaging = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$primaryJawsVer\Settings\enu\GfjSynthVendorTest.jss"
         $synthStagingJsb = [IO.Path]::ChangeExtension($synthStaging, '.jsb')
         try {
             [IO.File]::WriteAllText($synthStaging, $synthMerged, (New-Object Text.UTF8Encoding($false)))
-            $synthOut = & $jaws27Compiler $synthStaging 2>&1
+            $synthOut = & $synthCompiler $synthStaging 2>&1
             if ($LASTEXITCODE -ne 0) {
                 throw "Synthetic newer vendor Gmail.jss failed scompile.exe: $($synthOut -join '; ')"
             }
-            Write-Output 'PASS: Synthetic newer JAWS 2027 vendor Gmail.jss (with AutoStartEvent + 10 overlapping events/scripts) compiled cleanly via scompile.exe.'
+            Write-Output "PASS: Synthetic newer JAWS 2027 vendor Gmail.jss (with AutoStartEvent + overlapping events/scripts) compiled cleanly via JAWS $primaryJawsVer scompile.exe."
         } finally {
             Remove-Item -LiteralPath $synthStaging, $synthStagingJsb -Force -ErrorAction SilentlyContinue
         }

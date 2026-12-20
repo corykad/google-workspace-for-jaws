@@ -408,6 +408,21 @@ EndFunction
             throw 'The installed Gmail reader hook differs from the version supported by this build.'
         }
         $vendor = $vendor.Replace($readHook, "if messageLevel == 0`n`tif GfjOpeningReader() return true endIf`n`tif GfjBeginAutoBodyRead() return true endIf`n`t;The focus is on the message itself")
+        # Prevent transient focus loss during reader open from devirtualizing and turning VPC off mid-open.
+        $vendor = [regex]::Replace(
+            $vendor,
+            '(?m)^([ \t]*if\s+gbConversationMessageIsVirtualized\s*&&\s*!IsFocusOnMenu\(\))([ \t]*\n[ \t]*DevirtualizeConversationMessage\(\))',
+            '$1 && !GfjOpeningReader()$2',
+            1
+        )
+        # Prevent repeated focus events on an already-restricted shell from re-running GfjBeginAutoBodyRead and resetting cursor to line 1.
+        if ($vendor -notmatch 'giVirtualizedConversationMessageID\s*==\s*messageID\s*&&\s*IsVirtualPCCursor\(\)') {
+            $sameShellGuard = "if gbConversationMessageIsVirtualized && giVirtualizedConversationMessageID == messageID && IsVirtualPCCursor() && IsVirtualDocumentViewRestricted()`n`tif messageLevel == 0 return true endIf`n`treturn false`nendIf`n"
+            $virtCheckHook = "if !gbConversationMessageIsVirtualized || giVirtualizedConversationMessageID != messageID"
+            if ($vendor.IndexOf($virtCheckHook) -gt 0 -and $vendor.IndexOf($virtCheckHook) -eq $vendor.LastIndexOf($virtCheckHook)) {
+                $vendor = $vendor.Replace($virtCheckHook, "$sameShellGuard$virtCheckHook")
+            }
+        }
         # Inject the inline-draft guard strictly at the start of the conversation-focus function containing $readHook
         # (never matching VirtualizeConversationMessage, and with zero reliance on vendor local variable names).
         $readPos = $vendor.IndexOf('if GfjOpeningReader() return true endIf')
@@ -430,6 +445,7 @@ EndFunction
     # Merge any standard JAWS event/script overrides that the installed vendor Gmail.jss also defines,
     # preventing duplicate-definition errors across newer JAWS 2027+ updates while preserving both layers.
     $vendorHooks = @(
+        @{ Kind = 'Function'; Name = 'RestoreConversationMessageRestriction'; Position = 'Start'; Factory = { param($p) 'if GfjRestoreKnownReaderBody() return endIf' } },
         @{ Kind = 'Function'; Name = 'AutoStartEvent'; Position = 'End'; Factory = { param($p) 'GfjOnAutoStart()' } },
         @{ Kind = 'Function'; Name = 'AutoFinishEvent'; Position = 'Start'; Factory = { param($p) 'GfjOnAutoFinish()' } },
         @{ Kind = 'Function'; Name = 'DocumentLoadedEvent'; Position = 'Start'; Factory = { param($p) 'if GfjHandleDocumentLoaded() return endIf' } },
@@ -454,8 +470,11 @@ EndFunction
     )
     foreach ($hookSpec in $vendorHooks) {
         if (Test-JslHasDefinition $vendor $hookSpec.Kind $hookSpec.Name) {
-            # Avoid double-hooking AutoFinishEvent when GmailCompat.jss was just appended and already calls GfjOnAutoFinish.
+            # Avoid double-hooking AutoFinishEvent or RestoreConversationMessageRestriction when GmailCompat.jss was already merged.
             if ($hookSpec.Name -eq 'AutoFinishEvent' -and $vendor -match '(?im)\bGfjOnAutoFinish\s*\(') {
+                continue
+            }
+            if ($hookSpec.Name -eq 'RestoreConversationMessageRestriction' -and $vendor -match '(?im)\bGfjRestoreKnownReaderBody\s*\(') {
                 continue
             }
             $updatedVendor = Inject-JslHookIntoVendor $vendor $hookSpec.Kind $hookSpec.Name $hookSpec.Position $hookSpec.Factory

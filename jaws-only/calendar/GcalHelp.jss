@@ -1,5 +1,5 @@
-; Google Workspace for JAWS 1.1.41 - Semantic HTML Help Center, Keyboard Reference, and Context Help (Google Calendar)
-; Uses native JAWS Results Viewer HTML APIs (works on minimal extraction-only installations with zero extra modules).
+; Google Workspace for JAWS 2.0.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
+; Uses native JAWS Virtual Viewer UserBuffer APIs inside calendar.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GcalEscapeHtml(string text)
 if StringIsBlank(text) return cscNull endIf
@@ -11,6 +11,57 @@ if StringContains(s, "\"") let s = StringReplaceSubstrings(s, "\"", "&quot;") en
 return s
 EndFunction
 
+string function GcalFormatHelpForUserBuffer(string bodyHtml)
+var string nl = cscBufferNewLine
+var string s = bodyHtml
+s = StringReplaceSubStrings(s, "<h1>", cscNull)
+s = StringReplaceSubStrings(s, "</h1>", nl + nl)
+s = StringReplaceSubStrings(s, "<h2>", nl + "Section: ")
+s = StringReplaceSubStrings(s, "<h2 ", nl + "Section: <h2 ")
+s = StringReplaceSubStrings(s, "</h2>", nl)
+s = StringReplaceSubStrings(s, "<p>", cscNull)
+s = StringReplaceSubStrings(s, "</p>", nl + nl)
+s = StringReplaceSubStrings(s, "<li>", "  * ")
+s = StringReplaceSubStrings(s, "</li>", nl)
+s = StringReplaceSubStrings(s, "</ul>", nl)
+s = StringReplaceSubStrings(s, "</ol>", nl)
+s = StringReplaceSubStrings(s, "<ul>", cscNull)
+s = StringReplaceSubStrings(s, "<ol>", cscNull)
+s = StringReplaceSubStrings(s, "</nav>", cscNull)
+s = StringReplaceSubStrings(s, "<strong>", cscNull)
+s = StringReplaceSubStrings(s, "</strong>", cscNull)
+s = StringReplaceSubStrings(s, "<em>", cscNull)
+s = StringReplaceSubStrings(s, "</em>", cscNull)
+s = StringReplaceSubStrings(s, "<code>", cscNull)
+s = StringReplaceSubStrings(s, "</code>", cscNull)
+s = StringReplaceSubStrings(s, "</a>", cscNull)
+var int guard = 0
+var int lt = StringContains(s, "<")
+while lt > 0 && guard < 160
+	var int gt = StringContains(SubString(s, lt, StringLength(s) - lt + 1), ">")
+	if gt > 0
+		var string before = cscNull
+		if lt > 1 before = StringLeft(s, lt - 1) endIf
+		var int afterStart = lt + gt
+		var string after = cscNull
+		if afterStart <= StringLength(s)
+			after = SubString(s, afterStart, StringLength(s) - afterStart + 1)
+		endIf
+		s = before + after
+		lt = StringContains(s, "<")
+	else
+		lt = 0
+	endIf
+	guard = guard + 1
+endWhile
+s = StringReplaceSubStrings(s, "&quot;", "\"")
+s = StringReplaceSubStrings(s, "&#39;", "'")
+s = StringReplaceSubStrings(s, "&lt;", "<")
+s = StringReplaceSubStrings(s, "&gt;", ">")
+s = StringReplaceSubStrings(s, "&amp;", "&")
+return StringTrimLeadingAndTrailingBlanks(s)
+EndFunction
+
 void function GcalShowHtmlHelp(string winTitle, string bodyHtml)
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()
@@ -19,17 +70,61 @@ elif UserBufferIsActive()
 endIf
 gbGcalHelpPrevVpc = IsVirtualPCCursor()
 gbGcalHelpViewerActive = true
-var string docHtml =
-	"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
-	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'none'; script-src 'none';\">" +
-	"<title>" + winTitle + "</title></head><body><div id=\"gcal-help-doc\">" +
-	bodyHtml +
-	"</div></body></html>"
-UserBufferClearResultsViewer()
-UpdateResultsViewerTitle(winTitle)
-UserBufferAddTextResultsViewer(docHtml)
+var string rendered = GcalFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
+UserBufferClear()
+UserBufferAddText(rendered)
 UserBufferActivate()
+JAWSTopOfFile()
+SayLine()
 EndFunction
+
+Script MoveToNextHeading ()
+if gbGcalHelpViewerActive && UserBufferIsActive()
+	var int steps = 0
+	while steps < 250
+		var int prevRow = GetCursorRow()
+		if !NextLine() || GetCursorRow() == prevRow
+			Say("No more help sections.", ot_screen_message)
+			return
+		endIf
+		steps = steps + 1
+		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+	endWhile
+	Say("No more help sections.", ot_screen_message)
+	return
+endIf
+PerformScript MoveToNextHeading()
+EndScript
+
+Script MoveToPriorHeading ()
+if gbGcalHelpViewerActive && UserBufferIsActive()
+	var int steps = 0
+	while steps < 250
+		var int prevRow = GetCursorRow()
+		if !PriorLine() || GetCursorRow() == prevRow
+			JAWSTopOfFile()
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+		steps = steps + 1
+		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+			StopSpeech()
+			SayLine()
+			return
+		endIf
+	endWhile
+	JAWSTopOfFile()
+	StopSpeech()
+	SayLine()
+	return
+endIf
+PerformScript MoveToPriorHeading()
+EndScript
 
 string function GcalBuildHotKeyHelpHtml()
 var string h =

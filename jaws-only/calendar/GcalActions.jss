@@ -355,8 +355,13 @@ endIf
 if UserBufferIsActive() && gbGcalHelpViewerActive
 	gbGcalHelpViewerActive = false
 	UserBufferDeactivate()
-	if !gbGcalHelpPrevVpc && IsVirtualPCCursor()
-		GcalSilentlyToggleVPC(0)
+	if gbGcalHelpPrevVpc
+		SayLine()
+	else
+		if IsVirtualPCCursor()
+			GcalSilentlyToggleVPC(0)
+		endIf
+		SayObjectTypeAndText()
 	endIf
 	return
 endIf

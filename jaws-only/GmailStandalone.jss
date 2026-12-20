@@ -457,6 +457,8 @@ EndFunction
 
 int function GfjHandleInlineDraftFocus()
 if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row return false endIf
+var int msgLvl
+if GetObjectSubtypeCode() == wt_listItem && GetFocusedGMailThreadMessageID(msgLvl) && msgLvl == 0 return false endIf
 if IsFocusOnMenu() || (!GfjInEditor() && !GfjInInlineDraft()) return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
 	DevirtualizeConversationMessage()
@@ -968,33 +970,67 @@ endWhile
 return StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == lineText
 EndFunction
 
+int function GfjMoveToWrappedNodeLine(string nodeID, string lineText)
+if !nodeID || !lineText return false endIf
+MoveToElementWithUniqueID(hexToDec(nodeID))
+var int step = 0
+while step < 32
+	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == lineText
+		return true
+	endIf
+	if !NextLine() return false endIf
+	step = step + 1
+endWhile
+return false
+EndFunction
+
 int function GfjRestoreBodyAnchor(object ByRef body, string nodeID, string lineText)
 if !lineText return false endIf
 ; Resolve in the new body only. Never reuse an XML object across composition.
 if nodeID
 	var object anchor = body.selectSingleNode(".//*[@fsID='" + nodeID + "']")
 	if anchor
-		var int anchorOffset = GfjReaderTextLineOffset(GfjNodeName(anchor), lineText)
+		var string anchorText = GfjNodeName(anchor)
+		var int anchorOffset = GfjReaderTextLineOffset(anchorText, lineText)
 		if anchorOffset > 0 && GfjMoveToReaderTextLine(nodeID, anchorOffset, lineText)
+			return true
+		endIf
+		if StringLength(lineText) >= 8 && StringContains(anchorText, lineText) &&
+			GfjMoveToWrappedNodeLine(nodeID, lineText)
 			return true
 		endIf
 	endIf
 endIf
-; A redraw may replace the text node. Accept only a unique exact line.
+; A redraw may replace the text node. Accept only a unique exact line or unique wrapped paragraph match.
 var object nodes = body.selectNodes(".//*[self::Static or self::Text or self::Link or self::Heading or self::Paragraph][@fsID]")
 var object item
 var string matchID
 var int matchOffset
+var string wrapMatchID
+var int wrapAmbiguous = false
 ForEach item in nodes
-	var int found = GfjReaderTextLineOffset(GfjNodeName(item), lineText)
+	var string itemText = GfjNodeName(item)
+	var int found = GfjReaderTextLineOffset(itemText, lineText)
 	if found < 0 return false endIf
 	if found > 0
 		if matchID return false endIf
 		matchID = GetGMailNodeAttribute(item, "fsID")
 		matchOffset = found
+	elif StringLength(lineText) >= 8 && StringContains(itemText, lineText)
+		if wrapMatchID
+			wrapAmbiguous = true
+		else
+			wrapMatchID = GetGMailNodeAttribute(item, "fsID")
+		endIf
 	endIf
 EndForEach
-return GfjMoveToReaderTextLine(matchID, matchOffset, lineText)
+if matchID && GfjMoveToReaderTextLine(matchID, matchOffset, lineText)
+	return true
+endIf
+if !wrapAmbiguous && wrapMatchID && GfjMoveToWrappedNodeLine(wrapMatchID, lineText)
+	return true
+endIf
+return false
 EndFunction
 
 void function GfjIndexReaderBody(object ByRef body)
@@ -1019,14 +1055,18 @@ ForEach node in nodes
 			line = StringTrimLeadingAndTrailingBlanks(text)
 			text = cscNull
 		endIf
-		if line && StringLength(line) <= 160
+		if line
 			if giGfjReaderLineCount >= 512
 				; A partial index cannot establish unique line ownership.
 				giGfjReaderLineCount = 0
 				return
 			endIf
 			giGfjReaderLineCount = giGfjReaderLineCount + 1
-			gaGfjReaderLineTexts[giGfjReaderLineCount] = line
+			if StringLength(line) > 320
+				gaGfjReaderLineTexts[giGfjReaderLineCount] = StringLeft(line, 320)
+			else
+				gaGfjReaderLineTexts[giGfjReaderLineCount] = line
+			endIf
 			gaGfjReaderLineIDs[giGfjReaderLineCount] = id
 		endIf
 	endWhile
@@ -1043,6 +1083,15 @@ for i = 1 to giGfjReaderLineCount
 		matchID = gaGfjReaderLineIDs[i]
 	endIf
 endFor
+if matchID return matchID endIf
+if StringLength(line) >= 12
+	for i = 1 to giGfjReaderLineCount
+		if StringContains(gaGfjReaderLineTexts[i], line)
+			if matchID && matchID != gaGfjReaderLineIDs[i] return cscNull endIf
+			matchID = gaGfjReaderLineIDs[i]
+		endIf
+	endFor
+endIf
 return matchID
 EndFunction
 
@@ -1138,30 +1187,67 @@ endIf
 var object bodies = rDoc.selectNodes("//*[contains(concat(' ',normalize-space(@class),' '),' a3s ')]")
 var object body
 var int targetFound = false
+var int readableBodies = 0
+var int soleReadableID = 0
 ForEach body in bodies
 	var string id = GetGMailNodeAttribute(body, "fsID")
 	if id && hexToDec(id) == giGfjReaderBodyID
 		targetFound = true
+		readableBodies = readableBodies + 1
 	elif body.selectSingleNode(".//*[self::Static or self::Text][@fsText!='']")
-		GfjSendTrace("native-boundary-foreign-body")
-		return false
+		readableBodies = readableBodies + 1
+		if id soleReadableID = hexToDec(id) endIf
+		if targetFound
+			GfjSendTrace("native-boundary-foreign-body")
+			return false
+		endIf
 	endIf
 EndForEach
-if !targetFound
-	GfjSendTrace("native-boundary-target-missing")
+if readableBodies > 1
+	GfjSendTrace("native-boundary-foreign-body")
 	return false
 endIf
 ; Positively verify that the restricted virtual document matches the expected message body.
 if gsGfjNativeReaderBodySnippet
-	var object firstSt = rDoc.selectSingleNode("(.//Static[@fsText!=''])[1]")
-	var string rSnip = StringTrimLeadingAndTrailingBlanks(GetGMailNodeAttribute(firstSt, "fsText"))
+	var object stNodes = rDoc.selectNodes(".//Static[@fsText!='']")
+	var string nbsp = MakeCharacterFromValue(160)
+	var string nnbsp = MakeCharacterFromValue(8239)
+	var string rSnip = cscNull
+	var object stItem
+	if stNodes
+		ForEach stItem in stNodes
+			if StringIsBlank(rSnip)
+				var string candTxt = GetGMailNodeAttribute(stItem, "fsText")
+				candTxt = StringReplaceSubStrings(candTxt, nbsp, " ")
+				candTxt = StringReplaceSubStrings(candTxt, nnbsp, " ")
+				candTxt = StringTrimLeadingAndTrailingBlanks(candTxt)
+				if !StringIsBlank(candTxt)
+					rSnip = candTxt
+				endIf
+			endIf
+		EndForEach
+	endIf
 	if StringLength(rSnip) > 48
 		rSnip = StringLeft(rSnip, 48)
 	endIf
-	if rSnip != gsGfjNativeReaderBodySnippet
+	if !StringIsBlank(rSnip) && rSnip != gsGfjNativeReaderBodySnippet
 		GfjSendTrace("native-boundary-snippet")
 		return false
 	endIf
+endIf
+if !targetFound
+	; Gmail redraws (lazy images, Smart Reply chips) can reassign volatile fsID on the
+	; single restricted .a3s body without losing JAWS's virtual restriction. Update in place
+	; so we do not re-restrict and reset the user's reading cursor.
+	if readableBodies == 1 && soleReadableID
+		giGfjReaderBodyID = soleReadableID
+		return true
+	endIf
+	if !giGfjReaderBodyID && bodies.length <= 1
+		return true
+	endIf
+	GfjSendTrace("native-boundary-target-missing")
+	return false
 endIf
 return true
 EndFunction
@@ -1169,12 +1255,11 @@ EndFunction
 int function GfjLooksLikeGmailChromeLine(string rawLine)
 var string l = StringLower(StringTrimLeadingAndTrailingBlanks(rawLine))
 if !l return false endIf
-if StringContains(l, "more message options") || StringContains(l, "not starred") ||
-	StringContains(l, "add reaction") || StringContains(l, "show details") ||
-	StringContains(l, "hide details") || StringContains(l, "show trimmed content") ||
-	StringContains(l, "react with an emoji") || StringContains(l, "main region end") ||
-	StringContains(l, "list end") || StringContains(l, "ago)") ||
-	l == "to me" || l == "calendar" || l == "keep" || l == "tasks" || l == "contacts"
+if StringContains(l, "more message options") ||
+	StringContains(l, "add reaction") ||
+	StringContains(l, "react with an emoji") ||
+	l == "not starred" || l == "starred" ||
+	l == "main region end"
 	return true
 endIf
 return false
@@ -1220,11 +1305,11 @@ if snapToAnchor
 	if freshBody && gsGfjReaderAnchorText && GfjRestoreBodyAnchor(freshBody, gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
 		return true
 	endIf
-	if gsGfjReaderAnchorNode
-		MoveToElementWithUniqueID(hexToDec(gsGfjReaderAnchorNode))
-		if !gsGfjReaderAnchorText || StringTrimLeadingAndTrailingBlanks(GetLine()) == gsGfjReaderAnchorText
-			return true
-		endIf
+	if gsGfjReaderAnchorNode && gsGfjReaderAnchorText && GfjMoveToWrappedNodeLine(gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
+		return true
+	endIf
+	if giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)
+		return true
 	endIf
 	MoveToElementWithUniqueID(targetBodyID)
 endIf
@@ -1301,7 +1386,8 @@ endIf
 var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
 var int focusedMsgID = GetFocusedGMailThreadMessageID()
 var int msgShifted = (giGfjReaderShellID && focusedMsgID && focusedMsgID != giGfjReaderShellID)
-if IsVirtualDocumentViewRestricted() && !gbGfjReaderDocDirty && !msgShifted && !GfjLooksLikeGmailChromeLine(line)
+; Fast path: 0 ms pure arrowing (matching 1.1.5) whenever native restriction is holding and we are not on Gmail chrome.
+if IsVirtualDocumentViewRestricted() && !msgShifted && !GfjLooksLikeGmailChromeLine(line)
 	return
 endIf
 gbGfjReaderDocDirty = false
@@ -1322,8 +1408,8 @@ endIf
 var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
 var int focusedMsgID = GetFocusedGMailThreadMessageID()
 var int msgShifted = (giGfjReaderShellID && focusedMsgID && focusedMsgID != giGfjReaderShellID)
-; Fast path: 0 ms when restricted, document clean, same message, and not on Gmail header/sidebar chrome.
-if IsVirtualDocumentViewRestricted() && !gbGfjReaderDocDirty && !msgShifted && !GfjLooksLikeGmailChromeLine(line)
+; Fast path: 0 ms when restricted, same message, and not on Gmail header/sidebar chrome.
+if IsVirtualDocumentViewRestricted() && !msgShifted && !GfjLooksLikeGmailChromeLine(line)
 	return
 endIf
 gbGfjReaderDocDirty = false
@@ -1373,13 +1459,16 @@ if !GfjIsNativeRestrictionHolding()
 		var string freshShellID = GetGMailNodeAttribute(freshShell, "fsID")
 		if freshBodyID
 			var string curLine = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
+			var int curRow = GetCursorRow()
 			if IsFormsModeActive() TurnOffFormsMode(FormsModeEventSpeechSilent) endIf
 			if !IsVirtualPCCursor() SilentlyToggleVPC(1) endIf
 			if freshShellID giGfjReaderShellID = hexToDec(freshShellID) endIf
 			giGfjReaderBodyID = hexToDec(freshBodyID)
 			GfjIndexReaderBody(freshBody)
 			RestrictToConversationMessage(giGfjReaderBodyID)
-			if !curLine || !GfjRestoreBodyAnchor(freshBody, cscNull, curLine)
+			if !(curLine && GfjRestoreBodyAnchor(freshBody, cscNull, curLine)) &&
+				!(curRow > 0 && GfjRestoreSavedVirtualLine(curRow, curLine)) &&
+				!(giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText))
 				MoveToElementWithUniqueID(giGfjReaderBodyID)
 			endIf
 			GfjSendTrace("native-boundary-reapplied:" + IntToString(IsVirtualDocumentViewRestricted()))
@@ -1416,16 +1505,20 @@ if (!targetBodyID || !targetShellID || GetFocusedGMailThreadMessageID() != targe
 endIf
 if !targetBodyID return false endIf
 var string text = StringTrimLeadingAndTrailingBlanks(GetLine())
+var int curRow = GetCursorRow()
 var string nodeID = GfjReaderAnchorID(text)
 RestrictToConversationMessage(targetBodyID)
-if freshBody && text && GfjRestoreBodyAnchor(freshBody, cscNull, text)
+if freshBody && text && GfjRestoreBodyAnchor(freshBody, nodeID, text)
 	return true
 endIf
-if nodeID && text
-	MoveToElementWithUniqueID(hexToDec(nodeID))
-	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == text
-		return true
-	endIf
+if nodeID && text && GfjMoveToWrappedNodeLine(nodeID, StringLeft(text, 160))
+	return true
+endIf
+if curRow > 0 && GfjRestoreSavedVirtualLine(curRow, StringLeft(text, 160))
+	return true
+endIf
+if giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)
+	return true
 endIf
 ; The prior line is unavailable. Keep the return inside the original body.
 MoveToElementWithUniqueID(targetBodyID)
@@ -1529,7 +1622,8 @@ giGfjBodySettleWait = 0
 GfjArmReaderSettling(messageID)
 if bodyID
 	RestrictToConversationMessage(hexToDec(bodyID))
-elif messageID && !IsVirtualDocumentViewRestricted()
+endIf
+if !IsVirtualDocumentViewRestricted() && messageID
 	RestrictToConversationMessage(messageID)
 endIf
 var int wasRestoringReturn = (giGfjSavedReturnLineNum > 0)
@@ -2223,12 +2317,19 @@ if UserBufferIsActive()
 	if gbGfjHelpViewerActive
 		gbGfjHelpViewerActive = false
 		UserBufferDeactivate()
-		if !gbGfjHelpPrevVpc
+		if gbGfjHelpPrevVpc
+			if !IsVirtualDocumentViewRestricted()
+				GfjReclaimVerifiedReaderRestriction(true)
+			endIf
+			SayLine()
+		else
 			if IsVirtualPCCursor()
 				SilentlyToggleVPC(0)
 			endIf
 			if gbGfjHelpFromList && GetObjectSubtypeCode() != wt_row
 				GfjVerifyListFocus()
+			else
+				SayObjectTypeAndText()
 			endIf
 		endIf
 		return

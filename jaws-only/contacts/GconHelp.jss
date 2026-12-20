@@ -1,5 +1,56 @@
-; Google Contacts for JAWS 2.0.0 - Semantic HTML Help Center, Keyboard Reference, and Context Help
-; Uses native JAWS Results Viewer HTML APIs (zero myExtensions/ResultsViewer.jkm required).
+; Google Contacts for JAWS 2.0.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help
+; Uses native JAWS Virtual Viewer UserBuffer APIs inside contacts.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
+
+string function GconFormatHelpForUserBuffer(string bodyHtml)
+var string nl = cscBufferNewLine
+var string s = bodyHtml
+s = StringReplaceSubStrings(s, "<h1>", cscNull)
+s = StringReplaceSubStrings(s, "</h1>", nl + nl)
+s = StringReplaceSubStrings(s, "<h2>", nl + "Section: ")
+s = StringReplaceSubStrings(s, "<h2 ", nl + "Section: <h2 ")
+s = StringReplaceSubStrings(s, "</h2>", nl)
+s = StringReplaceSubStrings(s, "<p>", cscNull)
+s = StringReplaceSubStrings(s, "</p>", nl + nl)
+s = StringReplaceSubStrings(s, "<li>", "  * ")
+s = StringReplaceSubStrings(s, "</li>", nl)
+s = StringReplaceSubStrings(s, "</ul>", nl)
+s = StringReplaceSubStrings(s, "</ol>", nl)
+s = StringReplaceSubStrings(s, "<ul>", cscNull)
+s = StringReplaceSubStrings(s, "<ol>", cscNull)
+s = StringReplaceSubStrings(s, "</nav>", cscNull)
+s = StringReplaceSubStrings(s, "<strong>", cscNull)
+s = StringReplaceSubStrings(s, "</strong>", cscNull)
+s = StringReplaceSubStrings(s, "<em>", cscNull)
+s = StringReplaceSubStrings(s, "</em>", cscNull)
+s = StringReplaceSubStrings(s, "<code>", cscNull)
+s = StringReplaceSubStrings(s, "</code>", cscNull)
+s = StringReplaceSubStrings(s, "</a>", cscNull)
+var int guard = 0
+var int lt = StringContains(s, "<")
+while lt > 0 && guard < 160
+	var int gt = StringContains(SubString(s, lt, StringLength(s) - lt + 1), ">")
+	if gt > 0
+		var string before = cscNull
+		if lt > 1 before = StringLeft(s, lt - 1) endIf
+		var int afterStart = lt + gt
+		var string after = cscNull
+		if afterStart <= StringLength(s)
+			after = SubString(s, afterStart, StringLength(s) - afterStart + 1)
+		endIf
+		s = before + after
+		lt = StringContains(s, "<")
+	else
+		lt = 0
+	endIf
+	guard = guard + 1
+endWhile
+s = StringReplaceSubStrings(s, "&quot;", "\"")
+s = StringReplaceSubStrings(s, "&#39;", "'")
+s = StringReplaceSubStrings(s, "&lt;", "<")
+s = StringReplaceSubStrings(s, "&gt;", ">")
+s = StringReplaceSubStrings(s, "&amp;", "&")
+return StringTrimLeadingAndTrailingBlanks(s)
+EndFunction
 
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
 if GconInDetailsVirtualReader()
@@ -13,16 +64,12 @@ elif UserBufferIsActive()
 endIf
 gbGconHelpPrevVpc = IsVirtualPCCursor()
 gbGconHelpViewerActive = true
-var string docHtml =
-	"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
-	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'none'; script-src 'none';\">" +
-	"<title>" + winTitle + "</title></head><body><div id=\"gcon-help-doc\">" +
-	bodyHtml +
-	"</div></body></html>"
-UserBufferClearResultsViewer()
-UpdateResultsViewerTitle(winTitle)
-UserBufferAddTextResultsViewer(docHtml)
+var string rendered = GconFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
+UserBufferClear()
+UserBufferAddText(rendered)
 UserBufferActivate()
+JAWSTopOfFile()
+SayLine()
 EndFunction
 
 string function GconBuildHotKeyHelpHtml()

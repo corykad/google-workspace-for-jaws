@@ -205,7 +205,7 @@ if IsFocusOnMenu() return false endIf
 if messageLevel > 0 && GfjHandleInlineDraftFocus() return false endIf
 ; Virtual movement can report a fresh focus event on the same shell.
 ; Reapplying restriction here resets the virtual cursor to the header.
-if gbConversationMessageIsVirtualized && giVirtualizedConversationMessageID == messageID && IsVirtualPCCursor()
+if gbConversationMessageIsVirtualized && giVirtualizedConversationMessageID == messageID && IsVirtualPCCursor() && IsVirtualDocumentViewRestricted()
 	if messageLevel == 0 return true endIf
 	return false
 endIf

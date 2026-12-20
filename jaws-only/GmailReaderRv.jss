@@ -114,13 +114,24 @@ string function GfjRvBodySnippet(object ByRef shell)
 if !shell return cscNull endIf
 var object body = shell.selectSingleNode("(.//*[contains(concat(' ',@class,' '),' a3s ')])[1]")
 if !body return cscNull endIf
-var object st = body.selectSingleNode("(.//Static[@fsText!=''])[1]")
-if !st return cscNull endIf
-var string txt = StringTrimLeadingAndTrailingBlanks(GetGMailNodeAttribute(st, "fsText"))
-if StringLength(txt) > 48
-	let txt = StringLeft(txt, 48)
-endIf
-return txt
+var object stList = body.selectNodes(".//Static[@fsText!='']")
+if !stList return cscNull endIf
+var string nbsp = MakeCharacterFromValue(160)
+var string nnbsp = MakeCharacterFromValue(8239)
+var object st
+ForEach st in stList
+	var string txt = GetGMailNodeAttribute(st, "fsText")
+	let txt = StringReplaceSubstrings(txt, nbsp, " ")
+	let txt = StringReplaceSubstrings(txt, nnbsp, " ")
+	let txt = StringTrimLeadingAndTrailingBlanks(txt)
+	if !StringIsBlank(txt)
+		if StringLength(txt) > 48
+			let txt = StringLeft(txt, 48)
+		endIf
+		return txt
+	endIf
+EndForEach
+return cscNull
 EndFunction
 
 ; Pure native JSL dual rolling hash so persisted [NativeOrigin] fingerprints
