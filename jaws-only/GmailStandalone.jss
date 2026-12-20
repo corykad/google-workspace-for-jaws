@@ -366,7 +366,16 @@ EndFunction
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-return IsOnWebPage() && StringLower(GetDomainName()) == "mail.google.com"
+if !IsOnWebPage() return false endIf
+if StringLower(GetDomainName()) == "mail.google.com" return true endIf
+var string path = StringLower(GetDocumentPath())
+if StringContains(path, "mail.google.com") return true endIf
+var string title = GetWindowName(GetAppMainWindow(GetFocus()))
+if !StringIsBlank(GfjRvExtractAccountFromTitle(title)) &&
+	(StringContainsCaseInsensitive(title, " - Gmail") || StringContainsCaseInsensitive(title, " Mail - "))
+	return true
+endIf
+return false
 EndFunction
 
 int function GfjHandleQuickNavKeyMode()
@@ -549,6 +558,14 @@ gsGfjNativeReaderFingerprint = cscNull
 gsGfjNativeReaderBodySnippet = cscNull
 gsGfjNativeReaderAccount = cscNull
 gsGfjNativeReaderPath = cscNull
+giGfjReaderBodyID = 0
+giGfjReaderShellID = 0
+ghGfjReaderBodyDocument = Null()
+gsGfjReaderBodyTitle = cscNull
+gsGfjReaderAnchorMessage = cscNull
+gsGfjReaderAnchorNode = cscNull
+gsGfjReaderAnchorText = cscNull
+giGfjReaderAnchorRow = 0
 gbGfjSingleMessage = false
 ghGfjSearchDocument = Null()
 gbGfjReadingSearchResult = false
@@ -964,7 +981,7 @@ if nodeID
 	endIf
 endIf
 ; A redraw may replace the text node. Accept only a unique exact line.
-var object nodes = body.selectNodes(".//*[self::Static or self::Text][@fsID]")
+var object nodes = body.selectNodes(".//*[self::Static or self::Text or self::Link or self::Heading or self::Paragraph][@fsID]")
 var object item
 var string matchID
 var int matchOffset
@@ -982,7 +999,7 @@ EndFunction
 
 void function GfjIndexReaderBody(object ByRef body)
 giGfjReaderLineCount = 0
-var object nodes = body.selectNodes(".//*[self::Static or self::Text][@fsID][not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
+var object nodes = body.selectNodes(".//*[self::Static or self::Text or self::Link or self::Heading or self::Paragraph][@fsID][not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
 if !nodes || nodes.length < 1 || nodes.length > 512 return endIf
 gaGfjReaderLineTexts = new stringArray[512]
 gaGfjReaderLineIDs = new stringArray[512]
@@ -1037,16 +1054,15 @@ if gbGfjSuspended || !GfjInGmail() || GetFocus() != ghGfjReaderBodyDocument ||
 endIf
 var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
 var string nodeID = GfjReaderAnchorID(line)
-if !nodeID || !line
-	gsGfjReaderAnchorMessage = cscNull
-	GfjSendTrace("app-anchor-unavailable")
-	return
-endIf
 gsGfjReaderAnchorMessage = gsGfjCurrentMessage
 gsGfjReaderAnchorNode = nodeID
-gsGfjReaderAnchorText = line
+gsGfjReaderAnchorText = StringLeft(line, 160)
 giGfjReaderAnchorRow = GetCursorRow()
 if giGfjReaderAnchorRow < 1 giGfjReaderAnchorRow = 1 endIf
+if !nodeID || !line
+	GfjSendTrace("app-anchor-row-only")
+	return
+endIf
 GfjSendTrace("app-anchor-saved")
 EndFunction
 
@@ -1057,6 +1073,33 @@ if qPos > 0
 	p = StringLeft(p, qPos - 1)
 endIf
 return p
+EndFunction
+
+int function GfjIsGmailPath(string rawPath)
+var string lp = StringLower(StringTrimLeadingAndTrailingBlanks(rawPath))
+return StringContains(lp, "mail.google.com") || StringStartsWith(lp, "#")
+EndFunction
+
+int function GfjReaderPathMatches(string curPath, string savedPath)
+if !StringIsBlank(savedPath) && curPath == savedPath
+	return true
+endIf
+; Gmail can render the message body before updating window.location.hash from
+; #inbox to #inbox/<threadId>. Accept the refined thread path when the caller
+; has already verified document HWND, title, account, and focused shell ID.
+if !StringIsBlank(savedPath) && StringStartsWith(curPath, savedPath + "/")
+	gsGfjNativeReaderPath = curPath
+	return true
+endIf
+; JAWS can transiently report a sibling tab or Gmail side-panel iframe domain
+; (e.g. contacts.google.com) while focus, title, account, and message shell ID still match Gmail.
+if !GfjIsGmailPath(curPath)
+	return true
+endIf
+if StringIsBlank(savedPath)
+	return true
+endIf
+return false
 EndFunction
 
 int function GfjOnSearchRoute()
@@ -1145,7 +1188,7 @@ endIf
 var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
 var string curPath = GfjNormalizeConversationPath(GetDocumentPath())
 if StringIsBlank(gsGfjNativeReaderAccount) || curAccount != gsGfjNativeReaderAccount ||
-	StringIsBlank(gsGfjNativeReaderPath) || curPath != gsGfjNativeReaderPath
+	!GfjReaderPathMatches(curPath, gsGfjNativeReaderPath)
 	return false
 endIf
 var int targetBodyID = giGfjReaderBodyID
@@ -1188,22 +1231,64 @@ endIf
 return true
 EndFunction
 
+int function GfjReclaimVerifiedReaderRestriction(int restoreAnchor)
+if gbGfjSuspended || giGfjJob || GfjInEditor() || GfjInInlineDraft() || IsFocusOnMenu() ||
+	UserBufferIsActive() || UserBufferIsActiveResultsViewer()
+	return false
+endIf
+if !giGfjReaderBodyID || !giGfjReaderShellID || !gsGfjNativeReaderFingerprint ||
+	GetFocus() != ghGfjReaderBodyDocument ||
+	GetWindowName(GetAppMainWindow(GetFocus())) != gsGfjReaderBodyTitle ||
+	GetFocusedGMailThreadMessageID() != giGfjReaderShellID
+	return false
+endIf
+var string returnAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
+var string returnPath = GfjNormalizeConversationPath(GetDocumentPath())
+if StringIsBlank(gsGfjNativeReaderAccount) || returnAccount != gsGfjNativeReaderAccount ||
+	!GfjReaderPathMatches(returnPath, gsGfjNativeReaderPath)
+	return false
+endIf
+if IsFormsModeActive()
+	TurnOffFormsMode(FormsModeEventSpeechSilent)
+endIf
+if !IsVirtualPCCursor()
+	SilentlyToggleVPC(1)
+endIf
+GfjSendTrace("return-body-restrict")
+RestrictToConversationMessage(giGfjReaderBodyID)
+gbConversationMessageIsVirtualized = true
+giVirtualizedConversationMessageID = giGfjReaderShellID
+if !IsVirtualDocumentViewRestricted()
+	if !GfjRelockNativeReaderBody(restoreAnchor)
+		return false
+	endIf
+	return true
+endIf
+if restoreAnchor && gsGfjReaderAnchorMessage == gsGfjCurrentMessage
+	if gsGfjReaderAnchorNode
+		MoveToElementWithUniqueID(hexToDec(gsGfjReaderAnchorNode))
+		if !gsGfjReaderAnchorText || StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == gsGfjReaderAnchorText
+			GfjScheduleNativeBoundaryVerify(1)
+			return true
+		endIf
+	endIf
+	if giGfjReaderAnchorRow > 0
+		GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)
+	endIf
+endIf
+GfjScheduleNativeBoundaryVerify(1)
+return IsVirtualDocumentViewRestricted()
+EndFunction
+
 void function GfjRecoverReaderRestriction()
 ; Fast path: if restriction flag is on and we are not on Gmail chrome, zero overhead.
 ; JAWS can clear the vendor virtualization flag when returning from another Chrome tab.
-; Reclaim only the same verified reader owner before the first arrow can reach Gmail chrome.
-if !gbConversationMessageIsVirtualized && !IsVirtualDocumentViewRestricted() &&
-	!gbGfjSuspended && !giGfjJob && IsVirtualPCCursor() && !IsFormsModeActive() &&
-	giGfjReaderBodyID && giGfjReaderShellID && gsGfjNativeReaderFingerprint &&
-	GetFocus() == ghGfjReaderBodyDocument &&
-	GetWindowName(GetAppMainWindow(GetFocus())) == gsGfjReaderBodyTitle &&
-	GetFocusedGMailThreadMessageID() == giGfjReaderShellID
-	var string returnAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
-	var string returnPath = GfjNormalizeConversationPath(GetDocumentPath())
-	if returnAccount == gsGfjNativeReaderAccount && returnPath == gsGfjNativeReaderPath
-		GfjSendTrace("return-body-restrict")
-		RestrictToConversationMessage(giGfjReaderBodyID)
-	endIf
+; Reclaim only the same verified reader owner before the first navigation key can reach Gmail chrome.
+if (!gbConversationMessageIsVirtualized || !IsVirtualDocumentViewRestricted()) &&
+	GfjReclaimVerifiedReaderRestriction(true)
+	gbGfjCanRecoverRestriction = true
+	gbGfjReaderDocDirty = false
+	return
 endIf
 if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
 	!IsVirtualPCCursor() || IsFormsModeActive()
@@ -1276,7 +1361,7 @@ endIf
 var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
 var string curPath = GfjNormalizeConversationPath(GetDocumentPath())
 if StringIsBlank(gsGfjNativeReaderAccount) || curAccount != gsGfjNativeReaderAccount ||
-	StringIsBlank(gsGfjNativeReaderPath) || curPath != gsGfjNativeReaderPath
+	!GfjReaderPathMatches(curPath, gsGfjNativeReaderPath)
 	return
 endIf
 if !GfjIsNativeRestrictionHolding()
@@ -1410,8 +1495,12 @@ if !gbGfjSuspended && gbGfjVendorQuickNavSuppressed
 	gbGfjVendorQuickNavSuppressed = false
 	SetJcfOption(OPT_QUICK_KEY_NAVIGATION_MODE, giSavedQuickNavKeyMode)
 endIf
-if (needSettle || !IsVirtualPCCursor() || IsFormsModeActive()) && giGfjBodySettleWait < 4
+if (needSettle || !IsVirtualPCCursor() || IsFormsModeActive()) && giGfjBodySettleWait < 8
 	giGfjBodySettleWait = giGfjBodySettleWait + 1
+	return false
+endIf
+if !IsVirtualPCCursor() || IsFormsModeActive()
+	GfjEnsureVirtualCursor()
 	return false
 endIf
 ; Constrain the virtual buffer to the body. A shell-level restriction includes the header.
@@ -1419,7 +1508,12 @@ giGfjReaderShellID = messageID
 ghGfjReaderBodyDocument = GetFocus()
 gsGfjReaderBodyTitle = GetWindowName(GetAppMainWindow(ghGfjReaderBodyDocument))
 gsGfjNativeReaderAccount = GfjRvExtractAccountFromTitle(gsGfjReaderBodyTitle)
-gsGfjNativeReaderPath = GfjNormalizeConversationPath(GetDocumentPath())
+var string detectedPath = GfjNormalizeConversationPath(GetDocumentPath())
+if GfjIsGmailPath(detectedPath)
+	gsGfjNativeReaderPath = detectedPath
+else
+	gsGfjNativeReaderPath = cscNull
+endIf
 var object fpDoc = doc
 if !fpDoc fpDoc = GetFSXMLDomDocUnrestricted() endIf
 gsGfjNativeReaderFingerprint = GfjRvMessageFingerprint(fpDoc, shell)
@@ -1771,6 +1865,10 @@ else
 	if giGfjJob == gfjVerifyMessage && !doc
 		; Returning from a modal can leave unrestricted XML unavailable while the focused shell is live.
 		doc = GetFSXMLDomDoc()
+		if !doc && GetFocusedGMailThreadMessageID() && !GfjInEditor() && !GfjInInlineDraft() &&
+			(IsFormsModeActive() || !IsVirtualPCCursor())
+			GfjEnsureVirtualCursor()
+		endIf
 		if !doc && giGfjAttempts == 45 && GetFocusedGMailThreadMessageID() && !GfjInEditor()
 			GfjEnsureVirtualCursor()
 			Refresh()
@@ -1785,6 +1883,12 @@ else
 		endIf
 		gsGfjReaderDiag = "no document"
 		if !doc doc = GetFSXMLDomDoc() endIf
+		if !doc && GetFocusedGMailThreadMessageID() && !GfjInEditor() && !GfjInInlineDraft() &&
+			(IsFormsModeActive() || !IsVirtualPCCursor())
+			; Forms Mode or VPC off blocks GetFSXMLDomDoc; clear it on any tick once the message has focus.
+			GfjEnsureVirtualCursor()
+			GfjSendTrace("open-clear-forms")
+		endIf
 		if !doc && giGfjAttempts == 55 && GetFocusedGMailThreadMessageID() && !GfjInEditor()
 			; Rebuild a stale virtual buffer once after Chrome enters the message.
 			GfjEnsureVirtualCursor()
@@ -2088,6 +2192,7 @@ gbGfjThreadFromList = true
 if GfjOpenInboxRow(gfjThread) return endIf
 gbGfjThreadFromList = false
 if IsVirtualPCCursor()
+	GfjRecoverReaderRestriction()
 	PerformScript SayNextCharacter()
 else
 	TypeCurrentScriptKey()
@@ -2925,7 +3030,13 @@ if GfjInEditor() || GfjInInlineDraft()
 	endIf
 	return true
 endIf
-; A virtual buffer refresh can rebuild the same reader without an application return.
+; A virtual buffer refresh or tab return can clear restriction on the same verified reader.
+if (gbGfjReturnPending || !gbConversationMessageIsVirtualized || !IsVirtualDocumentViewRestricted()) &&
+	GfjReclaimVerifiedReaderRestriction(true)
+	gbGfjReturnPending = false
+	GfjSendTrace("return-focus-reclaimed")
+	return true
+endIf
 if (gbGfjReturnPending || !IsVirtualDocumentViewRestricted()) &&
 	GetFocus() == ghGfjReaderBodyDocument && gsGfjReaderAnchorMessage &&
 	GetWindowName(GetAppMainWindow(GetFocus())) == gsGfjReaderBodyTitle &&
@@ -3036,7 +3147,10 @@ EndFunction
 
 void function GfjRunReturnRestore()
 giGfjReturnTimer = 0
-if !gbGfjReturnPending || gbGfjSuspended return endIf
+if gbGfjSuspended return endIf
+if !gbGfjReturnPending && !(giGfjReaderBodyID && giGfjReaderShellID && gsGfjNativeReaderFingerprint)
+	return
+endIf
 giGfjReturnTries = giGfjReturnTries + 1
 if giGfjReturnTries > 30
 	GfjClearSavedReturnPosition()
@@ -3063,7 +3177,9 @@ void function GfjOnAutoFinish()
 GfjLearnStop(true)
 GfjSendTrace("auto-finish")
 GfjRestoreManageSpeech()
-if !gbGfjSuspended && gbConversationMessageIsVirtualized && gsGfjCurrentMessage
+if !gbGfjSuspended && gsGfjCurrentMessage &&
+	(gbConversationMessageIsVirtualized ||
+		(giGfjReaderBodyID && giGfjReaderShellID && gsGfjNativeReaderFingerprint && GetFocus() == ghGfjReaderBodyDocument))
 	var handle savedDoc = ghGfjReaderBodyDocument
 	var string winTitle = gsGfjReaderBodyTitle
 	if winTitle
@@ -3134,7 +3250,7 @@ ghGfjLastAutoOffDoc = Null()
 gbGfjGmailCursorSynced = false
 if GfjRvTryConsumeOnAutoStart() return endIf
 if GfjConsumePendingSendConfirm() return endIf
-if gbGfjReturnPending && !gbGfjSuspended
+if !gbGfjSuspended && (gbGfjReturnPending || (giGfjReaderBodyID && giGfjReaderShellID && gsGfjNativeReaderFingerprint))
 	GfjLoadSavedSessionForReturn()
 	if !giGfjReturnTimer GfjScheduleReturnRestore(3) endIf
 endIf

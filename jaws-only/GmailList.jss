@@ -1203,22 +1203,34 @@ EndFunction
 
 Script GfjExtendUp ()
 if GfjFastExtendArrow(-1) return endIf
-if !GfjMoveList(-1, gfjListExtend) PerformScript SelectPriorLine() endIf
+if !GfjMoveList(-1, gfjListExtend)
+	GfjRecoverReaderRestriction()
+	PerformScript SelectPriorLine()
+endIf
 EndScript
 
 Script GfjExtendDown ()
 if GfjFastExtendArrow(1) return endIf
-if !GfjMoveList(1, gfjListExtend) PerformScript SelectNextLine() endIf
+if !GfjMoveList(1, gfjListExtend)
+	GfjRecoverReaderRestriction()
+	PerformScript SelectNextLine()
+endIf
 EndScript
 
 Script GfjListUp ()
 if GfjFastKeepArrow(-1) return endIf
-if !GfjMoveList(-1, gfjListKeep) PerformScript ControlUpArrow() endIf
+if !GfjMoveList(-1, gfjListKeep)
+	GfjRecoverReaderRestriction()
+	PerformScript ControlUpArrow()
+endIf
 EndScript
 
 Script GfjListDown ()
 if GfjFastKeepArrow(1) return endIf
-if !GfjMoveList(1, gfjListKeep) PerformScript ControlDownArrow() endIf
+if !GfjMoveList(1, gfjListKeep)
+	GfjRecoverReaderRestriction()
+	PerformScript ControlDownArrow()
+endIf
 EndScript
 
 Script GfjPlainUp ()
@@ -1290,19 +1302,47 @@ endIf
 EndScript
 
 Script GfjListHome ()
-if !GfjMoveList(gfjJumpFirst, gfjListPlain) PerformScript JAWSHome() endIf
+if !GfjMoveList(gfjJumpFirst, gfjListPlain)
+	GfjRecoverReaderRestriction()
+	PerformScript JAWSHome()
+	if GfjInConversationReader()
+		GfjEnforceBodyLockAfterMove()
+		GfjRememberReaderAnchor()
+	endIf
+endIf
 EndScript
 
 Script GfjListEnd ()
-if !GfjMoveList(gfjJumpLast, gfjListPlain) PerformScript JAWSEnd() endIf
+if !GfjMoveList(gfjJumpLast, gfjListPlain)
+	GfjRecoverReaderRestriction()
+	PerformScript JAWSEnd()
+	if GfjInConversationReader()
+		GfjEnforceBodyLockAfterMove()
+		GfjRememberReaderAnchor()
+	endIf
+endIf
 EndScript
 
 Script GfjListPageUp ()
-if !GfjMoveList(-10, gfjListPlain) PerformScript JAWSPageUp() endIf
+if !GfjMoveList(-10, gfjListPlain)
+	GfjRecoverReaderRestriction()
+	PerformScript JAWSPageUp()
+	if GfjInConversationReader()
+		GfjEnforceBodyLockAfterMove()
+		GfjRememberReaderAnchor()
+	endIf
+endIf
 EndScript
 
 Script GfjListPageDown ()
-if !GfjMoveList(10, gfjListPlain) PerformScript JAWSPageDown() endIf
+if !GfjMoveList(10, gfjListPlain)
+	GfjRecoverReaderRestriction()
+	PerformScript JAWSPageDown()
+	if GfjInConversationReader()
+		GfjEnforceBodyLockAfterMove()
+		GfjRememberReaderAnchor()
+	endIf
+endIf
 EndScript
 
 Script GfjToggleSelection ()
