@@ -142,6 +142,7 @@ globals
 	int giGconDetailsHelpRow,
 	int giGconHelpRestoreTimer,
 	int giGconPendingHelpTimer,
+	int gbGconHelpModalReturning,
 	string gsGconPendingHelpTitle,
 	string gsGconPendingHelpBody,
 	string gsGconCardName,
@@ -617,6 +618,7 @@ if giGconPendingHelpTimer
 endIf
 gsGconPendingHelpTitle = cscNull
 gsGconPendingHelpBody = cscNull
+gbGconHelpModalReturning = false
 var int closeOwnedBuffer = gbGconInDetailsReader
 gbGconInDetailsReader = false
 gbGconRestoreDetailsAfterHelp = false
@@ -633,6 +635,7 @@ EndFunction
 
 void function GconRestoreReaderAfterHelp()
 giGconHelpRestoreTimer = 0
+gbGconHelpModalReturning = false
 if !gbGconRestoreDetailsAfterHelp return endIf
 gbGconRestoreDetailsAfterHelp = false
 if !gbGconSuspended && !UserBufferIsActive() && GconReaderOwnsCurrentDocument()
@@ -663,9 +666,13 @@ giGconObservedTab = tabID
 ghGconObservedBrowser = GetAppMainWindow(hWnd)
 if GconLearnIsActive() GconLearnStop(true) endIf
 if (gbGconInDetailsReader || gbGconRestoreDetailsAfterHelp) && (!tabID || tabID != giGconReaderTabID || ghGconObservedBrowser != ghGconReaderBrowser)
-	GconInvalidateReader()
-	GconCancelJob()
-	GconScheduleVpcOff()
+	if gbGconHelpModalReturning && tabID && ghGconObservedBrowser == ghGconReaderBrowser
+		giGconReaderTabID = tabID
+	else
+		GconInvalidateReader()
+		GconCancelJob()
+		GconScheduleVpcOff()
+	endIf
 endIf
 BrowserTabChangedEvent(tabID, hWnd)
 EndFunction

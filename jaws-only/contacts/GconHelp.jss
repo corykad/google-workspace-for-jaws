@@ -218,6 +218,11 @@ EndFunction
 
 void function GconOpenPendingHtmlHelp()
 giGconPendingHelpTimer = 0
+if InHJDialog()
+	giGconPendingHelpTimer = ScheduleFunction("GconOpenPendingHtmlHelp", 2)
+	return
+endIf
+gbGconHelpModalReturning = false
 var string title = gsGconPendingHelpTitle
 var string body = gsGconPendingHelpBody
 gsGconPendingHelpTitle = cscNull
@@ -260,18 +265,21 @@ var string items =
 	"10. Interactive Learning Center (Alt+Shift+F2)|" +
 	"11. Troubleshooting and Privacy|" +
 	"12. About Google Workspace for JAWS " + gconVersion
+gbGconHelpModalReturning = true
 var int choice = DlgSelectItemInList(items, "Google Contacts for JAWS " + gconVersion + " - Help Center", false)
 if choice <= 0
 	if fromDetails && gbGconRestoreDetailsAfterHelp && !giGconHelpRestoreTimer
-		giGconHelpRestoreTimer = ScheduleFunction("GconRestoreReaderAfterHelp", 2)
+		giGconHelpRestoreTimer = ScheduleFunction("GconRestoreReaderAfterHelp", 4)
 		return
 	endIf
+	gbGconHelpModalReturning = false
 	if !gbGconHelpPrevVpc && IsVirtualPCCursor()
 		GconSilentlyToggleVPC(0)
 	endIf
 	return
 endIf
 if choice == 10
+	gbGconHelpModalReturning = false
 	if fromDetails GconInvalidateReader() endIf
 	PerformScript GconLearningCenter()
 	return
@@ -319,7 +327,7 @@ endIf
 gsGconPendingHelpTitle = title
 gsGconPendingHelpBody = body
 ; Wait for the modal chooser to return focus to Chrome before activating UserBuffer.
-giGconPendingHelpTimer = ScheduleFunction("GconOpenPendingHtmlHelp", 2)
+giGconPendingHelpTimer = ScheduleFunction("GconOpenPendingHtmlHelp", 4)
 EndFunction
 
 Script GconHelpCenter ()
