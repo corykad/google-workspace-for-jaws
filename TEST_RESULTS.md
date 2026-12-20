@@ -1,3 +1,7 @@
+## Desktop contact position and training
+
+Contacts A71960D7 restored Name and Employment and Email Addresses on Twin 1 and Full name on Twin 2 after direct Help. Alt+Shift+F1 from Twin 2 announced the Welcome topic via COM Enter, then Insert+Up read the browser document. H reached a web heading and Escape left Details. All seven Contacts lessons passed with 29 physical steps, COM lesson selection, 7/7 on reopen, tab-switch pause and exact INI rollback. All nine groups including Launcher passed. Rebuilt Setup SHA256 26BCAA1E3AB25A57D7C34A0C5E2735FF6F87A67880AAB541EBC186F73D2477D6 and Portable E7BEFA8630471E75480D36CE95FAA448E3E5E88939CC0910D6FE8D8FDDA7D9AB. Portable install, repeat install and exact rollback passed in isolated 2026 and 2027 profiles. All three 2027 packaged application binaries matched the live files.
+
 ## Final contents-link candidate
 
 Final JAWS 2027 Chrome command references. Insert+F6 listed 13 Gmail, 10 Calendar and 9 Contacts headings. Say All read text. H, Down and Enter activated the first link in each reference and the third in Contacts. Insert+Up confirmed level 2 at the matching destination. Escape returned to the app. List dialog selection, other Help surfaces, minimal install and exact reader return remain unverified.

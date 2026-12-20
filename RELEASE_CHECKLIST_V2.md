@@ -1,10 +1,10 @@
-> Production approval is pending. Workspace has 227 Pass, 31 Not tested and one historical Fail (superseded SRCH-03). Contacts has 17 Pass and 8 Not tested. The December 20 working matrix included prior CONT-07, CONT-08 and CONT-22 results. Preserve the original evidence and verify advanced option activation before signoff.
+> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 227 Pass, 31 Not tested and one historical Fail (superseded SRCH-03). Contacts has 18 Pass, 6 Not tested and 1 Fail. CONT-21 passed. CONT-20 fails on Help Center selection from Details. The direct Help row repair passed. The December 20 working matrix included prior CONT-07, CONT-08 and CONT-22 results. Preserve the original evidence and verify advanced option activation before signoff.
 
 # Version 2.0.0 Release Checklist (`v2-google-contacts`)
 
 > **Version 1 Protection:** The stable Version `1.2.0` release checklist remains preserved in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), `master` remains frozen at `e859808`, and `1.2.0` packages in `jaws-only/dist/` are untouched.
 
-## Bootstrap & Infrastructure (`CORYLONOVO`)
+## Historical bootstrap (outside current acceptance scope)
 - [x] New Windows development machine (`CORYLONOVO`, `ckadl`, Windows NT 10.0.26340.0) discovered and verified (JAWS 2027 `enu`, Chrome `159.0.8154.58`, Edge `160.0.4443.13`, Python `3.13.17`, Node `v24.23.0`, Git `2.56.1`).
 - [x] `jaws-live-test` MCP server restored on `127.0.0.1:8765`, made portable (hardcoded `H:` path removed, dynamic JAWS discovery + deadlock-free `jaws_activate_window`), configured in `C:\Users\ckadl\.gemini\config\mcp_config.json`, and automated via `jaws-only/Bootstrap-DevEnvironment.ps1`.
 - [x] Pre-development backup of `%APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu` (330 files) saved to `%LOCALAPPDATA%\GmailForJAWS\Backups\corylonovo-bootstrap-20261214`.
@@ -14,7 +14,7 @@
 - [x] **Priority One (`CONT-04`, `CONT-25`)**: User-reported `Enter` contact-details defect reproduced live, root-caused (dead `JcPRM` spacer vs real focusable `dgqZp` button + `GconCleanText` infinite loop on `pgIK8e`), replaced with dedicated clutter-free Virtual Contact Details Reader (`Up`/`Down`, `H`/`Shift+H`, `Alt+1`–`Alt+9`, `Escape` restoration), and live-verified via physical OS keys on disposable `GCONQA2026 Alpha`.
 - [x] **Core Detection, Search & Selection (`CONT-01`, `CONT-12`, `CONT-14`)**: Live-verified via physical OS keys (`Insert+Q`, `Ctrl+E` search + exact search-result restoration, `Ctrl+Space` toggle + `Alt+Shift+S` status).
 - [x] **Batch 3 Fixes Ready to Compile & Verify**: `Ctrl+N` menu-button selector (`gNYdCf` -> `Create a contact`), blank-line removal in Contact Reader, `GconToggleSelect` duplicate live-region mute, `Escape` return-to-list speech timing.
-- [ ] Complete CONT-03, 09, 11, 13, 16, 20, 21 and 24. Recheck advanced editor activation.
+- [ ] Complete CONT-03, 09, 11, 13, 16, 20 and 24. Recheck advanced editor activation.
   - Dec 19 CORYDESKTOP CONT-13 partial: user manually opened Frequent through the chooser; full option and label verification remains.
 - [ ] Clean up all disposable `GCONQA2026` test fixtures after live verification.
 

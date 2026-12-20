@@ -1,3 +1,7 @@
+## CONT-20 Help Center loses the selected contact (open)
+
+Contacts A71960D7 restored Name and Employment and Email Addresses on Twin 1 and Full name on Twin 2 after direct Help. Alt+Shift+F1 from Twin 2 announced the Welcome topic via COM Enter, then Insert+Up read the browser document. H reached a web heading and Escape left Details. Reproduced twice. Two attempts saved the row before the chooser and delayed activation by 3 then 5 ticks. The latter withheld the restoration flag during the dialog. Both lost reader identity (observed tab present, reader tab 0, details 0). Reverted both. Trace modal ownership and compare manual selection before further changes.
+
 ## GFJ-BUG-HELP-ESC-01 — physical Escape does not dismiss Gmail context Help (Resolved & live-verified on JAWS 2026 + JAWS 2027)
 
 December 20 `CORYDESKTOP` JAWS 2027 confirmation: live physical testing on `HWND 4915352` (`Gmail.jsb` `56A7E605...`, `calendar.google.com.jsb` `E2DAD2F6...`, `contacts.google.com.jsb` `C4770D7E...`) verified `ResultsViewer.exe = 0`, `H`/`Shift+H` section stepping, and **1st physical `Escape`** dismissal across Gmail (Inbox `Insert+H`/`Insert+F1` and open native message reader `Insert+F1`, restoring `restricted 1`), Google Calendar (`Insert+H`/`Insert+F1`), and Google Contacts (`Insert+H`/`Insert+F1`). `HELP-01` and `HELP-02` promoted to `Pass`.

@@ -139,6 +139,7 @@ globals
 	int gbGconHelpViewerActive,
 	int gbGconHelpPrevVpc,
 	int gbGconRestoreDetailsAfterHelp,
+	int giGconDetailsHelpRow,
 	int giGconHelpRestoreTimer,
 	string gsGconCardName,
 	string gsGconCardEmployment,
@@ -610,6 +611,7 @@ endIf
 var int closeOwnedBuffer = gbGconInDetailsReader
 gbGconInDetailsReader = false
 gbGconRestoreDetailsAfterHelp = false
+giGconDetailsHelpRow = 0
 GconClearCardCache()
 giGconReaderOriginIndex = 0
 gsGconReaderOriginFingerprint = cscNull

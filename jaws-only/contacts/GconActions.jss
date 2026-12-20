@@ -404,6 +404,11 @@ UserBufferClear()
 UserBufferAddText(gsGconCardBodyText)
 UserBufferActivate()
 JAWSTopOfFile()
+; Both Help dismissal paths check document ownership before rebuilding this card.
+if giGconDetailsHelpRow > 1
+	GotoLineNumber(giGconDetailsHelpRow)
+endIf
+giGconDetailsHelpRow = 0
 EndFunction
 
 ; Dedicated Structured Contact Details Reader (pure native JAWS Virtual Viewer inside contacts.google.com.jsb).
@@ -412,6 +417,7 @@ void function GconHandleDetailsOpen(object ByRef doc)
 if !doc return endIf
 GconClearCardCache()
 gbGconHelpViewerActive = false
+giGconDetailsHelpRow = 0
 gbGconRestoreDetailsAfterHelp = false
 gbGconInDetailsReader = true
 ghGconReaderBrowser = GetAppMainWindow(GetFocus())

@@ -73,6 +73,7 @@ EndFunction
 
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
 if GconInDetailsVirtualReader()
+	giGconDetailsHelpRow = GetCursorRow()
 	gbGconRestoreDetailsAfterHelp = true
 	gbGconInDetailsReader = false
 endIf
