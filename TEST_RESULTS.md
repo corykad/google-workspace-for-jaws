@@ -1,3 +1,10 @@
+## December 20 Laptop & Virtual KEY-* live sweep (13 Passes) and LEARN-06 finding
+
+- **13 `KEY-*` live Passes (`CORYDESKTOP` JAWS 2027 `KeyboardType=Laptop` + Microsoft Edge `525354`, disposable `GFJQA20261220 READER TEST`)**:
+  - `KEY-026` (`Ctrl+D` Common: `Message deleted.`), `KEY-059` (`Alt+Shift+U` Laptop: `Action undone.`), `KEY-060` (`Alt+Shift+C` Laptop: toggled confirm on/off), `KEY-062` (`Alt+Shift+L` Laptop: toggled Standard/Standalone), `KEY-063` & `KEY-090` (`Alt+Ctrl+N` Laptop/Virtual: opened new Edge window, closed with `Ctrl+W`), `KEY-064` (`Alt+Shift+T` Laptop: Thread Chooser 2 of 2 + Cancel), `KEY-066` & `KEY-093` (`Alt+Shift+A` Laptop/Virtual: `Open a draft or reply to attach files.`), `KEY-070` (`Ctrl+Shift+L` Laptop: `Label-as menu open` + `Escape`), `KEY-076` & `KEY-077` (`Alt+Up`/`Alt+Down` Laptop: Message 1 of 2 / Message 2 of 2), `KEY-085` (`Ctrl+U` Virtual: `Marked as unread` + exact Inbox row `:2a`).
+- **`LEARN-06` finding**: In Edge Gmail Lesson 1 Step 3 (VPC off), `Insert+F1` spoke the hint, but physical `Enter` bypassed `Script Enter ()` (intentionally unbound in `GmailStandalone.jkm` to protect Chrome's Profile dialog) and opened the real email. Logged in `BUG_TRACKER.md`; `LEARN-06` remains `Not tested`.
+- **Workspace matrix now 244 Pass, 14 Not tested, 1 historical Fail (`SRCH-03`); Contacts matrix 20 Pass, 5 Not tested, 0 Fail.**
+
 ## December 20 LEARN-07 live pass in Edge, SRCH-11 empty-search fix & full 9-group suite
 
 - **`LEARN-07` (Pass, JAWS 2027 + Edge `0422B987`)**: Opened `Alt+Shift+F2` in Edge Calendar (`656114`), verified `Insert+F1` hint, and completed all 4 Calendar lessons (Lessons 7, 8, 9, and 10 — 19/19 physical OS steps). Safe Practice isolation blocked `Ctrl+N`, `Ctrl+S`, `Alt+Shift+R`, and `Alt+Shift+L` with zero real calendar mutations; progress reached `4 of 10 complete` across reopen; exact `GmailForJAWS.ini` (`DD000F85`) restored afterward.

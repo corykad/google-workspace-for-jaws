@@ -1,3 +1,7 @@
+## LEARN-06 Gmail Safe Practice Mode `Enter` passes through when VPC is off (open)
+
+During live `LEARN-06` Lesson 1 Step 3 in Edge Gmail (VPC off in Inbox), `Insert+F1` spoke the hint (`Press Enter to open the focused practice message.`), but physical `Enter` opened the real email (`GFJQA20261220 READER TEST`) instead of invoking `GfjLearnHandleAction("enter")`. Root cause: `Enter=` is intentionally unbound in `GmailStandalone.jkm` (enforced by `Test-Standalone.ps1:89` so Chrome's Profile dialog and browser UI always receive native Windows `Enter`), so `Script Enter ()` in `GmailStandalone.jss` only runs when VPC is active (`DEFAULT.JKM` `[Virtual Keys]`). Fix options to evaluate: either have Gmail Safe Practice lessons that expect `Enter` use `RightArrow` / `Space` or temporarily enable a safe `UserBuffer`/VPC practice state, without binding `Enter=` globally in `GmailStandalone.jkm`.
+
 ## CONT-20 Help Center loses the selected contact (Resolved & live-verified on JAWS 2027)
 
 Contacts A71960D7 restored Name and Employment and Email Addresses on Twin 1 and Full name on Twin 2 after direct Help, but failed on `Alt+Shift+F1` Help Center selection from Details (lost reader identity: observed tab present, reader tab 0, details 0).

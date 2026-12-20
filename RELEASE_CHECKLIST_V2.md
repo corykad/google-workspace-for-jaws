@@ -1,4 +1,4 @@
-> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 231 Pass, 27 Not tested and one historical Fail (superseded SRCH-03). Contacts has 20 Pass, 5 Not tested and 0 Fail. SEND-02, READ-07, HELP-09, LEARN-07, CONT-09, CONT-20 and CONT-21 passed live on JAWS 2027 (DD2095F8 / 0422B987 / A6D18A1A). User approved leaving the newest 2.0.0 binaries installed and deferred physical Braille.
+> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 244 Pass, 14 Not tested and one historical Fail (superseded SRCH-03). Contacts has 20 Pass, 5 Not tested and 0 Fail. SEND-02, READ-07, HELP-09, LEARN-07, 13 Laptop/Virtual KEY-* cases, CONT-09, CONT-20 and CONT-21 passed live on JAWS 2027 (DD2095F8 / 0422B987 / A6D18A1A). User approved leaving the newest 2.0.0 binaries installed and deferred physical Braille.
 
 # Version 2.0.0 Release Checklist (`v2-google-contacts`)
 
@@ -21,7 +21,7 @@
 ## Version 1 Regression & Cross-Suite Acceptance (`TEST_MATRIX.csv`)
 - [x] Revalidate READ-07 and SEND-02 on the final candidate (`FBA06145` passed self-email, reply from BRAVO, single `Message sent.`, `Down`/`Up` x2, `restricted 1`, and exact Inbox `:3bs` return).
 - [x] Preserve READ-06 evidence, time final tab returns (`+167ms` directly to `BRAVO`), and finish HELP-09 (`Insert+H` from `BRAVO` -> `Escape` restored `BRAVO`, `restricted 1`).
-- [ ] Complete `LEARN-06`, `LEARN-08`, live `SRCH-11` verify (`DD2095F8`), and remaining `KEY-*` cases (Workspace matrix: 231 Pass, 27 Not tested, 1 historical superseded Fail SRCH-03; `LEARN-07` passed live in Edge).
+- [ ] Complete `LEARN-06` (Enter unbound when VPC off; see `BUG_TRACKER.md`), `LEARN-08`, live `SRCH-11` verify (`DD2095F8`), and 11 remaining `KEY-*` cases (Workspace matrix: 244 Pass, 14 Not tested, 1 historical superseded Fail SRCH-03; `LEARN-07` and 13 Laptop/Virtual `KEY-*` cases passed live in Edge).
 - [ ] Representative final-build Gmail & Calendar smoke regressions + Laptop keyboard layout live verification.
 
 ## Final Packaging & Production Readiness Gate
