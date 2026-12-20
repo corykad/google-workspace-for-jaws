@@ -1,9 +1,7 @@
 Google Workspace for JAWS 2.0.0 â€” Portable Package (No Installer Needed)
-Development candidate: JAWS 2027 English with Chrome has partial live verification. Current-source JAWS 2026 and other environments remain unverified.
+Candidate for testing. Production approval is pending.
 
-The existing 2.0.0 ZIP predates current Contacts repairs and is not a final release candidate. Do not deploy it as the current build.
-
-A future verified portable ZIP is for computers where you cannot run .exe installers.
+Use this ZIP on computers where you cannot run .exe installers.
 Extract this ZIP to any folder (for example, Documents\GoogleWorkspaceForJAWS), then choose Option 1 or Option 2 below.
 
 ======================================================================
@@ -21,6 +19,7 @@ Use this if PowerShell scripts are blocked and the package contains binaries bui
    - Press Enter. File Explorer opens your JAWS user settings folder.
 
 2. Open the matching Prebuilt folder from this ZIP:
+   - For JAWS 2026: open Prebuilt\JAWS-2026\
    - For JAWS 2027: open Prebuilt\JAWS-2027\
    - Other versions: use a matching folder only when its binaries were freshly built and verified for that release.
 
@@ -31,7 +30,7 @@ Use this if PowerShell scripts are blocked and the package contains binaries bui
        Gmail.jsb, Gmail.jss, Gmail.jkm
        calendar.google.com.jsb, calendar.google.com.jss, calendar.google.com.jkm
        contacts.google.com.jsb, contacts.google.com.jss, contacts.google.com.jkm
-       myExtensions.jss, myExtensions.jsb
+       myExtensions.jss, myExtensions.jsb, GfjRvShared.jss, GmailConfirmSend.ps1
        ResultsViewer.jkm
 
 4. Copy the files into your JAWS user settings folder:
@@ -71,7 +70,7 @@ Use this if PowerShell scripts are blocked and the package contains binaries bui
 
    Compatibility notes:
    - JAWS 2027: Compilation and live runtime verified (including coexistence with Leasey).
-   - JAWS 2026: Current-source compilation and runtime are unverified on this machine.
+   - JAWS 2026: Compilation passed. Verify the included Help update with JAWS 2026 before rollout.
    - JAWS 2024/2025: Compile locally in Script Manager (Ctrl+S) or use Option 2; Results Viewer
      runtime behavior is unverified on JAWS 2024/2025 (existing Gmail reader remains available).
 
@@ -81,7 +80,7 @@ Use this if PowerShell scripts are blocked and the package contains binaries bui
    - If you added `include "GfjRvShared.jss"` to a pre-existing myExtensions.jss and edited it
      manually instead of restoring from backup, remove that line and press Ctrl+S in JAWS Script
      Manager to recompile myExtensions.jss into myExtensions.jsb.
-   - Delete GfjRvShared.jss (and any newly added Gmail/Calendar files that did not exist before),
+   - Restore GfjRvShared.jss and GmailConfirmSend.ps1 from backup if present. Remove only files added by this installation,
      then restart JAWS.
 
 4. Restart JAWS.

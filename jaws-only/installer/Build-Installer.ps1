@@ -71,6 +71,8 @@ try {
     @'
 @echo off
 setlocal
+rem Prefer Windows PowerShell modules when launched from PowerShell 7.
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules;%PSModulePath%"
 echo Installing Google Workspace for JAWS (Portable)...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component All -All -IncludeResultsViewer -Force
 if errorlevel 1 (
@@ -87,6 +89,8 @@ pause
     @'
 @echo off
 setlocal
+rem Prefer Windows PowerShell modules when launched from PowerShell 7.
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules;%PSModulePath%"
 echo Restoring previous JAWS scripts...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode Restore -Component All -All -Force
 if errorlevel 1 (

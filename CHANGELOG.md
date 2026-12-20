@@ -401,3 +401,8 @@ Retry draft lookup after dialogs, check identity before fallback activation, pri
 
 ## Standalone 1.1.6 candidate
 Capture the originating message and reading anchor before Compose changes VPC, then request restoration after Send in the same script session. Live verification found a remaining next-line failure. See TEST_RESULTS.md.
+
+
+## 2.0.0 acceptance fixes
+
+JAWS now recognizes the title and sections in all three in-process Help references. Portable install and restore prefer Windows PowerShell modules when launched from PowerShell 7.

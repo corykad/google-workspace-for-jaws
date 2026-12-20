@@ -227,3 +227,17 @@ Preserves explicit message-choice protection (`gbGfjSearchNeedsMessageChoice` bl
 ### CONT-BUG-005 (Fixed in Batch 1 & verified by `Test-Standalone.ps1`): Malformed CSV rows in `CONTACTS_TEST_MATRIX.csv` and blank row in `TEST_MATRIX.csv`
 
 - **Fix:** Quoted `Feature` fields in `CONT-17`, `CONT-20`, `CONT-23`, removed blank row 251 in `TEST_MATRIX.csv`, and added automated CSV parser integrity validation to `jaws-only/Test-Standalone.ps1`.
+
+## CONT-BUG-HELP-HEADINGS — Empty Heading List fixed in 58b9187
+
+On CORYDESKTOP, JAWS 2027 with loaded Contacts 2.0.0, physical Insert+H opened the in-process Contacts Keyboard Command Reference. Physical Insert+F6 announced “No headings found” although that Help instructs users to use the headings list. Insert+Down read Help text, and physical Escape restored the same focused Contacts row. This reproduces a semantic navigation failure; section-jump speech alone does not establish real headings. Gmail and Calendar heading lists, TOC links and Contact Details restoration have not been established by this test. This was the original CONT-20 failure.
+
+Investigation: `GconFormatHelpForUserBuffer` strips HTML headings into plain `Section:` text and uses `UserBufferAddText`; the JAWS 2027 `UserBufferAddTextWithHTML` implementation parses links into a text buffer, not heading semantics. Freedom Scientific's Virtual Viewer manual describes this buffer as text with optional keystroke links. A simulated heading chooser would not satisfy the semantic acceptance criterion. The installed builtin.jsd documents the tenth UserBufferAddText argument for control type. The repair supplies WT_HTML_HEADING1 and WT_HTML_HEADING2 directly.
+
+
+JAWS 2027 on CORYDESKTOP, 58b9187. Insert+Q verified 2.0.0. Insert+H, H and Shift+H spoke levels 1, 2 and 1. Insert+F6 opened the native Heading List with 13 Gmail, 10 Calendar and 9 Contacts entries. After bridge Cancel, Insert+Down read Help and physical Escape returned to the app. Dialog selection, TOC links and exact reader return remain open.
+
+
+## Portable command module resolution (fixed)
+
+Launching the original CMD from PowerShell 7 twice failed to resolve Get-FileHash inside Windows PowerShell. Prioritizing the system module directory within each command fixed the reproduced failure. See TEST_RESULTS.md.
