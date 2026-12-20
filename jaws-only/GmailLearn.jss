@@ -23,7 +23,9 @@ globals
 	int gbGfjLearnUndoAvail,
 	string gsGfjLearnUndoAction,
 	int gbGfjLearnEscWarned,
-	int gbGfjLearnWelcomeScheduled
+	int gbGfjLearnWelcomeScheduled,
+	int gbGfjLearnPrevVpc,
+	int gbGfjLearnVpcOverride
 
 int function GfjLearnBitForLesson(int lesson)
 if lesson == 1 return 1 endIf
@@ -118,6 +120,12 @@ gbGfjLearnActive = false
 ghGfjLearnFocus = Null()
 ghGfjLearnBrowser = Null()
 gbGfjLearnEscWarned = false
+if gbGfjLearnVpcOverride
+	gbGfjLearnVpcOverride = false
+	if !gbGfjLearnPrevVpc && IsVirtualPCCursor()
+		SilentlyToggleVPC(0)
+	endIf
+endIf
 if wasActive && announcePause
 	GfjLearnSaveProgress(giGfjLearnLesson, giGfjLearnStep)
 	StopSpeech()
@@ -386,8 +394,25 @@ endIf
 return "Correct!"
 EndFunction
 
+void function GfjLearnSyncVpcForStep()
+if !gbGfjLearnActive return endIf
+var string exp = GfjLearnExpectedAction(giGfjLearnLesson, giGfjLearnStep)
+if exp == "enter"
+	if !IsVirtualPCCursor()
+		gbGfjLearnVpcOverride = true
+		SilentlyToggleVPC(1)
+	endIf
+elif gbGfjLearnVpcOverride
+	gbGfjLearnVpcOverride = false
+	if !gbGfjLearnPrevVpc && IsVirtualPCCursor()
+		SilentlyToggleVPC(0)
+	endIf
+endIf
+EndFunction
+
 void function GfjLearnAnnounceCurrent()
 if !gbGfjLearnActive return endIf
+GfjLearnSyncVpcForStep()
 StopSpeech()
 Say(GfjLearnStepPrompt(giGfjLearnLesson, giGfjLearnStep) + " Press JAWS Key+F1 for a hint, or Alt+Shift+F2 for training controls.", ot_screen_message)
 EndFunction
@@ -410,6 +435,8 @@ endIf
 gbGfjLearnActive = true
 ghGfjLearnFocus = originFocus
 ghGfjLearnBrowser = originBrowser
+gbGfjLearnPrevVpc = IsVirtualPCCursor()
+gbGfjLearnVpcOverride = false
 giGfjLearnLesson = lesson
 if startStep >= 1 && startStep <= GfjLearnLessonTotalSteps(lesson)
 	giGfjLearnStep = startStep
@@ -441,6 +468,12 @@ if giGfjLearnStep >= total
 	gbGfjLearnActive = false
 	ghGfjLearnFocus = Null()
 	ghGfjLearnBrowser = Null()
+	if gbGfjLearnVpcOverride
+		gbGfjLearnVpcOverride = false
+		if !gbGfjLearnPrevVpc && IsVirtualPCCursor()
+			SilentlyToggleVPC(0)
+		endIf
+	endIf
 	var int doneCount = GfjLearnCompletedCount()
 	StopSpeech()
 	Say(feedback + " Congratulations! You completed " + GfjLearnLessonTitle(doneLesson) + ". Progress: " + IntToString(doneCount) + " of 10 lessons complete. Press Alt+Shift+F2 to choose your next lesson.", ot_screen_message)
@@ -449,6 +482,7 @@ endIf
 giGfjLearnStep = giGfjLearnStep + 1
 gbGfjLearnEscWarned = false
 GfjLearnSaveProgress(giGfjLearnLesson, giGfjLearnStep)
+GfjLearnSyncVpcForStep()
 StopSpeech()
 Say(feedback + " " + GfjLearnStepPrompt(giGfjLearnLesson, giGfjLearnStep), ot_screen_message)
 EndFunction
@@ -558,6 +592,7 @@ elif choice == 3
 	if giGfjLearnStep > 1
 		giGfjLearnStep = giGfjLearnStep - 1
 		GfjLearnSaveProgress(giGfjLearnLesson, giGfjLearnStep)
+		GfjLearnSyncVpcForStep()
 	endIf
 	StopSpeech()
 	Say(GfjLearnStepPrompt(giGfjLearnLesson, giGfjLearnStep), ot_screen_message)

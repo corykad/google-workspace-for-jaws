@@ -598,6 +598,8 @@ $calCoreSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCo
 Assert-Equal ($calCoreSrc.Contains('StringContainsCaseInsensitive(title, "Google Calendar")') -and $calCoreSrc.Contains('StringContains(t, " - Microsoft")')) $true 'Edge/iframe domain-drift fallback and Microsoft Edge title suffix handling present in GcalCore.jss'
 $mgrSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
 Assert-Equal ($mgrSrc.Contains("'Chrome', 'msedge', 'Gmail', 'calendar.google.com', 'contacts.google.com'")) $true 'Manage-GmailStandalone.ps1 checks msedge and all Google Workspace JCFs for AppSettingsEnabled=0'
+$learnSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailLearn.jss') -Raw
+Assert-Equal ($learnSrc.Contains('void function GfjLearnSyncVpcForStep()') -and $learnSrc.Contains('if exp == "enter"') -and $learnSrc.Contains('SilentlyToggleVPC(1)')) $true 'LEARN-06: Gmail Safe Practice enables VPC on Enter steps so Enter is intercepted without binding Enter= in GmailStandalone.jkm'
 Assert-Equal ($conSource.Contains('Script GconLearningCenter ()') -and $conSource.Contains('GconLearnShowWelcome') -and $conSource.Contains('curFocus != ghGconLearnFocus || curBrowser != ghGconLearnBrowser')) $true 'GconLearn.jss provides 7-lesson Learning Center and strict HWND ownership verification'
 foreach ($mutCon in @('Script GconSaveContact ()', 'Script GconDeleteContact ()', 'Script JAWSDelete ()', 'Script GconNewContact ()', 'Script GconEditContact ()', 'Script GconEmailContact ()', 'Script GconScheduleWithContact ()', 'Script GconMergeAndFix ()')) {
     $idx = $conSource.IndexOf($mutCon)

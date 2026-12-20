@@ -1201,7 +1201,7 @@ EndFunction
 int function GfjExitSearchResults(object ByRef doc)
 if !doc || GetFocus() != ghGfjSearchOriginWindow || !GfjSearchResultsTitle() ||
 	GfjThreadList(doc) || GfjHasOpenDraft(doc) return false endIf
-var int emptySearch = (!gsGfjSearchResultsPath && GfjOnSearchRoute() && doc.selectSingleNode(gfjEmptyList))
+var int emptySearch = (!gsGfjSearchResultsPath && GfjOnSearchRoute() && GetObjectSubtypeCode() != wt_row)
 if !emptySearch && (!gsGfjSearchResultsPath || GetDocumentPath() != gsGfjSearchResultsPath) return false endIf
 var int separator = StringContains(gsGfjSearchOriginPath, "#")
 if separator <= 0 || StringLeft(GetDocumentPath(), separator) != StringLeft(gsGfjSearchOriginPath, separator) return false endIf
@@ -1312,9 +1312,9 @@ if GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() &&
 	GfjCancelSearchSort()
 	return
 endIf
-if GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() && GetObjectSubtypeCode() != wt_row
+if GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() && GetObjectSubtypeCode() != wt_row && GfjOnSearchRoute()
 	var object emptyDoc = GetFSXMLDomDocUnrestricted()
-	if emptyDoc && !GetGMailFocusedMessageGrid(emptyDoc) && emptyDoc.selectSingleNode(gfjEmptyList)
+	if emptyDoc && (emptyDoc.selectSingleNode(gfjEmptyList) || (giGfjSearchAttempts <= 12 && !emptyDoc.selectSingleNode("//MainRegion//Row[@role='row']")))
 		if GetFocus() == ghGfjSearchOriginWindow gsGfjSearchResultsPath = GetDocumentPath() endIf
 		gsGfjSearchDiagnostic = "no matching results"
 		Say("No messages matched your search. Press Escape to return.", ot_screen_message)

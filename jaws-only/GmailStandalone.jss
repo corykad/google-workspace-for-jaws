@@ -856,7 +856,7 @@ if !gbGfjSuspended && curVpcDoc != ghGfjLastAutoOffDoc && GfjInGmail()
 	ghGfjLastAutoOffDoc = curVpcDoc
 	GfjScheduleVpcOff()
 endIf
-if subtype == wt_row && ghGfjSearchEntryWindow GfjCheckSearchResultFocus() endIf
+if ghGfjSearchEntryWindow GfjCheckSearchResultFocus() endIf
 if subtype == wt_row return false endIf
 if !giGfjInstantTimer
 	gbGfjGmailCursorSynced = false

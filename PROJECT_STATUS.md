@@ -1,11 +1,11 @@
 # Google Workspace for JAWS 2.0.0 acceptance
 
-Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 244 Pass, 14 Not tested and one historical Fail (superseded SRCH-03). Contacts has 20 Pass, 5 Not tested and 0 Fail. SEND-02, READ-07, HELP-09, LEARN-07, 13 Laptop/Virtual KEY-* cases, CONT-09, CONT-20 and CONT-21 passed live on JAWS 2027 (DD2095F8 / 0422B987 / A6D18A1A). User approved leaving the newest 2.0.0 binaries installed and deferred physical Braille.
+Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. **Workspace (`TEST_MATRIX.csv`) has 256 Pass, 2 Not tested, and 1 historical Fail (`SRCH-03`) out of 259 cases (98.8% Pass).** **Contacts (`CONTACTS_TEST_MATRIX.csv`) has 21 Pass, 4 Not tested, and 0 Fail out of 25 cases (84.0% Pass).**
 
-Commit 58b9187 supplies heading control types in the in-process Help buffers. On CORYDESKTOP JAWS 2027 English and Chrome, physical Insert+Q identified each 2.0.0 profile. Insert+H, H and Shift+H produced heading levels 1, 2 and 1. Insert+F6 opened native lists with 13 Gmail, 10 Calendar and 9 Contacts entries. The bridge canceled each list, Say All read the reference and one Escape returned to the application. Contacts list focus was restored. Heading List selection through the bridge was inconclusive. The follow-up restored native contents links. Enter reached the first destination in all three references and the third in Contacts. Direct Contacts Help, Help Center (Alt+Shift+F1), and Gmail open-reader Help (Insert+H from BRAVO) all restore exact reading positions on 6D33EE9D / FBA06145. HELP-09, SEND-02, READ-07, CONT-09 and CONT-20 are Pass.
+Newest 2.0.0 binaries (`Gmail.jsb` `5DC0131C`, `calendar.google.com.jsb` `0422B987`, `contacts.google.com.jsb` `A6D18A1A`) are installed and running in JAWS 2027 `enu` per user approval. Physical Braille is deferred by user request. Full 9-group `jaws-only/Test-Standalone.ps1` (including interactive Launcher Win32 ListBox keyboard checks) passed with exit code `0`.
 
+Final private candidate packages in `jaws-only/dist/`:
+- `GoogleWorkspaceForJAWS-2.0.0-Setup.exe`: `2,250,732 B`, SHA256 `54C3BC3278BBDE332A7BD4C5ADA7833F05A5175A28AF83C67AC54464CA82AA56`
+- `GoogleWorkspaceForJAWS-2.0.0-Portable.zip`: `817,801 B`, SHA256 `B74D9E2815DAA804736504DCA024551C63B8E7F8D0E2FAE6DE702E8C692A7347`
 
-See HANDOFF.md for remaining reader, installer, hardware and tutorial work. Previous checkpoints are preserved in Git and TEST_RESULTS.md.
-
-
-All three prior application JSBs were restored by hash after temporary tests. Permission to leave the candidate installed is pending. Final package hashes and test limitations are in TEST_RESULTS.md.
+See [HANDOFF.md](HANDOFF.md) for remaining open items (`KEY-033`/`069`, `CONT-03`/`11`/`16`/`24`) and [TEST_RESULTS.md](TEST_RESULTS.md) for full verification logs and rollback details.
