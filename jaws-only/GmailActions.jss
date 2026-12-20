@@ -1199,9 +1199,10 @@ gsGfjSearchOriginRow = GfjListRowIdentity(row)
 EndFunction
 
 int function GfjExitSearchResults(object ByRef doc)
-if !doc || !gsGfjSearchResultsPath || GetFocus() != ghGfjSearchOriginWindow ||
-	GetDocumentPath() != gsGfjSearchResultsPath || !GfjSearchResultsTitle() ||
+if !doc || GetFocus() != ghGfjSearchOriginWindow || !GfjSearchResultsTitle() ||
 	GfjThreadList(doc) || GfjHasOpenDraft(doc) return false endIf
+var int emptySearch = (!gsGfjSearchResultsPath && GfjOnSearchRoute() && doc.selectSingleNode(gfjEmptyList))
+if !emptySearch && (!gsGfjSearchResultsPath || GetDocumentPath() != gsGfjSearchResultsPath) return false endIf
 var int separator = StringContains(gsGfjSearchOriginPath, "#")
 if separator <= 0 || StringLeft(GetDocumentPath(), separator) != StringLeft(gsGfjSearchOriginPath, separator) return false endIf
 var string fragment = StringRight(gsGfjSearchOriginPath, StringLength(gsGfjSearchOriginPath) - separator + 1)
@@ -1310,6 +1311,16 @@ if GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() &&
 	endIf
 	GfjCancelSearchSort()
 	return
+endIf
+if GfjSearchResultsTitle() && !GfjInEditor() && !IsFocusOnMenu() && GetObjectSubtypeCode() != wt_row
+	var object emptyDoc = GetFSXMLDomDocUnrestricted()
+	if emptyDoc && !GetGMailFocusedMessageGrid(emptyDoc) && emptyDoc.selectSingleNode(gfjEmptyList)
+		if GetFocus() == ghGfjSearchOriginWindow gsGfjSearchResultsPath = GetDocumentPath() endIf
+		gsGfjSearchDiagnostic = "no matching results"
+		Say("No messages matched your search. Press Escape to return.", ot_screen_message)
+		GfjCancelSearchSort()
+		return
+	endIf
 endIf
 giGfjSearchAttempts = giGfjSearchAttempts - 1
 if giGfjSearchAttempts > 0

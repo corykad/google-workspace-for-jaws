@@ -1,3 +1,10 @@
+## December 20 LEARN-07 live pass in Edge, SRCH-11 empty-search fix & full 9-group suite
+
+- **`LEARN-07` (Pass, JAWS 2027 + Edge `0422B987`)**: Opened `Alt+Shift+F2` in Edge Calendar (`656114`), verified `Insert+F1` hint, and completed all 4 Calendar lessons (Lessons 7, 8, 9, and 10 — 19/19 physical OS steps). Safe Practice isolation blocked `Ctrl+N`, `Ctrl+S`, `Alt+Shift+R`, and `Alt+Shift+L` with zero real calendar mutations; progress reached `4 of 10 complete` across reopen; exact `GmailForJAWS.ini` (`DD000F85`) restored afterward.
+- **`SRCH-11` source repair (`Gmail.jsb` `DD2095F8`)**: Moved `gfjEmptyList` to `GmailStandalone.jss` and updated `GfjUpdateSearchSort()` + `GfjExitSearchResults()` in `jaws-only/GmailActions.jss` so zero-result searches announce `No messages matched your search. Press Escape to return.` and `Escape` exits directly back to the originating folder. Live verification awaits JAWS reload of `DD2095F8`.
+- **Full 9-group `Test-Standalone.ps1` (including interactive Launcher Win32 ListBox `M/C/Down+Enter/Escape`)**: Exited `0` on exact `DD2095F8` / `0422B987` / `A6D18A1A` source (JAWS 2026+2027 compile, isolated install/rollback, 0 unresolved calls, synthetic 2027 vendor compile).
+- **Private candidate rebuild (`Build-Installer.ps1 -SkipTests`)**: `Setup.exe` `2,250,588 B` SHA256 `7D611B4F50CC64E55623C6B941C855377A91AD9D4622CB0F69E18BB526379C2E`, `Portable.zip` `817,026 B` SHA256 `E157F6BA4A8A594CF3205A10339FE1D76A9D7AACFF0ECC9C88B72EA1E6D03545`.
+
 ## December 20 Microsoft Edge compatibility fixes & live verification
 
 Diagnosed why Edge loaded stock `Microsoft Edge with Chromium settings` and why `Ctrl+N` opened a new Edge window in Google Calendar:
