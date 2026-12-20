@@ -1,4 +1,4 @@
-> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 227 Pass, 31 Not tested and one historical Fail (superseded SRCH-03). Contacts has 19 Pass, 6 Not tested and 0 Fail. CONT-20 and CONT-21 passed live on JAWS 2027 (6D33EE9D). The December 20 working matrix included prior CONT-07, CONT-08 and CONT-22 results. Preserve the original evidence and verify advanced option activation before signoff.
+> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 230 Pass, 28 Not tested and one historical Fail (superseded SRCH-03). Contacts has 20 Pass, 5 Not tested and 0 Fail. SEND-02, READ-07, HELP-09, CONT-09, CONT-20 and CONT-21 passed live on JAWS 2027 (FBA06145 / 6DA7AD86 / 6D33EE9D). User approved leaving the newest 2.0.0 binaries installed and deferred physical Braille.
 
 # Version 2.0.0 Release Checklist (`v2-google-contacts`)
 
@@ -14,14 +14,14 @@
 - [x] **Priority One (`CONT-04`, `CONT-25`)**: User-reported `Enter` contact-details defect reproduced live, root-caused (dead `JcPRM` spacer vs real focusable `dgqZp` button + `GconCleanText` infinite loop on `pgIK8e`), replaced with dedicated clutter-free Virtual Contact Details Reader (`Up`/`Down`, `H`/`Shift+H`, `Alt+1`–`Alt+9`, `Escape` restoration), and live-verified via physical OS keys on disposable `GCONQA2026 Alpha`.
 - [x] **Core Detection, Search & Selection (`CONT-01`, `CONT-12`, `CONT-14`)**: Live-verified via physical OS keys (`Insert+Q`, `Ctrl+E` search + exact search-result restoration, `Ctrl+Space` toggle + `Alt+Shift+S` status).
 - [x] **Batch 3 Fixes Ready to Compile & Verify**: `Ctrl+N` menu-button selector (`gNYdCf` -> `Create a contact`), blank-line removal in Contact Reader, `GconToggleSelect` duplicate live-region mute, `Escape` return-to-list speech timing.
-- [ ] Complete CONT-03, 09, 11, 13, 16 and 24. Recheck advanced editor activation.
+- [ ] Complete CONT-03, 11 (read-only directory), 13 (custom labels/views), 16 (confirmed merge/cancel) and 24 (disposable Setup uninstall scope). Recheck advanced editor activation.
   - Dec 19 CORYDESKTOP CONT-13 partial: user manually opened Frequent through the chooser; full option and label verification remains.
 - [ ] Clean up all disposable `GCONQA2026` test fixtures after live verification.
 
 ## Version 1 Regression & Cross-Suite Acceptance (`TEST_MATRIX.csv`)
-- [ ] Revalidate READ-07 on the final candidate; the earlier focused Inbox/reply pass on `13A39AF1` was downgraded after the later body-containment failure.
-- [ ] Preserve READ-06 evidence and time final tab returns. Finish HELP-09 and direct search recovery.
-- [ ] Complete `LEARN-06`–`LEARN-08` and the remaining Gmail and Calendar cases. The Workspace matrix has 259 cases with 227 Pass, 31 Not tested, and 1 historical superseded Fail (SRCH-03).
+- [x] Revalidate READ-07 and SEND-02 on the final candidate (`FBA06145` passed self-email, reply from BRAVO, single `Message sent.`, `Down`/`Up` x2, `restricted 1`, and exact Inbox `:3bs` return).
+- [x] Preserve READ-06 evidence, time final tab returns (`+167ms` directly to `BRAVO`), and finish HELP-09 (`Insert+H` from `BRAVO` -> `Escape` restored `BRAVO`, `restricted 1`).
+- [ ] Complete `LEARN-06`–`LEARN-08`, `SRCH-11`, and remaining `KEY-*` cases (Workspace matrix: 230 Pass, 28 Not tested, 1 historical superseded Fail SRCH-03).
 - [ ] Representative final-build Gmail & Calendar smoke regressions + Laptop keyboard layout live verification.
 
 ## Final Packaging & Production Readiness Gate
