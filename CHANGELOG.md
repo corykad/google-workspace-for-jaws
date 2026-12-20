@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — JAWS 2027 verification, tab-return lag fix & 2.0.0 packages (December 20, 2026)
+
+- Live-verified the JAWS 2027 production 2.0.0 build on `CORYDESKTOP` (`HWND 4915352`): Gmail native body reading (`READ-06` -> Pass, 31 ms pure-native arrowing, zero relock loops, reversible speech, Calendar+Contacts tab round trips, Inbox negative control) and in-process `UserBuffer` Help (`HELP-01` & `HELP-02` -> Pass, `ResultsViewer.exe = 0`, 1st-press physical `Escape` across Gmail, Calendar, and Contacts).
+- Eliminated a ~2.8 s redundant tab-return verify-job lag in `jaws-only/GmailStandalone.jss` (`GfjReclaimVerifiedReaderRestriction` single-jump anchor restore + `giGfjJob` guard in `GfjVerifyNativeReaderBoundary`), verified with a static lag audit (0 `Pause()`, only 2 `Delay(2)` inside `Alt+Shift+A` Attach Files) and the 9-group offline suite.
+- Rebuilt unified `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (`1A63A490...`) and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` (`1D1289A9...`, 62 entries with BOTH `Prebuilt\JAWS-2026` and `Prebuilt\JAWS-2027`).
+
 ## Unreleased — reader return recovery
 
 - Fixed three additional native Gmail message-body reading root causes on top of `42cef96`: (1) `GfjInGmail()` and `GfjReaderPathMatches()` now handle transient `GetDomainName()` drift (e.g. `contacts.google.com` from a sibling tab or Gmail side-panel iframe) and `#inbox` -> `#inbox/<threadId>` hash-lag on open; (2) `GfjRunJob()` now clears Forms Mode / enables Virtual PC Cursor on any tick once the message has focus when `GetFSXMLDomDocUnrestricted()` is unavailable (preventing the intermittent `forms 1 / no document` open timeout), and `GfjPositionAtBody()` refuses to complete while Forms Mode is active; (3) `GfjReclaimVerifiedReaderRestriction()` proactively reclaims verified reader restriction on return and across all reader navigation keys (`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown`/`RightArrow`/`Ctrl+Up`/`Ctrl+Down`/`Shift+Up`/`Shift+Down`), with expanded `Link`/`Heading`/`Paragraph` anchor indexing and full reader-ID cleanup in `GfjForgetConversation()`. Verified on JAWS 2027 candidate `B741B3A8...`; full everyday-use, CORYLONOVO, and `GFJ-BUG-HELP-ESC-01` acceptance remain open.

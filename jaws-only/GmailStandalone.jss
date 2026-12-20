@@ -1350,19 +1350,15 @@ if !IsVirtualDocumentViewRestricted()
 	return true
 endIf
 if restoreAnchor && gsGfjReaderAnchorMessage == gsGfjCurrentMessage
-	if gsGfjReaderAnchorNode
-		MoveToElementWithUniqueID(hexToDec(gsGfjReaderAnchorNode))
-		if !gsGfjReaderAnchorText || StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == gsGfjReaderAnchorText
-			GfjScheduleNativeBoundaryVerify(1)
-			return true
-		endIf
+	if gsGfjReaderAnchorNode && gsGfjReaderAnchorText &&
+		GfjMoveToWrappedNodeLine(gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
+		return true
 	endIf
 	if giGfjReaderAnchorRow > 0
-		GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)
+		GotoLineNumber(giGfjReaderAnchorRow)
 	endIf
 endIf
-GfjScheduleNativeBoundaryVerify(1)
-return IsVirtualDocumentViewRestricted()
+return true
 EndFunction
 
 void function GfjRecoverReaderRestriction()
@@ -1437,7 +1433,7 @@ EndFunction
 
 void function GfjVerifyNativeReaderBoundary()
 giGfjNativeVerifyTimer = 0
-if !gbConversationMessageIsVirtualized || !GfjInGmail() || GfjInEditor() || IsFocusOnMenu() ||
+if giGfjJob || !gbConversationMessageIsVirtualized || !GfjInGmail() || GfjInEditor() || IsFocusOnMenu() ||
 	UserBufferIsActive() || UserBufferIsActiveResultsViewer()
 	return
 endIf
