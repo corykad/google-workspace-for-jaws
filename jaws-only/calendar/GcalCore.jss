@@ -184,7 +184,13 @@ EndFunction
 
 int function GcalInCalendar()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-return IsOnWebPage() && StringLower(GetDomainName()) == "calendar.google.com"
+if !IsOnWebPage() return false endIf
+if StringLower(GetDomainName()) == "calendar.google.com" return true endIf
+var string path = StringLower(GetDocumentPath())
+if StringContains(path, "calendar.google.com") return true endIf
+var string title = GetWindowName(GetAppMainWindow(GetFocus()))
+if StringContainsCaseInsensitive(title, "Google Calendar") return true endIf
+return false
 EndFunction
 
 int function GcalIsFocusOnMenu()
@@ -423,7 +429,7 @@ string function GcalFriendlyTitle(string rawTitle)
 var string t = GcalCleanText(rawTitle)
 var int suffixPos = StringContains(t, " - Google Chrome")
 if suffixPos > 1 t = StringLeft(t, suffixPos - 1) endIf
-suffixPos = StringContains(t, " - Microsoft Edge")
+suffixPos = StringContains(t, " - Microsoft")
 if suffixPos > 1 t = StringLeft(t, suffixPos - 1) endIf
 if StringStartsWith(t, "Google Calendar - ")
 	t = StringRight(t, StringLength(t) - 18)

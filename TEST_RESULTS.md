@@ -1,3 +1,14 @@
+## December 20 Microsoft Edge compatibility fixes & live verification
+
+Diagnosed why Edge loaded stock `Microsoft Edge with Chromium settings` and why `Ctrl+N` opened a new Edge window in Google Calendar:
+1. User `%APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu\msedge.JCF` (and `contacts.google.com.JCF`) had `AppSettingsEnabled=0`, blocking domain scripts in Edge. Backed up both to `%LOCALAPPDATA%\GmailForJAWS\Backups\EDGE-JCF-20261220\` and removed `AppSettingsEnabled=0`. Updated `jaws-only/Manage-GmailStandalone.ps1` to check and warn on `'Chrome', 'msedge', 'Gmail', 'calendar.google.com', 'contacts.google.com'`.
+2. In Edge Calendar, Google's Contacts side-panel iframe caused `GetDomainName()` to report `contacts.google.com`, making `GcalInCalendar()` return `false` (leaving `virtual 1` and passing `Ctrl+N` through to Edge's New Window shortcut). Added resilient domain/path/title fallback to `GcalInCalendar()` (`GcalCore.jss`) and `GconInContacts()`/`GconReaderOwnsCurrentDocument()` (`GconCore.jss`), plus ` - Microsoft` title suffix stripping in `GcalFriendlyTitle()` for Edge's zero-width-space `Microsoft\u200B Edge` title.
+- **Live Edge (`msedge.exe` `159.0.4402.72`, JAWS 2027) verification**:
+  - **Edge Gmail (`525354`)**: `Insert+Q` -> `Gmail standalone 2.0.0 settings. msedge.dll`; `Down` navigated Inbox rows; `Ctrl+N` opened `Compose: New Message` (`To recipients`, `+373ms`, zero new Edge window); `Escape` -> `Discard draft` returned cleanly to Inbox.
+  - **Edge Contacts (`789692`)**: `Insert+Q` -> `Google Contacts standalone 2.0.0 settings. msedge.dll`; `Ctrl+N` intercepted cleanly by `GconNewContact`; `Insert+H` -> `heading level 1` -> `Escape` closed cleanly.
+  - **Edge Calendar (`656114`)**: `Insert+Q` -> `Google Calendar standalone 2.0.0 settings. msedge.dll`; updated `calendar.google.com.jsb` (`0422B987`) and `contacts.google.com.jsb` (`A6D18A1A`) installed on disk; live `Ctrl+N` verification in Edge Calendar awaits JAWS 2027 restart to load `0422B987`.
+- **Offline suite & packages**: `Test-Standalone.ps1 -SkipLauncherKeyboard` exited `0` (JAWS 2026+2027 compile, new Edge assertions, 0 unresolved calls). Rebuilt private candidates: `Setup.exe` `2,250,551 B` SHA256 `62FE75BFAB03ADACD817A0C1218EF071185DFB4F65184000DAF8E6DD9F0CBAAB`, `Portable.zip` `815,957 B` SHA256 `8A70FB59AD9DED59FC372BBFD2E796340C53C12B9EAA9736C2A8498B377344A9`.
+
 ## December 20 Gmail SEND-02, READ-07, HELP-09, timed READ-06, Contacts CONT-09/11 & Edge check
 
 Live JAWS 2027 verification on `CORYDESKTOP` (`Gmail.jsb` `FBA06145`, `calendar.google.com.jsb` `6DA7AD86`, `contacts.google.com.jsb` `6D33EE9D` — user authorized keeping newest 2.0.0 installed and authorized self-addressed test email/reply):

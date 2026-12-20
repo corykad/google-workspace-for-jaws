@@ -587,7 +587,7 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
     }
 
     if ($effectiveMode -in 'Install', 'Update') {
-        foreach ($app in 'Chrome', 'Gmail') {
+        foreach ($app in 'Chrome', 'msedge', 'Gmail', 'calendar.google.com', 'contacts.google.com') {
             $config = Join-Path $settings "$app.jcf"
             if ((Test-Path -LiteralPath $config) -and (Select-String -LiteralPath $config -Pattern '^\s*AppSettingsEnabled\s*=\s*0\s*$' -Quiet)) {
                 Write-Warning "JAWS $Version ($Lang) has customized settings disabled for $app. Check Manage Application Settings before testing shortcuts."

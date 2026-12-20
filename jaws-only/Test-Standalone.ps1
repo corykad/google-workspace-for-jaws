@@ -593,6 +593,11 @@ Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conS
 $dropStaleFn = [regex]::Match($conSource, '(?ims)^void function GconDropStaleReaderContext\(\)(.*?)^EndFunction').Groups[1].Value
 Assert-Equal ($dropStaleFn.Contains('if InHJDialog() return endIf')) $true 'CONT-20: GconDropStaleReaderContext ignores modal JAWS dialogs so Details reader identity is preserved'
 Assert-Equal ($conSource.Contains('void function GconOpenPendingHtmlHelp()') -and $conSource.Contains('ScheduleFunction("GconOpenPendingHtmlHelp", 4)') -and $conSource.Contains('gbGconHelpModalReturning')) $true 'CONT-20: GconShowHelpCenter defers UserBuffer activation after DlgSelectItemInList and protects Details restoration'
+Assert-Equal ($conSource.Contains('StringContainsCaseInsensitive(title, "Google Contacts")')) $true 'Edge/iframe domain-drift fallback present in GconInContacts'
+$calCoreSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw
+Assert-Equal ($calCoreSrc.Contains('StringContainsCaseInsensitive(title, "Google Calendar")') -and $calCoreSrc.Contains('StringContains(t, " - Microsoft")')) $true 'Edge/iframe domain-drift fallback and Microsoft Edge title suffix handling present in GcalCore.jss'
+$mgrSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
+Assert-Equal ($mgrSrc.Contains("'Chrome', 'msedge', 'Gmail', 'calendar.google.com', 'contacts.google.com'")) $true 'Manage-GmailStandalone.ps1 checks msedge and all Google Workspace JCFs for AppSettingsEnabled=0'
 Assert-Equal ($conSource.Contains('Script GconLearningCenter ()') -and $conSource.Contains('GconLearnShowWelcome') -and $conSource.Contains('curFocus != ghGconLearnFocus || curBrowser != ghGconLearnBrowser')) $true 'GconLearn.jss provides 7-lesson Learning Center and strict HWND ownership verification'
 foreach ($mutCon in @('Script GconSaveContact ()', 'Script GconDeleteContact ()', 'Script JAWSDelete ()', 'Script GconNewContact ()', 'Script GconEditContact ()', 'Script GconEmailContact ()', 'Script GconScheduleWithContact ()', 'Script GconMergeAndFix ()')) {
     $idx = $conSource.IndexOf($mutCon)

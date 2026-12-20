@@ -221,7 +221,13 @@ if UserBufferIsActive()
 	return GconInDetailsVirtualReader()
 endIf
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-return IsOnWebPage() && StringLower(GetDomainName()) == "contacts.google.com"
+if !IsOnWebPage() return false endIf
+if StringLower(GetDomainName()) == "contacts.google.com" return true endIf
+var string path = StringLower(GetDocumentPath())
+if StringContains(path, "contacts.google.com") return true endIf
+var string title = GetWindowName(GetAppMainWindow(GetFocus()))
+if StringContainsCaseInsensitive(title, "Google Contacts") return true endIf
+return false
 EndFunction
 
 int function GconIsFocusOnMenu()
@@ -604,7 +610,8 @@ EndFunction
 int function GconReaderOwnsCurrentDocument()
 if !giGconReaderTabID || !ghGconReaderBrowser || !gsGconActivePersonPath return false endIf
 if GconCurrentTabIdentity() != giGconReaderTabID || GetAppMainWindow(GetFocus()) != ghGconReaderBrowser return false endIf
-return StringLower(GetDomainName()) == "contacts.google.com" && GetDocumentPath() == gsGconActivePersonPath
+var int onContacts = (StringLower(GetDomainName()) == "contacts.google.com" || StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts"))
+return onContacts && GetDocumentPath() == gsGconActivePersonPath
 EndFunction
 
 void function GconInvalidateReader()
