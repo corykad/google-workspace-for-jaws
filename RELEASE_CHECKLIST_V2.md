@@ -30,6 +30,7 @@
 - [x] **Core Detection, Search & Selection (`CONT-01`, `CONT-12`, `CONT-14`)**: Live-verified via physical OS keys (`Insert+Q`, `Ctrl+E` search + exact search-result restoration, `Ctrl+Space` toggle + `Alt+Shift+S` status).
 - [x] **Batch 3 Fixes Ready to Compile & Verify**: `Ctrl+N` menu-button selector (`gNYdCf` -> `Create a contact`), blank-line removal in Contact Reader, `GconToggleSelect` duplicate live-region mute, `Escape` return-to-list speech timing.
 - [ ] Complete remaining live Contacts cases (`CONT-02`, `CONT-03` duplicate-name twins, `CONT-05` double-tap copy chooser, `CONT-06`–`CONT-11` Editor/Save/Edit/Smart Escape, `CONT-13` Views/Labels, `CONT-15` Delete/Undo, `CONT-16` Merge & Fix, `CONT-17` CSV Import/Export, `CONT-18`/`CONT-19` Gmail/Calendar draft open, `CONT-20` Help & Reader restore, `CONT-21` 7-lesson Learning Center + live tab-switch isolation).
+  - Dec 19 CORYDESKTOP CONT-13 partial: user manually opened Frequent through the chooser; full option and label verification remains.
 - [ ] Clean up all disposable `GCONQA2026` test fixtures after live verification.
 
 ## Version 1 Regression & Cross-Suite Acceptance (`TEST_MATRIX.csv`)
