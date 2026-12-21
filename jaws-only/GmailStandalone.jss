@@ -729,7 +729,8 @@ var object shells
 if thread
 	shells = thread.selectNodes(gfjShells)
 else
-	shells = doc.selectNodes("//MainRegion//*[self::ListItem or @role='listitem'][@fsID]")
+	; A restricted document can omit MainRegion and still contain the live shell.
+	shells = doc.selectNodes("//*[self::ListItem or @role='listitem'][@fsID]")
 endIf
 if !shells return Null() endIf
 var object candidate
@@ -1105,8 +1106,9 @@ endIf
 var object nodes = body.selectNodes(".//*[self::Static or self::Text or self::Link or self::Heading or self::Paragraph][@fsID][not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
 if !nodes || nodes.length < 1 return endIf
 var int maxNodes = nodes.length
-var int capped = (maxNodes > 256)
-if capped maxNodes = 256 endIf
+; A partial index cannot prove a unique line anchor. Large bodies use
+; native virtual line position and exact XML lookup on recovery.
+if maxNodes > 256 return endIf
 gaGfjReaderLineTexts = new stringArray[512]
 gaGfjReaderLineIDs = new stringArray[512]
 var string lf = MakeCharacterFromValue(10)
@@ -1129,9 +1131,7 @@ for nIdx = 0 to maxNodes - 1
 			endIf
 			if line && (!gbGfjReaderHasPreviewPadding || !GfjIsEmailPreviewPadding(line))
 				if giGfjReaderLineCount >= 512
-					if capped
-						return
-					endIf
+
 					; A partial index cannot establish unique line ownership.
 					giGfjReaderLineCount = 0
 					return
@@ -2136,12 +2136,12 @@ else
 		; heading before Chrome focuses the message shell, DO NOT call GetFSXMLDomDocUnrestricted() on every
 		; 100ms timer tick! On a 1,000-node HTML newsletter plus a 250-row Inbox DOM, each unrestricted XML dump
 		; blocks JAWS + Chrome for ~1,000ms. Wait zero-XML until Chrome focuses the message shell (normally <400ms),
-		; falling back to unrestricted XML only for search conversations or if Chrome has not focused a shell by tick 30.
+		; if Gmail remains on the heading, try after two polls and space further unrestricted attempts four ticks apart.
 		var int curOpenSub = GetObjectSubtypeCode()
 		if curOpenSub == wt_row
 			gsGfjReaderDiag = "awaiting-open"
 			waitThreadFocus = true
-		elif !openMsgID && !gbGfjReadingSearchResult && !gsGfjSavedReturnMessage && giGfjAttempts > 30
+		elif !openMsgID && !gbGfjReadingSearchResult && !gsGfjSavedReturnMessage && (giGfjAttempts > 58 || ((58 - giGfjAttempts) % 4) != 0)
 			gsGfjReaderDiag = "awaiting-shell"
 			waitThreadFocus = true
 		endIf
@@ -2281,8 +2281,8 @@ else
 				gsGfjReaderDiag = "no shell"
 				if GfjOnSearchRoute() gbGfjReadingSearchResult = true endIf
 				var object initialReader
-				if !gbGfjReadingSearchResult initialReader = GfjFocusedMessage(doc) endIf
-				if !initialReader && focusedShellOnly initialReader = focusedShellOnly endIf
+				if !gbGfjReadingSearchResult && !focusedShellOnly initialReader = GfjFocusedMessage(doc) endIf
+				if !initialReader && focusedShellOnly && !gbGfjReadingSearchResult initialReader = focusedShellOnly endIf
 				if !initialReader && gsGfjSavedReturnMessage && thread
 					initialReader = GfjMessageByKey(thread.selectNodes(gfjShells), gsGfjSavedReturnMessage)
 				endIf

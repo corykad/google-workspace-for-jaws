@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 maintenance candidate
+
+- Preserved Gemini's Gmail message-opening changes and avoided incomplete native reader indexes for large HTML messages. Restricted documents can resolve the focused message shell directly.
+- Added optional automatic updates for Setup installations using public GitHub Releases, SHA-256 asset verification and the existing exact JAWS component/version installation records. Portable packages support verified update downloads.
+- Reduced repeat Gmail heading-to-body latency from 4.2 seconds to 1.1–1.2 seconds in JAWS 2027 Chrome. Installer compilation and isolated updater success, failure and retry passed. Wider live acceptance and public release are pending.
+
 ## After-release 2.0.0 maintenance patch (local verification)
 
 - Gmail native message reading skips long, wholly invisible HTML preview-padding lines made of grapheme joiners, soft hyphens and spacing, while preserving visible content and ordinary blank lines. Physical Up and Down verified on the reported rich message in JAWS 2027 English with Chrome.

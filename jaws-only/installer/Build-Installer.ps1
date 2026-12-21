@@ -31,7 +31,7 @@ Write-Output "Compiling unified installer with $iscc ..."
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.0' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.1' }
 $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"
@@ -52,7 +52,7 @@ $prevLocal = $env:LOCALAPPDATA
 try {
     New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'contacts'), (Join-Path $pkgDir 'launcher'), (Join-Path $pkgDir 'docs'), $isoApp, $isoLocal -Force | Out-Null
     foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'README.md',
-        'Manage-GmailStandalone.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
+        'Manage-GmailStandalone.ps1', 'Update-GoogleWorkspace.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
         'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjRvShared.jss', 'ResultsViewer.jkm',
         'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force

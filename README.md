@@ -1,4 +1,4 @@
-# Google Workspace for JAWS 2.0.0 (Version 2 — Mail, Calendar & Contacts)
+# Google Workspace for JAWS 2.0.1 (Version 2 — Mail, Calendar & Contacts)
 
 **Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`), Google Calendar (`calendar.google.com`), and Google Contacts (`contacts.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
 
@@ -26,10 +26,10 @@ Version 2.0.0 (`v2-google-contacts` branch) adds Outlook-inspired Google Contact
 
 ## Installation
 
-**Development status:** Version 2 acceptance is incomplete. The existing 2.0.0 packages predate current Contacts fixes and must not be treated as final release candidates.
+**Development status:** Version 2.0.1 is a maintenance candidate. JAWS 2027 Chrome opening latency reduction is verified. Wider live acceptance remains pending.
 
-1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
-2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.0-Portable.zip` and follow `PORTABLE_INSTALL.txt` (the existing package is stale; a future package must contain only freshly compiled, verified binaries).
+1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.1-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
+2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.1-Portable.zip` and follow `PORTABLE_INSTALL.txt` (candidate package; live acceptance pending).
 3. **Prerequisites:** Turn **Keyboard shortcuts ON** in Gmail Settings (*See all settings -> General -> Keyboard shortcuts*) and Google Calendar Settings (*Settings -> Keyboard shortcuts*). Restart JAWS after installing.
 
 ## Supported Environments (Honest Verification Matrix)

@@ -342,7 +342,7 @@ function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm.ClientSize = New-Object System.Drawing.Size(580, 440)
 
     $helpText = @"
-GOOGLE WORKSPACE FOR JAWS 2.0.0 - QUICK HELP
+GOOGLE WORKSPACE FOR JAWS 2.0.1 - QUICK HELP
 ============================================
 
 GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G from anywhere in Windows)

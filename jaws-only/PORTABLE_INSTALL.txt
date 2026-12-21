@@ -1,4 +1,4 @@
-Google Workspace for JAWS 2.0.0 â€” Portable Package (No Installer Needed)
+Google Workspace for JAWS 2.0.1 â€” Portable Package (No Installer Needed)
 Candidate for testing. Production approval is pending.
 
 Use this ZIP on computers where you cannot run .exe installers.
@@ -129,3 +129,10 @@ SHORTCUT GUIDES
 - Gmail shortcuts:           SHORTCUTS.txt (or press JAWSKey+H inside Gmail)
 - Google Calendar shortcuts: CALENDAR_SHORTCUTS.txt (or press JAWSKey+H inside Calendar)
 - Confirm before sending:    Press Ctrl+Enter in a draft to send; check "Do not show this dialog again" to skip future prompts. Press Alt+Shift+C anytime in Gmail to toggle the confirmation prompt back on or off.
+
+
+OPTIONAL UPDATE CHECK
+From the extracted package folder, run:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-GoogleWorkspace.ps1 -Mode Check
+To download a newer verified portable release to Downloads, use -Mode Download.
+Extract the new package and follow the installation option appropriate for your JAWS version. Automatic installation is available through the Setup package.

@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 2.0.0 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 2.0.1 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; Installs Gmail for JAWS, Google Calendar for JAWS, offline documentation, and the Ctrl+Alt+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.0.1"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -43,6 +43,8 @@ Name: "launcher"; Description: "Google Workspace Launcher (Ctrl+Alt+G Mail, Cale
 [Tasks]
 Name: "desktopicon"; Description: "Create a Desktop shortcut for Google Workspace Launcher"; Components: launcher
 
+Name: "autoupdate"; Description: "Automatically install verified stable Google Workspace for JAWS updates"; Flags: unchecked
+
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "GoogleWorkspaceForJAWSLauncher"; ValueData: """{sys}\WindowsPowerShell\v1.0\powershell.exe"" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"" -Listen"; Flags: uninsdeletevalue; Components: launcher
 
@@ -78,6 +80,8 @@ Source: "..\docs\USER_GUIDE.html"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\QUICK_START.txt"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\commands.json"; DestDir: "{app}\docs"; Flags: ignoreversion
 
+Source: "..\Update-GoogleWorkspace.ps1"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 ; Invoke Microsoft-signed powershell.exe (runminimized + hidden) to avoid unsigned-EXE AV false positives.
 ; Global Ctrl+Alt+G is owned directly by GoogleWorkspaceLauncher.ps1 -Listen via Win32 RegisterHotKey (zero Explorer .lnk lag).
@@ -90,8 +94,16 @@ Name: "{group}\Google Calendar Shortcuts Guide"; Filename: "{app}\CALENDAR_SHORT
 Name: "{group}\Google Contacts Shortcuts Guide"; Filename: "{app}\CONTACTS_SHORTCUTS.txt"; Components: contacts
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 
+Name: "{group}\Check for Updates"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\Update-GoogleWorkspace.ps1"" -Mode Check"
+Name: "{group}\Install Available Update"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\Update-GoogleWorkspace.ps1"" -Mode Install"
+Name: "{group}\Enable Automatic Updates"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\Update-GoogleWorkspace.ps1"" -Mode Enable"
+Name: "{group}\Disable Automatic Updates"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\Update-GoogleWorkspace.ps1"" -Mode Disable"
+
+[UninstallDelete]
+Type: files; Name: "{app}\InstalledVersion.txt"
+
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"" -Listen"; Flags: nowait runhidden; Components: launcher
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"" -Listen"; Flags: nowait runhidden; Components: launcher; Check: ShouldStartLauncher
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; Description: "Open Google Workspace Launcher now"; Flags: postinstall nowait runhidden skipifsilent unchecked; Components: launcher
 Filename: "{app}\docs\USER_GUIDE.html"; Description: "Open Google Workspace for JAWS User Guide"; Flags: postinstall shellexec skipifsilent unchecked
 Filename: "{app}\SHORTCUTS.txt"; Description: "View Gmail Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: gmail
@@ -175,6 +187,24 @@ begin
   end;
 end;
 
+function IsGfjAutoUpdate(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/GFJAUTOUPDATE') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+function ShouldStartLauncher(): Boolean;
+begin
+  Result := not IsGfjAutoUpdate();
+end;
+
 function NeedsJawsScripts(): Boolean;
 begin
   Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts');
@@ -210,7 +240,7 @@ begin
   Result := False;
   if PageID = JawsPage.ID then
   begin
-    if not NeedsJawsScripts() then
+    if IsGfjAutoUpdate() or (not NeedsJawsScripts()) then
       Result := True;
   end;
 end;
@@ -285,6 +315,13 @@ end;
 
 var
   PreviousPairs: String;
+  InstallCompleted: Boolean;
+
+function GetCustomSetupExitCode(): Integer;
+begin
+  Result := 0;
+  if not InstallCompleted then Result := 1;
+end;
 
 function PairManifest(): String;
 begin
@@ -327,6 +364,30 @@ begin
   if Pos(',' + Pair, ',' + Pairs) = 0 then Pairs := Pairs + Pair;
 end;
 
+procedure RunUpdaterMode(Mode: String);
+var
+  PsExe, UpdaterPath, Params: String;
+  ResultCode: Integer;
+begin
+  PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  UpdaterPath := ExpandConstant('{app}\Update-GoogleWorkspace.ps1');
+  Params := '-NoProfile -ExecutionPolicy Bypass -File "' + UpdaterPath + '" -Mode ' + Mode;
+  if (not Exec(PsExe, Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
+  begin
+    if Mode = 'ApplySetup' then
+      RaiseException('Google Workspace for JAWS automatic script update failed. See the updater log.')
+    else
+      SuppressibleMsgBox('Automatic update preference could not be saved. See the updater log.', mbError, MB_OK, IDOK);
+  end;
+end;
+
+procedure RecordCompletedVersion();
+begin
+  if not SaveStringToFile(ExpandConstant('{app}\InstalledVersion.txt'), '{#MyAppVersion}', False) then
+    RaiseException('Could not record the completed installation version.');
+  InstallCompleted := True;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   I, ResultCode: Integer;
@@ -334,6 +395,12 @@ var
   LogLines: TArrayOfString;
 begin
   if CurStep = ssInstall then PreviousPairs := ReadPairs();
+  if (CurStep = ssPostInstall) and IsGfjAutoUpdate() then
+  begin
+    RunUpdaterMode('ApplySetup');
+    RecordCompletedVersion();
+    Exit;
+  end;
   if (CurStep = ssPostInstall) and NeedsJawsScripts() then
   begin
     SelectedCsv := '';
@@ -386,6 +453,12 @@ begin
     if not SaveStringToFile(PairManifest(), PreviousPairs, False) then
       RaiseException('Could not record the selected JAWS components and versions for rollback.');
   end;
+  if CurStep = ssPostInstall then
+  begin
+    RecordCompletedVersion();
+    if WizardIsTaskSelected('autoupdate') then RunUpdaterMode('Enable')
+    else RunUpdaterMode('Disable');
+  end;
 end;
 
 procedure RestorePairs(Component, Pairs, PsExe, ScriptPath, LogPath: String; var Failed: String);
@@ -420,6 +493,12 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+    if FileExists(ExpandConstant('{app}\Update-GoogleWorkspace.ps1')) then
+    begin
+      Exec(PsExe, '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\Update-GoogleWorkspace.ps1') + '" -Mode Disable', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      if ResultCode <> 0 then
+        SuppressibleMsgBox('Automatic update task could not be removed.', mbError, MB_OK, IDOK);
+    end;
     LauncherPath := ExpandConstant('{app}\GoogleWorkspaceLauncher.ps1');
     if FileExists(LauncherPath) then
     begin
