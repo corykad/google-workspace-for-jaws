@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 2.0.1 - Structured In-Process Help Center, Keyboard Reference, and Context Help
+; Google Contacts for JAWS 2.0.2 - Structured In-Process Help Center, Keyboard Reference, and Context Help
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside contacts.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GconFormatHelpForUserBuffer(string bodyHtml)
@@ -201,7 +201,7 @@ h = h +
 	"<h2 id=\"workspace\">Gmail and Calendar Integration</h2><ul>" +
 	"<li><strong>Alt+Shift+W</strong>: Opens a confirmed Gmail Compose draft addressed to the open contact (with a chooser if multiple email addresses exist; never sends automatically).</li>" +
 	"<li><strong>Alt+Shift+K</strong>: Opens a confirmed draft Google Calendar appointment with the open contact as guest (never saves or sends invitations automatically).</li>" +
-	"<li><strong>Ctrl+Alt+G</strong>: Opens the optional Google Workspace Launcher (Mail, Calendar, Contacts, Drive, Tasks).</li>" +
+	"<li><strong>Ctrl+Alt+Shift+G</strong>: Opens the optional Google Workspace Launcher (Mail, Calendar, Contacts, Drive, Tasks).</li>" +
 	"</ul>"
 
 h = h +

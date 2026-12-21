@@ -1,4 +1,4 @@
-# Google Workspace for JAWS 2.0.1 (Version 2 — Mail, Calendar & Contacts)
+# Google Workspace for JAWS 2.0.2 (Version 2 — Mail, Calendar & Contacts)
 
 **Google Workspace for JAWS** enhances the native Gmail (`mail.google.com`), Google Calendar (`calendar.google.com`), and Google Contacts (`contacts.google.com`) web interfaces using pure JAWS scripts to provide an Outlook-inspired desktop productivity experience for blind and visually impaired JAWS users.
 
@@ -12,7 +12,7 @@ Version 2.0.0 (`v2-google-contacts` branch) adds Outlook-inspired Google Contact
 - **Improved Native Gmail Reader (Primary Default):** Fast message opening (~396 ms mean), strict body isolation so unrelated Gmail chrome stays out of your way, cached `Alt+1`–`Alt+5` header announcements, thread message chooser (`Alt+Shift+T`) with previews, positive-evidence sending (`Ctrl+Enter`), and full Gmail search support (`Ctrl+E`, `Alt+Shift+E` sort menu, `Alt+Shift+O` advanced search).
 - **Outlook-Style Google Calendar:** `Ctrl+N` focuses Title directly; streamlined `Tab` / `Shift+Tab` field order (`Title -> Start Date -> Start Time -> End Date -> End Time -> All Day -> Location -> Guests -> Description -> Save`, skipping times for All Day, `Alt+Shift+T` full native order toggle); direct field jumps (`Alt+1`–`Alt+9`) and Advanced Options (`Alt+0` / `Alt+Shift+O`); smart `Escape` (closes immediately if untouched, prompts `Keep / Save / Discard` only if modified); positive-evidence `Ctrl+S` save; fast native restricted `Enter` Event Details reader.
 - **Integrated Semantic HTML Help Center & Interactive Learning Center:** Press `JAWSKey+H` for a semantic HTML Keyboard Reference, `JAWSKey+F1` for granular context-sensitive help, `Alt+Shift+F1` for the 12-chapter **Help Center**, or `Alt+Shift+F2` for the **10-Lesson Interactive Learning Center** with **Safe Simulated Practice Mode** (plus an accessible first-run Welcome dialog for new users).
-- **Optional Enhancements:** Optional Results Viewer fallback (`Alt+Shift+R`) and optional `Ctrl+Alt+G` Google Workspace Launcher.
+- **Optional Enhancements:** Optional Results Viewer fallback (`Alt+Shift+R`) and optional `Ctrl+Alt+Shift+G` Google Workspace Launcher.
 
 ## Documentation
 
@@ -26,10 +26,10 @@ Version 2.0.0 (`v2-google-contacts` branch) adds Outlook-inspired Google Contact
 
 ## Installation
 
-**Development status:** Version 2.0.1 is a maintenance candidate. JAWS 2027 Chrome opening latency reduction is verified. Wider live acceptance remains pending.
+**Development status:** Version 2.0.2 is a maintenance candidate. JAWS 2027 Chrome opening latency reduction is verified. Wider live acceptance remains pending.
 
-1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.1-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
-2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.1-Portable.zip` and follow `PORTABLE_INSTALL.txt` (candidate package; live acceptance pending).
+1. **Setup Installer (Recommended for personal PCs):** Run `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.2-Setup.exe` (no administrator privileges required; automatically backs up existing user scripts and restores them cleanly on uninstall).
+2. **Portable ZIP (Recommended for restricted workplace computers):** Extract `jaws-only\dist\GoogleWorkspaceForJAWS-2.0.2-Portable.zip` and follow `PORTABLE_INSTALL.txt` (candidate package; live acceptance pending).
 3. **Prerequisites:** Turn **Keyboard shortcuts ON** in Gmail Settings (*See all settings -> General -> Keyboard shortcuts*) and Google Calendar Settings (*Settings -> Keyboard shortcuts*). Restart JAWS after installing.
 
 ## Supported Environments (Honest Verification Matrix)

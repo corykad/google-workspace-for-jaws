@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 2.0.1 - Interactive Learning Center & Safe Simulated Practice Mode
+; Google Contacts for JAWS 2.0.2 - Interactive Learning Center & Safe Simulated Practice Mode
 ; 7 dedicated Google Contacts lessons (Lessons 11-17) using fictional contacts.
 ; Strict ownership isolation: never modifies real contacts, never sends mail or invites.
 ; Preserves existing Version 1 Gmail & Calendar completion progress in GmailForJAWS.ini.

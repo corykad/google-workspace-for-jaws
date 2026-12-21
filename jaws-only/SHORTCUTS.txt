@@ -1,14 +1,14 @@
-Gmail for JAWS 2.0.1 â€” Keyboard Shortcuts & Quick Start
+Gmail for JAWS 2.0.2 â€” Keyboard Shortcuts & Quick Start
 Supported: JAWS 2024, 2025, 2026, and 2027 with Standard Gmail (Chrome / Edge)
 
 BEFORE YOU START
 ----------------
 1. Restart JAWS after installing or updating.
-2. Open Gmail (https://mail.google.com) in Chrome or Edge, or press Ctrl+Alt+G and press M.
+2. Open Gmail (https://mail.google.com) in Chrome or Edge, or press Ctrl+Alt+Shift+G and press M.
 3. Make sure Gmail Keyboard Shortcuts are turned ON:
    In Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
 4. Check installation status in Gmail:
-   - Press JAWS Key + Q: should announce "Gmail standalone 2.0.1".
+   - Press JAWS Key + Q: should announce "Gmail standalone 2.0.2".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    If you hear the stock Gmail or Chrome script name, check JAWS Settings -> Manage Application Settings and confirm Chrome and Gmail customizations are enabled.
 
@@ -84,7 +84,7 @@ JAWS Key + H              Open structured HTML Gmail Keyboard Command Reference 
 JAWS Key + F1             Open structured HTML Context-Sensitive Help for your exact current area (press twice for Help Center)
 Alt + Shift + F1          Open the interactive 12-chapter Google Workspace for JAWS Help Center directly
 Ctrl + Alt + N            Open a new browser window (keeps Ctrl+N for Compose)
-Ctrl + Alt + G            Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks, Profile, F1 Help)
+Ctrl + Alt + Shift + G            Open Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks, Profile, F1 Help)
 Alt + Shift + L           Temporarily suspend or re-enable Gmail for JAWS scripts
 Alt + Shift + R           Toggle message reader mode: Improved Native Gmail Reader (default) or optional Results Viewer
 Uninstall                 Windows Settings -> Apps -> Installed Apps -> "Google Workspace for JAWS"

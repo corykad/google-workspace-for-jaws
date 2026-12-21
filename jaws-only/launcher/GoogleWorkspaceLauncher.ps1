@@ -1,6 +1,7 @@
 param(
     [switch] $Listen,
     [switch] $StopListener,
+    [switch] $RestartListener,
     [switch] $DryRun,
     [string] $DryRunLog = '',
     [switch] $Mail,
@@ -18,6 +19,7 @@ $driveUrl    = 'https://drive.google.com'
 $contactsUrl = 'https://contacts.google.com'
 $tasksUrl    = 'https://tasks.google.com'
 $stopEventName = 'Local\GoogleWorkspaceForJAWS_StopListener'
+$listenerMutexName = 'Local\GoogleWorkspaceForJAWS_HotkeyListener'
 $settingsPath  = Join-Path $env:LOCALAPPDATA 'GoogleWorkspaceForJAWS\launcher-settings.json'
 
 $appEntries = @(
@@ -164,13 +166,41 @@ function Invoke-LaunchTarget([string] $Url, [string[]] $TabPatterns = @()) {
     Start-Process -FilePath $Url
 }
 
-if ($StopListener) {
+function Stop-ExistingLauncherListener {
     try {
-        $ev = [System.Threading.EventWaitHandle]::OpenExisting($stopEventName)
-        [void]$ev.Set()
-        $ev.Dispose()
-    } catch {}
+        $mutex = [System.Threading.Mutex]::OpenExisting($listenerMutexName)
+    } catch [System.Threading.WaitHandleCannotBeOpenedException] {
+        return
+    }
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(5)
+        do {
+            try {
+                $ev = [System.Threading.EventWaitHandle]::OpenExisting($stopEventName)
+                try { [void]$ev.Set() } finally { $ev.Dispose() }
+            } catch [System.Threading.WaitHandleCannotBeOpenedException] {}
+            try {
+                $released = $mutex.WaitOne(100)
+            } catch [System.Threading.AbandonedMutexException] {
+                $released = $true
+            }
+            if ($released) {
+                $mutex.ReleaseMutex()
+                return
+            }
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'The previous Google Workspace Launcher listener did not stop. Close any open launcher dialog and try again.'
+    } finally {
+        $mutex.Dispose()
+    }
+}
+
+if ($StopListener) {
+    Stop-ExistingLauncherListener
     return
+}
+if ($Listen -and $RestartListener) {
+    Stop-ExistingLauncherListener
 }
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -186,6 +216,7 @@ public static class GwlNative {
     public const int WM_HOTKEY = 0x0312;
     public const uint MOD_ALT = 0x0001;
     public const uint MOD_CONTROL = 0x0002;
+    public const uint MOD_SHIFT = 0x0004;
     public const uint MOD_NOREPEAT = 0x4000;
     public const uint VK_G = 0x47;
 
@@ -215,8 +246,8 @@ public sealed class GwlHotkeyWindow : NativeWindow {
         CreateHandle(new CreateParams());
     }
 
-    public bool RegisterCtrlAltG() {
-        _registered = GwlNative.RegisterHotKey(Handle, _id, GwlNative.MOD_CONTROL | GwlNative.MOD_ALT | GwlNative.MOD_NOREPEAT, GwlNative.VK_G);
+    public bool RegisterLauncherHotkey() {
+        _registered = GwlNative.RegisterHotKey(Handle, _id, GwlNative.MOD_CONTROL | GwlNative.MOD_ALT | GwlNative.MOD_SHIFT | GwlNative.MOD_NOREPEAT, GwlNative.VK_G);
         return _registered;
     }
 
@@ -342,10 +373,10 @@ function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm.ClientSize = New-Object System.Drawing.Size(580, 440)
 
     $helpText = @"
-GOOGLE WORKSPACE FOR JAWS 2.0.1 - QUICK HELP
+GOOGLE WORKSPACE FOR JAWS 2.0.2 - QUICK HELP
 ============================================
 
-GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G from anywhere in Windows)
+GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G from anywhere in Windows)
   M, G, or 1       Focus existing Gmail tab or open Gmail
   C or 2           Focus existing Calendar tab or open Google Calendar
   D or 3           Focus existing Drive tab or open Google Drive
@@ -617,7 +648,7 @@ function Show-LauncherDialog {
 
 if ($Listen) {
     $createdListener = $false
-    $listenerMutex = New-Object System.Threading.Mutex($true, 'Local\GoogleWorkspaceForJAWS_HotkeyListener', [ref]$createdListener)
+    $listenerMutex = New-Object System.Threading.Mutex($true, $listenerMutexName, [ref]$createdListener)
     if (-not $createdListener) {
         $listenerMutex.Dispose()
         return
@@ -652,8 +683,8 @@ if ($Listen) {
         }
     })
     try {
-        if (-not $hkWindow.RegisterCtrlAltG()) {
-            return
+        if (-not $hkWindow.RegisterLauncherHotkey()) {
+            throw 'Could not register Ctrl+Alt+Shift+G. Open Google Workspace Launcher from the Start menu.'
         }
         $stopTimer.Start()
         [System.Windows.Forms.Application]::Run($ctx)

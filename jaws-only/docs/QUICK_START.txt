@@ -1,4 +1,4 @@
-Google Workspace for JAWS 2.0.1 — Quick-Start Guide
+Google Workspace for JAWS 2.0.2 — Quick-Start Guide
 ====================================================
 
 Welcome to Google Workspace for JAWS! This script-only JAWS enhancement gives
@@ -16,10 +16,10 @@ project and is not affiliated with Google, Microsoft, or Freedom Scientific.
   -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes) and in Google
   Calendar (Settings -> General -> Keyboard shortcuts -> Enable).
 - Open Gmail (https://mail.google.com) and press JAWS Key + Q. You should hear:
-  "Gmail standalone 2.0.1".
+  "Gmail standalone 2.0.2".
 - Open Google Calendar (https://calendar.google.com) and press JAWS Key + Q.
-  You should hear: "Google Calendar standalone 2.0.1".
-- Optional: Press Ctrl + Alt + G anytime to open the Google Workspace Launcher
+  You should hear: "Google Calendar standalone 2.0.2".
+- Optional: Press Ctrl + Alt + Shift + G anytime to open the Google Workspace Launcher
   (M for Mail, C for Calendar, D for Drive, O for Contacts, T for Tasks).
 - Interactive Training: Press Alt + Shift + F2 anytime in Gmail or Calendar to
   open the 10-lesson Interactive Learning Center (Safe Practice Mode) or
@@ -74,9 +74,9 @@ OPTIONAL AUTOMATIC UPDATES
 - Today / Go to Date / Search: Alt + Home / Ctrl + G / Ctrl + E
 - Delete / RSVP / Join:        Delete (or Ctrl + D) / Alt + Shift + R / Alt + Shift + J
 
-4. EVERYDAY GOOGLE CONTACTS ESSENTIALS (NEW IN 2.0.1)
+4. EVERYDAY GOOGLE CONTACTS ESSENTIALS (NEW IN 2.0.2)
 -----------------------------------------------------
-- Open Google Contacts:        https://contacts.google.com (or Ctrl+Alt+G -> O)
+- Open Google Contacts:        https://contacts.google.com (or Ctrl+Alt+Shift+G -> O)
 - Browse contacts:             Up Arrow / Down Arrow (Home / End / Page Up / Page Down)
 - Open contact details:        Enter (dedicated clutter-free Contact Details reader;
                                Up/Down to read, H/Shift+H for sections, Escape returns to exact row)

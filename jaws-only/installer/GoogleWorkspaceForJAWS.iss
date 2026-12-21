@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 2.0.1 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
-; Installs Gmail for JAWS, Google Calendar for JAWS, offline documentation, and the Ctrl+Alt+G Google Workspace Launcher.
+; Google Workspace for JAWS 2.0.2 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Installs Gmail for JAWS, Google Calendar for JAWS, offline documentation, and the Ctrl+Alt+Shift+G Google Workspace Launcher.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "2.0.1"
+#define MyAppVersion "2.0.2"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -30,15 +30,15 @@ ShowLanguageDialog=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver]. Release acceptance targets JAWS 2027 English with Google Chrome. Other versions and browsers require separate validation.%n%nIncludes:%n- Gmail for JAWS (native message reader, Outlook-style navigation, headers, reply and search)%n- Google Calendar for JAWS (appointment details, Outlook-style editor, schedule navigation)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search and labels)%n- Google Workspace Launcher (press Ctrl+Alt+G for Mail, Calendar, Contacts and other Workspace apps)%n%nExisting user JAWS scripts are backed up for restoration.
-FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+G anytime to launch Gmail or Google Calendar in your default browser.
-FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+G anytime to launch Gmail or Google Calendar in your default browser.
+WelcomeLabel2=This will install [name/ver]. Release acceptance targets JAWS 2027 English with Google Chrome. Other versions and browsers require separate validation.%n%nIncludes:%n- Gmail for JAWS (native message reader, Outlook-style navigation, headers, reply and search)%n- Google Calendar for JAWS (appointment details, Outlook-style editor, schedule navigation)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search and labels)%n- Google Workspace Launcher (press Ctrl+Alt+Shift+G for Mail, Calendar, Contacts and other Workspace apps)%n%nExisting user JAWS scripts are backed up for restoration.
+FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+Shift+G anytime to launch Gmail or Google Calendar in your default browser.
+FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Ctrl+Alt+Shift+G anytime to launch Gmail or Google Calendar in your default browser.
 
 [Components]
 Name: "gmail"; Description: "Gmail for JAWS (mail.google.com)"; Types: full compact custom
 Name: "calendar"; Description: "Google Calendar for JAWS (calendar.google.com)"; Types: full compact custom
 Name: "contacts"; Description: "Google Contacts for JAWS (contacts.google.com)"; Types: full compact custom
-Name: "launcher"; Description: "Google Workspace Launcher (Ctrl+Alt+G Mail, Calendar & Contacts chooser)"; Types: full compact custom
+Name: "launcher"; Description: "Google Workspace Launcher (Ctrl+Alt+Shift+G Mail, Calendar & Contacts chooser)"; Types: full compact custom
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a Desktop shortcut for Google Workspace Launcher"; Components: launcher
@@ -84,9 +84,9 @@ Source: "..\Update-GoogleWorkspace.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 ; Invoke Microsoft-signed powershell.exe (runminimized + hidden) to avoid unsigned-EXE AV false positives.
-; Global Ctrl+Alt+G is owned directly by GoogleWorkspaceLauncher.ps1 -Listen via Win32 RegisterHotKey (zero Explorer .lnk lag).
-Name: "{userdesktop}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)"; Flags: runminimized; Components: launcher; Tasks: desktopicon
-Name: "{group}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)"; Flags: runminimized; Components: launcher
+; Global Ctrl+Alt+Shift+G is owned directly by GoogleWorkspaceLauncher.ps1 -Listen via Win32 RegisterHotKey (zero Explorer .lnk lag).
+Name: "{userdesktop}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+Shift+G)"; Flags: runminimized; Components: launcher; Tasks: desktopicon
+Name: "{group}\Google Workspace Launcher"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; WorkingDir: "{app}"; Comment: "Open Gmail or Google Calendar in your default browser (Ctrl+Alt+Shift+G)"; Flags: runminimized; Components: launcher
 Name: "{group}\Google Workspace for JAWS User Guide"; Filename: "{app}\docs\USER_GUIDE.html"
 Name: "{group}\Quick-Start Guide"; Filename: "{app}\docs\QUICK_START.txt"
 Name: "{group}\Gmail Shortcuts Guide"; Filename: "{app}\SHORTCUTS.txt"; Components: gmail
@@ -103,7 +103,7 @@ Name: "{group}\Disable Automatic Updates"; Filename: "{sys}\WindowsPowerShell\v1
 Type: files; Name: "{app}\InstalledVersion.txt"
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"" -Listen"; Flags: nowait runhidden; Components: launcher; Check: ShouldStartLauncher
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"" -Listen -RestartListener"; Flags: nowait runhidden; Components: launcher
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File ""{app}\GoogleWorkspaceLauncher.ps1"""; Description: "Open Google Workspace Launcher now"; Flags: postinstall nowait runhidden skipifsilent unchecked; Components: launcher
 Filename: "{app}\docs\USER_GUIDE.html"; Description: "Open Google Workspace for JAWS User Guide"; Flags: postinstall shellexec skipifsilent unchecked
 Filename: "{app}\SHORTCUTS.txt"; Description: "View Gmail Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: gmail
@@ -200,10 +200,6 @@ begin
     end;
 end;
 
-function ShouldStartLauncher(): Boolean;
-begin
-  Result := not IsGfjAutoUpdate();
-end;
 
 function NeedsJawsScripts(): Boolean;
 begin
@@ -295,7 +291,7 @@ begin
   if WizardIsComponentSelected('contacts') then
     S := S + Space + 'Google Contacts for JAWS (contacts.google.com)' + NewLine;
   if WizardIsComponentSelected('launcher') then
-    S := S + Space + 'Google Workspace Launcher (Ctrl+Alt+G)' + NewLine;
+    S := S + Space + 'Google Workspace Launcher (Ctrl+Alt+Shift+G)' + NewLine;
 
   if NeedsJawsScripts() then
   begin

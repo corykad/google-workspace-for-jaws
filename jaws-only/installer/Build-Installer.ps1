@@ -31,7 +31,7 @@ Write-Output "Compiling unified installer with $iscc ..."
 if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.1' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.2' }
 $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
 if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
     throw "Expected installer was not produced: $outExe"
@@ -107,7 +107,7 @@ pause
     @'
 @echo off
 setlocal
-start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1" -Listen
+start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1" -Listen -RestartListener
 start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1"
 '@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Start-Launcher.cmd') -Encoding ASCII
 

@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 2.0.1 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
+; Google Workspace for JAWS 2.0.2 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside calendar.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GcalEscapeHtml(string text)
@@ -275,7 +275,7 @@ h = h +
 	"<li><strong>Alt+Shift+F1 (Interactive Help Center)</strong>: Opens the 12-chapter Help Center directly.</li>" +
 	"<li><strong>JAWS Key+F1 (Context-Sensitive Help)</strong>: Opens focused help for your exact current Calendar view or appointment field.</li>" +
 	"<li><strong>JAWS Key+H (Keyboard Command Reference)</strong>: Opens this complete Calendar keyboard reference.</li>" +
-	"<li><strong>Ctrl+Alt+G (Workspace Launcher)</strong>: Opens the optional Google Workspace Launcher.</li>" +
+	"<li><strong>Ctrl+Alt+Shift+G (Workspace Launcher)</strong>: Opens the optional Google Workspace Launcher.</li>" +
 	"<li><strong>Ctrl+Alt+N (New Browser Window)</strong>: Opens a new browser window while keeping Ctrl+N for New Appointment.</li>" +
 	"<li><strong>Alt+Shift+L (Suspend or Resume Scripts)</strong>: Temporarily pauses or re-enables Google Calendar scripts.</li>" +
 	"<li><strong>Ctrl+Shift+F12 (Diagnostic Status)</strong>: Speaks the loaded version, domain, and cursor state.</li>" +

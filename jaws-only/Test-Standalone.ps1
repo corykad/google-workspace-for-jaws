@@ -58,7 +58,7 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
-Assert-Equal ($source.Contains('Gmail standalone 2.0.1 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 2.0.2 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -582,7 +582,7 @@ Assert-Equal ($source.Contains('curFocus != ghGfjLearnFocus || curBrowser != ghG
 Assert-Equal ($source.Contains('IniReadString("Session", "LastWindowTitle"') -and $calSource.Contains('IniReadString("Session", "LastWindowTitle"')) $true 'Both First-Run guards silently skip existing upgraders'
 Write-Output 'PASS: Interactive Learning Center and Safe Simulation Isolation checks.'
 
-# Group 9: Google Contacts 2.0.1 structural, command drift, Help, and Safe Practice Isolation checks
+# Group 9: Google Contacts 2.0.2 structural, command drift, Help, and Safe Practice Isolation checks
 $conDir = Join-Path $PSScriptRoot 'contacts'
 $conScriptFiles = 'GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss'
 $conSource = ($conScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $conDir $_) -Raw }) -join "`r`n"
@@ -597,7 +597,7 @@ foreach ($helpFile in 'GmailHelp.jss','calendar\GcalHelp.jss','contacts\GconHelp
 }
 $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -match '=' }
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
-Assert-Equal ($conSource.Contains('gconVersion = "2.0.1"')) $true 'Google Contacts version is synchronized at 2.0.1'
+Assert-Equal ($conSource.Contains('gconVersion = "2.0.2"')) $true 'Google Contacts version is synchronized at 2.0.2'
 Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
 Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('GconFormatHelpForUserBuffer(bodyHtml)') -and $conSource.Contains('WT_HTML_HEADING1') -and $conSource.Contains('WT_HTML_HEADING2') -and $conSource.Contains('false, role, 0)') -and (-not $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
 $dropStaleFn = [regex]::Match($conSource, '(?ims)^void function GconDropStaleReaderContext\(\)(.*?)^EndFunction').Groups[1].Value
@@ -648,7 +648,7 @@ foreach ($cmd in $cmdInv.contacts) {
         Assert-Equal ($conBoundScripts -contains $sc) $true "commands.json Contacts script $sc is bound in contacts.google.com.jkm"
     }
 }
-Write-Output "PASS: Google Contacts 2.0.1 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
+Write-Output "PASS: Google Contacts 2.0.2 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
 
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
@@ -882,6 +882,8 @@ public static class GwlTestWinMsg {
         Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
     }
     $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
+    Assert-Equal ($launcherRaw.Contains('MOD_CONTROL | GwlNative.MOD_ALT | GwlNative.MOD_SHIFT | GwlNative.MOD_NOREPEAT') -and $launcherRaw.Contains('Ctrl+Alt+Shift+G')) $true 'Launcher uses Ctrl+Alt+Shift+G and does not collide with Drive desktop search'
+    Assert-Equal ($issText.Contains('-Listen -RestartListener') -and $launcherRaw.Contains('Stop-ExistingLauncherListener')) $true 'Setup upgrades restart the existing launcher hotkey listener'
     Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('Show-ProfileOptionsDialog') -and $launcherRaw.Contains('Try-FocusExistingBrowserTab') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, F1 Help, Profile picker, and existing-tab focus switching'
 
     # Verify 64-bit and 32-bit PowerShell JAWS detection + Inno Setup 64-bit path hygiene.

@@ -1,4 +1,4 @@
-Google Workspace for JAWS 2.0.1 â€” Portable Package (No Installer Needed)
+Google Workspace for JAWS 2.0.2 â€” Portable Package (No Installer Needed)
 Candidate for testing. Production approval is pending.
 
 Use this ZIP on computers where you cannot run .exe installers.
@@ -118,10 +118,10 @@ To uninstall and restore your original JAWS scripts at any time:
 - Double-click or press Enter on:  Uninstall-Portable.cmd
 
 ======================================================================
-OPTIONAL â€” GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+G)
+OPTIONAL â€” GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G)
 ======================================================================
 - Double-click or press Enter on:  Start-Launcher.cmd
-  (Opens the Gmail / Calendar / Drive / Contacts / Tasks launcher and registers Ctrl+Alt+G for your session.)
+  (Opens the Gmail / Calendar / Drive / Contacts / Tasks launcher and registers Ctrl+Alt+Shift+G for your session.)
 
 ======================================================================
 SHORTCUT GUIDES

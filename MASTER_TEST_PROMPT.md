@@ -859,7 +859,7 @@ Audit the PowerShell launcher.
 
 Test:
 
-- Ctrl+Alt+G registration.
+- Ctrl+Alt+Shift+G registration.
 - Opening and closing.
 - Keyboard navigation.
 - All documented accelerators.

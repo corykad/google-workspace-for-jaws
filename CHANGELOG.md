@@ -1,6 +1,11 @@
 # Changelog
 
-## 2.0.1 maintenance candidate
+## 2.0.2 — Launcher hotkey
+
+- Changed the global Google Workspace Launcher shortcut to Ctrl+Alt+Shift+G because Google Drive for desktop registers Ctrl+Alt+G for search. Verified that the replacement registers successfully and opens the launcher with a physical keypress on Windows with JAWS 2027.
+- Setup and portable launcher starts now restart an existing listener so the new shortcut takes effect immediately.
+
+## 2.0.1 maintenance release
 
 - Preserved Gemini's Gmail message-opening changes and avoided incomplete native reader indexes for large HTML messages. Restricted documents can resolve the focused message shell directly.
 - Added optional automatic updates for Setup installations using public GitHub Releases, SHA-256 asset verification and the existing exact JAWS component/version installation records. Portable packages support verified update downloads.

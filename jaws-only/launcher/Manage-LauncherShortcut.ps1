@@ -51,15 +51,15 @@ $listenArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File
 
 # Stop any prior listener instance cleanly before starting the updated script.
 & $psExe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $resolvedScript -StopListener 2>$null
-Start-Sleep -Milliseconds 200
 
-# Create shortcut (no duplicate .lnk Hotkey so Win32 RegisterHotKey owns Ctrl+Alt+G cleanly).
+
+# Create shortcut (no duplicate .lnk Hotkey so Win32 RegisterHotKey owns Ctrl+Alt+Shift+G cleanly).
 $shell = New-Object -ComObject WScript.Shell
 $lnk = $shell.CreateShortcut($shortcutPath)
 $lnk.TargetPath = $psExe
 $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$resolvedScript`""
 $lnk.WorkingDirectory = Split-Path $resolvedScript -Parent
-$lnk.Description = 'Open Gmail or Google Calendar in your default browser (Ctrl+Alt+G)'
+$lnk.Description = 'Open Gmail or Google Calendar in your default browser (Ctrl+Alt+Shift+G)'
 $lnk.WindowStyle = 7
 $lnk.Hotkey = ''
 $lnk.Save()
@@ -72,4 +72,4 @@ if (!$NoStartListener) {
     Start-Process -FilePath $psExe -ArgumentList $listenArgs -WindowStyle Hidden
 }
 
-Write-Output "Installed launcher shortcut ($shortcutPath) and Ctrl+Alt+G global hotkey listener -> $resolvedScript"
+Write-Output "Installed launcher shortcut ($shortcutPath) and Ctrl+Alt+Shift+G global hotkey listener -> $resolvedScript"
