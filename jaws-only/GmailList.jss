@@ -1258,7 +1258,9 @@ endIf
 GfjSendTrace("up")
 if !GfjMoveList(-1, gfjListPlain)
 	GfjRecoverReaderRestriction()
-	PerformScript SayPriorLine()
+	if !GfjMovePastEmailPreviewPadding(-1)
+		PerformScript SayPriorLine()
+	endIf
 	if GfjInConversationReader()
 		GfjEnforceBodyLockAfterMove()
 		GfjRememberReaderAnchor()
@@ -1292,7 +1294,9 @@ endIf
 GfjSendTrace("down")
 if !GfjMoveList(1, gfjListPlain)
 	GfjRecoverReaderRestriction()
-	PerformScript SayNextLine()
+	if !GfjMovePastEmailPreviewPadding(1)
+		PerformScript SayNextLine()
+	endIf
 	if GfjInConversationReader()
 		GfjEnforceBodyLockAfterMove()
 		GfjRememberReaderAnchor()

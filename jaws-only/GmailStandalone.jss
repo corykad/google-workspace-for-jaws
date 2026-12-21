@@ -202,6 +202,7 @@ globals
 	stringArray gaGfjReaderLineTexts,
 	stringArray gaGfjReaderLineIDs,
 	int giGfjReaderLineCount,
+	int gbGfjReaderHasPreviewPadding,
 	int gbGfjCanRecoverRestriction,
 	int gbGfjReaderDocDirty,
 	string gsGfjReaderAnchorMessage,
@@ -566,6 +567,7 @@ giGfjReaderShellID = 0
 ghGfjReaderBodyDocument = Null()
 gsGfjReaderBodyTitle = cscNull
 gsGfjReaderAnchorMessage = cscNull
+gbGfjReaderHasPreviewPadding = false
 gsGfjReaderAnchorNode = cscNull
 gsGfjReaderAnchorText = cscNull
 giGfjReaderAnchorRow = 0
@@ -1036,6 +1038,11 @@ EndFunction
 
 void function GfjIndexReaderBody(object ByRef body)
 giGfjReaderLineCount = 0
+; Email preheaders can contain runs of invisible combining grapheme joiners.
+gbGfjReaderHasPreviewPadding = false
+if body && body.selectSingleNode(".//*[self::Static or self::Text][contains(@fsText,'" + MakeCharacterFromValue(847) + "')]")
+	gbGfjReaderHasPreviewPadding = true
+endIf
 var object nodes = body.selectNodes(".//*[self::Static or self::Text or self::Link or self::Heading or self::Paragraph][@fsID][not(ancestor-or-self::*[@aria-hidden='true' or @display='none'])]")
 if !nodes || nodes.length < 1 || nodes.length > 512 return endIf
 gaGfjReaderLineTexts = new stringArray[512]
@@ -1395,6 +1402,72 @@ GfjSendTrace("arrow-recover-body")
 if GfjRelockNativeReaderBody(true)
 	gbGfjCanRecoverRestriction = true
 endIf
+EndFunction
+
+; Preserve ordinary blank lines and any line containing actual visible text.
+; HTML email preview padding uses U+034F (grapheme joiner) and U+00AD (soft hyphen).
+int function GfjIsEmailPreviewPadding(string line)
+if StringLength(line) < 16 ||
+	(!StringContains(line, MakeCharacterFromValue(847)) && !StringContains(line, MakeCharacterFromValue(173)))
+	return false
+endIf
+var int i, int code, int paddingMarks
+for i = 1 to StringLength(line)
+	code = GetCharacterValue(SubString(line, i, 1))
+	if code == 847 || code == 173
+		paddingMarks = paddingMarks + 1
+	elif code < 0 || (code > 32 && code != 160 && code != 8239 && (code < 8192 || code > 8207))
+		return false
+	endIf
+endFor
+return paddingMarks >= 2
+EndFunction
+
+int function GfjStepNativeReaderLine(int direction)
+if direction > 0 return NextLine() endIf
+return PriorLine()
+EndFunction
+
+int function GfjMovePastEmailPreviewPadding(int direction)
+; Only messages with the verified preheader character use this path. The
+; native virtual cursor, message restriction and normal line speech remain in use.
+if !gbGfjReaderHasPreviewPadding || gbGfjSuspended || giGfjJob ||
+	!gbConversationMessageIsVirtualized || !IsVirtualPCCursor() || IsFormsModeActive() ||
+	!IsVirtualDocumentViewRestricted() || GetFocus() != ghGfjReaderBodyDocument ||
+	GetFocusedGMailThreadMessageID() != giGfjReaderShellID
+	return false
+endIf
+var int originRow = GetCursorRow()
+var int originPadding = GfjIsEmailPreviewPadding(GetLine())
+if originRow < 1 || !GfjStepNativeReaderLine(direction) return false endIf
+var int skipped
+while skipped < 128 && IsVirtualDocumentViewRestricted() && GfjIsEmailPreviewPadding(GetLine())
+	if !GfjStepNativeReaderLine(direction)
+		if !originPadding
+			GotoLineNumber(originRow)
+			SayLine()
+		elif direction > 0
+			Say("End of message.", ot_screen_message)
+		else
+			Say("Start of message.", ot_screen_message)
+		endIf
+		return true
+	endIf
+	skipped = skipped + 1
+endWhile
+if skipped
+	GfjSendTrace("email-preview-padding-skipped:" + IntToString(skipped))
+endIf
+if !IsVirtualDocumentViewRestricted() || GetFocusedGMailThreadMessageID() != giGfjReaderShellID
+	GfjEnforceBodyLockAfterMove()
+	return true
+endIf
+if GfjIsEmailPreviewPadding(GetLine())
+	Say("Email preview padding.", ot_screen_message)
+else
+	SayLine()
+endIf
+return true
 EndFunction
 
 void function GfjEnforceBodyLockAfterMove()

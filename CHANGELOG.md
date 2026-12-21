@@ -1,5 +1,10 @@
 # Changelog
 
+## After-release 2.0.0 maintenance patch (local verification)
+
+- Gmail native message reading skips long, wholly invisible HTML preview-padding lines made of grapheme joiners, soft hyphens and spacing, while preserving visible content and ordinary blank lines. Physical Up and Down verified on the reported rich message in JAWS 2027 English with Chrome.
+- Existing released packages remain unchanged. Package release of this patch is pending.
+
 ## Unreleased — Final 2.0.0 Acceptance, Edge Support, Learning/Search Fixes & Scoped Installer Rollback (December 20, 2026)
 
 - **Workspace (`TEST_MATRIX.csv`) reached 256/259 Pass (98.8%)** and **Contacts (`CONTACTS_TEST_MATRIX.csv`) reached 21/25 Pass (84.0%, 0 Fail)** on `CORYDESKTOP` JAWS 2027 across Chrome and Microsoft Edge (`159.0.4402.72`).

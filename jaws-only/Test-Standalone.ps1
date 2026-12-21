@@ -14,6 +14,8 @@ function Get-Selector([string] $Name) {
 
 $scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss'
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
+Assert-Equal ($source.Contains('int function GfjIsEmailPreviewPadding(string line)') -and $source.Contains('code == 847 || code == 173') -and $source.Contains('return paddingMarks >= 2')) $true 'Native email preview padding recognizes repeated invisible grapheme joiners and soft hyphens'
+Assert-Equal ($source.Contains('if !gbGfjReaderHasPreviewPadding || gbGfjSuspended') -and $source.Contains('GfjMovePastEmailPreviewPadding(-1)') -and $source.Contains('GfjMovePastEmailPreviewPadding(1)')) $true 'Both physical reader arrows use padding handling only for the verified native preheader body'
 $audit = Get-Content (Join-Path $PSScriptRoot 'Run-GmailAudit.ps1') -Raw
 $null = [scriptblock]::Create($audit)
 Assert-Equal ($audit.Contains('31e_UIA_Cleanup_Discard')) $false 'Never discard an arbitrary visible draft'
