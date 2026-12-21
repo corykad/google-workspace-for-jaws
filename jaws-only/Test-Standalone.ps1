@@ -721,7 +721,21 @@ try {
     }
     $objStateEv = [regex]::Match($mergedSource, '(?ims)^void function ObjStateChangedEvent\([^\r\n]+\)\s*(.*?)^EndFunction').Groups[1].Value
     Assert-Equal ($objStateEv.IndexOf('GfjQuietRowChange(') -ge 0) $true 'ObjStateChangedEvent mutes transient row checkbox changes'
+    # Start managing optional viewer files on an existing installation.
+    foreach ($name in @('GfjRvShared.jss','ResultsViewer.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $package
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $settings
+    }
+    Set-Content -LiteralPath (Join-Path $settings 'myExtensions.jss') -Value '; user extension before update'
+    Set-Content -LiteralPath (Join-Path $settings 'myExtensions.jsb') -Value 'original compiled extension'
+    $viewerNames = 'GfjRvShared.jss','ResultsViewer.jkm','myExtensions.jss','myExtensions.jsb'
+    foreach ($name in $viewerNames) { $expected[$name] = (Get-FileHash -LiteralPath (Join-Path $settings $name)).Hash }
     Add-Content -LiteralPath (Join-Path $package 'GmailStandalone.jkm') -Value '; upgrade fixture'
+    & $installer -Mode Update -JawsVersion $primaryJawsVer -IncludeResultsViewer
+    $viewerReceipt = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+    foreach ($name in $viewerNames) {
+        Assert-Equal (Get-FileHash -LiteralPath (Join-Path $viewerReceipt.Backup $name)).Hash $expected[$name] 'Upgrade backs up newly managed optional viewer file'
+    }
     & $installer -Mode Update -JawsVersion $primaryJawsVer
     $current = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
     Assert-Equal $current.Backup $previous.Backup 'Update preserves the original backup location'
@@ -740,8 +754,8 @@ try {
     Assert-Equal $protected $true 'Updates preserve local edits'
     [IO.File]::WriteAllBytes($activeKeys, $keys)
     & $installer -Mode Restore -JawsVersion $primaryJawsVer
-    foreach ($name in $names) {
-        Assert-Equal (Get-FileHash -LiteralPath (Join-Path $settings $name)).Hash $expected[$name] 'Restore after upgrade'
+    foreach ($name in ($names + $viewerNames)) {
+        Assert-Equal (Get-FileHash -LiteralPath (Join-Path $settings $name)).Hash $expected[$name] 'Restore after upgrade, including optional viewer files'
     }
     foreach ($name in $names) { Remove-Item -LiteralPath (Join-Path $settings $name) }
     & $installer -Mode Install -JawsVersion $primaryJawsVer

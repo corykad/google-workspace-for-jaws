@@ -4,7 +4,7 @@
 
 - Preserved Gemini's Gmail message-opening changes and avoided incomplete native reader indexes for large HTML messages. Restricted documents can resolve the focused message shell directly.
 - Added optional automatic updates for Setup installations using public GitHub Releases, SHA-256 asset verification and the existing exact JAWS component/version installation records. Portable packages support verified update downloads.
-- Reduced repeat Gmail heading-to-body latency from 4.2 seconds to 1.1–1.2 seconds in JAWS 2027 Chrome. Installer compilation and isolated updater success, failure and retry passed. Wider live acceptance and public release are pending.
+- Reduced repeat Gmail heading-to-body latency from 4.2 seconds to 563–813 milliseconds in JAWS 2027 Chrome by using direct focus for a verified single-message shell. Installer compilation and isolated updater success, failure and retry passed. Fixed optional viewer backup integrity when adding viewer files during an upgrade and preserved original files during rollback. Wider live acceptance and public release are pending.
 
 ## After-release 2.0.0 maintenance patch (local verification)
 

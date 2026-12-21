@@ -616,7 +616,12 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
             foreach ($file in $previous.Files) {
                 Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
                 if ($file.OriginalHash) {
-                    Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+                    $original = Join-Path $previous.Backup $file.Name
+                    # Repair earlier receipts only when the active file is exactly the recorded original.
+                    if (!(Test-Path -LiteralPath $original) -and $file.StandaloneHash -ceq $file.OriginalHash) {
+                        Copy-Item -LiteralPath (Join-Path $settings $file.Name) -Destination $original
+                    }
+                    Assert-FileHash $original $file.OriginalHash
                 }
             }
         }
@@ -726,6 +731,14 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
                 if ($priorEntry) {
                     $originalHash = $priorEntry.OriginalHash
                     $previousStandaloneHash = $priorEntry.StandaloneHash
+                } elseif ($priorHash) {
+                    # An update can start managing an existing optional viewer file.
+                    # Keep its pre-update bytes in the original backup before discarding the snapshot.
+                    $original = Join-Path $backup $name
+                    if (!(Test-Path -LiteralPath $original)) {
+                        Copy-Item -LiteralPath $copy -Destination $original
+                    }
+                    Assert-FileHash $original $priorHash
                 }
             }
             Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
@@ -735,6 +748,9 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
                 PreviousStandaloneHash = $previousStandaloneHash
                 StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
             }
+        }
+        if ($previous) {
+            $files = @($files) + @($previous.Files | Where-Object { $_.Name -notin $installNames })
         }
         if ($rvTempDir -and (Test-Path -LiteralPath $rvTempDir)) {
             Remove-Item -LiteralPath $rvTempDir -Recurse -Force -ErrorAction SilentlyContinue

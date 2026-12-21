@@ -2042,6 +2042,41 @@ elif GfjThreadList(doc)
 endIf
 EndFunction
 
+; The live single-message conversation exposes a focusable outer list item.
+; Restrict the shortcut to that unique expanded shell under MAIN. Other layouts,
+; multi-message conversations, searches and saved returns use the established XML path.
+int function GfjFocusSingleThreadShell()
+var int subtype = GetObjectSubtypeCode()
+if (subtype < WT_HTML_HEADING1 || subtype > WT_HTML_HEADING6) && !StringContains(GetObjectIA2Attribute("xml-roles"), "heading")
+	return false
+endIf
+var object focused = FSUIAGetFocusedElement()
+var object main = FSUIAGetAncestorOfAriaRole(focused, "main")
+if !main return false endIf
+var object classCondition = FSUIACreateStringPropertyCondition(UIA_ClassNamePropertyId, "h7 ie")
+if !classCondition return false endIf
+var object shell = main.FindFirst(TreeScope_Descendants, classCondition)
+if !shell || shell.controlType != UIA_ListItemControlTypeId || shell.ariaRole != "listitem" || !shell.isKeyboardFocusable
+	return false
+endIf
+var object parent = FSUIAGetParentOfElement(shell)
+if !parent || parent.controlType != UIA_ListControlTypeId || parent.ariaRole != "list" return false endIf
+var object itemCondition = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ListItemControlTypeId)
+if !itemCondition return false endIf
+var object siblings = parent.FindAll(TreeScope_Children, itemCondition)
+if !siblings return false endIf
+var int count
+var object sibling
+ForEach sibling in siblings
+	count = count + 1
+	if count > 1 return false endIf
+EndForEach
+if count != 1 return false endIf
+GfjSendTrace("open-single-shell-focus")
+shell.SetFocus()
+return true
+EndFunction
+
 void function GfjRunJob()
 giGfjTimer = 0
 if !giGfjJob return endIf
@@ -2140,6 +2175,8 @@ else
 		var int curOpenSub = GetObjectSubtypeCode()
 		if curOpenSub == wt_row
 			gsGfjReaderDiag = "awaiting-open"
+			waitThreadFocus = true
+		elif !openMsgID && !gbGfjReadingSearchResult && !gsGfjSavedReturnMessage && giGfjAttempts == 60 && GfjFocusSingleThreadShell()
 			waitThreadFocus = true
 		elif !openMsgID && !gbGfjReadingSearchResult && !gsGfjSavedReturnMessage && (giGfjAttempts > 58 || ((58 - giGfjAttempts) % 4) != 0)
 			gsGfjReaderDiag = "awaiting-shell"
