@@ -764,6 +764,11 @@ EndFunction
 
 int function GfjTryDraftFieldJump(int fieldNum)
 if gbGfjSuspended || !GfjInGmail() || IsFocusOnMenu() return false endIf
+; Fast zero-UIA short-circuit when reading inside the restricted native message body (not in an editor or inline draft):
+; avoids scanning all buttons across a 1,000-node HTML message on Alt+1..Alt+5 header reads.
+if gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() && !GfjInEditor() && !GfjInInlineDraft()
+	return false
+endIf
 var object container = GfjUiaDraftContainer()
 if !container return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()

@@ -445,6 +445,7 @@ EndFunction
     # Merge any standard JAWS event/script overrides that the installed vendor Gmail.jss also defines,
     # preventing duplicate-definition errors across newer JAWS 2027+ updates while preserving both layers.
     $vendorHooks = @(
+        @{ Kind = 'Function'; Name = 'VirtualizeConversationMessage'; Position = 'Start'; Factory = { param($p) "if GfjDeferShellVirtualize($($p[0])) return true endIf" } },
         @{ Kind = 'Function'; Name = 'RestoreConversationMessageRestriction'; Position = 'Start'; Factory = { param($p) 'if GfjRestoreKnownReaderBody() return endIf' } },
         @{ Kind = 'Function'; Name = 'AutoStartEvent'; Position = 'End'; Factory = { param($p) 'GfjOnAutoStart()' } },
         @{ Kind = 'Function'; Name = 'AutoFinishEvent'; Position = 'Start'; Factory = { param($p) 'GfjOnAutoFinish()' } },
@@ -476,6 +477,12 @@ EndFunction
             }
             if ($hookSpec.Name -eq 'RestoreConversationMessageRestriction' -and $vendor -match '(?im)\bGfjRestoreKnownReaderBody\s*\(') {
                 continue
+            }
+            if ($hookSpec.Name -eq 'VirtualizeConversationMessage' -and $vendor -match '(?im)\bGfjDeferShellVirtualize\s*\(') {
+                continue
+            }
+            if ($hookSpec.Name -eq 'VirtualizeConversationMessage' -and $vendor -match '(?im)^[ \t]*void\s+function\s+VirtualizeConversationMessage\b') {
+                $hookSpec = @{ Kind = 'Function'; Name = 'VirtualizeConversationMessage'; Position = 'Start'; Factory = { param($p) "if GfjDeferShellVirtualize($($p[0])) return endIf" } }
             }
             $updatedVendor = Inject-JslHookIntoVendor $vendor $hookSpec.Kind $hookSpec.Name $hookSpec.Position $hookSpec.Factory
             if ($null -ne $updatedVendor) {

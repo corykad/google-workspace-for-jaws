@@ -6,6 +6,7 @@ prototype void function MoveToElementWithUniqueID(int id)
 prototype void function GfjSendTrace(string eventName)
 prototype int function GfjRestoreKnownReaderBody()
 prototype int function GfjOpeningReader()
+prototype int function GfjDeferShellVirtualize(int messageID)
 prototype int function GfjBeginAutoBodyRead()
 prototype int function GfjHandleQuickNavKeyMode()
 prototype void function GfjRestoreManageSpeech()
@@ -163,6 +164,7 @@ endIf
 EndFunction
 
 void function VirtualizeConversationMessage(int messageID)
+if GfjDeferShellVirtualize(messageID) return endIf
 if !gbConversationMessageIsVirtualized
 	giSavedVPCMode = GetJcfOption(OPT_VIRTUAL_PC_CURSOR)
 endIf
