@@ -283,13 +283,57 @@ begin
   Result := S;
 end;
 
+var
+  PreviousPairs: String;
+
+function PairManifest(): String;
+begin
+  Result := ExpandConstant('{app}\InstalledJawsVersions.txt');
+end;
+
+{ Read legacy version-only manifests before new components have been copied. }
+function ReadPairs(): String;
+var
+  Raw: AnsiString;
+  Tokens, Ver: String;
+  Year: Integer;
+begin
+  Result := '';
+  if not FileExists(PairManifest()) then Exit;
+  if not LoadStringFromFile(PairManifest(), Raw) then
+    RaiseException('Cannot read the previous JAWS installation record.');
+  Tokens := ',' + Trim(String(Raw)) + ',';
+  for Year := 2024 to 2027 do
+  begin
+    Ver := IntToStr(Year);
+    if Pos(',' + Ver + ',', Tokens) > 0 then
+    begin
+      if FileExists(ExpandConstant('{app}\GmailStandalone.jss')) then
+        Result := Result + 'Gmail' + Ver + ',';
+      if FileExists(ExpandConstant('{app}\calendar\GcalCore.jss')) then
+        Result := Result + 'Calendar' + Ver + ',';
+      if FileExists(ExpandConstant('{app}\contacts\GconCore.jss')) then
+        Result := Result + 'Contacts' + Ver + ',';
+    end;
+  end;
+  if Result = '' then Result := Trim(String(Raw));
+end;
+
+procedure RememberPair(var Pairs: String; Component, Ver: String);
+var
+  Pair: String;
+begin
+  Pair := Component + Ver + ',';
+  if Pos(',' + Pair, ',' + Pairs) = 0 then Pairs := Pairs + Pair;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   I, ResultCode: Integer;
-  SelectedCsv, RestoreCsv, ComponentArg, PsExe, ScriptPath, LogPath, CmdParams, LogText: String;
-  PreviousVersions: AnsiString;
+  SelectedCsv, ComponentArg, PsExe, ScriptPath, LogPath, CmdParams, LogText: String;
   LogLines: TArrayOfString;
 begin
+  if CurStep = ssInstall then PreviousPairs := ReadPairs();
   if (CurStep = ssPostInstall) and NeedsJawsScripts() then
   begin
     SelectedCsv := '';
@@ -299,6 +343,9 @@ begin
       begin
         if SelectedCsv <> '' then SelectedCsv := SelectedCsv + ',';
         SelectedCsv := SelectedCsv + DetectedVersions[I];
+        if WizardIsComponentSelected('gmail') then RememberPair(PreviousPairs, 'Gmail', DetectedVersions[I]);
+        if WizardIsComponentSelected('calendar') then RememberPair(PreviousPairs, 'Calendar', DetectedVersions[I]);
+        if WizardIsComponentSelected('contacts') then RememberPair(PreviousPairs, 'Contacts', DetectedVersions[I]);
       end;
     end;
     if SelectedCsv = '' then Exit;
@@ -322,26 +369,6 @@ begin
       ''' -IncludeResultsViewer -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
       LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
 
-    { Keep versions installed by earlier upgrades of this Setup, while the current
-      install command still touches only the versions checked in this run. }
-    RestoreCsv := SelectedCsv;
-    if LoadStringFromFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), PreviousVersions) then
-    begin
-      if (Pos('2024', String(PreviousVersions)) > 0) and (Pos('2024', RestoreCsv) = 0) then
-        RestoreCsv := RestoreCsv + ',2024';
-      if (Pos('2025', String(PreviousVersions)) > 0) and (Pos('2025', RestoreCsv) = 0) then
-        RestoreCsv := RestoreCsv + ',2025';
-      if (Pos('2026', String(PreviousVersions)) > 0) and (Pos('2026', RestoreCsv) = 0) then
-        RestoreCsv := RestoreCsv + ',2026';
-      if (Pos('2027', String(PreviousVersions)) > 0) and (Pos('2027', RestoreCsv) = 0) then
-        RestoreCsv := RestoreCsv + ',2027';
-    end;
-    if not SaveStringToFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), RestoreCsv, False) then
-    begin
-      MsgBox('Could not record the selected JAWS versions for exact rollback.', mbError, MB_OK);
-      Abort;
-    end;
-
     if (not Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     begin
       LogText := '';
@@ -356,14 +383,39 @@ begin
         mbError, MB_OK);
       Abort;
     end;
+    if not SaveStringToFile(PairManifest(), PreviousPairs, False) then
+      RaiseException('Could not record the selected JAWS components and versions for rollback.');
+  end;
+end;
+
+procedure RestorePairs(Component, Pairs, PsExe, ScriptPath, LogPath: String; var Failed: String);
+var
+  Year, ResultCode: Integer;
+  Ver, CmdParams: String;
+begin
+  for Year := 2024 to 2027 do
+  begin
+    Ver := IntToStr(Year);
+    if Pos(',' + Component + Ver + ',', ',' + Pairs) > 0 then
+    begin
+      CmdParams :=
+        '-NoProfile -ExecutionPolicy Bypass -Command "try { $component = ''' + Component + '''; & ''' + ScriptPath +
+        ''' -Mode Restore -Component $component -JawsVersion ''' + Ver + ''' -Force *>&1 | Out-File -FilePath ''' +
+        LogPath + ''' -Append -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
+        LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
+      if (not Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
+        begin
+          RememberPair(Failed, Component, Ver);
+          SuppressibleMsgBox('Could not restore ' + Component + ' for JAWS ' + Ver + '. See ' + LogPath, mbError, MB_OK, IDOK);
+        end;
+    end;
   end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
-  PsExe, ScriptPath, LauncherPath, LogPath, CmdParams, ComponentArg, VersionArg: String;
-  VersionManifest: AnsiString;
+  PsExe, ScriptPath, LauncherPath, LogPath, Pairs, Failed: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -374,28 +426,17 @@ begin
       Exec(PsExe, '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + LauncherPath + '" -StopListener', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;
     ScriptPath := ExpandConstant('{app}\Manage-GmailStandalone.ps1');
-    ComponentArg := '';
-    if FileExists(ExpandConstant('{app}\GmailStandalone.jss')) then
-      ComponentArg := ComponentArg + 'Gmail,';
-    if FileExists(ExpandConstant('{app}\calendar\GcalCore.jss')) then
-      ComponentArg := ComponentArg + 'Calendar,';
-    if FileExists(ExpandConstant('{app}\contacts\GconCore.jss')) then
-      ComponentArg := ComponentArg + 'Contacts,';
-    if FileExists(ScriptPath) and (ComponentArg <> '') then
+    Pairs := ReadPairs();
+    if FileExists(ScriptPath) and (Pairs <> '') then
     begin
-      Delete(ComponentArg, Length(ComponentArg), 1);
       LogPath := ExpandConstant('{localappdata}\GoogleWorkspaceForJAWS\uninstall.log');
       ForceDirectories(ExtractFileDir(LogPath));
-      if LoadStringFromFile(ExpandConstant('{app}\InstalledJawsVersions.txt'), VersionManifest) and
-        (Trim(String(VersionManifest)) <> '') then
-        VersionArg := '-JawsVersion ''' + String(VersionManifest) + ''''
-      else
-        VersionArg := '-All';
-      CmdParams :=
-        '-NoProfile -ExecutionPolicy Bypass -Command "try { & { foreach ($component in (''' + ComponentArg + ''' -split '','')) { & ''' + ScriptPath +
-        ''' -Mode Restore -Component $component ' + VersionArg + ' -Force } } *>&1 | Out-File -FilePath ''' + LogPath + ''' -Encoding UTF8; exit 0 } catch { ($_ | Out-String) | Out-File -FilePath ''' +
-        LogPath + ''' -Append -Encoding UTF8; exit 1 }"';
-      Exec(PsExe, CmdParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Failed := '';
+      RestorePairs('Gmail', Pairs, PsExe, ScriptPath, LogPath, Failed);
+      RestorePairs('Calendar', Pairs, PsExe, ScriptPath, LogPath, Failed);
+      RestorePairs('Contacts', Pairs, PsExe, ScriptPath, LogPath, Failed);
+      if Failed = '' then DeleteFile(PairManifest())
+      else SaveStringToFile(PairManifest(), Failed, False);
     end;
   end;
 end;

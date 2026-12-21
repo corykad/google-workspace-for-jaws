@@ -7,9 +7,10 @@
 - **`CONT-13` (Pass, live-verified on JAWS 2027 + Chrome Contacts `A6D18A1A`)**: Verified all 8 `Alt+Shift+V` Views & Labels items (`Contacts482`, `Frequent`, `Other contacts`, `Merge & fix5`, `Trash`, custom labels `Imported 6/27/14` & `Imported on 11/29268`, `Create new label`); navigated live to custom label `Imported 6/27/14`, `Other contacts` (`1 of 10`), and back to `Contacts482`.
 - **Full 9-group `jaws-only/Test-Standalone.ps1`**: Exited `0` (including interactive Launcher Win32 ListBox keyboard checks, JAWS 2026+2027 compile, isolated install/rollback, 0 unresolved calls, synthetic 2027 vendor compile).
 - **Final installed JAWS 2027 `enu` binaries** (restarted cleanly via `RestartWithoutDump`, PID `37544`): `Gmail.jsb` `5DC0131C`, `calendar.google.com.jsb` `0422B987`, `contacts.google.com.jsb` `A6D18A1A`.
+- **Installer per-`(Component, JAWSVersion)` rollback fix (`GoogleWorkspaceForJAWS.iss`, `Test-Standalone.ps1`)**: Replaced version-only `RestoreCsv` with exact pair tracking (`PreviousPairs`, `ReadPairs()`, `RememberPair()`, `RestorePairs()`) so mixed upgrades never restore a cross-product of components and versions. Re-ran full 9-group `jaws-only/Test-Standalone.ps1` -> **PASS (exit 0)**.
 - **Final private candidate packages in `jaws-only/dist/`**:
-  - `GoogleWorkspaceForJAWS-2.0.0-Setup.exe`: `2,250,732 B`, SHA256 `54C3BC3278BBDE332A7BD4C5ADA7833F05A5175A28AF83C67AC54464CA82AA56`
-  - `GoogleWorkspaceForJAWS-2.0.0-Portable.zip`: `817,801 B`, SHA256 `B74D9E2815DAA804736504DCA024551C63B8E7F8D0E2FAE6DE702E8C692A7347`
+  - `GoogleWorkspaceForJAWS-2.0.0-Setup.exe`: `2,251,160 B`, SHA256 `5EECBEA8DCEF0469B8327FEED72D99462462854F600ECCCFF84E2EAB0C4AD088`
+  - `GoogleWorkspaceForJAWS-2.0.0-Portable.zip`: `817,801 B`, SHA256 `56A17936F358ECD6C9AAA814E11ADEE16FD314ED499076011D2B9411C5985F47` (audited: 62 entries, 14 `Prebuilt/JAWS-2026`, 14 `Prebuilt/JAWS-2027`, 0 `.ini`/`.log`)
 - **Matrix totals**: `TEST_MATRIX.csv` **256 Pass, 2 Not tested (`KEY-033`, `KEY-069`), 1 historical Fail (`SRCH-03`)** (98.8% Pass); `CONTACTS_TEST_MATRIX.csv` **21 Pass, 4 Not tested (`CONT-03`, `CONT-11`, `CONT-16`, `CONT-24`), 0 Fail** (84.0% Pass).
 
 ## December 20 Laptop & Virtual KEY-* live sweep (13 Passes) and LEARN-06 finding

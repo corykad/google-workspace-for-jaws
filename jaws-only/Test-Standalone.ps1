@@ -117,6 +117,10 @@ $null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
 $issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
 Assert-Equal ($issText.Contains('GmailConfirmSend.ps1')) $true 'GoogleWorkspaceForJAWS.iss packages GmailConfirmSend.ps1'
 foreach ($component in @('Gmail', 'Calendar', 'Contacts')) {
+    Assert-Equal ($issText.Contains("RememberPair(PreviousPairs, '$component', DetectedVersions[I])") -and
+        $issText.Contains("RestorePairs('$component', Pairs,")) $true "Setup records and restores $component per selected JAWS version"
+    Assert-Equal ($issText.Contains("Pos(',' + Component + Ver + ',', ',' + Pairs)") -and
+        !$issText.Contains('RestoreCsv')) $true 'Mixed upgrades must never restore a cross product of versions and components'
     Assert-Equal ($issText.Contains("ComponentArg := ComponentArg + '$component,';")) $true "Unified installer routes $component independently"
 }
 Assert-Equal ($issText.Contains('-Mode InstallOrUpdate -Component $component') -and $issText.Contains('-Mode Restore -Component $component') -and !$issText.Contains("ComponentArg := 'All'")) $true 'Unified installer preserves mixed component selections during install and restore'

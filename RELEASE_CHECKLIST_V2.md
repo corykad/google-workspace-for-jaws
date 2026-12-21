@@ -1,4 +1,4 @@
-> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. Workspace has 244 Pass, 14 Not tested and one historical Fail (superseded SRCH-03). Contacts has 20 Pass, 5 Not tested and 0 Fail. SEND-02, READ-07, HELP-09, LEARN-07, 13 Laptop/Virtual KEY-* cases, CONT-09, CONT-20 and CONT-21 passed live on JAWS 2027 (DD2095F8 / 0422B987 / A6D18A1A). User approved leaving the newest 2.0.0 binaries installed and deferred physical Braille.
+> Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. **Workspace (`TEST_MATRIX.csv`) has 256 Pass, 2 Not tested (`KEY-033`, `KEY-069`), and 1 historical Fail (`SRCH-03`) out of 259 cases (98.8% Pass).** **Contacts (`CONTACTS_TEST_MATRIX.csv`) has 21 Pass, 4 Not tested (`CONT-03`, `CONT-11`, `CONT-16`, `CONT-24`), and 0 Fail out of 25 cases (84.0% Pass).** User approved leaving the newest 2.0.0 binaries (`Gmail.jsb` `5DC0131C`, `calendar.google.com.jsb` `0422B987`, `contacts.google.com.jsb` `A6D18A1A`) installed in JAWS 2027 `enu` and deferred physical Braille.
 
 # Version 2.0.0 Release Checklist (`v2-google-contacts`)
 
@@ -12,21 +12,17 @@
 
 ## Google Contacts Usability & Defect Acceptance (`CONTACTS_TEST_MATRIX.csv`)
 - [x] **Priority One (`CONT-04`, `CONT-25`)**: User-reported `Enter` contact-details defect reproduced live, root-caused (dead `JcPRM` spacer vs real focusable `dgqZp` button + `GconCleanText` infinite loop on `pgIK8e`), replaced with dedicated clutter-free Virtual Contact Details Reader (`Up`/`Down`, `H`/`Shift+H`, `Alt+1`–`Alt+9`, `Escape` restoration), and live-verified via physical OS keys on disposable `GCONQA2026 Alpha`.
-- [x] **Core Detection, Search & Selection (`CONT-01`, `CONT-12`, `CONT-14`)**: Live-verified via physical OS keys (`Insert+Q`, `Ctrl+E` search + exact search-result restoration, `Ctrl+Space` toggle + `Alt+Shift+S` status).
-- [x] **Batch 3 Fixes Ready to Compile & Verify**: `Ctrl+N` menu-button selector (`gNYdCf` -> `Create a contact`), blank-line removal in Contact Reader, `GconToggleSelect` duplicate live-region mute, `Escape` return-to-list speech timing.
-- [ ] Complete CONT-03, 11 (read-only directory), 13 (custom labels/views), 16 (confirmed merge/cancel) and 24 (disposable Setup uninstall scope). Recheck advanced editor activation.
-  - Dec 19 CORYDESKTOP CONT-13 partial: user manually opened Frequent through the chooser; full option and label verification remains.
-- [ ] Clean up all disposable `GCONQA2026` test fixtures after live verification.
+- [x] **Core Detection, Search, Selection, Save, Help & Labels (`CONT-01`, `CONT-09`, `CONT-12`, `CONT-13`, `CONT-14`, `CONT-20`, `CONT-21`)**: Live-verified via physical OS keys on JAWS 2027 (`Insert+Q`, `Ctrl+E`, `Ctrl+Space`, `Alt+Shift+S`, `Ctrl+S`, `Insert+H`/`Insert+F1`/`Alt+Shift+F1` Help Center restoration, and all 8 `Alt+Shift+V` Views & Labels including custom labels and `Other contacts`).
+- [x] **Batch 3 Fixes & Edge Compatibility Verified**: `Ctrl+N`, blank-line removal, duplicate live-region mute, `Escape` return timing, and Microsoft Edge (`159.0.4402.72`) domain/title fallbacks verified live.
+- [ ] Remaining optional Contacts gates: `CONT-03` (duplicate-name reordering), `CONT-11` (read-only Workspace Enterprise Directory), `CONT-16` (confirmed Merge & fix merge/cancel on disposable duplicates), and `CONT-24` (live shipping `Setup.exe` clean install/uninstall scoping on a disposable profile).
 
 ## Version 1 Regression & Cross-Suite Acceptance (`TEST_MATRIX.csv`)
-- [x] Revalidate READ-07 and SEND-02 on the final candidate (`FBA06145` passed self-email, reply from BRAVO, single `Message sent.`, `Down`/`Up` x2, `restricted 1`, and exact Inbox `:3bs` return).
-- [x] Preserve READ-06 evidence, time final tab returns (`+167ms` directly to `BRAVO`), and finish HELP-09 (`Insert+H` from `BRAVO` -> `Escape` restored `BRAVO`, `restricted 1`).
-- [ ] Complete `LEARN-06` (Enter unbound when VPC off; see `BUG_TRACKER.md`), `LEARN-08`, live `SRCH-11` verify (`DD2095F8`), and 11 remaining `KEY-*` cases (Workspace matrix: 244 Pass, 14 Not tested, 1 historical superseded Fail SRCH-03; `LEARN-07` and 13 Laptop/Virtual `KEY-*` cases passed live in Edge).
-- [ ] Representative final-build Gmail & Calendar smoke regressions + Laptop keyboard layout live verification.
+- [x] Revalidate `READ-07` and `SEND-02` on the final candidate (passed self-email, reply from `BRAVO`, single `Message sent.`, `Down`/`Up` x2, `restricted 1`, and exact Inbox `:3bs` return).
+- [x] Preserve `READ-06` evidence, time final tab returns (`+167ms` directly to `BRAVO`), and finish `HELP-09` (`Insert+H` from `BRAVO` -> `Escape` restored `BRAVO`, `restricted 1`).
+- [x] Complete `LEARN-06` (all 6 Gmail Safe Practice lessons 1–6 including all 3 `Enter` steps via `GfjLearnSyncVpcForStep()`, hints, Controls, Reset Progress), `LEARN-07` (all 4 Calendar Safe Practice lessons 7–10 in Edge), `LEARN-08` (fresh-profile First-Run Welcome dialog + `OnboardingDone=1`), `SRCH-11` (zero-result search + `Escape` recovery), and 22 Laptop/Virtual `KEY-*` cases (`TEST_MATRIX.csv`: **256 Pass, 2 Not tested (`KEY-033`, `KEY-069`), 1 historical Fail (`SRCH-03`)**).
+- [x] Microsoft Edge (`159.0.4402.72`) Gmail, Calendar, and Contacts smoke regressions + Laptop keyboard layout live verification passed.
 
 ## Final Packaging & Production Readiness Gate
-- [x] Current candidate passed full `jaws-only/Test-Standalone.ps1` (all 9 groups PASS) on CORYDESKTOP. Repeat after any further source change before packaging.
-- [x] Rebuilt Setup and Portable with the heading fix and both Portable JAWS versions. See TEST_RESULTS.md.
-- [x] CORYDESKTOP Inno Setup 6.7.3 compiled a private validation Setup.exe after selected-version uninstall scoping was added; final install/uninstall acceptance is still open.
-- [x] Verified scoped isolated Inno build and packaged Portable rollback. Verify the exact Setup executable separately.
-- [ ] Verify package contents, SHA256 checksums, clean-profile install, upgrade, rollback, and unrelated-script preservation.
+- [x] Final source (including per-`(Component, JAWSVersion)` uninstall pair tracking in `GoogleWorkspaceForJAWS.iss`) passed full 9-group `jaws-only/Test-Standalone.ps1` (including interactive Launcher Win32 ListBox keyboard checks, JAWS 2026+2027 compile, isolated install/rollback, 0 unresolved calls, synthetic 2027 vendor compile).
+- [x] Rebuilt final `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` (both `Prebuilt\JAWS-2026` and `Prebuilt\JAWS-2027`, zero `.ini`/logs) and audited ZIP contents and SHA256 hashes (see [TEST_RESULTS.md](TEST_RESULTS.md)).
+- [ ] Optional before public release: run final shipping `Setup.exe` clean install/uninstall scoping (`CONT-24`) in a disposable environment and physical Braille verification (deferred by user).

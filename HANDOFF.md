@@ -29,9 +29,10 @@ Acceptance is scoped to CORYDESKTOP only. Other computers are outside this relea
   - `Gmail.jsb`: `5DC0131C` (`5DC0131C171F7C226FDC1587E6688A76359558475F55AB6F14C15E36C911F7F6`)
   - `calendar.google.com.jsb`: `0422B987` (`0422B98783F966D60BB83DA5D0A22A57FC7C1C8827A3F500B2DFD4CC95BC0CB9`)
   - `contacts.google.com.jsb`: `A6D18A1A` (`A6D18A1A47BE58503D2754A4C4BAEE1E536B062D369651ADFF44BEB264A18AC2`)
+- **Installer mixed-upgrade rollback fix (`jaws-only/installer/GoogleWorkspaceForJAWS.iss`, `jaws-only/Test-Standalone.ps1`)**: Replaced version-only `RestoreCsv` with exact per-`(Component, JAWSVersion)` pair tracking (`PreviousPairs`, `ReadPairs()`, `RememberPair()`, `RestorePairs()`) so mixed upgrades never restore a cross-product of components and versions, while preserving legacy manifest upgrades and recording failed restores.
 - **Full 9-group `jaws-only/Test-Standalone.ps1`** (including interactive Launcher Win32 ListBox keyboard checks, JAWS 2026+2027 compile, isolated install/rollback, 0 unresolved calls, synthetic 2027 vendor compile): **PASS (exit 0)**.
 - **Final private candidate packages in `jaws-only/dist/`**:
-  - `GoogleWorkspaceForJAWS-2.0.0-Setup.exe`: `2,250,732 B`, SHA256 `54C3BC3278BBDE332A7BD4C5ADA7833F05A5175A28AF83C67AC54464CA82AA56`
-  - `GoogleWorkspaceForJAWS-2.0.0-Portable.zip`: `817,801 B`, SHA256 `B74D9E2815DAA804736504DCA024551C63B8E7F8D0E2FAE6DE702E8C692A7347`
+  - `GoogleWorkspaceForJAWS-2.0.0-Setup.exe`: `2,251,160 B`, SHA256 `5EECBEA8DCEF0469B8327FEED72D99462462854F600ECCCFF84E2EAB0C4AD088`
+  - `GoogleWorkspaceForJAWS-2.0.0-Portable.zip`: `817,801 B`, SHA256 `56A17936F358ECD6C9AAA814E11ADEE16FD314ED499076011D2B9411C5985F47` (62 entries: 14 `Prebuilt/JAWS-2026`, 14 `Prebuilt/JAWS-2027`, 0 `.ini`/`.log`)
 - **Operational tips for Codex**: Avoid `ReloadAllConfigs` COM calls (can wedge JAWS OS key input); use `FreedomSci.JawsApi.RunScript("RestartWithoutDump")` for a clean 3-second JAWS restart. After `jaws_select_dialog`, release stuck modifier keys (`0x10, 0xA0, 0xA1, 0x11, 0x12`) before `jaws_send_keys`. Preserve Leasey, `myExtensions`, and the untracked root `Test-Standalone.ps1`.
 - **Rollback**: `%LOCALAPPDATA%\GmailForJAWS\ReleaseValidation\heading-38ead84-a\backup` (`Gmail.jsb` `E65C7BA6`, `calendar.google.com.jsb` `E2DAD2F6`, `contacts.google.com.jsb` `C4770D7E`). Never publish without explicit final approval.

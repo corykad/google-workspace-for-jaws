@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Final 2.0.0 Acceptance, Edge Support, Learning/Search Fixes & Scoped Installer Rollback (December 20, 2026)
+
+- **Workspace (`TEST_MATRIX.csv`) reached 256/259 Pass (98.8%)** and **Contacts (`CONTACTS_TEST_MATRIX.csv`) reached 21/25 Pass (84.0%, 0 Fail)** on `CORYDESKTOP` JAWS 2027 across Chrome and Microsoft Edge (`159.0.4402.72`).
+- **Microsoft Edge compatibility**: Added resilient domain/path/title fallbacks in `jaws-only/calendar/GcalCore.jss` and `jaws-only/contacts/GconCore.jss` (handling Edge's zero-width-space title and Google Calendar's Contacts side-panel iframe) and added `msedge.JCF` / `contacts.google.com.JCF` `AppSettingsEnabled=0` detection to `jaws-only/Manage-GmailStandalone.ps1`.
+- **Safe Practice `Enter` fix (`LEARN-06`)**: Added `GfjLearnSyncVpcForStep()` in `jaws-only/GmailLearn.jss` so all 3 Gmail Safe Practice `Enter` steps (L1S3, L2S2, L4S2) are intercepted cleanly without binding `Enter=` in `GmailStandalone.jkm`. Live-verified all 10 Safe Practice lessons (Gmail 1–6 + Calendar 7–10) and fresh-profile First-Run Welcome (`LEARN-08`).
+- **Empty search results fix (`SRCH-11`)**: Un-gated `GfjCheckSearchResultFocus()` from `subtype == wt_row` and hardened `GfjExitSearchResults()` / `GfjUpdateSearchSort()` in `jaws-only/GmailStandalone.jss` and `jaws-only/GmailActions.jss`.
+- **Contacts Help Center restoration (`CONT-20`) & Views/Labels (`CONT-13`)**: Fixed Contact Details identity preservation across `Alt+Shift+F1` Help Center modals in `jaws-only/contacts/GconCore.jss` & `GconHelp.jss`, and live-verified all 8 `Alt+Shift+V` Views & Labels destinations.
+- **Exact per-`(Component, JAWSVersion)` installer rollback**: Replaced version-only `RestoreCsv` in `jaws-only/installer/GoogleWorkspaceForJAWS.iss` with pair tracking (`PreviousPairs`, `ReadPairs()`, `RememberPair()`, `RestorePairs()`) and matching assertions in `jaws-only/Test-Standalone.ps1`.
+- **Final 2.0.0 packages (`jaws-only/dist/`)**: `GoogleWorkspaceForJAWS-2.0.0-Setup.exe` (`2,251,160 B`, SHA256 `5EECBEA8...`) and `GoogleWorkspaceForJAWS-2.0.0-Portable.zip` (`817,801 B`, SHA256 `56A17936...`, 62 entries with `Prebuilt/JAWS-2026` + `Prebuilt/JAWS-2027`, 0 `.ini`/`.log`).
+
 ## Unreleased — JAWS 2027 verification, tab-return lag fix & 2.0.0 packages (December 20, 2026)
 
 - Live-verified the JAWS 2027 production 2.0.0 build on `CORYDESKTOP` (`HWND 4915352`): Gmail native body reading (`READ-06` -> Pass, 31 ms pure-native arrowing, zero relock loops, reversible speech, Calendar+Contacts tab round trips, Inbox negative control) and in-process `UserBuffer` Help (`HELP-01` & `HELP-02` -> Pass, `ResultsViewer.exe = 0`, 1st-press physical `Escape` across Gmail, Calendar, and Contacts).
