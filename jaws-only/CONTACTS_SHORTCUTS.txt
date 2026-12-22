@@ -1,0 +1,70 @@
+Google Contacts for JAWS 1.0.0 - Keyboard Shortcuts & Quick Start
+Development candidate: JAWS 2027 English with Chrome has partial live verification; other versions and Edge remain unverified for this build.
+
+BEFORE YOU START
+----------------
+1. Restart JAWS after installing or updating.
+2. Open Google Contacts (https://contacts.google.com) in Chrome or Edge, or press Ctrl+Alt+Shift+G and press O.
+3. Verify installation:
+   - Press JAWS Key + Q: should announce "Google Contacts standalone 1.0.0".
+   - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
+   No manual ConfigNames.ini edits are required; JAWS loads contacts.google.com scripts automatically.
+
+CONTACT LIST & SELECTION
+------------------------
+Up Arrow / Down Arrow     Move through contacts with concise single-spoken summary
+Home / End                Jump to first or last visible contact
+Page Up / Page Down       Jump 10 contacts up or down
+Ctrl + Space              Toggle selection on the focused contact
+Alt + Shift + S           Announce current view, contact count, position, and selection count
+Enter                     Open Contact Details in a dedicated clutter-free structured reader (H / Shift+H jumps sections)
+Escape                    Close Contact Details, Search, or Editor and return to your exact originating contact
+Changing browser tabs or applications closes the dedicated reader. Return to the same contact and press Enter to reopen it.
+
+DIRECT CONTACT FIELDS (READER & EDITOR)
+---------------------------------------
+Alt + 1                   Read Name (Editor: First name)
+Alt + 2                   Read Email addresses (Editor: Email; double-tap in Reader copies)
+Alt + 3                   Read Phone numbers (Editor: Phone; double-tap in Reader copies)
+Alt + 4                   Read Company and job title (Editor: Company)
+Alt + 5                   Read Mailing address (Editor: Address / Add address)
+Alt + 6                   Read Birthday (Editor: Birthday month)
+Alt + 7                   Read Notes (Editor: Notes)
+Alt + 8                   Read Labels (Editor: Manage labels)
+Alt + 9                   Read Website (Editor: Job title)
+
+CREATING & EDITING CONTACTS (OUTLOOK STYLE)
+-------------------------------------------
+Ctrl + N                  Create a new contact (focuses First name directly)
+Ctrl + Shift + E          Edit the focused contact
+Tab / Shift + Tab         Streamlined Outlook Tab order (First name -> Last name -> Company ->
+                          Job title -> Email -> Phone -> Address -> Birthday Month/Day/Year -> Notes -> Save)
+Alt + Shift + T           Toggle Streamlined Outlook Tab Order vs Full Native Tab Order
+Alt + 0 / Alt + Shift + O Open Advanced Editor Options (Labels, Add email/phone/address, Show more)
+Ctrl + S / Ctrl + Enter   Save contact with positive Google Contacts confirmation
+Escape                    Close immediately if untouched, or Keep / Save / Discard if modified
+
+SEARCH, LABELS, DUPLICATES & ORGANIZATION
+-----------------------------------------
+Ctrl + E                  Focus Google Contacts Search
+Alt + Shift + V           Open Views & Labels chooser (Contacts, Frequent, Other, Merge & fix, Trash, labels)
+Alt + Shift + M           Open Merge & fix for native duplicate review
+Alt + Shift + I           Open Import, Export, and Print chooser
+Delete / Ctrl + D         Confirm moving focused or selected contact(s) to Trash (edits text normally in fields)
+Alt + Shift + U           Undo last Google Contacts action when available
+
+GMAIL & CALENDAR INTEGRATION
+----------------------------
+Alt + Shift + W           Start a confirmed Gmail Compose draft to the open contact (never auto-sends)
+Alt + Shift + K           Start a confirmed draft Calendar meeting with the open contact (never auto-invites)
+Ctrl + Alt + Shift + G            Open Google Workspace Launcher (Mail, Calendar, Contacts, Drive, Tasks)
+If the account cannot be verified, choose its account index explicitly, or copy the address and use the intended account manually.
+
+HELP & INTERACTIVE LEARNING
+---------------------------
+JAWS Key + H              Semantic HTML Contacts Keyboard Command Reference
+JAWS Key + F1             Context-Sensitive Help (or active step hint during Safe Practice Mode)
+Alt + Shift + F1          12-chapter Semantic HTML Help Center
+Alt + Shift + F2          7-lesson Interactive Contacts Learning Center (Safe Practice Mode)
+Alt + Shift + L           Temporarily suspend or resume Google Contacts scripts
+Alt + Ctrl + N            Open a new browser window

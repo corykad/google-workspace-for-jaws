@@ -1,0 +1,717 @@
+; Google Workspace for JAWS - Cooperative Results Viewer Shared Module
+; Included via `include "GfjRvShared.jss"` in myExtensions.jss (compiled into myExtensions.jsb).
+; Preserves existing user ResultsViewer.jsb and DEFAULT.jss (e.g. Leasey) without overwriting them.
+
+include "HJConst.jsh"
+include "HJGlobal.jsh"
+include "common.jsm"
+
+prototype object function GetFSXMLDomDoc()
+
+const
+	gfjRvIntentTtlMs = 2500
+
+globals
+	int giGfjRvSessionGen,
+	string gsGfjRvSessionMarker,
+	handle ghGfjRvOriginDoc,
+	handle ghGfjRvOriginBrowser,
+	string gsGfjRvOriginTitle,
+	string gsGfjRvOriginAccount,
+	string gsGfjRvOriginPath,
+	int giGfjRvOriginMsgID,
+	string gsGfjRvOriginMsgKey,
+	string gsGfjRvHdrFrom,
+	string gsGfjRvHdrDate,
+	string gsGfjRvHdrTo,
+	string gsGfjRvHdrCc,
+	string gsGfjRvHdrSubject,
+	string gsGfjRvCachedHtml,
+	string gsGfjRvCachedTitle,
+	int giGfjRvIntentGen,
+	int giGfjRvPendingGen,
+	string gsGfjRvPendingAction,
+	handle ghGfjRvPendingSourceHwnd,
+	handle ghGfjRvPendingOriginDoc,
+	handle ghGfjRvPendingOriginBrowser,
+	string gsGfjRvPendingOriginTitle,
+	string gsGfjRvPendingOriginAccount,
+	string gsGfjRvPendingOriginPath,
+	int giGfjRvPendingOriginMsgID,
+	string gsGfjRvPendingOriginMsgKey,
+	int giGfjRvPendingRequestedAt,
+	int gbGfjRvReopenAfterCompose,
+	int giGfjRvRestoreGen,
+	string gsGfjRvLastTrace
+
+void function GfjRvTrace(string ev)
+if !ev return endIf
+if gsGfjRvLastTrace
+	let gsGfjRvLastTrace = gsGfjRvLastTrace + " | " + ev
+else
+	let gsGfjRvLastTrace = ev
+endIf
+EndFunction
+
+void function GfjRvClearTrace()
+let gsGfjRvLastTrace = cscNull
+EndFunction
+
+string function GfjRvGetTrace()
+return gsGfjRvLastTrace
+EndFunction
+
+void function GfjRvClearSessionHeaders()
+let gsGfjRvHdrFrom = cscNull
+let gsGfjRvHdrDate = cscNull
+let gsGfjRvHdrTo = cscNull
+let gsGfjRvHdrCc = cscNull
+let gsGfjRvHdrSubject = cscNull
+EndFunction
+
+void function GfjRvClearPendingIntent()
+let giGfjRvPendingGen = 0
+let gsGfjRvPendingAction = cscNull
+let ghGfjRvPendingSourceHwnd = ghNull
+let ghGfjRvPendingOriginDoc = ghNull
+let ghGfjRvPendingOriginBrowser = ghNull
+let gsGfjRvPendingOriginTitle = cscNull
+let gsGfjRvPendingOriginAccount = cscNull
+let gsGfjRvPendingOriginPath = cscNull
+let giGfjRvPendingOriginMsgID = 0
+let gsGfjRvPendingOriginMsgKey = cscNull
+let giGfjRvPendingRequestedAt = 0
+EndFunction
+
+void function GfjRvInvalidateSession()
+let gsGfjRvSessionMarker = cscNull
+GfjRvClearSessionHeaders()
+GfjRvClearPendingIntent()
+EndFunction
+
+int function GfjRvIsAllowedAction(string actionName)
+return actionName == "HeaderFrom" ||
+	actionName == "HeaderDate" ||
+	actionName == "HeaderTo" ||
+	actionName == "HeaderCc" ||
+	actionName == "HeaderSubject" ||
+	actionName == "Reply" ||
+	actionName == "ReplyAll" ||
+	actionName == "Forward" ||
+	actionName == "Back" ||
+	actionName == "Delete" ||
+	actionName == "Archive" ||
+	actionName == "MarkUnread" ||
+	actionName == "ReportSpam" ||
+	actionName == "MoveTo" ||
+	actionName == "LabelsMenu" ||
+	actionName == "Attachments" ||
+	actionName == "ThreadChooser" ||
+	actionName == "PriorMessage" ||
+	actionName == "NextMessage" ||
+	actionName == "NextConversation" ||
+	actionName == "PriorConversation" ||
+	actionName == "Print"
+EndFunction
+
+string function GfjRvBeginSession(
+	handle originDoc,
+	handle originBrowser,
+	string originTitle,
+	string originAccount,
+	string originPath,
+	int originMsgID,
+	string originMsgKey)
+; Opening a new session always invalidates any earlier session, headers, restore, and pending intent.
+GfjRvClearPendingIntent()
+GfjRvClearSessionHeaders()
+let gbGfjRvReopenAfterCompose = 0
+let giGfjRvRestoreGen = giGfjRvRestoreGen + 1
+let ghGfjRvOriginDoc = originDoc
+let ghGfjRvOriginBrowser = originBrowser
+let gsGfjRvOriginTitle = originTitle
+let gsGfjRvOriginAccount = originAccount
+let gsGfjRvOriginPath = originPath
+let giGfjRvOriginMsgID = originMsgID
+let gsGfjRvOriginMsgKey = originMsgKey
+let giGfjRvSessionGen = giGfjRvSessionGen + 1
+let gsGfjRvSessionMarker = "gfj-session-" + IntToString(giGfjRvSessionGen) + "-" + IntToString(GetTickCount())
+GfjRvTrace("opened-" + IntToString(giGfjRvSessionGen))
+return gsGfjRvSessionMarker
+EndFunction
+
+void function GfjRvSetSessionHeaders(string hdrFrom, string hdrDate, string hdrTo, string hdrCc, string hdrSubject)
+let gsGfjRvHdrFrom = hdrFrom
+let gsGfjRvHdrDate = hdrDate
+let gsGfjRvHdrTo = hdrTo
+let gsGfjRvHdrCc = hdrCc
+let gsGfjRvHdrSubject = hdrSubject
+EndFunction
+
+void function GfjRvCacheReaderDocument(string title, string html)
+let gsGfjRvCachedTitle = title
+let gsGfjRvCachedHtml = html
+EndFunction
+
+string function GfjRvGetCachedTitle()
+return gsGfjRvCachedTitle
+EndFunction
+
+string function GfjRvGetCachedHtml()
+return gsGfjRvCachedHtml
+EndFunction
+
+void function GfjRvSetReopenAfterCompose(int flag)
+let gbGfjRvReopenAfterCompose = flag
+if flag
+	let giGfjRvRestoreGen = giGfjRvRestoreGen + 1
+endIf
+EndFunction
+
+int function GfjRvShouldReopenAfterCompose()
+return gbGfjRvReopenAfterCompose
+EndFunction
+
+int function GfjRvGetRestoreGen()
+return giGfjRvRestoreGen
+EndFunction
+
+int function GfjRvGetOriginMsgID()
+return giGfjRvOriginMsgID
+EndFunction
+
+string function GfjRvGetOriginMsgKey()
+return gsGfjRvOriginMsgKey
+EndFunction
+
+string function GfjRvGetOriginAccount()
+return gsGfjRvOriginAccount
+EndFunction
+
+string function GfjRvGetOriginPath()
+return gsGfjRvOriginPath
+EndFunction
+
+handle function GfjRvGetOriginDoc()
+return ghGfjRvOriginDoc
+EndFunction
+
+handle function GfjRvGetOriginBrowser()
+return ghGfjRvOriginBrowser
+EndFunction
+
+int function GfjRvVerifyLiveOwnership(string ByRef outReason)
+var string scr = StringLower(GetScriptFileName(1))
+if scr != "resultsviewer.jsb" || !UserBufferIsActiveResultsViewer()
+	let outReason = "rv-rejected-ctx-" + scr
+	return false
+endIf
+if !ghWndResultsViewer || GetTopLevelWindow(GetFocus()) != ghWndResultsViewer
+	let outReason = "rv-rejected-hwnd"
+	return false
+endIf
+if !gsGfjRvSessionMarker
+	let outReason = "rv-rejected-no-marker"
+	return false
+endIf
+var object rvDoc = GetFSXMLDomDoc()
+if !rvDoc || !rvDoc.selectSingleNode("/Document/Div[@id='" + gsGfjRvSessionMarker + "']")
+	let outReason = "rv-rejected-dom-mismatch"
+	return false
+endIf
+if !ghGfjRvOriginBrowser || !IsWindowVisible(ghGfjRvOriginBrowser)
+	let outReason = "rv-rejected-origin-gone"
+	return false
+endIf
+let outReason = "ok"
+return true
+EndFunction
+
+int function GfjRvSpeakHeaderInViewer(int fieldNum, string label)
+var string reason
+if !GfjRvVerifyLiveOwnership(reason)
+	GfjRvTrace(reason)
+	return false
+endIf
+var string val = cscNull
+if fieldNum == 1
+	let val = gsGfjRvHdrFrom
+elif fieldNum == 2
+	let val = gsGfjRvHdrDate
+elif fieldNum == 3
+	let val = gsGfjRvHdrTo
+elif fieldNum == 4
+	let val = gsGfjRvHdrCc
+elif fieldNum == 5
+	let val = gsGfjRvHdrSubject
+endIf
+GfjRvTrace("rv-header-" + IntToString(fieldNum))
+if StringIsBlank(val)
+	StopSpeech()
+	Say(label + ": not shown.", ot_screen_message)
+	return true
+endIf
+StopSpeech()
+if IsSameScript()
+	CopyToClipboard(val)
+	Say("Copied " + label + ": " + val, ot_screen_message)
+else
+	Say(label + ": " + val, ot_screen_message)
+endIf
+return true
+EndFunction
+
+int function GfjRvRequestGmailAction(string actionName)
+if !GfjRvIsAllowedAction(actionName)
+	GfjRvTrace("rv-rejected-action")
+	return false
+endIf
+var string reason
+if !GfjRvVerifyLiveOwnership(reason)
+	GfjRvTrace(reason)
+	return false
+endIf
+if giGfjRvPendingGen
+	; Refuse overlapping pending actions.
+	GfjRvTrace("rv-rejected-overlap")
+	return false
+endIf
+if StringIsBlank(gsGfjRvOriginAccount) || StringIsBlank(gsGfjRvOriginPath) ||
+	!giGfjRvOriginMsgID || StringIsBlank(gsGfjRvOriginMsgKey)
+	GfjRvTrace("rv-rejected-incomplete-origin")
+	return false
+endIf
+let giGfjRvIntentGen = giGfjRvIntentGen + 1
+let giGfjRvPendingGen = giGfjRvIntentGen
+let gsGfjRvPendingAction = actionName
+let ghGfjRvPendingSourceHwnd = ghWndResultsViewer
+let ghGfjRvPendingOriginDoc = ghGfjRvOriginDoc
+let ghGfjRvPendingOriginBrowser = ghGfjRvOriginBrowser
+let gsGfjRvPendingOriginTitle = gsGfjRvOriginTitle
+let gsGfjRvPendingOriginAccount = gsGfjRvOriginAccount
+let gsGfjRvPendingOriginPath = gsGfjRvOriginPath
+let giGfjRvPendingOriginMsgID = giGfjRvOriginMsgID
+let gsGfjRvPendingOriginMsgKey = gsGfjRvOriginMsgKey
+let giGfjRvPendingRequestedAt = GetTickCount()
+; Invalidate active session marker immediately so rapid keypresses or replay cannot authorize again.
+let gsGfjRvSessionMarker = cscNull
+GfjRvTrace("rv-authorized-" + actionName + "-" + IntToString(giGfjRvPendingGen))
+if !UserBufferDeactivateResultsViewer()
+	GfjRvTrace("rv-deactivate-failed")
+	GfjRvClearPendingIntent()
+	return false
+endIf
+return true
+EndFunction
+
+int function GfjRvHasPendingIntent()
+return giGfjRvPendingGen != 0 && !StringIsBlank(gsGfjRvPendingAction)
+EndFunction
+
+; Atomically consumes the pending intent and validates all origin identity fields strictly (fail-closed).
+; Returns the allowlisted action name on success, or cscNull on rejection.
+string function GfjRvConsumeVerifiedIntent(
+	handle currentDoc,
+	handle currentBrowser,
+	string currentTitle,
+	string currentAccount,
+	string currentPath,
+	int currentMsgID,
+	string currentMsgKey)
+if !giGfjRvPendingGen || StringIsBlank(gsGfjRvPendingAction)
+	return cscNull
+endIf
+var int gen = giGfjRvPendingGen
+var string action = gsGfjRvPendingAction
+var handle expDoc = ghGfjRvPendingOriginDoc
+var handle expBrowser = ghGfjRvPendingOriginBrowser
+var string expTitle = gsGfjRvPendingOriginTitle
+var string expAccount = gsGfjRvPendingOriginAccount
+var string expPath = gsGfjRvPendingOriginPath
+var int expMsgID = giGfjRvPendingOriginMsgID
+var string expMsgKey = gsGfjRvPendingOriginMsgKey
+var int requestedAt = giGfjRvPendingRequestedAt
+; Always consume atomically BEFORE validating or executing.
+GfjRvClearPendingIntent()
+if GetTickCount() - requestedAt > gfjRvIntentTtlMs
+	GfjRvTrace("deliver-rejected-expired-" + IntToString(gen))
+	return cscNull
+endIf
+if !currentDoc || currentDoc != expDoc || !currentBrowser || currentBrowser != expBrowser
+	GfjRvTrace("deliver-rejected-window-" + IntToString(gen))
+	return cscNull
+endIf
+if StringIsBlank(expAccount) || currentAccount != expAccount
+	GfjRvTrace("deliver-rejected-account-" + IntToString(gen))
+	return cscNull
+endIf
+if StringIsBlank(expPath) || currentPath != expPath
+	GfjRvTrace("deliver-rejected-path-" + IntToString(gen))
+	return cscNull
+endIf
+if action != "Back"
+	if StringIsBlank(expMsgKey) || currentMsgKey != expMsgKey
+		GfjRvTrace("deliver-rejected-msgkey-" + IntToString(gen))
+		return cscNull
+	endIf
+endIf
+if !GfjRvIsAllowedAction(action)
+	GfjRvTrace("deliver-rejected-action-" + IntToString(gen))
+	return cscNull
+endIf
+GfjRvTrace("deliver-verified-" + action + "-" + IntToString(gen))
+return action
+EndFunction
+
+void function GfjRvRunBoundCommand(string actionName)
+if GfjRvRequestGmailAction(actionName)
+	return
+endIf
+; Not our owned Gmail Results Viewer: preserve normal JAWS / Leasey keyboard behavior.
+if GetCurrentScriptKeyName()
+	TypeCurrentScriptKey()
+endIf
+EndFunction
+
+void function GfjRvRunBoundHeader(int fieldNum, string label)
+if GfjRvSpeakHeaderInViewer(fieldNum, label)
+	return
+endIf
+if GetCurrentScriptKeyName()
+	TypeCurrentScriptKey()
+endIf
+EndFunction
+
+Script GfjRvHeaderFrom ()
+GfjRvRunBoundHeader(1, "From")
+EndScript
+
+Script GfjRvHeaderDate ()
+GfjRvRunBoundHeader(2, "Date")
+EndScript
+
+Script GfjRvHeaderTo ()
+GfjRvRunBoundHeader(3, "To")
+EndScript
+
+Script GfjRvHeaderCc ()
+GfjRvRunBoundHeader(4, "CC")
+EndScript
+
+Script GfjRvHeaderSubject ()
+GfjRvRunBoundHeader(5, "Subject")
+EndScript
+
+Script GfjRvReply ()
+GfjRvRunBoundCommand("Reply")
+EndScript
+
+Script GfjRvReplyAll ()
+GfjRvRunBoundCommand("ReplyAll")
+EndScript
+
+Script GfjRvForward ()
+GfjRvRunBoundCommand("Forward")
+EndScript
+
+Script GfjRvBack ()
+if UserBufferIsActiveResultsViewer() && !StringIsBlank(gsGfjRvSessionMarker) && !StringIsBlank(gsGfjRvCachedHtml) && ghGfjRvOriginBrowser && IsWindowVisible(ghGfjRvOriginBrowser)
+	var object helpDoc = GetFSXMLDomDoc()
+	if helpDoc && helpDoc.selectSingleNode("/Document/Div[@id='gfj-help-doc']")
+		UserBufferClearResultsViewer()
+		UpdateResultsViewerTitle(gsGfjRvCachedTitle)
+		UserBufferAddTextResultsViewer(gsGfjRvCachedHtml)
+		UserBufferActivate()
+		return
+	endIf
+endIf
+if !GfjRvRequestGmailAction("Back")
+	PerformScript UpALevel()
+endIf
+EndScript
+
+Script GfjRvDelete ()
+GfjRvRunBoundCommand("Delete")
+EndScript
+
+Script GfjRvArchive ()
+GfjRvRunBoundCommand("Archive")
+EndScript
+
+Script GfjRvMarkUnread ()
+GfjRvRunBoundCommand("MarkUnread")
+EndScript
+
+Script GfjRvReportSpam ()
+GfjRvRunBoundCommand("ReportSpam")
+EndScript
+
+Script GfjRvMoveTo ()
+GfjRvRunBoundCommand("MoveTo")
+EndScript
+
+Script GfjRvLabelsMenu ()
+GfjRvRunBoundCommand("LabelsMenu")
+EndScript
+
+Script GfjRvAttachments ()
+GfjRvRunBoundCommand("Attachments")
+EndScript
+
+Script GfjRvThreadChooser ()
+GfjRvRunBoundCommand("ThreadChooser")
+EndScript
+
+Script GfjRvPriorMessage ()
+GfjRvRunBoundCommand("PriorMessage")
+EndScript
+
+Script GfjRvNextMessage ()
+GfjRvRunBoundCommand("NextMessage")
+EndScript
+
+Script GfjRvNextConversation ()
+GfjRvRunBoundCommand("NextConversation")
+EndScript
+
+Script GfjRvPriorConversation ()
+GfjRvRunBoundCommand("PriorConversation")
+EndScript
+
+Script GfjRvPrint ()
+GfjRvRunBoundCommand("Print")
+EndScript
+
+Script GfjRvHelp ()
+var string reason
+if !GfjRvVerifyLiveOwnership(reason)
+	TypeCurrentScriptKey()
+	return
+endIf
+var string doc =
+	"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'none'; script-src 'none';\">" +
+	"<title>Optional Results Viewer Reader Help - Google Workspace for JAWS</title></head><body><div id=\"gfj-help-doc\">" +
+	"<h1>Optional Results Viewer Message Reader Help</h1>" +
+	"<h2>About This Reader</h2><p>You are reading a Gmail message in the optional JAWS Results Viewer reader. Press Escape to close this help and return directly to your email.</p>" +
+	"<h2>Available Commands</h2><ul>" +
+	"<li><strong>Alt+1 / Alt+2 / Alt+3 / Alt+4 / Alt+5</strong>: Read From, Date, To, CC, or Subject (double-tap to copy).</li>" +
+	"<li><strong>Ctrl+R / Ctrl+Shift+R / Ctrl+Shift+F</strong>: Reply, Reply All, or Forward (keeps Ctrl+F for Find).</li>" +
+	"<li><strong>Alt+Up / Alt+Down</strong>: Previous or next message in this thread.</li>" +
+	"<li><strong>Ctrl+Comma / Ctrl+Period</strong>: Previous or next conversation.</li>" +
+	"<li><strong>Alt+Shift+T / Alt+Shift+H</strong>: Thread Chooser or Attachments.</li>" +
+	"<li><strong>Delete / Ctrl+Shift+A / Ctrl+U / Ctrl+Shift+V / Ctrl+Shift+L</strong>: Delete, Archive, Mark Unread, Move To, or Labels.</li>" +
+	"<li><strong>Escape</strong>: Close this help and return directly to your open email (press Escape again to return to Gmail).</li>" +
+	"</ul></div></body></html>"
+UserBufferClearResultsViewer()
+UpdateResultsViewerTitle("Optional Results Viewer Reader Help - Google Workspace for JAWS")
+UserBufferAddTextResultsViewer(doc)
+UserBufferActivate()
+EndScript
+
+; Diagnostic helpers for automated test verification.
+Script GfjRvDiagTrace ()
+SayString("RvTrace: " + gsGfjRvLastTrace)
+EndScript
+
+void function GfjRvDiagForceExpirePending()
+if giGfjRvPendingGen
+	let giGfjRvPendingRequestedAt = GetTickCount() - (gfjRvIntentTtlMs + 500)
+endIf
+EndFunction
+
+void function GfjRvDiagStagePendingForTest(
+	string actionName,
+	handle docH,
+	handle browserH,
+	string title,
+	string account,
+	string path,
+	int msgID,
+	string msgKey,
+	int forceExpired)
+GfjRvClearPendingIntent()
+let giGfjRvIntentGen = giGfjRvIntentGen + 1
+let giGfjRvPendingGen = giGfjRvIntentGen
+let gsGfjRvPendingAction = actionName
+let ghGfjRvPendingOriginDoc = docH
+let ghGfjRvPendingOriginBrowser = browserH
+let gsGfjRvPendingOriginTitle = title
+let gsGfjRvPendingOriginAccount = account
+let gsGfjRvPendingOriginPath = path
+let giGfjRvPendingOriginMsgID = msgID
+let gsGfjRvPendingOriginMsgKey = msgKey
+if forceExpired
+	let giGfjRvPendingRequestedAt = GetTickCount() - (gfjRvIntentTtlMs + 500)
+else
+	let giGfjRvPendingRequestedAt = GetTickCount()
+endIf
+EndFunction
+
+Script GfjRvDiagRunNegativeSuite ()
+var handle hDoc = GetFocus()
+var handle hBr = GetAppMainWindow(hDoc)
+var string t = "Test Title"
+var string acc = "user@example.com"
+var string pth = "https://mail.google.com/mail/u/0/#inbox/abc"
+var int mid = 12345
+var string mkey = "hdr:Sender|Date|Body"
+var int passed = 0
+var string res
+
+; 1. Expired TTL
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, pth, mid, mkey, 1)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, pth, mid, mkey)
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 2. Account mismatch
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, pth, mid, mkey, 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, "other@example.com", pth, mid, mkey)
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 3. Conversation path mismatch
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, pth, mid, mkey, 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, "https://mail.google.com/mail/u/0/#inbox/xyz", mid, mkey)
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 4. Message key mismatch
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, pth, mid, mkey, 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, pth, mid, "hdr:Other|Date|Other")
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 5. Empty expected account (fail-closed)
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, "", pth, mid, mkey, 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, "", pth, mid, mkey)
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 6. Empty expected path (fail-closed)
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, "", mid, mkey, 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, "", mid, mkey)
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 7. Empty expected message key (fail-closed)
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, pth, mid, "", 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, pth, mid, "")
+if StringIsBlank(res) let passed = passed + 1 endIf
+
+; 8. Second consume after single-use consumption (replay)
+GfjRvDiagStagePendingForTest("Reply", hDoc, hBr, t, acc, pth, mid, mkey, 0)
+let res = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, pth, mid, mkey)
+var string res2 = GfjRvConsumeVerifiedIntent(hDoc, hBr, t, acc, pth, mid, mkey)
+if res == "Reply" && StringIsBlank(res2) let passed = passed + 1 endIf
+
+GfjRvClearPendingIntent()
+SayString("RvNegSuite: " + IntToString(passed) + "/8 passed.")
+EndScript
+
+; ============================================================================
+; Global Pure-JAWS Google Workspace Launcher (Ctrl+Alt+Shift+G anywhere in Windows)
+; 100% native JAWS JSL + built-in Windows COM. Zero PowerShell, zero external EXEs.
+; ============================================================================
+
+const
+	gfjGlobalVersion = "1.0.0"
+
+void function GfjGlobalOpenTarget(string target)
+var object sh = CreateObject("Shell.Application")
+if sh
+	sh.ShellExecute(target, "", "", "open", 1)
+endIf
+EndFunction
+
+string function GfjGlobalParseReleaseTag(string json)
+var int pos = StringContains(json, "\"tag_name\"")
+if pos <= 0 return cscNull endIf
+var string tail = StringRight(json, StringLength(json) - pos - 9)
+var int colon = StringContains(tail, ":")
+if colon <= 0 return cscNull endIf
+tail = StringRight(tail, StringLength(tail) - colon)
+var int q1 = StringContains(tail, "\"")
+if q1 <= 0 return cscNull endIf
+tail = StringRight(tail, StringLength(tail) - q1)
+var int q2 = StringContains(tail, "\"")
+if q2 <= 1 return cscNull endIf
+var string tag = StringLeft(tail, q2 - 1)
+if StringLeft(tag, 1) == "v" || StringLeft(tag, 1) == "V"
+	tag = StringRight(tag, StringLength(tag) - 1)
+endIf
+return tag
+EndFunction
+
+int function GfjGlobalIsVersionNewer(string remoteVer, string localVer)
+var int r1 = StringToInt(StringSegment(remoteVer, ".", 1))
+var int r2 = StringToInt(StringSegment(remoteVer, ".", 2))
+var int r3 = StringToInt(StringSegment(remoteVer, ".", 3))
+var int l1 = StringToInt(StringSegment(localVer, ".", 1))
+var int l2 = StringToInt(StringSegment(localVer, ".", 2))
+var int l3 = StringToInt(StringSegment(localVer, ".", 3))
+if r1 != l1 return r1 > l1 endIf
+if r2 != l2 return r2 > l2 endIf
+return r3 > l3
+EndFunction
+
+void function GfjGlobalCheckForUpdates()
+Say("Checking GitHub for updates...", ot_screen_message)
+var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
+if !http
+	http = CreateObject("MSXML2.XMLHTTP.6.0")
+endIf
+if !http
+	Say("Could not check for updates on this computer. Visit github.com/corykad/google-workspace-for-jaws/releases.", ot_screen_message)
+	return
+endIf
+http.Open("GET", "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases/latest", false)
+http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
+http.SetRequestHeader("Accept", "application/vnd.github+json")
+http.Send()
+if http.Status != 200
+	Say("Could not reach GitHub right now. Visit github.com/corykad/google-workspace-for-jaws/releases.", ot_screen_message)
+	return
+endIf
+var string remoteVer = GfjGlobalParseReleaseTag(http.ResponseText)
+if !remoteVer
+	Say("Could not read the latest release version from GitHub.", ot_screen_message)
+	return
+endIf
+if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
+	var int pick = DlgSelectItemInList("Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR + "Not now",
+		"Google Workspace for JAWS " + remoteVer + " is available (installed: " + gfjGlobalVersion + ")", false, 1)
+	if pick == 1
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	endIf
+else
+	Say("Google Workspace for JAWS " + gfjGlobalVersion + " is up to date.", ot_screen_message)
+endIf
+EndFunction
+
+Script GfjWorkspaceLauncher ()
+var string items =
+	"Mail (Gmail)" + LIST_ITEM_SEPARATOR +
+	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
+	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
+	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
+	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
+	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
+	"Help - Open Full User Guide"
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gfjGlobalVersion + " - Launcher", false, 1)
+if choice == 1
+	GfjGlobalOpenTarget("https://mail.google.com")
+elif choice == 2
+	GfjGlobalOpenTarget("https://calendar.google.com")
+elif choice == 3
+	GfjGlobalOpenTarget("https://contacts.google.com")
+elif choice == 4
+	GfjGlobalOpenTarget("https://drive.google.com")
+elif choice == 5
+	GfjGlobalOpenTarget("https://tasks.google.com")
+elif choice == 6
+	GfjGlobalCheckForUpdates()
+elif choice == 7
+	var string guide = GetEnvironmentVariable("LOCALAPPDATA") + "\\GoogleWorkspaceForJAWS\\App\\docs\\USER_GUIDE.html"
+	if FileExists(guide)
+		GfjGlobalOpenTarget(guide)
+	else
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws")
+	endIf
+endIf
+EndScript

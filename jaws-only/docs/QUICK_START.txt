@@ -1,0 +1,108 @@
+Google Workspace for JAWS 1.0.0 â€” Quick-Start Guide
+====================================================
+
+Welcome to Google Workspace for JAWS! This script-only JAWS enhancement gives
+blind and visually impaired users a fast, predictable, Microsoft Outlook-style
+desktop experience in native Gmail and Google Calendar (Chrome and Edge) with
+no browser extensions, companion apps, or cloud services required.
+
+Note: Google Workspace for JAWS is an independent community accessibility
+project and is not affiliated with Google, Microsoft, or Freedom Scientific.
+
+1. VERIFY INSTALLATION (30 SECONDS)
+-----------------------------------
+- Restart JAWS after installing or updating.
+- Turn ON Keyboard Shortcuts in Gmail (Settings -> See all settings -> General
+  -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes) and in Google
+  Calendar (Settings -> General -> Keyboard shortcuts -> Enable).
+- Open Gmail (https://mail.google.com) and press JAWS Key + Q. You should hear:
+  "Gmail standalone 1.0.0".
+- Open Google Calendar (https://calendar.google.com) and press JAWS Key + Q.
+  You should hear: "Google Calendar standalone 1.0.0".
+- Optional: Press Ctrl + Alt + Shift + G anytime to open the Google Workspace Launcher
+  (M for Mail, C for Calendar, D for Drive, O for Contacts, T for Tasks).
+- Interactive Training: Press Alt + Shift + F2 anytime in Gmail or Calendar to
+  open the 10-lesson Interactive Learning Center (Safe Practice Mode) or
+  Alt + Shift + F1 for the 12-chapter Semantic HTML Help Center.
+
+OPTIONAL AUTOMATIC UPDATES
+- In updater-enabled Setup releases, select the automatic updates task during
+  Setup or select Enable Automatic Updates from the Google Workspace for JAWS
+  Start menu group. Check for Updates, Install Available Update and Disable
+  Automatic Updates are also available there. Restart JAWS after an update.
+
+2. EVERYDAY GMAIL ESSENTIALS
+----------------------------
+- Move through messages:       Up Arrow / Down Arrow (Home / End / Page Up / Page Down)
+- Open and read a message:     Enter (reads body with JAWS Virtual Cursor)
+- Read message headers:        Alt + 1 (From), Alt + 2 (Date), Alt + 3 (To),
+                               Alt + 4 (CC), Alt + 5 (Subject); double-tap copies
+- Reply / Reply All / Forward: Ctrl + R / Ctrl + Shift + R / Ctrl + F
+- Compose a new email:         Ctrl + N (Tab moves To -> Subject -> Body -> Send;
+                               Alt + 1..5 jump directly to To, CC, BCC, Subject, Body)
+- Send a draft:                Ctrl + Enter (waits for Gmail confirmation)
+- Close or go back:            Escape (returns to your exact list row, or prompts
+                               Keep / Save / Discard in an open draft)
+- Search Gmail:                Ctrl + E, type your query, press Enter.
+                               Press Alt + Shift + E on search results to switch
+                               between Most recent and Most relevant sorting.
+                               Press Alt + Shift + O for Advanced Search.
+- Find a message in a thread:  Alt + Shift + T (lists messages with previews)
+- Archive / Delete / Undo:     Ctrl + Shift + A / Delete (or Ctrl + D) / Alt + Shift + U
+- Go to Inbox / Folders:       Ctrl + Shift + I / Alt + 2 (in message list)
+
+3. EVERYDAY GOOGLE CALENDAR ESSENTIALS
+--------------------------------------
+- Switch calendar views:       Alt + 1 (Day), Alt + 2 (Week), Alt + 3 (Month),
+                               Alt + 4 (4-Day), Alt + 5 (Schedule / Agenda)
+- Move between appointments:   Up Arrow / Down Arrow (Home / End)
+- Open appointment details:    Enter (Up/Down reads details; Escape returns)
+- Create a new appointment:    Ctrl + N (lands directly in Title)
+- Move through editor fields:  Tab / Shift + Tab follows Outlook order:
+                               Title -> Start Date -> Start Time -> End Date ->
+                               End Time -> All Day -> Location -> Guests ->
+                               Description -> Save (skips times for All-Day).
+- Jump directly to a field:    Alt + 1 (Title), Alt + 2 (Start Date),
+                               Alt + 3 (Start Time), Alt + 4 (End Time),
+                               Alt + 5 (Location), Alt + 6 (Guests),
+                               Alt + 7 (Description), Alt + 8 (End Date),
+                               Alt + 9 (All Day), Alt + 0 / Alt + Shift + O
+                               (Advanced options: Recurrence, Meet, Calendar, etc.)
+- Save and close appointment:  Ctrl + S or Ctrl + Enter
+- Cancel / close editor:       Escape (closes immediately if unchanged; prompts
+                               Keep / Save / Discard if modified)
+- Today / Go to Date / Search: Alt + Home / Ctrl + G / Ctrl + E
+- Delete / RSVP / Join:        Delete (or Ctrl + D) / Alt + Shift + R / Alt + Shift + J
+
+4. EVERYDAY GOOGLE CONTACTS ESSENTIALS (NEW IN 1.0.0)
+-----------------------------------------------------
+- Open Google Contacts:        https://contacts.google.com (or Ctrl+Alt+Shift+G -> O)
+- Browse contacts:             Up Arrow / Down Arrow (Home / End / Page Up / Page Down)
+- Open contact details:        Enter (dedicated clutter-free Contact Details reader;
+                               Up/Down to read, H/Shift+H for sections, Escape returns to exact row)
+                               Switching tabs or apps closes the reader; press Enter to reopen.
+- Read or copy direct fields:  Alt + 1 (Name), Alt + 2 (Email), Alt + 3 (Phone),
+                               Alt + 4 (Company/Title), Alt + 5 (Address),
+                               Alt + 6 (Birthday), Alt + 7 (Notes), Alt + 8 (Labels),
+                               Alt + 9 (Website); double-tap in Reader copies
+- Create / Edit contact:       Ctrl + N (lands in First name) / Ctrl + Shift + E
+- Streamlined Outlook Tab:     Tab / Shift + Tab moves First -> Last -> Company ->
+                               Job title -> Email -> Phone -> Address -> Birthday ->
+                               Notes -> Save (Alt + Shift + T toggles Full Native Tab)
+- Save / Cancel safely:        Ctrl + S (or Ctrl + Enter) / Escape (Keep/Save/Discard)
+- Search / Views & Labels:     Ctrl + E / Alt + Shift + V / Alt + Shift + M (Merge & fix)
+- Email or Meet with Contact:  Alt + Shift + W (Gmail draft) / Alt + Shift + K (Calendar draft)
+- Safe Practice Training:      Alt + Shift + F2 (7 interactive Contacts lessons)
+
+5. GETTING HELP & PAUSING ENHANCEMENTS
+--------------------------------------
+- Context-sensitive help:      JAWS Key + F1 (explains exactly where you are
+                               and your next useful keys; press twice for the
+                               interactive Help Center!)
+- Full Keyboard Help:          JAWS Key + H (structured keyboard reference;
+                               press twice for the interactive Help Center!)
+- Temporarily pause scripts:   Alt + Shift + L (toggles standard Gmail/Calendar
+                               behavior on or off anytime)
+- Full Offline User Manual:    Open USER_GUIDE.html in any browser for complete
+                               chapters, 24 step-by-step tutorials, FAQs, and
+                               troubleshooting (works offline, no Internet needed).

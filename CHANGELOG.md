@@ -1,0 +1,12 @@
+﻿# Changelog
+
+## 1.0.0 (December 21, 2026)
+
+Initial public release of **Google Workspace for JAWS** — a 100% native, zero-PowerShell JAWS script suite for **Gmail**, **Google Calendar**, and **Google Contacts** in Google Chrome and Microsoft Edge (JAWS 2024–2027).
+
+- **Gmail for JAWS**: Improved Native Reader with strict body lock and exact row restoration, instant Alt+1–Alt+5 header reading, Outlook Compose/Reply/Forward with native JAWS send confirmation and draft safety, Thread Chooser, Search/Sort, Folders/Labels, Attachments, Undo, and optional Results Viewer fallback (Alt+Shift+R).
+- **Google Calendar for JAWS**: Streamlined Outlook appointment editor (Ctrl+N, Tab/Shift+Tab, Alt+1–Alt+9, Alt+Shift+T, smart Escape, positive-evidence Ctrl+S), Day/Week/Month/4-Day/Schedule views, Schedule briefing, Next Upcoming Event, RSVP/Join Meeting, and fast native Event Details reader.
+- **Google Contacts for JAWS**: Clean contact list with duplicate-name identity protection, dedicated Contact Details reader (Alt+1–Alt+9 with double-tap copy), streamlined Contact editor (Ctrl+N/Ctrl+Shift+E), Views & Labels (Alt+Shift+V), native Merge & fix duplicate review (Alt+Shift+M), and confirmed Gmail/Calendar draft integration.
+- **Global Pure-JAWS Workspace Launcher (Ctrl+Alt+Shift+G)**: Optional non-destructive global JAWS launcher (Leasey-safe myExtensions.jss + default.jkm integration, plus in-app fallback) for instant access to Mail, Calendar, Contacts, Drive, Tasks, native GitHub Check for Updates, and User Guide from anywhere in Windows — zero PowerShell.
+- **Built-In Semantic Help Center & Safe Practice Learning Center**: Heading-navigable Help (JAWSKey+F1, JAWSKey+H, Alt+Shift+F1) with native Check for Updates and 17 Safe Practice lessons (Alt+Shift+F2).
+- **Zero-PowerShell Packaging**: Native Inno Setup installer (GoogleWorkspaceForJAWS-1.0.0-Setup.exe) with exact per-(Component, JAWSVersion) backup/rollback and zero-PowerShell GoogleWorkspaceForJAWS-1.0.0-Portable.zip.

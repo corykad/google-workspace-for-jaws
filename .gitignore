@@ -1,0 +1,6 @@
+﻿jaws-only/dist/
+jaws-only/build/
+jaws-only/installer/Prebuilt/
+*.jsb
+*.ini
+*.log

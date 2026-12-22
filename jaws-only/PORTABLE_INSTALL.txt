@@ -1,0 +1,75 @@
+Google Workspace for JAWS 1.0.0 - Portable Installation Guide
+=============================================================
+
+100% Native JAWS Scripts Only â€” ZERO PowerShell, ZERO Executables,
+ZERO Browser Extensions, and ZERO Administrator Rights Required.
+
+HOW TO INSTALL (Works on Locked-Down Workplace Computers)
+---------------------------------------------------------
+1. Extract this ZIP archive to any folder.
+2. Open the Prebuilt folder that matches your JAWS version:
+   - For JAWS 2027: open Prebuilt\JAWS-2027
+   - For JAWS 2026 (or JAWS 2024/2025): open Prebuilt\JAWS-2026
+3. Copy the files you want into your JAWS user settings folder:
+   %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\
+
+   Component files:
+   - Gmail:           Gmail.jsb, Gmail.jkm, Gmail.jss, GfjRvShared.jss
+   - Google Calendar: calendar.google.com.jsb, calendar.google.com.jkm, calendar.google.com.jss
+   - Google Contacts: contacts.google.com.jsb, contacts.google.com.jkm, contacts.google.com.jss
+
+   (Tip: If you already have custom files with those names, back them up first.)
+
+4. Restart JAWS.
+5. Open Gmail (mail.google.com), Google Calendar (calendar.google.com), or
+   Google Contacts (contacts.google.com) in Chrome or Microsoft Edge.
+6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 1.0.0 is loaded.
+
+OPTIONAL GLOBAL WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G)
+-----------------------------------------------------
+The launcher is a pure-JAWS script. It uses no PowerShell, no
+companion apps, and no administrator rights.
+
+Inside Gmail, Google Calendar, or Google Contacts, Ctrl+Alt+Shift+G
+already works from the app keymap without any extra files.
+
+To open the launcher from anywhere in Windows:
+1. Copy these files from Prebuilt\JAWS-<version> into
+   %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\:
+   - GfjRvShared.jss
+   - myExtensions.jss
+   - myExtensions.jsb
+2. If default.jkm does not exist, open or create it and add:
+   [Common Keys]
+   Control+Alt+Shift+G=GfjWorkspaceLauncher
+3. If default.jkm already exists (for example, with Leasey or
+   personal scripts), keep all existing lines. If it has a
+   [Common Keys] section, add only this line under that section:
+   Control+Alt+Shift+G=GfjWorkspaceLauncher
+   If it has no [Common Keys] section, add that section and the line.
+   If myExtensions.jss already exists, add only this line at the top:
+   include "GfjRvShared.jss"
+   Then recompile it with scompile.exe from your JAWS folder.
+4. Restart JAWS.
+5. Press Ctrl+Alt+Shift+G from any app to choose Mail, Calendar,
+   Contacts, Drive, Tasks, Check for Updates, or the User Guide.
+
+To remove the global launcher, remove only the line you added from
+default.jkm and restart JAWS.
+
+HELP, SAFE PRACTICE TRAINING, AND CHECKING FOR UPDATES
+------------------------------------------------------
+Inside Gmail, Google Calendar, or Google Contacts:
+- JAWSKey+F1:   Context-sensitive help for your current screen.
+- JAWSKey+H:    Structured Keyboard Command Reference (H / Shift+H to jump sections).
+- Alt+Shift+F1: Full Help Center â€” includes "13. Check for Updates (GitHub)"
+                and "14. Open Full User Guide in Browser" (zero PowerShell!).
+- Alt+Shift+F2: Interactive Learning Center with Safe Practice Mode.
+
+You can also open docs\USER_GUIDE.html in any browser for the full guide.
+
+HOW TO REMOVE
+-------------
+Delete the copied Gmail.*, calendar.google.com.*, and contacts.google.com.*
+files from %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\ (or
+restore your backup), then restart JAWS.
