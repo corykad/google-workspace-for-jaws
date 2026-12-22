@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (December 22, 2026)
+
+- **Gmail Reader Cursor-Reset Fix**: Fixed intermittent jump-to-top-of-message when Gmail lazy-loads images or mutates the DOM while reading an email. Reader restriction recovery (`GfjRelockNativeReaderBody`, `GfjVerifyNativeReaderBoundary`, `GfjReclaimVerifiedReaderRestriction`) now captures the live reading line (including blank-line offsets) before re-restricting, avoids poisoning saved rows with unrestricted full-page row numbers, and scans the restricted virtual buffer directly so mixed text/link lines and SayAll/quick-key positions stay anchored instead of resetting to line 1.
+
 ## 1.2.0 (December 22, 2026)
 
 - **One-Click Pure-JAWS Auto-Updater (Zero PowerShell)**: Upgraded **Check for Updates (GitHub)** across the Global Workspace Launcher (`Ctrl+Alt+Shift+G`), Gmail, Google Calendar, and Google Contacts (`Alt+Shift+F1`) to download `GoogleWorkspaceForJAWS-<version>-Setup.exe` directly via built-in Windows COM (`WinHttp` + `ADODB.Stream`) and run it automatically (`/SILENT /NORESTART`), or open the interactive Setup wizard / GitHub release page on demand.

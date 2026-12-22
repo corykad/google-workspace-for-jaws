@@ -1178,17 +1178,91 @@ if gbGfjSuspended || !GfjInGmail() || GetFocus() != ghGfjReaderBodyDocument ||
 	return
 endIf
 var string line = StringTrimLeadingAndTrailingBlanks(GetLine())
+if GfjLooksLikeGmailChromeLine(line)
+	return
+endIf
 var string nodeID = GfjReaderAnchorID(line)
 gsGfjReaderAnchorMessage = gsGfjCurrentMessage
 gsGfjReaderAnchorNode = nodeID
 gsGfjReaderAnchorText = StringLeft(line, 160)
-giGfjReaderAnchorRow = GetCursorRow()
-if giGfjReaderAnchorRow < 1 giGfjReaderAnchorRow = 1 endIf
+; Only record virtual row while restricted; an unrestricted full-page row (e.g. 247)
+; would fail GotoLineNumber() inside a restricted message body and cause a jump to line 1.
+if IsVirtualDocumentViewRestricted()
+	giGfjReaderAnchorRow = GetCursorRow()
+	if giGfjReaderAnchorRow < 1 giGfjReaderAnchorRow = 1 endIf
+endIf
 if !nodeID || !line
 	GfjSendTrace("app-anchor-row-only")
 	return
 endIf
 GfjSendTrace("app-anchor-saved")
+EndFunction
+
+int function GfjFindLineInRestrictedBuffer(string targetText, int preferredRow, int blankOffset)
+if StringIsBlank(targetText) || !IsVirtualDocumentViewRestricted() return false endIf
+if preferredRow > 0 && GfjRestoreSavedVirtualLine(preferredRow, targetText)
+	var int bStep = 0
+	while bStep < blankOffset && NextLine()
+		bStep = bStep + 1
+	endWhile
+	return true
+endIf
+var int row = 1
+var int bestRow = 0
+var int bestDist = 999999
+while row <= 400 && GotoLineNumber(row)
+	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == targetText
+		if preferredRow <= 0
+			bestRow = row
+			row = 401
+		else
+			var int dist = row - preferredRow
+			if dist < 0 dist = preferredRow - row endIf
+			if dist < bestDist
+				bestDist = dist
+				bestRow = row
+			endIf
+		endIf
+	endIf
+	row = row + 1
+endWhile
+if bestRow > 0 && GotoLineNumber(bestRow)
+	var int step = 0
+	while step < blankOffset && NextLine()
+		step = step + 1
+	endWhile
+	return true
+endIf
+return false
+EndFunction
+
+string function GfjCaptureNearestNonBlankAbove(int ByRef blankOffset)
+blankOffset = 0
+var string cur = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
+if !StringIsBlank(cur)
+	if GfjLooksLikeGmailChromeLine(cur) return cscNull endIf
+	return cur
+endIf
+var int steps = 0
+var int moved = 0
+var string found = cscNull
+while steps < 6 && PriorLine()
+	steps = steps + 1
+	moved = moved + 1
+	var string candidate = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
+	if !StringIsBlank(candidate)
+		if !GfjLooksLikeGmailChromeLine(candidate)
+			found = candidate
+			blankOffset = moved
+		endIf
+		steps = 6
+	endIf
+endWhile
+var int back = 0
+while back < moved && NextLine()
+	back = back + 1
+endWhile
+return found
 EndFunction
 
 string function GfjNormalizeConversationPath(string rawPath)
@@ -1352,6 +1426,16 @@ if StringIsBlank(gsGfjNativeReaderAccount) || curAccount != gsGfjNativeReaderAcc
 	!GfjReaderPathMatches(curPath, gsGfjNativeReaderPath)
 	return false
 endIf
+; Capture the live reading line BEFORE RestrictToConversationMessage() resets the virtual cursor to line 1.
+var int liveBlankOffset = 0
+var string liveLine = cscNull
+var int liveRow = 0
+if snapToAnchor
+	if IsVirtualDocumentViewRestricted()
+		liveRow = GetCursorRow()
+	endIf
+	liveLine = GfjCaptureNearestNonBlankAbove(liveBlankOffset)
+endIf
 var int targetBodyID = giGfjReaderBodyID
 var object freshBody = Null()
 if targetBodyID
@@ -1378,16 +1462,30 @@ if !targetBodyID || !GfjIsNativeRestrictionHolding()
 endIf
 gbGfjReaderDocDirty = false
 if snapToAnchor
-	if freshBody && gsGfjReaderAnchorText && GfjRestoreBodyAnchor(freshBody, gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
-		return true
+	var int restored = false
+	if !StringIsBlank(liveLine)
+		if liveBlankOffset == 0 && freshBody && GfjRestoreBodyAnchor(freshBody, cscNull, liveLine)
+			restored = true
+		elif GfjFindLineInRestrictedBuffer(liveLine, liveRow, liveBlankOffset)
+			restored = true
+		endIf
 	endIf
-	if gsGfjReaderAnchorNode && gsGfjReaderAnchorText && GfjMoveToWrappedNodeLine(gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
-		return true
+	if !restored && freshBody && gsGfjReaderAnchorText && GfjRestoreBodyAnchor(freshBody, gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
+		restored = true
 	endIf
-	if giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)
-		return true
+	if !restored && gsGfjReaderAnchorNode && gsGfjReaderAnchorText && GfjMoveToWrappedNodeLine(gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
+		restored = true
 	endIf
-	MoveToElementWithUniqueID(targetBodyID)
+	if !restored && giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)
+		restored = true
+	endIf
+	if !restored && gsGfjReaderAnchorText && GfjFindLineInRestrictedBuffer(gsGfjReaderAnchorText, giGfjReaderAnchorRow, 0)
+		restored = true
+	endIf
+	if !restored
+		MoveToElementWithUniqueID(targetBodyID)
+	endIf
+	GfjRememberReaderAnchor()
 endIf
 return true
 EndFunction
@@ -1428,6 +1526,9 @@ endIf
 if restoreAnchor && gsGfjReaderAnchorMessage == gsGfjCurrentMessage
 	if gsGfjReaderAnchorNode && gsGfjReaderAnchorText &&
 		GfjMoveToWrappedNodeLine(gsGfjReaderAnchorNode, gsGfjReaderAnchorText)
+		return true
+	endIf
+	if gsGfjReaderAnchorText && GfjFindLineInRestrictedBuffer(gsGfjReaderAnchorText, giGfjReaderAnchorRow, 0)
 		return true
 	endIf
 	if giGfjReaderAnchorRow > 0
@@ -1596,19 +1697,25 @@ if !GfjIsNativeRestrictionHolding()
 		var string freshBodyID = GetGMailNodeAttribute(freshBody, "fsID")
 		var string freshShellID = GetGMailNodeAttribute(freshShell, "fsID")
 		if freshBodyID
-			var string curLine = StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160)
-			var int curRow = GetCursorRow()
+			var int curBlankOffset = 0
+			var string curLine = GfjCaptureNearestNonBlankAbove(curBlankOffset)
+			var int curRow = 0
+			if IsVirtualDocumentViewRestricted()
+				curRow = GetCursorRow()
+			endIf
 			if IsFormsModeActive() TurnOffFormsMode(FormsModeEventSpeechSilent) endIf
 			if !IsVirtualPCCursor() SilentlyToggleVPC(1) endIf
 			if freshShellID giGfjReaderShellID = hexToDec(freshShellID) endIf
 			giGfjReaderBodyID = hexToDec(freshBodyID)
 			GfjIndexReaderBody(freshBody)
 			RestrictToConversationMessage(giGfjReaderBodyID)
-			if !(curLine && GfjRestoreBodyAnchor(freshBody, cscNull, curLine)) &&
-				!(curRow > 0 && GfjRestoreSavedVirtualLine(curRow, curLine)) &&
-				!(giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText))
+			if !(curLine && curBlankOffset == 0 && GfjRestoreBodyAnchor(freshBody, cscNull, curLine)) &&
+				!(curLine && GfjFindLineInRestrictedBuffer(curLine, curRow, curBlankOffset)) &&
+				!(giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)) &&
+				!(gsGfjReaderAnchorText && GfjFindLineInRestrictedBuffer(gsGfjReaderAnchorText, giGfjReaderAnchorRow, 0))
 				MoveToElementWithUniqueID(giGfjReaderBodyID)
 			endIf
+			GfjRememberReaderAnchor()
 			GfjSendTrace("native-boundary-reapplied:" + IntToString(IsVirtualDocumentViewRestricted()))
 		endIf
 	endIf

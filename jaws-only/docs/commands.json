@@ -1,6 +1,6 @@
 {
   "product": "Google Workspace for JAWS",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "gmail": [
     {"script": "GfjPlainUp", "key": "UpArrow", "context": "Message list / Search results", "name": "Previous message", "summary": "Moves to the previous conversation row, clears selection, and announces the message header once."},
     {"script": "GfjPlainDown", "key": "DownArrow", "context": "Message list / Search results", "name": "Next message", "summary": "Moves to the next conversation row, clears selection, and announces the message header once."},

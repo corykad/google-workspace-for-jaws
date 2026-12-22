@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.2.0 - First-Run Onboarding & Interactive Learning Center (Google Calendar)
+; Google Workspace for JAWS 1.2.1 - First-Run Onboarding & Interactive Learning Center (Google Calendar)
 ; 100% native JAWS script-only Safe Simulated Practice Mode with strict ownership isolation.
 ; Never modifies real Calendar events, never sends invitations, and stores zero event content in INI.
 
