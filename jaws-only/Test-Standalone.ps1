@@ -930,6 +930,8 @@ public static class GwlTestWinMsg {
     Assert-Equal ($gmailStandaloneRaw.Contains('string function GfjXmlText(object ByRef node)')) $true 'GmailStandalone.jss defines self-contained GfjXmlText helper'
     $gmailEnter = [regex]::Match($gmailStandaloneRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
     Assert-Equal ($gmailEnter.Contains('TypeCurrentScriptKey()') -and $gmailEnter.Contains('IsVirtualPCCursor()') -and !$gmailEnter.Contains('EnterKey()')) $true 'Gmail Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off (preserving Chrome Profile dialog)'
+    $gmailRightArrow = [regex]::Match($gmailStandaloneRaw, '(?ims)^Script GfjOpenThread\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
+    Assert-Equal ($gmailRightArrow.Contains('PerformScript SayNextCharacter()') -and !$gmailRightArrow.Contains('TypeCurrentScriptKey()')) $true 'Gmail Script GfjOpenThread delegates non-row RightArrow to PerformScript SayNextCharacter() in both VPC and editor modes (prevents silent RightArrow after 1-3 chars)'
     $calActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
     $calEnter = [regex]::Match($calActionsRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
     Assert-Equal ($calEnter.Contains('TypeCurrentScriptKey()') -and $calEnter.Contains('IsVirtualPCCursor()') -and !$calEnter.Contains('EnterKey()')) $true 'Calendar Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off'
