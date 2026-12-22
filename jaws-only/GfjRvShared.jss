@@ -650,6 +650,61 @@ if r2 != l2 return r2 > l2 endIf
 return r3 > l3
 EndFunction
 
+int function GfjGlobalDownloadAndInstall(string remoteVer, int silent)
+Say("Downloading Google Workspace for JAWS " + remoteVer + "...", ot_screen_message)
+var string url = "https://github.com/corykad/google-workspace-for-jaws/releases/download/v" +
+	remoteVer + "/GoogleWorkspaceForJAWS-" + remoteVer + "-Setup.exe"
+var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
+if !http
+	http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+endIf
+if !http
+	Say("Could not download the update on this computer. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+http.Open("GET", url, false)
+http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
+http.Send()
+if http.Status != 200
+	Say("Download failed with status " + IntToString(http.Status) + ". Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var object stream = CreateObject("ADODB.Stream")
+if !stream
+	Say("Could not save the downloaded installer. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var string tempDir = GetEnvironmentVariable("TEMP")
+if !tempDir tempDir = GetEnvironmentVariable("LOCALAPPDATA") endIf
+var string dest = tempDir + "\\GoogleWorkspaceForJAWS-" + remoteVer + "-Setup.exe"
+stream.Type = 1
+stream.Open()
+stream.Write(http.ResponseBody)
+stream.SaveToFile(dest, 2)
+stream.Close()
+if !FileExists(dest)
+	Say("Could not verify the downloaded installer. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var object sh = CreateObject("Shell.Application")
+if !sh
+	Say("Downloaded installer to " + dest + ", but could not launch it automatically.", ot_screen_message)
+	return false
+endIf
+if silent
+	Say("Installing Google Workspace for JAWS " + remoteVer + ". Please wait a few seconds, then restart JAWS.", ot_screen_message)
+	sh.ShellExecute(dest, "/SILENT /NORESTART", "", "open", 1)
+else
+	Say("Starting Google Workspace for JAWS " + remoteVer + " Setup.", ot_screen_message)
+	sh.ShellExecute(dest, "", "", "open", 1)
+endIf
+return true
+EndFunction
+
 void function GfjGlobalCheckForUpdates()
 Say("Checking GitHub for updates...", ot_screen_message)
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
@@ -674,9 +729,18 @@ if !remoteVer
 	return
 endIf
 if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
-	var int pick = DlgSelectItemInList("Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR + "Not now",
+	var string opts =
+		"Install update automatically" + LIST_ITEM_SEPARATOR +
+		"Download and open Setup wizard" + LIST_ITEM_SEPARATOR +
+		"Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR +
+		"Not now"
+	var int pick = DlgSelectItemInList(opts,
 		"Google Workspace for JAWS " + remoteVer + " is available (installed: " + gfjGlobalVersion + ")", false, 1)
 	if pick == 1
+		GfjGlobalDownloadAndInstall(remoteVer, true)
+	elif pick == 2
+		GfjGlobalDownloadAndInstall(remoteVer, false)
+	elif pick == 3
 		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
 	endIf
 else
