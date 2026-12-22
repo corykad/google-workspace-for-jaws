@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.0.0 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.1.0 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]

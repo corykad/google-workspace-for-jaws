@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.0.0 - Event details, creation, editing, deletion, RSVP, meeting links, and calendars.
+; Google Calendar for JAWS 1.1.0 - Event details, creation, editing, deletion, RSVP, meeting links, and calendars.
 
 string function GcalBuildEventSummary(object ByRef dlg)
 if !dlg return cscNull endIf

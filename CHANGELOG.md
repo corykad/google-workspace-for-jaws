@@ -1,4 +1,9 @@
-﻿# Changelog
+# Changelog
+
+## 1.1.0 (December 22, 2026)
+
+- **Gmail Compose & Editor `Right Arrow` Speech Fix**: Fixed `Script GfjOpenThread ()` in `GmailStandalone.jss` so pressing `Right Arrow` inside Compose/Reply `Message Body`, `Subject`, `To`, `Search`, and other non-VPC edit fields delegates to `PerformScript SayNextCharacter()` instead of `TypeCurrentScriptKey()`. Previously, arrowing right through a word read only 1–3 letters before going silent until another key reset it.
+- **Regression Coverage**: Added a `Test-Standalone.ps1` assertion ensuring `GfjOpenThread` always delegates non-row `Right Arrow` presses to `PerformScript SayNextCharacter()`.
 
 ## 1.0.0 (December 21, 2026)
 

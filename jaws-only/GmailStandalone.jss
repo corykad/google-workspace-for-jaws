@@ -2571,10 +2571,8 @@ if GfjOpenInboxRow(gfjThread) return endIf
 gbGfjThreadFromList = false
 if IsVirtualPCCursor()
 	GfjRecoverReaderRestriction()
-	PerformScript SayNextCharacter()
-else
-	TypeCurrentScriptKey()
 endIf
+PerformScript SayNextCharacter()
 EndScript
 
 Script GfjThreadChooser ()

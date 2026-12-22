@@ -1,4 +1,4 @@
-Google Contacts for JAWS 1.0.0 - Keyboard Shortcuts & Quick Start
+Google Contacts for JAWS 1.1.0 - Keyboard Shortcuts & Quick Start
 Development candidate: JAWS 2027 English with Chrome has partial live verification; other versions and Edge remain unverified for this build.
 
 BEFORE YOU START
@@ -6,7 +6,7 @@ BEFORE YOU START
 1. Restart JAWS after installing or updating.
 2. Open Google Contacts (https://contacts.google.com) in Chrome or Edge, or press Ctrl+Alt+Shift+G and press O.
 3. Verify installation:
-   - Press JAWS Key + Q: should announce "Google Contacts standalone 1.0.0".
+   - Press JAWS Key + Q: should announce "Google Contacts standalone 1.1.0".
    - Press Ctrl + Shift + F12: speaks version and live diagnostic status.
    No manual ConfigNames.ini edits are required; JAWS loads contacts.google.com scripts automatically.
 

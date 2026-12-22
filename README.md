@@ -1,4 +1,4 @@
-﻿# Google Workspace for JAWS (v1.0.0)
+# Google Workspace for JAWS (v1.1.0)
 
 An accessible, Outlook-style desktop experience for **Gmail**, **Google Calendar**, and **Google Contacts** in **Google Chrome** and **Microsoft Edge** for **JAWS 2024–2027**.
 
@@ -10,8 +10,8 @@ An accessible, Outlook-style desktop experience for **Gmail**, **Google Calendar
 
 Download from [GitHub Releases](https://github.com/corykad/google-workspace-for-jaws/releases/latest):
 
-1. **GoogleWorkspaceForJAWS-1.0.0-Setup.exe** — Accessible native Windows installer (select Gmail, Google Calendar, Google Contacts, Global JAWS Launcher Ctrl+Alt+Shift+G, and optional Start Menu/Desktop web shortcuts; automatic backup and exact rollback; zero PowerShell).
-2. **GoogleWorkspaceForJAWS-1.0.0-Portable.zip** — Ready-to-copy prebuilt binaries for JAWS 2026 and JAWS 2027 plus offline guides (zero .ps1, .cmd, or .exe files).
+1. **GoogleWorkspaceForJAWS-1.1.0-Setup.exe** — Accessible native Windows installer (select Gmail, Google Calendar, Google Contacts, Global JAWS Launcher Ctrl+Alt+Shift+G, and optional Start Menu/Desktop web shortcuts; automatic backup and exact rollback; zero PowerShell).
+2. **GoogleWorkspaceForJAWS-1.1.0-Portable.zip** — Ready-to-copy prebuilt binaries for JAWS 2026 and JAWS 2027 plus offline guides (zero .ps1, .cmd, or .exe files).
 
 ## Highlights
 
