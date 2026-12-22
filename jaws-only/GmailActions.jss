@@ -248,31 +248,50 @@ GfjStartJob(gfjSendConfirmed)
 GfjSendTrace("confirm-accepted")
 GfjArmSendFeedback()
 ; GfjStartJob already owns the scheduled callback.
-giGfjAttempts = 80
+giGfjAttempts = 40
 EndFunction
 
 int function GfjRunConfirmedSend()
 if !gbGfjConfirmedSendInvoked
+	; Give Chrome up to 500ms zero-XML to restore draft focus after closing the JAWS confirm dialog.
+	if !GfjInEditor() && !GfjInInlineDraft() && giGfjAttempts > 35
+		return false
+	endIf
 	; An accessibility event can arrive synchronously during Invoke.
 	gbGfjConfirmedSendInvoked = true
 	GfjSendTrace("invoke")
 	if GfjInvokeUiaDraftButton("Send")
 		return false
 	endIf
-	var object doc = GetFSXMLDomDocUnrestricted()
-	var object root = GfjDraftRoot(doc)
-	if root
-		var object sendBtn = root.selectSingleNode(gfjSendControl)
-		if sendBtn && GfjSendOnControl(sendBtn)
-			gbGfjConfirmedSendInvoked = true
-			return false
+	; Never call GetFSXMLDomDocUnrestricted() on every 100ms tick (80x full-DOM dumps freeze JAWS for ~30s).
+	; Try the XML fallback at most twice, spaced apart, and abort cleanly if Send still cannot be invoked.
+	if giGfjAttempts == 35 || giGfjAttempts == 30
+		var object doc = GetFSXMLDomDocUnrestricted()
+		var object root = GfjDraftRoot(doc)
+		if root
+			var object sendBtn = root.selectSingleNode(gfjSendControl)
+			if sendBtn && GfjSendOnControl(sendBtn)
+				gbGfjConfirmedSendInvoked = true
+				return false
+			endIf
 		endIf
 	endIf
 	gbGfjConfirmedSendInvoked = false
 	gbGfjSendStatusObserved = false
+	if giGfjAttempts <= 28
+		GfjCancelJob()
+		GfjConfirmedSendTimedOut()
+		return true
+	endIf
 	return false
 endIf
-if gbGfjSendStatusObserved && !GfjUiaDraftContainer()
+if gbGfjSendStatusObserved
+	if GetObjectSubtypeCode() == wt_row || (!GfjInEditor() && !GfjUiaDraftContainer())
+		GfjCancelJob()
+		GfjFinishDraftAction(gfjPromptSend, 2)
+		return true
+	endIf
+elif !GfjInEditor() && (GetObjectSubtypeCode() == wt_row || (giGfjAttempts <= 25 && (giGfjAttempts % 5) == 0 && !GfjUiaDraftContainer()))
 	GfjCancelJob()
 	GfjFinishDraftAction(gfjPromptSend, 2)
 	return true
