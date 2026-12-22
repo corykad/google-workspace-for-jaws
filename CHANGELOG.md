@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (December 22, 2026)
+
+- **One-Click Pure-JAWS Auto-Updater (Zero PowerShell)**: Upgraded **Check for Updates (GitHub)** across the Global Workspace Launcher (`Ctrl+Alt+Shift+G`), Gmail, Google Calendar, and Google Contacts (`Alt+Shift+F1`) to download `GoogleWorkspaceForJAWS-<version>-Setup.exe` directly via built-in Windows COM (`WinHttp` + `ADODB.Stream`) and run it automatically (`/SILENT /NORESTART`), or open the interactive Setup wizard / GitHub release page on demand.
+
 ## 1.1.0 (December 22, 2026)
 
 - **Gmail Compose & Editor `Right Arrow` Speech Fix**: Fixed `Script GfjOpenThread ()` in `GmailStandalone.jss` so pressing `Right Arrow` inside Compose/Reply `Message Body`, `Subject`, `To`, `Search`, and other non-VPC edit fields delegates to `PerformScript SayNextCharacter()` instead of `TypeCurrentScriptKey()`. Previously, arrowing right through a word read only 1–3 letters before going silent until another key reset it.

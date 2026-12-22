@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.1.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
+; Google Workspace for JAWS 1.2.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside calendar.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GcalEscapeHtml(string text)
@@ -323,6 +323,61 @@ if sh
 endIf
 EndFunction
 
+int function GcalDownloadAndInstallUpdate(string remoteVer, int silent)
+Say("Downloading Google Workspace for JAWS " + remoteVer + "...", ot_screen_message)
+var string url = "https://github.com/corykad/google-workspace-for-jaws/releases/download/v" +
+	remoteVer + "/GoogleWorkspaceForJAWS-" + remoteVer + "-Setup.exe"
+var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
+if !http
+	http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+endIf
+if !http
+	Say("Could not download the update on this computer. Opening GitHub releases page.", ot_screen_message)
+	GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+http.Open("GET", url, false)
+http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
+http.Send()
+if http.Status != 200
+	Say("Download failed with status " + IntToString(http.Status) + ". Opening GitHub releases page.", ot_screen_message)
+	GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var object stream = CreateObject("ADODB.Stream")
+if !stream
+	Say("Could not save the downloaded installer. Opening GitHub releases page.", ot_screen_message)
+	GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var string tempDir = GetEnvironmentVariable("TEMP")
+if !tempDir tempDir = GetEnvironmentVariable("LOCALAPPDATA") endIf
+var string dest = tempDir + "\\GoogleWorkspaceForJAWS-" + remoteVer + "-Setup.exe"
+stream.Type = 1
+stream.Open()
+stream.Write(http.ResponseBody)
+stream.SaveToFile(dest, 2)
+stream.Close()
+if !FileExists(dest)
+	Say("Could not verify the downloaded installer. Opening GitHub releases page.", ot_screen_message)
+	GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var object sh = CreateObject("Shell.Application")
+if !sh
+	Say("Downloaded installer to " + dest + ", but could not launch it automatically.", ot_screen_message)
+	return false
+endIf
+if silent
+	Say("Installing Google Workspace for JAWS " + remoteVer + ". Please wait a few seconds, then restart JAWS.", ot_screen_message)
+	sh.ShellExecute(dest, "/SILENT /NORESTART", "", "open", 1)
+else
+	Say("Starting Google Workspace for JAWS " + remoteVer + " Setup.", ot_screen_message)
+	sh.ShellExecute(dest, "", "", "open", 1)
+endIf
+return true
+EndFunction
+
 void function GcalCheckForUpdates()
 Say("Checking GitHub for updates...", ot_screen_message)
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
@@ -347,9 +402,15 @@ if !remoteVer
 	return
 endIf
 if GcalIsVersionNewer(remoteVer, gcalVersion)
-	var int pick = DlgSelectItemInList("Open GitHub Releases page in browser|Not now",
+	var string opts =
+		"Install update automatically|Download and open Setup wizard|Open GitHub Releases page in browser|Not now"
+	var int pick = DlgSelectItemInList(opts,
 		"Google Workspace for JAWS " + remoteVer + " is available (installed: " + gcalVersion + ")", false)
 	if pick == 1
+		GcalDownloadAndInstallUpdate(remoteVer, true)
+	elif pick == 2
+		GcalDownloadAndInstallUpdate(remoteVer, false)
+	elif pick == 3
 		GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
 	endIf
 else
@@ -362,7 +423,7 @@ var string guide = GetEnvironmentVariable("LOCALAPPDATA") + "\\GoogleWorkspaceFo
 if FileExists(guide)
 	GcalOpenUrlOrFile(guide)
 else
-	GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/tree/main")
+	GcalOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws")
 endIf
 EndFunction
 
