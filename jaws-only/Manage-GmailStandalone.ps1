@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.2.1'
+$scriptVersion = '1.2.2'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'

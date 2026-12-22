@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 (December 22, 2026)
+
+- **Hands-Free Spoken Auto-Updater & Automatic JAWS Restart**: Upgraded the pure-JAWS one-click updater (`Ctrl+Alt+Shift+G` and `Alt+Shift+F1`) and native Inno Setup installer so automatic updates clearly announce downloading, download complete, installing, and completion through JAWS, then automatically restart JAWS when finished — 100% native JAWS + Inno Setup, zero PowerShell.
+
 ## 1.2.1 (December 22, 2026)
 
 - **Gmail Reader Cursor-Reset Fix**: Fixed intermittent jump-to-top-of-message when Gmail lazy-loads images or mutates the DOM while reading an email. Reader restriction recovery (`GfjRelockNativeReaderBody`, `GfjVerifyNativeReaderBoundary`, `GfjReclaimVerifiedReaderRestriction`) now captures the live reading line (including blank-line offsets) before re-restricting, avoids poisoning saved rows with unrestricted full-page row numbers, and scans the restricted virtual buffer directly so mixed text/link lines and SayAll/quick-key positions stay anchored instead of resetting to line 1.

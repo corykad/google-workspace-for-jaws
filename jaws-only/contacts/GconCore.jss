@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.2.1 - Core navigation, contact identity, selection, and speech hygiene.
+; Google Contacts for JAWS 1.2.2 - Core navigation, contact identity, selection, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as contacts.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or local contact databases).
 
@@ -40,7 +40,7 @@ prototype void function GconLearnCheckContextGuard()
 prototype void function GconLearnCheckFirstRun()
 
 const
-	gconVersion = "1.2.1",
+	gconVersion = "1.2.2",
 	gconIniFile = "GmailForJAWS.ini",
 	gconJobNone = 0,
 	gconJobOpenDetails = 1,

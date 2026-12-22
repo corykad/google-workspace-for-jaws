@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.2.1 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.2.2 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.2.2"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -797,6 +797,45 @@ begin
   end;
 end;
 
+function HasCmdLineSwitch(const SwitchName: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    if CompareText(ParamStr(I), SwitchName) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure SpeakViaJaws(const Msg: String; Interrupt: Boolean);
+var
+  JawsApi: Variant;
+begin
+  try
+    JawsApi := CreateOleObject('FreedomSci.JawsApi');
+    JawsApi.SayString(Msg, Interrupt);
+  except
+  end;
+end;
+
+procedure RestartJawsAfterAutoUpdate();
+var
+  JawsApi: Variant;
+begin
+  try
+    JawsApi := CreateOleObject('FreedomSci.JawsApi');
+    JawsApi.SayString('Google Workspace for JAWS {#MyAppVersion} installation complete. Restarting JAWS now.', True);
+    Sleep(2400);
+    JawsApi.RunScript('RestartWithoutDump');
+  except
+  end;
+end;
+
 procedure RecordCompletedVersion();
 begin
   if not SaveStringToFile(ExpandConstant('{app}\InstalledVersion.txt'), '{#MyAppVersion}', False) then
@@ -808,7 +847,12 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   I: Integer;
 begin
-  if CurStep = ssInstall then PreviousPairs := ReadPairs();
+  if CurStep = ssInstall then
+  begin
+    PreviousPairs := ReadPairs();
+    if HasCmdLineSwitch('/GFJAUTOUPDATE') then
+      SpeakViaJaws('Installing Google Workspace for JAWS {#MyAppVersion}. Please wait.', False);
+  end;
   if (CurStep = ssPostInstall) and NeedsJawsScripts() then
   begin
     for I := 0 to DetectedCount - 1 do
@@ -846,6 +890,8 @@ begin
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GoogleWorkspaceForJAWSLauncher');
     RecordCompletedVersion();
   end;
+  if (CurStep = ssDone) and InstallCompleted and HasCmdLineSwitch('/GFJAUTOUPDATE') then
+    RestartJawsAfterAutoUpdate();
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
