@@ -347,7 +347,8 @@ endIf
 EndFunction
 
 int function GfjDownloadAndInstallUpdate(string remoteVer, int silent)
-Say("Downloading Google Workspace for JAWS " + remoteVer + "...", ot_screen_message)
+Say("Downloading Google Workspace for JAWS " + remoteVer + ". Please wait.", ot_screen_message)
+Delay(2)
 var string url = "https://github.com/corykad/google-workspace-for-jaws/releases/download/v" +
 	remoteVer + "/GoogleWorkspaceForJAWS-" + remoteVer + "-Setup.exe"
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
@@ -392,10 +393,12 @@ if !sh
 	return false
 endIf
 if silent
-	Say("Installing Google Workspace for JAWS " + remoteVer + ". Please wait a few seconds, then restart JAWS.", ot_screen_message)
-	sh.ShellExecute(dest, "/SILENT /NORESTART", "", "open", 1)
+	Say("Download complete. Installing Google Workspace for JAWS " + remoteVer + ". JAWS will restart automatically when finished.", ot_screen_message)
+	Delay(2)
+	sh.ShellExecute(dest, "/SILENT /NORESTART /GFJAUTOUPDATE", "", "open", 1)
 else
-	Say("Starting Google Workspace for JAWS " + remoteVer + " Setup.", ot_screen_message)
+	Say("Download complete. Starting Google Workspace for JAWS " + remoteVer + " Setup.", ot_screen_message)
+	Delay(2)
 	sh.ShellExecute(dest, "", "", "open", 1)
 endIf
 return true
