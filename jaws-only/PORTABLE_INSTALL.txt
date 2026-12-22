@@ -1,138 +1,43 @@
-Google Workspace for JAWS 2.0.2 â€” Portable Package (No Installer Needed)
-Candidate for testing. Production approval is pending.
+Google Workspace for JAWS 2.0.2 - Portable Installation Guide
+=============================================================
 
-Use this ZIP on computers where you cannot run .exe installers.
-Extract this ZIP to any folder (for example, Documents\GoogleWorkspaceForJAWS), then choose Option 1 or Option 2 below.
+100% Native JAWS Scripts Only — ZERO PowerShell, ZERO Executables,
+ZERO Browser Extensions, and ZERO Administrator Rights Required.
 
-======================================================================
-OPTION 1 â€” MANUAL COPY-AND-PASTE (ZERO SCRIPTS, ZERO INSTALLER)
-======================================================================
-Use this if PowerShell scripts are blocked and the package contains binaries built for your verified JAWS version.
+HOW TO INSTALL (Works on Locked-Down Workplace Computers)
+---------------------------------------------------------
+1. Extract this ZIP archive to any folder.
+2. Open the Prebuilt folder that matches your JAWS version:
+   - For JAWS 2027: open Prebuilt\JAWS-2027
+   - For JAWS 2026 (or JAWS 2024/2025): open Prebuilt\JAWS-2026
+3. Copy the files you want into your JAWS user settings folder:
+   %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\
 
-1. Open your JAWS user settings folder:
-   - Press Windows+R to open the Run dialog.
-   - Type or paste this path for the verified JAWS 2027 English environment:
+   Component files:
+   - Gmail:           Gmail.jsb, Gmail.jkm, Gmail.jss, GfjRvShared.jss
+   - Google Calendar: calendar.google.com.jsb, calendar.google.com.jkm, calendar.google.com.jss
+   - Google Contacts: contacts.google.com.jsb, contacts.google.com.jkm, contacts.google.com.jss
 
-       %APPDATA%\Freedom Scientific\JAWS\2027\Settings\enu
-
-     (If your JAWS language is not English, replace "enu" with your 3-letter JAWS language folder.)
-   - Press Enter. File Explorer opens your JAWS user settings folder.
-
-2. Open the matching Prebuilt folder from this ZIP:
-   - For JAWS 2026: open Prebuilt\JAWS-2026\
-   - For JAWS 2027: open Prebuilt\JAWS-2027\
-   - Other versions: use a matching folder only when its binaries were freshly built and verified for that release.
-
-3. IMPORTANT â€” BACK UP EXISTING FILES FIRST:
-   Before copying or editing any files in your JAWS user settings folder, create a backup folder
-   (for example, Documents\JAWS-Scripts-Backup) and copy any existing versions of these files
-   into it if they are present:
-       Gmail.jsb, Gmail.jss, Gmail.jkm
-       calendar.google.com.jsb, calendar.google.com.jss, calendar.google.com.jkm
-       contacts.google.com.jsb, contacts.google.com.jss, contacts.google.com.jkm
-       myExtensions.jss, myExtensions.jsb, GfjRvShared.jss, GmailConfirmSend.ps1
-       ResultsViewer.jkm
-
-4. Copy the files into your JAWS user settings folder:
-   - For Gmail (default Improved Native Gmail Reader â€” minimal deployment, zero shared JAWS
-     files modified, zero PowerShell, zero Leasey):
-       Gmail.jsb
-       Gmail.jss
-       Gmail.jkm
-       GmailConfirmSend.ps1  (optional â€” omit on computers that block PowerShell; JAWS will
-                              automatically use its built-in "Send this Gmail draft?" dialog
-                              with a "Send and do not ask again" option instead)
-     NOTE: Ordinary production use with the default Improved Native Gmail Reader does NOT
-     require myExtensions.jss, myExtensions.jsb, GfjRvShared.jss, or ResultsViewer.jkm.
-   - For the optional JAWS Results Viewer Reader fallback (toggleable anytime via Alt+Shift+R;
-     strictly script-only, zero PowerShell):
-       * Clean profile (no existing myExtensions.jss and no existing ResultsViewer.jkm):
-           Copy GfjRvShared.jss, myExtensions.jss, myExtensions.jsb, and ResultsViewer.jkm
-           directly into your JAWS user settings folder.
-       * Profile with existing custom scripts or Leasey (cooperative manual setup):
-           1. Copy GfjRvShared.jss into your JAWS user settings folder.
-           2. Do NOT overwrite an existing myExtensions.jss. Open your existing myExtensions.jss
-              in JAWS Script Manager (or Notepad), add this single line:
-                  include "GfjRvShared.jss"
-              then open myExtensions.jss in JAWS Script Manager and press Ctrl+S to compile it.
-           3. Do NOT overwrite an existing ResultsViewer.jkm (for example, Leasey's alt+n / alt+p
-              bindings). Append only the non-conflicting [virtual keys] lines from our
-              ResultsViewer.jkm to your existing ResultsViewer.jkm.
-           4. This package NEVER modifies or overwrites ResultsViewer.jsb or DEFAULT.jss/DEFAULT.jsb.
-   - For Google Calendar (optional):
-       calendar.google.com.jsb
-       calendar.google.com.jss
-       calendar.google.com.jkm
-   - For Google Contacts (optional):
-       contacts.google.com.jsb
-       contacts.google.com.jss
-       contacts.google.com.jkm
-
-   Compatibility notes:
-   - JAWS 2027: Compilation and live runtime verified (including coexistence with Leasey).
-   - JAWS 2026: Compilation passed. Verify the included Help update with JAWS 2026 before rollout.
-   - JAWS 2024/2025: Compile locally in Script Manager (Ctrl+S) or use Option 2; Results Viewer
-     runtime behavior is unverified on JAWS 2024/2025 (existing Gmail reader remains available).
-
-   Manual rollback (Option 1):
-   - Restore your backed-up Gmail.*, calendar.google.com.*, contacts.google.com.*, myExtensions.*, and ResultsViewer.jkm
-     files from your backup folder (do NOT merely delete pre-existing custom scripts).
-   - If you added `include "GfjRvShared.jss"` to a pre-existing myExtensions.jss and edited it
-     manually instead of restoring from backup, remove that line and press Ctrl+S in JAWS Script
-     Manager to recompile myExtensions.jss into myExtensions.jsb.
-   - Restore GfjRvShared.jss and GmailConfirmSend.ps1 from backup if present. Remove only files added by this installation,
-     then restart JAWS.
+   (Tip: If you already have custom files with those names, back them up first.)
 
 4. Restart JAWS.
+5. Open Gmail (mail.google.com), Google Calendar (calendar.google.com), or
+   Google Contacts (contacts.google.com) in Chrome or Microsoft Edge.
+6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 2.0.2 is loaded.
 
-5. Note for computers that block PowerShell scripts completely:
-   - All Gmail and Google Calendar JAWS scripts run 100% natively inside JAWS (zero PowerShell).
-   - You do NOT need Install-Portable.cmd or GmailConfirmSend.ps1; just copy the .jsb, .jss,
-     and .jkm files above from the freshly built, verified matching Prebuilt folder and restart JAWS.
-   - Even if GmailConfirmSend.ps1 is present and blocked by IT policy, Ctrl+Enter detects this
-     automatically and falls back to JAWS's built-in "Send this Gmail draft?" list dialog
-     (Cancel / Send message / Send and do not ask again). Press Alt+Shift+C anytime to toggle
-     send confirmation on or off.
-   - To quick-launch Gmail or Calendar without the PowerShell Launcher, pin Gmail/Calendar to
-     your Windows taskbar (or create Chrome app shortcuts) and use Windows+1, Windows+2, etc.
+HELP, SAFE PRACTICE TRAINING, AND CHECKING FOR UPDATES
+------------------------------------------------------
+Inside Gmail, Google Calendar, or Google Contacts:
+- JAWSKey+F1:   Context-sensitive help for your current screen.
+- JAWSKey+H:    Structured Keyboard Command Reference (H / Shift+H to jump sections).
+- Alt+Shift+F1: Full Help Center — includes "13. Check for Updates (GitHub)"
+                and "14. Open Full User Guide in Browser" (zero PowerShell!).
+- Alt+Shift+F2: Interactive Learning Center with Safe Practice Mode.
 
-6. In Gmail (and Google Calendar), make sure Keyboard Shortcuts are turned ON:
-   - Gmail: Settings -> See all settings -> General -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes.
-   - Calendar: Settings -> General -> Keyboard shortcuts -> Enable keyboard shortcuts.
-   - Also check JAWS -> Utilities -> Manage Application Settings and make sure Chrome and Gmail are checked (enabled).
+You can also open docs\USER_GUIDE.html in any browser for the full guide.
 
-Note for JAWS 2024/2025 (or if JAWS says a script needs recompiling):
-- Copy the .jss/.jkm files above, press JAWSKey+0 inside Gmail (or open Script Manager), open Gmail.jss, and press Ctrl+S to compile with your local JAWS compiler.
-- Or use Option 2 below, which compiles automatically for JAWS 2024â€“2027.
-
-======================================================================
-OPTION 2 â€” AUTOMATIC PORTABLE INSTALL (JAWS 2024â€“2027)
-======================================================================
-Use this if the computer allows PowerShell scripts (compiles cleanly against your PC's exact JAWS version and backs up any existing scripts automatically).
-
-1. Extract the entire ZIP to a normal folder (do not run from inside the ZIP preview).
-2. Double-click or press Enter on:  Install-Portable.cmd
-3. Restart JAWS.
-
-To uninstall and restore your original JAWS scripts at any time:
-- Double-click or press Enter on:  Uninstall-Portable.cmd
-
-======================================================================
-OPTIONAL â€” GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G)
-======================================================================
-- Double-click or press Enter on:  Start-Launcher.cmd
-  (Opens the Gmail / Calendar / Drive / Contacts / Tasks launcher and registers Ctrl+Alt+Shift+G for your session.)
-
-======================================================================
-SHORTCUT GUIDES
-======================================================================
-- Gmail shortcuts:           SHORTCUTS.txt (or press JAWSKey+H inside Gmail)
-- Google Calendar shortcuts: CALENDAR_SHORTCUTS.txt (or press JAWSKey+H inside Calendar)
-- Confirm before sending:    Press Ctrl+Enter in a draft to send; check "Do not show this dialog again" to skip future prompts. Press Alt+Shift+C anytime in Gmail to toggle the confirmation prompt back on or off.
-
-
-OPTIONAL UPDATE CHECK
-From the extracted package folder, run:
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-GoogleWorkspace.ps1 -Mode Check
-To download a newer verified portable release to Downloads, use -Mode Download.
-Extract the new package and follow the installation option appropriate for your JAWS version. Automatic installation is available through the Setup package.
+HOW TO REMOVE
+-------------
+Delete the copied Gmail.*, calendar.google.com.*, and contacts.google.com.*
+files from %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\ (or
+restore your backup), then restart JAWS.

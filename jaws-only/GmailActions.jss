@@ -325,30 +325,8 @@ return true
 EndFunction
 
 int function GfjLaunchSendConfirmDialog(handle browser, string ownerID)
-if gbGfjConfirmPsBlocked
-	gbGfjConfirmPsBlocked = false
-	return false
-endIf
-var string scriptPath = GfjConfirmSendScriptPath()
-if !scriptPath return false endIf
-var string resultPath = GfjConfirmSendResultPath()
-if !resultPath return false endIf
-if FileExists(resultPath) DeleteFile(resultPath) endIf
-var object sh = CreateObject("WScript.Shell")
-if !sh return false endIf
-var string cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + scriptPath + "\" -ResultFile \"" + resultPath + "\" -OwnerHwnd " + IntToString(browser)
-GfjCancelJob()
-ghGfjBrowser = browser
-gsGfjDraftControlID = ownerID
-giGfjDraftPromptMode = gfjPromptSend
-giGfjDraftChoice = 0
-gsGfjConfirmResultFile = resultPath
-giGfjConfirmWaitSameWin = 0
-giGfjJob = gfjSendConfirmWait
-giGfjAttempts = 600
-sh.Run(cmd, 0, false)
-giGfjTimer = ScheduleFunction("GfjRunJob", 2)
-return true
+; Pure native JAWS dialog only (zero PowerShell dependency on restricted workplace computers).
+return false
 EndFunction
 
 void function GfjCheckSendConfirmResult()

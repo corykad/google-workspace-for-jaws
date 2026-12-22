@@ -26,113 +26,75 @@ if (!$iscc) {
     throw 'Inno Setup 6 (ISCC.exe) was not found. Install Inno Setup 6 and retry.'
 }
 
-Write-Output "Compiling unified installer with $iscc ..."
-& $iscc $issPath
-if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
-
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
 $appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.2' }
-$outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
-if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
-    throw "Expected installer was not produced: $outExe"
-}
-$info = Get-Item -LiteralPath $outExe
-$hash = (Get-FileHash -LiteralPath $outExe -Algorithm SHA256).Hash
-Write-Output "PASS: Built $($info.FullName) ($($info.Length) bytes, SHA256=$hash)"
 
-# Also build a portable ZIP package (source + .cmd portable installer + prebuilt JAWS 2026/2027 binaries)
-# for computers that cannot run .exe installers.
-Write-Output 'Building portable ZIP package...'
-$stageRoot = Join-Path ([IO.Path]::GetTempPath()) ('gfj-portable-' + [Guid]::NewGuid().ToString('N'))
+# Precompile clean JAWS 2026 & JAWS 2027 binaries in an isolated profile (zero PowerShell in end-user packages).
+$stageRoot = Join-Path ([IO.Path]::GetTempPath()) ('gfj-pkg-' + [Guid]::NewGuid().ToString('N'))
 $pkgDir = Join-Path $stageRoot "GoogleWorkspaceForJAWS-$appVer-Portable"
 $isoApp = Join-Path $stageRoot 'IsoAppData'
 $isoLocal = Join-Path $stageRoot 'IsoLocalAppData'
+$issPrebuiltRoot = Join-Path $PSScriptRoot 'Prebuilt'
 $prevApp = $env:APPDATA
 $prevLocal = $env:LOCALAPPDATA
+
 try {
-    New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'calendar'), (Join-Path $pkgDir 'contacts'), (Join-Path $pkgDir 'launcher'), (Join-Path $pkgDir 'docs'), $isoApp, $isoLocal -Force | Out-Null
-    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'README.md',
-        'Manage-GmailStandalone.ps1', 'Update-GoogleWorkspace.ps1', 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss',
-        'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjRvShared.jss', 'ResultsViewer.jkm',
-        'GmailStandalone.jkm', 'GmailConfirmSend.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
+    New-Item -ItemType Directory -Path $pkgDir, (Join-Path $pkgDir 'docs'), $isoApp, $isoLocal -Force | Out-Null
+    if (Test-Path -LiteralPath $issPrebuiltRoot) {
+        Remove-Item -LiteralPath $issPrebuiltRoot -Recurse -Force
     }
-    foreach ($df in @('USER_GUIDE.html', 'QUICK_START.txt', 'commands.json')) {
-        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "docs\$df") -Destination (Join-Path $pkgDir "docs\$df") -Force
-    }
-    foreach ($cf in @('GcalCore.jss', 'GcalActions.jss', 'GcalHelp.jss', 'GcalLearn.jss', 'calendar.google.com.jkm')) {
-        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "calendar\$cf") -Destination (Join-Path $pkgDir "calendar\$cf") -Force
-    }
-    foreach ($cnf in @('GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss', 'contacts.google.com.jkm')) {
-        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "contacts\$cnf") -Destination (Join-Path $pkgDir "contacts\$cnf") -Force
-    }
-    Copy-Item -LiteralPath (Join-Path $jawsOnlyDir 'launcher\GoogleWorkspaceLauncher.ps1') -Destination (Join-Path $pkgDir 'launcher\GoogleWorkspaceLauncher.ps1') -Force
+    New-Item -ItemType Directory -Path $issPrebuiltRoot -Force | Out-Null
 
-    @'
-@echo off
-setlocal
-rem Prefer Windows PowerShell modules when launched from PowerShell 7.
-set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules;%PSModulePath%"
-echo Installing Google Workspace for JAWS (Portable)...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode InstallOrUpdate -Component All -All -IncludeResultsViewer -Force
-if errorlevel 1 (
-    echo.
-    echo Installation encountered an error. See the message above.
-    pause
-    exit /b 1
-)
-echo.
-echo Done! Please restart JAWS to activate the new scripts.
-pause
-'@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Install-Portable.cmd') -Encoding ASCII
-
-    @'
-@echo off
-setlocal
-rem Prefer Windows PowerShell modules when launched from PowerShell 7.
-set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules;%PSModulePath%"
-echo Restoring previous JAWS scripts...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Manage-GmailStandalone.ps1" -Mode Restore -Component All -All -Force
-if errorlevel 1 (
-    echo.
-    echo Restore encountered an error. See the message above.
-    pause
-    exit /b 1
-)
-echo.
-echo Restored! Please restart JAWS.
-pause
-'@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Uninstall-Portable.cmd') -Encoding ASCII
-
-    @'
-@echo off
-setlocal
-start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1" -Listen -RestartListener
-start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "%~dp0launcher\GoogleWorkspaceLauncher.ps1"
-'@ | Set-Content -LiteralPath (Join-Path $pkgDir 'Start-Launcher.cmd') -Encoding ASCII
-
-    # Compile prebuilt ready-to-copy binaries for each installed JAWS version (e.g. 2026 & 2027) in an isolated profile.
     $env:APPDATA = $isoApp
     $env:LOCALAPPDATA = $isoLocal
     $mgr = Join-Path $jawsOnlyDir 'Manage-GmailStandalone.ps1'
+    $prebuiltFiles = @(
+        'Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GfjRvShared.jss',
+        'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm',
+        'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm'
+    )
     foreach ($ver in @('2026', '2027')) {
         $compPath = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$ver\scompile.exe"
         if (!(Test-Path -LiteralPath $compPath -PathType Leaf)) { continue }
         $isoSettings = Join-Path $isoApp "Freedom Scientific\JAWS\$ver\Settings\enu"
         New-Item -ItemType Directory -Path $isoSettings -Force | Out-Null
-        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -IncludeResultsViewer -Force | Out-Null
+        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -Force | Out-Null
         if ($LASTEXITCODE) { throw "Failed to build Prebuilt\JAWS-$ver binaries." }
-        $prebuiltDir = Join-Path $pkgDir "Prebuilt\JAWS-$ver"
-        New-Item -ItemType Directory -Path $prebuiltDir -Force | Out-Null
-        foreach ($pf in @('Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GmailConfirmSend.ps1',
-            'GfjRvShared.jss', 'myExtensions.jss', 'myExtensions.jsb', 'ResultsViewer.jkm',
-            'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm',
-            'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm')) {
+        $dstZipVer = Join-Path $pkgDir "Prebuilt\JAWS-$ver"
+        $dstIssVer = Join-Path $issPrebuiltRoot "JAWS-$ver"
+        New-Item -ItemType Directory -Path $dstZipVer, $dstIssVer -Force | Out-Null
+        foreach ($pf in $prebuiltFiles) {
             $srcP = Join-Path $isoSettings $pf
             if (Test-Path -LiteralPath $srcP -PathType Leaf) {
-                Copy-Item -LiteralPath $srcP -Destination (Join-Path $prebuiltDir $pf) -Force
+                Copy-Item -LiteralPath $srcP -Destination (Join-Path $dstZipVer $pf) -Force
+                Copy-Item -LiteralPath $srcP -Destination (Join-Path $dstIssVer $pf) -Force
             }
         }
+    }
+
+    # Restore env before running Inno Setup.
+    $env:APPDATA = $prevApp
+    $env:LOCALAPPDATA = $prevLocal
+
+    Write-Output "Compiling zero-PowerShell unified installer with $iscc ..."
+    & $iscc $issPath
+    if ($LASTEXITCODE) { throw "ISCC.exe failed with exit code $LASTEXITCODE." }
+
+    $outExe = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Setup.exe"
+    if (!(Test-Path -LiteralPath $outExe -PathType Leaf)) {
+        throw "Expected installer was not produced: $outExe"
+    }
+    $info = Get-Item -LiteralPath $outExe
+    $hash = (Get-FileHash -LiteralPath $outExe -Algorithm SHA256).Hash
+    Write-Output "PASS: Built $($info.FullName) ($($info.Length) bytes, SHA256=$hash)"
+
+    # Build zero-PowerShell Portable ZIP (prebuilt JAWS 2026 & 2027 binaries + docs only; zero .ps1 or .cmd scripts).
+    Write-Output 'Building zero-PowerShell portable ZIP package...'
+    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'README.md')) {
+        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
+    }
+    foreach ($df in @('USER_GUIDE.html', 'QUICK_START.txt', 'commands.json')) {
+        Copy-Item -LiteralPath (Join-Path $jawsOnlyDir "docs\$df") -Destination (Join-Path $pkgDir "docs\$df") -Force
     }
 
     $outZip = Join-Path $jawsOnlyDir "dist\GoogleWorkspaceForJAWS-$appVer-Portable.zip"
@@ -146,6 +108,9 @@ start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidde
 } finally {
     $env:APPDATA = $prevApp
     $env:LOCALAPPDATA = $prevLocal
+    if (Test-Path -LiteralPath $issPrebuiltRoot) {
+        Remove-Item -LiteralPath $issPrebuiltRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
     if (Test-Path -LiteralPath $stageRoot) {
         Remove-Item -LiteralPath $stageRoot -Recurse -Force -ErrorAction SilentlyContinue
     }

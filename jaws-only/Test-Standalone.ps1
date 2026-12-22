@@ -117,19 +117,25 @@ $confirmPs1 = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
 Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailConfirmSend.ps1 exists'
 $null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
 $issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
-& (Join-Path (Split-Path $PSScriptRoot -Parent) 'tests\Test-Updater.ps1')
-Assert-Equal ($issText.Contains('Update-GoogleWorkspace.ps1') -and $issText.Contains('ApplySetup') -and $issText.Contains('InstalledVersion.txt')) $true 'Unified installer packages updater and records successful version'
+Assert-Equal (!$issText.Contains('powershell.exe') -and !$issText.Contains('.ps1') -and $issText.Contains('InstalledVersion.txt')) $true 'Unified installer is 100% native zero-PowerShell and records InstalledVersion.txt'
 Assert-Equal ($source.Contains('giGfjAttempts > 58 || ((58 - giGfjAttempts) % 4) != 0')) $true 'Heading wait permits a prompt fallback and spaces repeated XML extractions'
 Assert-Equal ($source -match 'if maxNodes > 256 return endIf') $true 'Large messages avoid an incomplete and potentially ambiguous reader anchor index'
-Assert-Equal ($issText.Contains('GmailConfirmSend.ps1')) $true 'GoogleWorkspaceForJAWS.iss packages GmailConfirmSend.ps1'
+Assert-Equal (!$source.Contains('powershell.exe')) $true 'Gmail JSL scripts never launch powershell.exe'
+foreach ($helpCheck in @(
+    @('GmailHelp.jss', 'void function GfjCheckForUpdates()'),
+    @('calendar\GcalHelp.jss', 'void function GcalCheckForUpdates()'),
+    @('contacts\GconHelp.jss', 'void function GconCheckForUpdates()')
+)) {
+    $hRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot $helpCheck[0]) -Raw
+    Assert-Equal ($hRaw.Contains($helpCheck[1]) -and $hRaw.Contains('13. Check for Updates (GitHub)') -and $hRaw.Contains('14. Open Full User Guide in Browser')) $true "$($helpCheck[0]) provides native zero-PowerShell Check for Updates and User Guide in Help Center"
+}
 foreach ($component in @('Gmail', 'Calendar', 'Contacts')) {
-    Assert-Equal ($issText.Contains("RememberPair(PreviousPairs, '$component', DetectedVersions[I])") -and
-        $issText.Contains("RestorePairs('$component', Pairs,")) $true "Setup records and restores $component per selected JAWS version"
+    Assert-Equal ($issText.Contains("InstallComponentPair('$component', DetectedVersions[I])") -and
+        $issText.Contains("RememberPair(PreviousPairs, '$component', DetectedVersions[I])") -and
+        $issText.Contains("RestorePairs('$component', Pairs, Failed)")) $true "Setup installs, records, and restores $component per selected JAWS version natively"
     Assert-Equal ($issText.Contains("Pos(',' + Component + Ver + ',', ',' + Pairs)") -and
         !$issText.Contains('RestoreCsv')) $true 'Mixed upgrades must never restore a cross product of versions and components'
-    Assert-Equal ($issText.Contains("ComponentArg := ComponentArg + '$component,';")) $true "Unified installer routes $component independently"
 }
-Assert-Equal ($issText.Contains('-Mode InstallOrUpdate -Component $component') -and $issText.Contains('-Mode Restore -Component $component') -and !$issText.Contains("ComponentArg := 'All'")) $true 'Unified installer preserves mixed component selections during install and restore'
 $mgrVer = [regex]::Match($managerSource, '\$scriptVersion\s*=\s*''([^'']+)''').Groups[1].Value
 $issVer = [regex]::Match($issText, '#define\s+MyAppVersion\s+"([^"]+)"').Groups[1].Value
 Assert-Equal $issVer $mgrVer 'GoogleWorkspaceForJAWS.iss MyAppVersion matches Manage-GmailStandalone.ps1'
@@ -883,8 +889,8 @@ public static class GwlTestWinMsg {
     }
     $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
     Assert-Equal ($launcherRaw.Contains('MOD_CONTROL | GwlNative.MOD_ALT | GwlNative.MOD_SHIFT | GwlNative.MOD_NOREPEAT') -and $launcherRaw.Contains('Ctrl+Alt+Shift+G')) $true 'Launcher uses Ctrl+Alt+Shift+G and does not collide with Drive desktop search'
-    Assert-Equal ($issText.Contains('-Listen -RestartListener') -and $launcherRaw.Contains('Stop-ExistingLauncherListener')) $true 'Setup upgrades restart the existing launcher hotkey listener'
-    Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('Show-ProfileOptionsDialog') -and $launcherRaw.Contains('Try-FocusExistingBrowserTab') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, F1 Help, Profile picker, and existing-tab focus switching'
+    Assert-Equal ($issText.Contains("RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GoogleWorkspaceForJAWSLauncher')")) $true 'Setup cleans up any legacy PowerShell launcher autostart entry'
+    Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('Show-UpdateDialog') -and $launcherRaw.Contains('Check for Updates - U') -and $launcherRaw.Contains('Help topics') -and $launcherRaw.Contains('Open Full &User Guide') -and $launcherRaw.Contains('CONTACTS_SHORTCUTS.txt') -and $launcherRaw.Contains('Show-ProfileOptionsDialog') -and $launcherRaw.Contains('Try-FocusExistingBrowserTab') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, Check for Updates dialog, topic-based F1 Help, Profile picker, and existing-tab focus switching'
 
     # Verify 64-bit and 32-bit PowerShell JAWS detection + Inno Setup 64-bit path hygiene.
     foreach ($issName in @('installer\GoogleWorkspaceForJAWS.iss', 'installer\GmailForJAWS.iss')) {

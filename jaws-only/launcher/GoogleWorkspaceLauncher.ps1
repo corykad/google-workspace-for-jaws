@@ -359,9 +359,197 @@ function Show-ProfileOptionsDialog([System.Windows.Forms.IWin32Window] $Owner) {
     $dlg.Dispose()
 }
 
+function Get-WorkspaceAssetPath([string] $RelativePath) {
+    $here = Split-Path -Parent $PSCommandPath
+    $parent = Split-Path -Parent $here
+    foreach ($base in @($here, $parent)) {
+        if (-not $base) { continue }
+        $candidate = Join-Path $base $RelativePath
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            return $candidate
+        }
+    }
+    return $null
+}
+
+function Test-AutomaticUpdatesEnabled {
+    try {
+        $taskName = 'GoogleWorkspaceForJAWS-Update-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        return ($null -ne $task)
+    } catch {
+        return $false
+    }
+}
+
+function Invoke-UpdaterAction([string] $Mode) {
+    $updaterPath = Get-WorkspaceAssetPath 'Update-GoogleWorkspace.ps1'
+    if (-not $updaterPath) {
+        return [pscustomobject]@{
+            ExitCode = 1
+            Output   = 'Update-GoogleWorkspace.ps1 was not found in this installation. Download the latest release from GitHub.'
+        }
+    }
+    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $psExe
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$updaterPath`" -Mode $Mode"
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $stdout = $proc.StandardOutput.ReadToEnd()
+    $stderr = $proc.StandardError.ReadToEnd()
+    $proc.WaitForExit()
+    $combined = (@($stdout, $stderr) | Where-Object { $_ -and $_.Trim() }) -join "`r`n"
+    if (-not $combined.Trim()) {
+        $combined = if ($proc.ExitCode -eq 0) { 'Completed successfully.' } else { "Updater returned exit code $($proc.ExitCode)." }
+    }
+    return [pscustomobject]@{
+        ExitCode = $proc.ExitCode
+        Output   = $combined.Trim()
+    }
+}
+
+function Show-UpdateDialog([System.Windows.Forms.IWin32Window] $Owner) {
+    $dlg = New-Object System.Windows.Forms.Form
+    $dlg.Text = 'Google Workspace for JAWS - Check for Updates'
+    $dlg.AccessibleName = 'Check for Updates'
+    $dlg.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+    $dlg.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
+    $dlg.MaximizeBox = $false
+    $dlg.MinimizeBox = $false
+    $dlg.TopMost = $true
+    $dlg.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Font
+    $dlg.Font = [System.Drawing.SystemFonts]::MessageBoxFont
+    $dlg.ClientSize = New-Object System.Drawing.Size(560, 290)
+
+    $lbl = New-Object System.Windows.Forms.Label
+    $lbl.Text = 'Check GitHub for verified stable updates or manage daily automatic updates:'
+    $lbl.Location = New-Object System.Drawing.Point(14, 14)
+    $lbl.Size = New-Object System.Drawing.Size(532, 22)
+    $lbl.TabIndex = 0
+
+    $statusBox = New-Object System.Windows.Forms.TextBox
+    $statusBox.Multiline = $true
+    $statusBox.ReadOnly = $true
+    $statusBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
+    $statusBox.WordWrap = $true
+    $statusBox.Location = New-Object System.Drawing.Point(14, 42)
+    $statusBox.Size = New-Object System.Drawing.Size(532, 178)
+    $statusBox.TabIndex = 1
+    $statusBox.AccessibleName = 'Update status'
+
+    $btnCheck = New-Object System.Windows.Forms.Button
+    $btnCheck.Text = '&Check Now'
+    $btnCheck.Location = New-Object System.Drawing.Point(14, 236)
+    $btnCheck.Size = New-Object System.Drawing.Size(110, 34)
+    $btnCheck.TabIndex = 2
+
+    $btnInstall = New-Object System.Windows.Forms.Button
+    $btnInstall.Text = '&Install Update'
+    $btnInstall.Location = New-Object System.Drawing.Point(132, 236)
+    $btnInstall.Size = New-Object System.Drawing.Size(118, 34)
+    $btnInstall.TabIndex = 3
+    $btnInstall.Enabled = $false
+
+    $btnToggleAuto = New-Object System.Windows.Forms.Button
+    $btnToggleAuto.Location = New-Object System.Drawing.Point(258, 236)
+    $btnToggleAuto.Size = New-Object System.Drawing.Size(188, 34)
+    $btnToggleAuto.TabIndex = 4
+
+    $btnClose = New-Object System.Windows.Forms.Button
+    $btnClose.Text = 'Close'
+    $btnClose.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $btnClose.Location = New-Object System.Drawing.Point(454, 236)
+    $btnClose.Size = New-Object System.Drawing.Size(92, 34)
+    $btnClose.TabIndex = 5
+
+    $setStatus = {
+        param([string] $Message)
+        $autoState = if (Test-AutomaticUpdatesEnabled) { 'Enabled (checks at logon and daily at 10:00 AM)' } else { 'Disabled' }
+        $btnToggleAuto.Text = if (Test-AutomaticUpdatesEnabled) { 'Disable &Auto Updates' } else { 'Enable &Auto Updates' }
+        $statusBox.Text = @(
+            'Google Workspace for JAWS 2.0.2'
+            "Automatic updates: $autoState"
+            ''
+            $Message
+        ) -join "`r`n"
+        $statusBox.SelectionStart = 0
+        $statusBox.SelectionLength = 0
+    }
+
+    & $setStatus 'Press Check Now to check GitHub for a newer verified release.'
+
+    $btnCheck.Add_Click({
+        $dlg.UseWaitCursor = $true
+        $btnCheck.Enabled = $false
+        & $setStatus 'Checking GitHub for the latest verified stable release...'
+        [System.Windows.Forms.Application]::DoEvents()
+        try {
+            $res = Invoke-UpdaterAction 'Check'
+            $btnInstall.Enabled = ($res.ExitCode -eq 0 -and $res.Output -match 'is available')
+            & $setStatus $res.Output
+        } finally {
+            $dlg.UseWaitCursor = $false
+            $btnCheck.Enabled = $true
+            [void]$statusBox.Focus()
+        }
+    })
+
+    $btnInstall.Add_Click({
+        $dlg.UseWaitCursor = $true
+        $btnCheck.Enabled = $false
+        $btnInstall.Enabled = $false
+        & $setStatus 'Downloading, verifying SHA-256 checksum, and installing the update...'
+        [System.Windows.Forms.Application]::DoEvents()
+        try {
+            $res = Invoke-UpdaterAction 'Install'
+            & $setStatus $res.Output
+        } finally {
+            $dlg.UseWaitCursor = $false
+            $btnCheck.Enabled = $true
+            [void]$statusBox.Focus()
+        }
+    })
+
+    $btnToggleAuto.Add_Click({
+        $mode = if (Test-AutomaticUpdatesEnabled) { 'Disable' } else { 'Enable' }
+        $dlg.UseWaitCursor = $true
+        $btnToggleAuto.Enabled = $false
+        try {
+            $res = Invoke-UpdaterAction $mode
+            & $setStatus $res.Output
+        } finally {
+            $dlg.UseWaitCursor = $false
+            $btnToggleAuto.Enabled = $true
+            [void]$statusBox.Focus()
+        }
+    })
+
+    $dlg.AcceptButton = $btnCheck
+    $dlg.CancelButton = $btnClose
+    $dlg.Controls.Add($lbl)
+    $dlg.Controls.Add($statusBox)
+    $dlg.Controls.Add($btnCheck)
+    $dlg.Controls.Add($btnInstall)
+    $dlg.Controls.Add($btnToggleAuto)
+    $dlg.Controls.Add($btnClose)
+    $dlg.ActiveControl = $btnCheck
+    $dlg.Add_Shown({
+        $dlg.BringToFront()
+        $dlg.Activate()
+        [void]$btnCheck.Focus()
+    })
+
+    [void]$dlg.ShowDialog($Owner)
+    $dlg.Dispose()
+}
+
 function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm = New-Object System.Windows.Forms.Form
-    $helpForm.Text = 'Google Workspace for JAWS - Help'
+    $helpForm.Text = 'Google Workspace for JAWS 2.0.2 - Help'
     $helpForm.AccessibleName = 'Google Workspace for JAWS Help'
     $helpForm.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
     $helpForm.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
@@ -370,105 +558,331 @@ function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm.TopMost = $true
     $helpForm.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Font
     $helpForm.Font = [System.Drawing.SystemFonts]::MessageBoxFont
-    $helpForm.ClientSize = New-Object System.Drawing.Size(580, 440)
+    $helpForm.ClientSize = New-Object System.Drawing.Size(780, 490)
 
-    $helpText = @"
-GOOGLE WORKSPACE FOR JAWS 2.0.2 - QUICK HELP
-============================================
+    $topics = @(
+        [pscustomobject]@{
+            Title = '1. Welcome and Getting Started'
+            Body  = @"
+GOOGLE WORKSPACE FOR JAWS 2.0.2 - WELCOME
 
-GOOGLE WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G from anywhere in Windows)
-  M, G, or 1       Focus existing Gmail tab or open Gmail
-  C or 2           Focus existing Calendar tab or open Google Calendar
-  D or 3           Focus existing Drive tab or open Google Drive
-  O or 4           Focus existing Contacts tab or open Google Contacts
-  T or 5           Focus existing Tasks tab or open Google Tasks
-  P                Choose default Chrome Profile & tab-reuse option
-  Up/Down + Enter  Choose app from the list and press Enter
-  F1               Open this Help window
-  Escape           Close the launcher
+Google Workspace for JAWS brings a familiar, Outlook-style desktop experience to Gmail, Google Calendar, and Google Contacts in Chrome and Microsoft Edge.
 
-IN-APP JAWS HELP (INSIDE GMAIL OR GOOGLE CALENDAR)
-  JAWSKey + H      Open the complete Hot Key Help list in JAWS Virtual Viewer
-  JAWSKey + F1     Open context-sensitive help for the current view
-  Alt + Shift + L  Temporarily suspend or re-enable standalone scripts
-  Ctrl + Shift + F12  Speak version and live diagnostic status
+How to read this Help window comfortably:
+- Use Up and Down Arrow in the Help Topics list on the left to choose a subject.
+- Press Enter or Tab to move into this reading area and read one line at a time.
+- Press Shift+Tab to return to the Help Topics list.
+- Press Escape at any time to close Help and return to the Launcher.
 
-KEY GMAIL SHORTCUTS (mail.google.com)
-  Up / Down / Home / End / Page Up / Page Down   Navigate messages
-  Ctrl+Shift+U / Alt+Shift+S   Jump to next unread / Folder & selection status
-  Enter            Read message on body line 1 (Escape returns to exact row)
-  Alt+1..Alt+5     Read From, Date, To, CC, Subject in open email (double-tap copies)
-  Alt+Up / Down    Previous / Next message in thread; Ctrl+, / . adjacent conversation
-  Right Arrow / Alt+Shift+T / Alt+Shift+H   Thread Chooser / Attachments
-  Delete / Ctrl+D / Ctrl+Shift+A / Ctrl+Shift+J   Delete, Archive, Report Spam
-  Ctrl+Shift+S / Ctrl+Q / Ctrl+U / Ctrl+Shift+V / Ctrl+Shift+L   Star, Read/Unread, Move, Labels
-  Ctrl+N / Ctrl+R / Ctrl+Shift+R / Ctrl+F   Compose, Reply, Reply All, Forward (works in list too)
-  Alt+Shift+A / Ctrl+Enter / Escape   Attach files, Send draft, Save/Discard draft
-  Alt+2 (in list) / Ctrl+Shift+I / Ctrl+E / Alt+Shift+U   Folders, Inbox, Search, Undo
+Want full web-style heading navigation?
+Use the Open Full User Guide button below to open the complete HTML User Guide in your browser, where you can jump by headings with H or JAWSKey+F6.
 
-KEY GOOGLE CALENDAR SHORTCUTS (calendar.google.com)
-  Alt+1..Alt+5     Day, Week, Month, 4-Day, Schedule views (in Event Editor: Alt+1..Alt+7 jump fields)
-  Alt+Shift+D / Alt+Shift+N   Schedule briefing / Jump to next upcoming event
-  Page Up / Page Down / Ctrl+Shift+T / Ctrl+G / Ctrl+E   Period, Today, Go to Date, Search
-  Up / Down / Home / End / Right Arrow   Navigate events or open Event Chooser
-  Enter / Alt+Shift+Y   Read Event Details / Copy meeting link or event details
-  Ctrl+N / Ctrl+Shift+E / Ctrl+S / Delete / Alt+Shift+U   New, Edit, Save, Delete, Undo
-  Alt+Shift+R / Alt+Shift+J / Alt+Shift+C   RSVP, Join Meeting, Calendars visibility
+Recommended first step:
+Open Gmail, Calendar, or Contacts and press Alt+Shift+F2 to try the Interactive Learning Center. Safe Practice Mode lets you practice real shortcuts without ever touching your real messages, events, or contacts.
 "@
+        },
+        [pscustomobject]@{
+            Title = '2. Launcher and Checking for Updates'
+            Body  = @"
+GOOGLE WORKSPACE LAUNCHER
+
+Press Ctrl+Alt+Shift+G from anywhere in Windows to open the Launcher.
+If a tab for that app is already open in Chrome or Edge, the Launcher switches straight to it instead of opening a duplicate.
+
+Launcher keys:
+- M, G, or 1: Open or switch to Gmail.
+- C or 2: Open or switch to Google Calendar.
+- D or 3: Open or switch to Google Drive.
+- O or 4: Open or switch to Google Contacts.
+- T or 5: Open or switch to Google Tasks.
+- U: Open Check for Updates.
+- P: Choose your preferred Chrome Profile and tab-reuse setting.
+- F1: Open this Help window.
+- Escape: Close the Launcher.
+
+Checking for Updates:
+Press U in the Launcher (or select Check for Updates from the app list) to check GitHub for verified stable releases, install an available update, or turn daily automatic updates on or off.
+"@
+        },
+        [pscustomobject]@{
+            Title = '3. In-App Help and Safe Practice Training'
+            Body  = @"
+IN-APP JAWS HELP (WORKS IN GMAIL, CALENDAR, AND CONTACTS)
+
+Inside Gmail, Google Calendar, or Google Contacts, you always have four built-in help and safety commands:
+
+- JAWSKey+F1: Context-sensitive help explaining the exact screen or control you are on right now.
+- JAWSKey+H: Structured Hot Key Help with real headings (press H or Shift+H to jump sections, or Escape to return right where you were).
+- Alt+Shift+F1: Full Help Center organized by topic.
+- Alt+Shift+F2: Interactive Learning Center with Safe Practice Mode (10 Gmail & Calendar lessons plus 7 Contacts lessons).
+
+Helpful diagnostics and safety toggles:
+- Alt+Shift+L: Temporarily suspend or re-enable the standalone scripts.
+- Ctrl+Shift+F12: Speak the loaded script version and live diagnostic status.
+"@
+        },
+        [pscustomobject]@{
+            Title = '4. Gmail: Reading and Navigating Email'
+            Body  = @"
+GMAIL - READING AND NAVIGATING EMAIL (mail.google.com)
+
+Navigating your message list:
+- Up and Down Arrow: Move through messages one row at a time.
+- Home and End: Jump to the top or bottom of the current list.
+- Page Up and Page Down: Move by page.
+- Ctrl+Shift+U: Jump to the next unread message.
+- Alt+Shift+S: Hear your current folder and selection status.
+
+Reading messages (Improved Native Reader):
+- Enter: Open the focused conversation cleanly at line 1 of the message body.
+- Escape: Close the message and return to your exact inbox row.
+- Alt+1: Read From header (double-tap to copy).
+- Alt+2: Read Date header (double-tap to copy).
+- Alt+3: Read To header (double-tap to copy).
+- Alt+4: Read CC header (double-tap to copy).
+- Alt+5: Read Subject header (double-tap to copy).
+- Alt+Shift+R: Switch between the default Improved Native Reader and Results Viewer mode.
+
+Multi-message conversations and attachments:
+- Right Arrow (from list) or Alt+Shift+T (while reading): Open the Thread Chooser.
+- Alt+Up and Alt+Down: Move to the previous or next message in the conversation.
+- Ctrl+Period and Ctrl+Comma: Move to the next or previous conversation.
+- Alt+Shift+H: List and open attachments.
+"@
+        },
+        [pscustomobject]@{
+            Title = '5. Gmail: Writing, Replying and Organizing'
+            Body  = @"
+GMAIL - WRITING, REPLYING, AND ORGANIZING
+
+Composing and replying (works from both the list and an open email):
+- Ctrl+N: Compose a new message (focus lands directly in To).
+- Ctrl+R: Reply to sender.
+- Ctrl+Shift+R: Reply All.
+- Ctrl+F: Forward message.
+- Alt+1 through Alt+5 (in Compose): Jump directly to To, CC, BCC, Subject, or Message Body.
+- Alt+Shift+A: Attach files to your draft.
+- Ctrl+Enter: Send message (with optional confirmation).
+- Escape: On an edited draft, asks whether to Keep editing, Save draft, or Discard draft.
+
+Folders, search, and organizing:
+- Ctrl+Shift+I: Go straight to Inbox.
+- Alt+2 (from list): Open the Folders and Labels picker.
+- Ctrl+E: Quick Search (press Alt+Shift+E in results to change sort order).
+- Alt+Shift+O: Open Advanced Search.
+- Ctrl+Space: Select or unselect a conversation.
+- Delete or Ctrl+D: Move to Trash.
+- Ctrl+Shift+A: Archive conversation.
+- Ctrl+Shift+J: Report Spam.
+- Ctrl+Q: Mark as Read.
+- Ctrl+U: Mark as Unread.
+- Ctrl+Shift+S: Toggle Star.
+- Ctrl+Shift+V: Move to folder or label.
+- Ctrl+Shift+L: Apply or remove labels.
+- Alt+Shift+U: Undo last action.
+"@
+        },
+        [pscustomobject]@{
+            Title = '6. Google Calendar: Views and Events'
+            Body  = @"
+GOOGLE CALENDAR - VIEWS, NAVIGATION, AND EVENTS (calendar.google.com)
+
+Switching calendar views:
+- Alt+1: Day view.
+- Alt+2: Week view.
+- Alt+3: Month view.
+- Alt+4: 4-Day view.
+- Alt+5: Schedule view.
+
+Navigating dates and events:
+- Up and Down Arrow: Move through events.
+- Enter: Open the clutter-free Event Details reader (Escape returns to your place).
+- Page Up and Page Down: Move to the previous or next time period.
+- Ctrl+Shift+T: Jump to Today.
+- Ctrl+G: Go to a specific date.
+- Ctrl+E: Search calendar events.
+- Alt+Shift+D: Hear a Schedule briefing.
+- Alt+Shift+N: Jump to your next upcoming event.
+- Alt+Shift+Y: Copy the meeting link or event details.
+
+Creating and editing appointments:
+- Ctrl+N: Create a new event (focus lands cleanly in Title).
+- Ctrl+Shift+E: Edit the focused event.
+- Tab and Shift+Tab: Move smoothly through Title, Start date/time, End date/time, All day, Location, Guests, Description, and Save.
+- Alt+1 through Alt+9 (in Editor): Jump directly to fields.
+- Alt+Shift+T: Toggle between streamlined Tab order and full native Google Calendar order.
+- Ctrl+S: Save event with positive confirmation.
+- Escape: Closes immediately if untouched, or prompts Keep / Save / Discard if modified.
+- Delete: Delete event.
+- Alt+Shift+R: RSVP to an invitation.
+- Alt+Shift+J: Join the online meeting link.
+- Alt+Shift+C: Choose which calendars are visible.
+- Alt+Shift+U: Undo last action.
+"@
+        },
+        [pscustomobject]@{
+            Title = '7. Google Contacts: Reading, Editing and Labels'
+            Body  = @"
+GOOGLE CONTACTS - READING, EDITING, AND LABELS (contacts.google.com)
+
+Browsing and searching contacts:
+- Up, Down, Home, End, Page Up, Page Down: Navigate your contact list with clean single-spoken summaries.
+- Ctrl+Space: Select or unselect contacts.
+- Alt+Shift+S: Hear current view and selection status.
+- Ctrl+E: Quick Search for a contact.
+
+Reading contact details:
+- Enter: Open the dedicated Contact Details reader (Escape returns to your exact row).
+- Alt+1 through Alt+9: Read Name, Email, Phone, Company/Title, Address, Birthday, Notes, Labels, and Website.
+- Double-tap any Alt+1 through Alt+9 key to copy that field to your clipboard.
+
+Creating, editing, and organizing:
+- Ctrl+N: Create a new contact (focus lands directly in First name).
+- Ctrl+Shift+E: Edit the selected contact.
+- Tab and Shift+Tab: Streamlined field order through First name, Last name, Company, Job title, Email, Phone, Address, Birthday, Notes, and Save.
+- Ctrl+S: Save contact with confirmation.
+- Escape: Closes immediately if untouched, or prompts Keep / Save / Discard if edited.
+- Delete or Ctrl+D: Delete contact (with confirmation).
+- Alt+Shift+V: Open Views and Labels (Contacts, Frequent, Other contacts, Merge & fix, Trash, and custom labels).
+- Alt+Shift+M: Open native Merge & fix duplicate review (never merges automatically).
+- Alt+Shift+W: Start a confirmed Gmail draft to the selected contact.
+- Alt+Shift+K: Start a confirmed Calendar meeting draft with the selected contact.
+- Alt+Shift+U: Undo last action.
+"@
+        },
+        [pscustomobject]@{
+            Title = '8. Tips and Troubleshooting'
+            Body  = @"
+TIPS AND TROUBLESHOOTING
+
+Gmail Keyboard Shortcuts:
+For the smoothest experience in Gmail, open Gmail Settings -> See all settings -> General -> set Keyboard shortcuts to ON, then save changes.
+
+Chrome and Microsoft Edge:
+Both Google Chrome and Microsoft Edge are supported out of the box. If a shortcut does not respond in Edge or Chrome, press JAWSKey+Q to confirm that Gmail, Google Calendar, or Google Contacts standalone 2.0.2 settings are loaded.
+
+Restarting JAWS after an update:
+After installing an update, restart JAWS (JAWSKey+F4, then start JAWS again) so the newly compiled scripts load cleanly.
+
+Need full command tables?
+Use the buttons at the bottom of this window to open the Full User Guide in your browser, or the individual Gmail, Calendar, and Contacts shortcut files.
+"@
+        }
+    )
+
+    $lblTopics = New-Object System.Windows.Forms.Label
+    $lblTopics.Text = '&Help topics (Up/Down to pick, Enter or Tab to read):'
+    $lblTopics.Location = New-Object System.Drawing.Point(14, 12)
+    $lblTopics.Size = New-Object System.Drawing.Size(260, 22)
+    $lblTopics.TabIndex = 0
+
+    $topicList = New-Object System.Windows.Forms.ListBox
+    $topicList.Location = New-Object System.Drawing.Point(14, 38)
+    $topicList.Size = New-Object System.Drawing.Size(260, 392)
+    $topicList.IntegralHeight = $false
+    $topicList.TabIndex = 1
+    $topicList.AccessibleName = 'Help topics'
+    $topicList.AccessibleDescription = 'Choose a topic with Up and Down Arrow, then press Enter or Tab to read it.'
+    foreach ($t in $topics) {
+        [void]$topicList.Items.Add($t.Title)
+    }
+
+    $lblBody = New-Object System.Windows.Forms.Label
+    $lblBody.Text = 'Topic &details:'
+    $lblBody.Location = New-Object System.Drawing.Point(286, 12)
+    $lblBody.Size = New-Object System.Drawing.Size(480, 22)
+    $lblBody.TabIndex = 2
 
     $box = New-Object System.Windows.Forms.TextBox
     $box.Multiline = $true
     $box.ReadOnly = $true
     $box.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
     $box.WordWrap = $true
-    $box.Location = New-Object System.Drawing.Point(14, 14)
-    $box.Size = New-Object System.Drawing.Size(552, 368)
-    $box.Text = $helpText
-    $box.SelectionStart = 0
-    $box.SelectionLength = 0
-    $box.TabIndex = 0
-    $box.AccessibleName = 'Google Workspace for JAWS Help text'
+    $box.Location = New-Object System.Drawing.Point(286, 38)
+    $box.Size = New-Object System.Drawing.Size(480, 392)
+    $box.TabIndex = 3
+    $box.AccessibleName = 'Topic details'
 
-    $appDir = Split-Path -Parent $PSCommandPath
-    $gmailGuide = Join-Path $appDir 'SHORTCUTS.txt'
-    $calGuide = Join-Path $appDir 'CALENDAR_SHORTCUTS.txt'
+    $showTopic = {
+        $idx = $topicList.SelectedIndex
+        if ($idx -lt 0 -or $idx -ge $topics.Count) { $idx = 0 }
+        $box.Text = $topics[$idx].Body
+        $box.SelectionStart = 0
+        $box.SelectionLength = 0
+    }
+    $topicList.Add_SelectedIndexChanged($showTopic)
+    $topicList.Add_KeyDown({
+        param($sender, $e)
+        if ($e.KeyCode -eq [System.Windows.Forms.Keys]::Return) {
+            $e.Handled = $true
+            $e.SuppressKeyPress = $true
+            [void]$box.Focus()
+            $box.SelectionStart = 0
+            $box.SelectionLength = 0
+        }
+    })
+    $topicList.SelectedIndex = 0
+
+    $userGuide = Get-WorkspaceAssetPath 'docs\USER_GUIDE.html'
+    $gmailGuide = Get-WorkspaceAssetPath 'SHORTCUTS.txt'
+    $calGuide = Get-WorkspaceAssetPath 'CALENDAR_SHORTCUTS.txt'
+    $conGuide = Get-WorkspaceAssetPath 'CONTACTS_SHORTCUTS.txt'
+
+    $btnUserGuide = New-Object System.Windows.Forms.Button
+    $btnUserGuide.Text = 'Open Full &User Guide'
+    $btnUserGuide.Location = New-Object System.Drawing.Point(14, 442)
+    $btnUserGuide.Size = New-Object System.Drawing.Size(166, 34)
+    $btnUserGuide.TabIndex = 4
+    $btnUserGuide.Enabled = ($null -ne $userGuide)
+    $btnUserGuide.Add_Click({ if ($userGuide) { Start-Process -FilePath $userGuide } })
 
     $btnGmailGuide = New-Object System.Windows.Forms.Button
     $btnGmailGuide.Text = '&Gmail Guide'
-    $btnGmailGuide.Location = New-Object System.Drawing.Point(14, 392)
-    $btnGmailGuide.Size = New-Object System.Drawing.Size(130, 34)
-    $btnGmailGuide.TabIndex = 1
-    $btnGmailGuide.Enabled = (Test-Path -LiteralPath $gmailGuide -PathType Leaf)
-    $btnGmailGuide.Add_Click({ Start-Process -FilePath $gmailGuide })
+    $btnGmailGuide.Location = New-Object System.Drawing.Point(188, 442)
+    $btnGmailGuide.Size = New-Object System.Drawing.Size(112, 34)
+    $btnGmailGuide.TabIndex = 5
+    $btnGmailGuide.Enabled = ($null -ne $gmailGuide)
+    $btnGmailGuide.Add_Click({ if ($gmailGuide) { Start-Process -FilePath $gmailGuide } })
 
     $btnCalGuide = New-Object System.Windows.Forms.Button
     $btnCalGuide.Text = '&Calendar Guide'
-    $btnCalGuide.Location = New-Object System.Drawing.Point(152, 392)
-    $btnCalGuide.Size = New-Object System.Drawing.Size(140, 34)
-    $btnCalGuide.TabIndex = 2
-    $btnCalGuide.Enabled = (Test-Path -LiteralPath $calGuide -PathType Leaf)
-    $btnCalGuide.Add_Click({ Start-Process -FilePath $calGuide })
+    $btnCalGuide.Location = New-Object System.Drawing.Point(308, 442)
+    $btnCalGuide.Size = New-Object System.Drawing.Size(124, 34)
+    $btnCalGuide.TabIndex = 6
+    $btnCalGuide.Enabled = ($null -ne $calGuide)
+    $btnCalGuide.Add_Click({ if ($calGuide) { Start-Process -FilePath $calGuide } })
+
+    $btnConGuide = New-Object System.Windows.Forms.Button
+    $btnConGuide.Text = 'C&ontacts Guide'
+    $btnConGuide.Location = New-Object System.Drawing.Point(440, 442)
+    $btnConGuide.Size = New-Object System.Drawing.Size(124, 34)
+    $btnConGuide.TabIndex = 7
+    $btnConGuide.Enabled = ($null -ne $conGuide)
+    $btnConGuide.Add_Click({ if ($conGuide) { Start-Process -FilePath $conGuide } })
 
     $btnClose = New-Object System.Windows.Forms.Button
     $btnClose.Text = 'Close'
     $btnClose.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-    $btnClose.Location = New-Object System.Drawing.Point(450, 392)
+    $btnClose.Location = New-Object System.Drawing.Point(650, 442)
     $btnClose.Size = New-Object System.Drawing.Size(116, 34)
-    $btnClose.TabIndex = 3
+    $btnClose.TabIndex = 8
     $btnClose.Add_Click({ $helpForm.Close() })
 
     $helpForm.CancelButton = $btnClose
+    $helpForm.Controls.Add($lblTopics)
+    $helpForm.Controls.Add($topicList)
+    $helpForm.Controls.Add($lblBody)
     $helpForm.Controls.Add($box)
+    $helpForm.Controls.Add($btnUserGuide)
     $helpForm.Controls.Add($btnGmailGuide)
     $helpForm.Controls.Add($btnCalGuide)
+    $helpForm.Controls.Add($btnConGuide)
     $helpForm.Controls.Add($btnClose)
-    $helpForm.ActiveControl = $box
+    $helpForm.ActiveControl = $topicList
     $helpForm.Add_Shown({
         $helpForm.BringToFront()
         $helpForm.Activate()
-        [void]$box.Focus()
-        $box.SelectionStart = 0
-        $box.SelectionLength = 0
+        [void]$topicList.Focus()
     })
 
     [void]$helpForm.ShowDialog($Owner)
@@ -496,24 +910,25 @@ function Show-LauncherDialog {
     $form.KeyPreview = $true
     $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Font
     $form.Font = [System.Drawing.SystemFonts]::MessageBoxFont
-    $form.ClientSize = New-Object System.Drawing.Size(520, 266)
+    $form.ClientSize = New-Object System.Drawing.Size(616, 286)
 
     $promptLabel = New-Object System.Windows.Forms.Label
-    $promptLabel.Text = "Choose a Google Workspace app (switches to an open tab if found).`r`nM=Mail, C=Calendar, D=Drive, O=Contacts, T=Tasks, P=Profile, F1=Help:"
+    $promptLabel.Text = "Choose a Google Workspace app (switches to an open tab if found).`r`nM=Mail, C=Calendar, D=Drive, O=Contacts, T=Tasks, U=Updates, P=Profile, F1=Help:"
     $promptLabel.Location = New-Object System.Drawing.Point(16, 14)
-    $promptLabel.Size = New-Object System.Drawing.Size(488, 36)
+    $promptLabel.Size = New-Object System.Drawing.Size(584, 36)
     $promptLabel.TabIndex = 0
 
     $appList = New-Object System.Windows.Forms.ListBox
     $appList.Location = New-Object System.Drawing.Point(16, 56)
-    $appList.Size = New-Object System.Drawing.Size(488, 144)
+    $appList.Size = New-Object System.Drawing.Size(584, 162)
     $appList.IntegralHeight = $false
     $appList.TabIndex = 1
     $appList.AccessibleName = 'Google Workspace apps'
-    $appList.AccessibleDescription = 'Use Up and Down Arrow then Enter, or press M, C, D, O, T, P for Profile, or F1 for Help.'
+    $appList.AccessibleDescription = 'Use Up and Down Arrow then Enter, or press M, C, D, O, T, U for Updates, P for Profile, or F1 for Help.'
     foreach ($entry in $appEntries) {
         [void]$appList.Items.Add($entry.Label)
     }
+    [void]$appList.Items.Add('Check for Updates - U')
     $appList.SelectedIndex = 0
 
     $script:launched = $false
@@ -538,6 +953,10 @@ function Show-LauncherDialog {
 
     $launchSelected = {
         $idx = $appList.SelectedIndex
+        if ($idx -eq $appEntries.Count) {
+            Show-UpdateDialog $form
+            return
+        }
         if ($idx -lt 0 -or $idx -ge $appEntries.Count) { $idx = 0 }
         & $launchEntry $appEntries[$idx]
     }
@@ -547,42 +966,50 @@ function Show-LauncherDialog {
     $mailButton = New-Object System.Windows.Forms.Button
     $mailButton.Text = 'Open &Mail'
     $mailButton.AccessibleName = 'Open Mail (Gmail)'
-    $mailButton.Location = New-Object System.Drawing.Point(16, 214)
-    $mailButton.Size = New-Object System.Drawing.Size(96, 34)
+    $mailButton.Location = New-Object System.Drawing.Point(16, 232)
+    $mailButton.Size = New-Object System.Drawing.Size(92, 34)
     $mailButton.TabIndex = 2
     $mailButton.Add_Click({ & $launchEntry $appEntries[0] })
 
     $calendarButton = New-Object System.Windows.Forms.Button
     $calendarButton.Text = 'Open &Calendar'
     $calendarButton.AccessibleName = 'Open Calendar (Google Calendar)'
-    $calendarButton.Location = New-Object System.Drawing.Point(118, 214)
-    $calendarButton.Size = New-Object System.Drawing.Size(112, 34)
+    $calendarButton.Location = New-Object System.Drawing.Point(114, 232)
+    $calendarButton.Size = New-Object System.Drawing.Size(110, 34)
     $calendarButton.TabIndex = 3
     $calendarButton.Add_Click({ & $launchEntry $appEntries[1] })
+
+    $updatesButton = New-Object System.Windows.Forms.Button
+    $updatesButton.Text = '&Updates...'
+    $updatesButton.AccessibleName = 'Check for Updates'
+    $updatesButton.Location = New-Object System.Drawing.Point(230, 232)
+    $updatesButton.Size = New-Object System.Drawing.Size(96, 34)
+    $updatesButton.TabIndex = 4
+    $updatesButton.Add_Click({ Show-UpdateDialog $form })
 
     $profileButton = New-Object System.Windows.Forms.Button
     $profileButton.Text = '&Profile...'
     $profileButton.AccessibleName = 'Browser and Chrome Profile Options'
-    $profileButton.Location = New-Object System.Drawing.Point(236, 214)
-    $profileButton.Size = New-Object System.Drawing.Size(88, 34)
-    $profileButton.TabIndex = 4
+    $profileButton.Location = New-Object System.Drawing.Point(332, 232)
+    $profileButton.Size = New-Object System.Drawing.Size(86, 34)
+    $profileButton.TabIndex = 5
     $profileButton.Add_Click({ Show-ProfileOptionsDialog $form })
 
     $helpButton = New-Object System.Windows.Forms.Button
     $helpButton.Text = '&Help (F1)'
     $helpButton.AccessibleName = 'Help'
-    $helpButton.Location = New-Object System.Drawing.Point(330, 214)
-    $helpButton.Size = New-Object System.Drawing.Size(84, 34)
-    $helpButton.TabIndex = 5
+    $helpButton.Location = New-Object System.Drawing.Point(424, 232)
+    $helpButton.Size = New-Object System.Drawing.Size(86, 34)
+    $helpButton.TabIndex = 6
     $helpButton.Add_Click({ Show-LauncherHelp $form })
 
     $cancelButton = New-Object System.Windows.Forms.Button
     $cancelButton.Text = 'Cancel'
     $cancelButton.AccessibleName = 'Cancel'
     $cancelButton.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-    $cancelButton.Location = New-Object System.Drawing.Point(420, 214)
+    $cancelButton.Location = New-Object System.Drawing.Point(516, 232)
     $cancelButton.Size = New-Object System.Drawing.Size(84, 34)
-    $cancelButton.TabIndex = 6
+    $cancelButton.TabIndex = 7
     $cancelButton.Add_Click({ $form.Close() })
 
     $form.CancelButton = $cancelButton
@@ -590,6 +1017,7 @@ function Show-LauncherDialog {
     $form.Controls.Add($appList)
     $form.Controls.Add($mailButton)
     $form.Controls.Add($calendarButton)
+    $form.Controls.Add($updatesButton)
     $form.Controls.Add($profileButton)
     $form.Controls.Add($helpButton)
     $form.Controls.Add($cancelButton)
@@ -628,6 +1056,8 @@ function Show-LauncherDialog {
             $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[3]
         } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::T, [System.Windows.Forms.Keys]::D5, [System.Windows.Forms.Keys]::NumPad5) {
             $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[4]
+        } elseif ($e.KeyCode -eq [System.Windows.Forms.Keys]::U) {
+            $e.Handled = $true; $e.SuppressKeyPress = $true; Show-UpdateDialog $form
         } elseif ($e.KeyCode -eq [System.Windows.Forms.Keys]::P) {
             $e.Handled = $true; $e.SuppressKeyPress = $true; Show-ProfileOptionsDialog $form
         }
