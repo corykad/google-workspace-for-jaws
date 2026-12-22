@@ -603,3 +603,115 @@ if res == "Reply" && StringIsBlank(res2) let passed = passed + 1 endIf
 GfjRvClearPendingIntent()
 SayString("RvNegSuite: " + IntToString(passed) + "/8 passed.")
 EndScript
+
+; ============================================================================
+; Global Pure-JAWS Google Workspace Launcher (Ctrl+Alt+Shift+G anywhere in Windows)
+; 100% native JAWS JSL + built-in Windows COM. Zero PowerShell, zero external EXEs.
+; ============================================================================
+
+const
+	gfjGlobalVersion = "1.0.0"
+
+void function GfjGlobalOpenTarget(string target)
+var object sh = CreateObject("Shell.Application")
+if sh
+	sh.ShellExecute(target, "", "", "open", 1)
+endIf
+EndFunction
+
+string function GfjGlobalParseReleaseTag(string json)
+var int pos = StringContains(json, "\"tag_name\"")
+if pos <= 0 return cscNull endIf
+var string tail = StringRight(json, StringLength(json) - pos - 9)
+var int colon = StringContains(tail, ":")
+if colon <= 0 return cscNull endIf
+tail = StringRight(tail, StringLength(tail) - colon)
+var int q1 = StringContains(tail, "\"")
+if q1 <= 0 return cscNull endIf
+tail = StringRight(tail, StringLength(tail) - q1)
+var int q2 = StringContains(tail, "\"")
+if q2 <= 1 return cscNull endIf
+var string tag = StringLeft(tail, q2 - 1)
+if StringLeft(tag, 1) == "v" || StringLeft(tag, 1) == "V"
+	tag = StringRight(tag, StringLength(tag) - 1)
+endIf
+return tag
+EndFunction
+
+int function GfjGlobalIsVersionNewer(string remoteVer, string localVer)
+var int r1 = StringToInt(StringSegment(remoteVer, ".", 1))
+var int r2 = StringToInt(StringSegment(remoteVer, ".", 2))
+var int r3 = StringToInt(StringSegment(remoteVer, ".", 3))
+var int l1 = StringToInt(StringSegment(localVer, ".", 1))
+var int l2 = StringToInt(StringSegment(localVer, ".", 2))
+var int l3 = StringToInt(StringSegment(localVer, ".", 3))
+if r1 != l1 return r1 > l1 endIf
+if r2 != l2 return r2 > l2 endIf
+return r3 > l3
+EndFunction
+
+void function GfjGlobalCheckForUpdates()
+Say("Checking GitHub for updates...", ot_screen_message)
+var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
+if !http
+	http = CreateObject("MSXML2.XMLHTTP.6.0")
+endIf
+if !http
+	Say("Could not check for updates on this computer. Visit github.com/corykad/google-workspace-for-jaws/releases.", ot_screen_message)
+	return
+endIf
+http.Open("GET", "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases/latest", false)
+http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
+http.SetRequestHeader("Accept", "application/vnd.github+json")
+http.Send()
+if http.Status != 200
+	Say("Could not reach GitHub right now. Visit github.com/corykad/google-workspace-for-jaws/releases.", ot_screen_message)
+	return
+endIf
+var string remoteVer = GfjGlobalParseReleaseTag(http.ResponseText)
+if !remoteVer
+	Say("Could not read the latest release version from GitHub.", ot_screen_message)
+	return
+endIf
+if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
+	var int pick = DlgSelectItemInList("Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR + "Not now",
+		"Google Workspace for JAWS " + remoteVer + " is available (installed: " + gfjGlobalVersion + ")", false, 1)
+	if pick == 1
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	endIf
+else
+	Say("Google Workspace for JAWS " + gfjGlobalVersion + " is up to date.", ot_screen_message)
+endIf
+EndFunction
+
+Script GfjWorkspaceLauncher ()
+var string items =
+	"Mail (Gmail)" + LIST_ITEM_SEPARATOR +
+	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
+	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
+	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
+	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
+	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
+	"Help - Open Full User Guide"
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gfjGlobalVersion + " - Launcher", false, 1)
+if choice == 1
+	GfjGlobalOpenTarget("https://mail.google.com")
+elif choice == 2
+	GfjGlobalOpenTarget("https://calendar.google.com")
+elif choice == 3
+	GfjGlobalOpenTarget("https://contacts.google.com")
+elif choice == 4
+	GfjGlobalOpenTarget("https://drive.google.com")
+elif choice == 5
+	GfjGlobalOpenTarget("https://tasks.google.com")
+elif choice == 6
+	GfjGlobalCheckForUpdates()
+elif choice == 7
+	var string guide = GetEnvironmentVariable("LOCALAPPDATA") + "\\GoogleWorkspaceForJAWS\\App\\docs\\USER_GUIDE.html"
+	if FileExists(guide)
+		GfjGlobalOpenTarget(guide)
+	else
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws")
+	endIf
+endIf
+EndScript

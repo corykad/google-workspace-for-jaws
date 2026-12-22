@@ -50,6 +50,7 @@ try {
     $mgr = Join-Path $jawsOnlyDir 'Manage-GmailStandalone.ps1'
     $prebuiltFiles = @(
         'Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GfjRvShared.jss',
+        'myExtensions.jss', 'myExtensions.jsb',
         'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm',
         'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm'
     )
@@ -58,7 +59,7 @@ try {
         if (!(Test-Path -LiteralPath $compPath -PathType Leaf)) { continue }
         $isoSettings = Join-Path $isoApp "Freedom Scientific\JAWS\$ver\Settings\enu"
         New-Item -ItemType Directory -Path $isoSettings -Force | Out-Null
-        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -Force | Out-Null
+        & $mgr -Mode InstallOrUpdate -Component All -JawsVersion $ver -Force -IncludeResultsViewer | Out-Null
         if ($LASTEXITCODE) { throw "Failed to build Prebuilt\JAWS-$ver binaries." }
         $dstZipVer = Join-Path $pkgDir "Prebuilt\JAWS-$ver"
         $dstIssVer = Join-Path $issPrebuiltRoot "JAWS-$ver"

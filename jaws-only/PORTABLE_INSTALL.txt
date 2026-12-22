@@ -25,6 +25,38 @@ HOW TO INSTALL (Works on Locked-Down Workplace Computers)
    Google Contacts (contacts.google.com) in Chrome or Microsoft Edge.
 6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 2.0.2 is loaded.
 
+OPTIONAL GLOBAL WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G)
+-----------------------------------------------------
+The launcher is a pure-JAWS script. It uses no PowerShell, no
+companion apps, and no administrator rights.
+
+Inside Gmail, Google Calendar, or Google Contacts, Ctrl+Alt+Shift+G
+already works from the app keymap without any extra files.
+
+To open the launcher from anywhere in Windows:
+1. Copy these files from Prebuilt\JAWS-<version> into
+   %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\:
+   - GfjRvShared.jss
+   - myExtensions.jss
+   - myExtensions.jsb
+2. If default.jkm does not exist, open or create it and add:
+   [Common Keys]
+   Control+Alt+Shift+G=GfjWorkspaceLauncher
+3. If default.jkm already exists (for example, with Leasey or
+   personal scripts), keep all existing lines. If it has a
+   [Common Keys] section, add only this line under that section:
+   Control+Alt+Shift+G=GfjWorkspaceLauncher
+   If it has no [Common Keys] section, add that section and the line.
+   If myExtensions.jss already exists, add only this line at the top:
+   include "GfjRvShared.jss"
+   Then recompile it with scompile.exe from your JAWS folder.
+4. Restart JAWS.
+5. Press Ctrl+Alt+Shift+G from any app to choose Mail, Calendar,
+   Contacts, Drive, Tasks, Check for Updates, or the User Guide.
+
+To remove the global launcher, remove only the line you added from
+default.jkm and restart JAWS.
+
 HELP, SAFE PRACTICE TRAINING, AND CHECKING FOR UPDATES
 ------------------------------------------------------
 Inside Gmail, Google Calendar, or Google Contacts:

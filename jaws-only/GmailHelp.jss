@@ -390,6 +390,33 @@ else
 endIf
 EndFunction
 
+Script GfjWorkspaceLauncher ()
+var string items =
+	"Mail (Gmail)" + LIST_ITEM_SEPARATOR +
+	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
+	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
+	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
+	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
+	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
+	"Help - Open Full User Guide"
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 2.0.2 - Launcher", false, 1)
+if choice == 1
+	GfjOpenUrlOrFile("https://mail.google.com")
+elif choice == 2
+	GfjOpenUrlOrFile("https://calendar.google.com")
+elif choice == 3
+	GfjOpenUrlOrFile("https://contacts.google.com")
+elif choice == 4
+	GfjOpenUrlOrFile("https://drive.google.com")
+elif choice == 5
+	GfjOpenUrlOrFile("https://tasks.google.com")
+elif choice == 6
+	GfjCheckForUpdates()
+elif choice == 7
+	GfjOpenUserGuide()
+endIf
+EndScript
+
 void function GfjShowHelpCenter()
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()

@@ -366,6 +366,33 @@ else
 endIf
 EndFunction
 
+Script GcalWorkspaceLauncher ()
+var string items =
+	"Mail (Gmail)|" +
+	"Calendar (Google Calendar)|" +
+	"Contacts (Google Contacts)|" +
+	"Drive (Google Drive)|" +
+	"Tasks (Google Tasks)|" +
+	"Updates - Check for Updates (GitHub)|" +
+	"Help - Open Full User Guide"
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gcalVersion + " - Launcher", false)
+if choice == 1
+	GcalOpenUrlOrFile("https://mail.google.com")
+elif choice == 2
+	GcalOpenUrlOrFile("https://calendar.google.com")
+elif choice == 3
+	GcalOpenUrlOrFile("https://contacts.google.com")
+elif choice == 4
+	GcalOpenUrlOrFile("https://drive.google.com")
+elif choice == 5
+	GcalOpenUrlOrFile("https://tasks.google.com")
+elif choice == 6
+	GcalCheckForUpdates()
+elif choice == 7
+	GcalOpenUserGuide()
+endIf
+EndScript
+
 void function GcalShowHelpCenter ()
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()

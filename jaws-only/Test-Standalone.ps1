@@ -118,6 +118,19 @@ Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailCon
 $null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
 $issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
 Assert-Equal (!$issText.Contains('powershell.exe') -and !$issText.Contains('.ps1') -and $issText.Contains('InstalledVersion.txt')) $true 'Unified installer is 100% native zero-PowerShell and records InstalledVersion.txt'
+$gfjSharedGlobalSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjRvShared.jss') -Raw
+Assert-Equal ($gfjSharedGlobalSrc -match '(?im)^Script\s+GfjWorkspaceLauncher\s*\(') $true 'GfjRvShared.jss defines pure-JAWS global Script GfjWorkspaceLauncher ()'
+Assert-Equal ($gfjSharedGlobalSrc.IndexOf('powershell.exe', [StringComparison]::OrdinalIgnoreCase) -lt 0) $true 'GfjRvShared.jss global launcher contains zero powershell.exe references'
+Assert-Equal ($issText.Contains('Name: "launcher"; Description: "Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G from anywhere in Windows)"; Types: full custom')) $true 'Setup exposes the optional global launcher component'
+Assert-Equal ($issText.Contains('InstallLauncherForVersion') -and $issText.Contains('RestoreLauncherForVersion') -and $issText.Contains("WizardIsComponentSelected('launcher')") -and $issText.Contains("RememberPair(PreviousPairs, 'Launcher', DetectedVersions[I])") -and $issText.Contains("RestoreLauncherPairs(Pairs, Failed)")) $true 'Setup installs, records, and restores Launcher pairs per selected JAWS version'
+Assert-Equal ($issText.Contains('myExtensions.jss') -and $issText.Contains('myExtensions.jsb') -and $issText.Contains('include "GfjRvShared.jss"') -and $issText.Contains('default.jkm') -and $issText.Contains('Control+Alt+Shift+G=GfjWorkspaceLauncher') -and $issText.Contains('EnsureLauncherBackup') -and $issText.Contains('RestoreLauncherBackup') -and $issText.Contains('scompile')) $true 'Setup merges myExtensions.jss and default.jkm non-destructively and compiles natively with scompile.exe'
+foreach ($lp in @(@('GmailStandalone.jkm','Control+Alt+Shift+G=GfjWorkspaceLauncher'), @('calendar\calendar.google.com.jkm','Control+Alt+Shift+G=GcalWorkspaceLauncher'), @('contacts\contacts.google.com.jkm','Control+Alt+Shift+G=GconWorkspaceLauncher'))) {
+    Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot $lp[0]) -Raw).Contains($lp[1])) $true "$($lp[0]) binds in-app fallback $($lp[1])"
+}
+Assert-Equal ($source.Contains('Script GfjWorkspaceLauncher ()') -and ([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'calendar\GcalHelp.jss'))).Contains('Script GcalWorkspaceLauncher ()') -and ([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'contacts\GconHelp.jss'))).Contains('Script GconWorkspaceLauncher ()')) $true 'All three apps provide in-app Ctrl+Alt+Shift+G fallback launcher scripts'
+$buildInstallerSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\Build-Installer.ps1') -Raw
+Assert-Equal ($buildInstallerSrc.Contains("'myExtensions.jss'") -and $buildInstallerSrc.Contains("'myExtensions.jsb'") -and $buildInstallerSrc.Contains('-IncludeResultsViewer')) $true 'Build-Installer.ps1 prebuilds myExtensions.jss and myExtensions.jsb for Setup.exe and Portable.zip'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PORTABLE_INSTALL.txt') -Raw).Contains('Control+Alt+Shift+G=GfjWorkspaceLauncher')) $true 'PORTABLE_INSTALL.txt documents optional global Ctrl+Alt+Shift+G launcher setup'
 Assert-Equal ($source.Contains('giGfjAttempts > 58 || ((58 - giGfjAttempts) % 4) != 0')) $true 'Heading wait permits a prompt fallback and spaces repeated XML extractions'
 Assert-Equal ($source -match 'if maxNodes > 256 return endIf') $true 'Large messages avoid an incomplete and potentially ambiguous reader anchor index'
 Assert-Equal (!$source.Contains('powershell.exe')) $true 'Gmail JSL scripts never launch powershell.exe'
@@ -223,6 +236,11 @@ foreach ($rvVer in @('2026', '2027')) {
             Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
             $out2 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
             if ($LASTEXITCODE -ne 0) { throw "Customized-profile cooperative myExtensions.jss compile failed on JAWS $rvVer`: $out2" }
+            Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Simulated user/Leasey myExtensions.jss with existing lines + include GfjRvShared compiles on JAWS $rvVer"
+            Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nScript LeaseyUserSample()`r`nSayString(`"Leasey script intact.`")`r`nEndScript`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
+            $out3 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "Simulated Leasey myExtensions.jss compile failed on JAWS $rvVer`: $out3" }
+            Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Simulated Leasey Script and user function myExtensions.jss with include GfjRvShared compiles on JAWS $rvVer"
         } finally {
             Remove-Item -LiteralPath $cleanDir -Recurse -Force -ErrorAction SilentlyContinue
         }

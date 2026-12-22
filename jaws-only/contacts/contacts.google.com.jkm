@@ -1,4 +1,5 @@
 [Common Keys]
+Control+Alt+Shift+G=GconWorkspaceLauncher
 Control+N=GconNewContact
 Alt+Control+N=GconNewBrowserWindow
 Control+Shift+E=GconEditContact

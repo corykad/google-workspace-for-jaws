@@ -320,6 +320,33 @@ else
 endIf
 EndFunction
 
+Script GconWorkspaceLauncher ()
+var string items =
+	"Mail (Gmail)|" +
+	"Calendar (Google Calendar)|" +
+	"Contacts (Google Contacts)|" +
+	"Drive (Google Drive)|" +
+	"Tasks (Google Tasks)|" +
+	"Updates - Check for Updates (GitHub)|" +
+	"Help - Open Full User Guide"
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gconVersion + " - Launcher", false)
+if choice == 1
+	GconOpenUrlOrFile("https://mail.google.com")
+elif choice == 2
+	GconOpenUrlOrFile("https://calendar.google.com")
+elif choice == 3
+	GconOpenUrlOrFile("https://contacts.google.com")
+elif choice == 4
+	GconOpenUrlOrFile("https://drive.google.com")
+elif choice == 5
+	GconOpenUrlOrFile("https://tasks.google.com")
+elif choice == 6
+	GconCheckForUpdates()
+elif choice == 7
+	GconOpenUserGuide()
+endIf
+EndScript
+
 void function GconShowHelpCenter()
 var int fromDetails = false
 if GconInDetailsVirtualReader()

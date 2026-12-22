@@ -38,6 +38,7 @@ FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease r
 Name: "gmail"; Description: "Gmail for JAWS (mail.google.com)"; Types: full compact custom
 Name: "calendar"; Description: "Google Calendar for JAWS (calendar.google.com)"; Types: full compact custom
 Name: "contacts"; Description: "Google Contacts for JAWS (contacts.google.com)"; Types: full compact custom
+Name: "launcher"; Description: "Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G from anywhere in Windows)"; Types: full custom
 Name: "webshortcuts"; Description: "Start Menu web shortcuts for Gmail, Google Calendar, and Google Contacts"; Types: full custom
 
 [Tasks]
@@ -159,7 +160,7 @@ end;
 
 function NeedsJawsScripts(): Boolean;
 begin
-  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts');
+  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts') or WizardIsComponentSelected('launcher');
 end;
 
 function InitializeSetup(): Boolean;
@@ -246,6 +247,8 @@ begin
     S := S + Space + 'Google Calendar for JAWS (calendar.google.com)' + NewLine;
   if WizardIsComponentSelected('contacts') then
     S := S + Space + 'Google Contacts for JAWS (contacts.google.com)' + NewLine;
+  if WizardIsComponentSelected('launcher') then
+    S := S + Space + 'Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G)' + NewLine;
   if WizardIsComponentSelected('webshortcuts') then
     S := S + Space + 'Google Workspace Web Shortcuts (Start Menu)' + NewLine;
 
@@ -313,6 +316,375 @@ end;
 function GetPairBackupDir(const Component, Ver: String): String;
 begin
   Result := ExpandConstant('{localappdata}\GoogleWorkspaceForJAWS\Backups\') + Component + '-' + Ver;
+end;
+
+function GfjLower(const S: String): String;
+var
+  I: Integer;
+  C: Char;
+begin
+  Result := S;
+  for I := 1 to Length(Result) do
+  begin
+    C := Result[I];
+    if (Ord(C) >= 65) and (Ord(C) <= 90) then
+      Result[I] := Chr(Ord(C) + 32);
+  end;
+end;
+
+procedure SplitTextLines(const Text: String; var Lines: TArrayOfString);
+var
+  I, Start, N, Count, L: Integer;
+begin
+  SetArrayLength(Lines, 0);
+  Count := 0;
+  Start := 1;
+  N := Length(Text);
+  for I := 1 to N do
+  begin
+    if Text[I] = #10 then
+    begin
+      SetArrayLength(Lines, Count + 1);
+      L := I - Start;
+      if (L > 0) and (Text[Start + L - 1] = #13) then L := L - 1;
+      Lines[Count] := Copy(Text, Start, L);
+      Count := Count + 1;
+      Start := I + 1;
+    end;
+  end;
+  if Start <= N then
+  begin
+    SetArrayLength(Lines, Count + 1);
+    L := N - Start + 1;
+    if (L > 0) and (Text[Start + L - 1] = #13) then L := L - 1;
+    Lines[Count] := Copy(Text, Start, L);
+  end;
+end;
+
+function JoinTextLines(const Lines: TArrayOfString): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    if I > 0 then Result := Result + #13#10;
+    Result := Result + Lines[I];
+  end;
+  if GetArrayLength(Lines) > 0 then Result := Result + #13#10;
+end;
+
+function EnsureLauncherBackup(const SrcPath, BackupDir, Name: String): Boolean;
+var
+  BakFile, FlagFile: String;
+begin
+  Result := True;
+  BakFile := AddBackslash(BackupDir) + Name;
+  FlagFile := BakFile + '.absent';
+  if FileExists(BakFile) or FileExists(FlagFile) then Exit;
+  if FileExists(SrcPath) then
+  begin
+    if not FileCopy(SrcPath, BakFile, False) then Result := False;
+  end
+  else
+  begin
+    if not SaveStringToFile(FlagFile, 'absent', False) then Result := False;
+  end;
+end;
+
+procedure RestoreLauncherBackup(const DstPath, BackupDir, Name: String; var Ok: Boolean);
+var
+  BakFile, FlagFile: String;
+begin
+  BakFile := AddBackslash(BackupDir) + Name;
+  FlagFile := BakFile + '.absent';
+  if FileExists(BakFile) then
+  begin
+    if not FileCopy(BakFile, DstPath, False) then Ok := False
+    else DeleteFile(BakFile);
+  end
+  else if FileExists(FlagFile) then
+  begin
+    if FileExists(DstPath) and (not DeleteFile(DstPath)) then Ok := False;
+    DeleteFile(FlagFile);
+  end;
+end;
+
+procedure InstallLauncherForVersion(const Ver: String);
+var
+  SrcDir, DstDir, BackupDir, SrcPath, DstPath, Compiler, LowerRaw,
+    MyExtPath, MyExtJsb, TrimLine, NewContent, JkmPath, FlagPath: String;
+  Raw: AnsiString;
+  Lines, OutLines: TArrayOfString;
+  I, N, InsertAt, ResultCode: Integer;
+  HasInclude, HasBinding, HasCommon, Found: Boolean;
+begin
+  SrcDir := GetPrebuiltDir(Ver);
+  DstDir := GetJawsUserSettingsDir(Ver);
+  BackupDir := GetPairBackupDir('Launcher', Ver);
+  ForceDirectories(DstDir);
+  ForceDirectories(BackupDir);
+
+  { 1. Shared pure-JAWS launcher module. }
+  SrcPath := AddBackslash(SrcDir) + 'GfjRvShared.jss';
+  DstPath := AddBackslash(DstDir) + 'GfjRvShared.jss';
+  if FileExists(SrcPath) then
+  begin
+    if not EnsureLauncherBackup(DstPath, BackupDir, 'GfjRvShared.jss') then
+      RaiseException('Could not back up ' + DstPath);
+    if not FileCopy(SrcPath, DstPath, False) then
+      RaiseException('Could not install ' + DstPath);
+  end;
+
+  { 2. myExtensions.jss / myExtensions.jsb without losing user or Leasey scripts. }
+  MyExtPath := AddBackslash(DstDir) + 'myExtensions.jss';
+  MyExtJsb := AddBackslash(DstDir) + 'myExtensions.jsb';
+  if not FileExists(MyExtPath) then
+  begin
+    if not EnsureLauncherBackup(MyExtPath, BackupDir, 'myExtensions.jss') then
+      RaiseException('Could not record missing ' + MyExtPath);
+    if not EnsureLauncherBackup(MyExtJsb, BackupDir, 'myExtensions.jsb') then
+      RaiseException('Could not record missing ' + MyExtJsb);
+    SrcPath := AddBackslash(SrcDir) + 'myExtensions.jss';
+    if FileExists(SrcPath) then
+      if not FileCopy(SrcPath, MyExtPath, False) then RaiseException('Could not install ' + MyExtPath);
+    SrcPath := AddBackslash(SrcDir) + 'myExtensions.jsb';
+    if FileExists(SrcPath) then
+      if not FileCopy(SrcPath, MyExtJsb, False) then RaiseException('Could not install ' + MyExtJsb);
+  end
+  else
+  begin
+    if not EnsureLauncherBackup(MyExtPath, BackupDir, 'myExtensions.jss') then
+      RaiseException('Could not back up ' + MyExtPath);
+    if not EnsureLauncherBackup(MyExtJsb, BackupDir, 'myExtensions.jsb') then
+      RaiseException('Could not back up ' + MyExtJsb);
+    if not LoadStringFromFile(MyExtPath, Raw) then
+      RaiseException('Could not read ' + MyExtPath);
+    LowerRaw := GfjLower(String(Raw));
+    HasInclude := Pos('include "gfjrvshared.jss"', LowerRaw) > 0;
+    if not HasInclude then
+    begin
+      NewContent := 'include "GfjRvShared.jss"' + #13#10 + String(Raw);
+      if not SaveStringToFile(MyExtPath, NewContent, False) then
+        RaiseException('Could not update ' + MyExtPath);
+      FlagPath := AddBackslash(BackupDir) + 'myExtensions.jss.gfjinc';
+      if not SaveStringToFile(FlagPath, 'added', False) then
+        RaiseException('Could not record launcher include state.');
+    end;
+    Compiler := FindJawsCompiler(Ver);
+    if Compiler <> '' then
+      Exec(Compiler, '"' + MyExtPath + '"', DstDir, SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+
+  { 3. default.jkm: never overwrite existing user or Leasey bindings. }
+  JkmPath := AddBackslash(DstDir) + 'default.jkm';
+  if not FileExists(JkmPath) then
+  begin
+    if not EnsureLauncherBackup(JkmPath, BackupDir, 'default.jkm') then
+      RaiseException('Could not record missing ' + JkmPath);
+    if not SaveStringToFile(JkmPath,
+      '[Common Keys]' + #13#10 + 'Control+Alt+Shift+G=GfjWorkspaceLauncher' + #13#10, False) then
+      RaiseException('Could not create ' + JkmPath);
+    FlagPath := AddBackslash(BackupDir) + 'default.jkm.gfjline';
+    SaveStringToFile(FlagPath, 'added', False);
+  end
+  else
+  begin
+    if not LoadStringFromFile(JkmPath, Raw) then
+      RaiseException('Could not read ' + JkmPath);
+    SplitTextLines(String(Raw), Lines);
+    N := GetArrayLength(Lines);
+    HasBinding := False;
+    HasCommon := False;
+    for I := 0 to N - 1 do
+    begin
+      TrimLine := Trim(Lines[I]);
+      if Pos('control+alt+shift+g=', GfjLower(TrimLine)) = 1 then HasBinding := True;
+      if GfjLower(TrimLine) = '[common keys]' then HasCommon := True;
+    end;
+    if not HasBinding then
+    begin
+      if not EnsureLauncherBackup(JkmPath, BackupDir, 'default.jkm') then
+        RaiseException('Could not back up ' + JkmPath);
+      if HasCommon then
+      begin
+        InsertAt := N;
+        Found := False;
+        for I := 0 to N - 1 do
+        begin
+          if (not Found) and (GfjLower(Trim(Lines[I])) = '[common keys]') then
+          begin
+            Found := True;
+            InsertAt := I + 1;
+          end;
+        end;
+        SetArrayLength(OutLines, N + 1);
+        for I := 0 to InsertAt - 1 do OutLines[I] := Lines[I];
+        OutLines[InsertAt] := 'Control+Alt+Shift+G=GfjWorkspaceLauncher';
+        for I := InsertAt to N - 1 do OutLines[I + 1] := Lines[I];
+      end
+      else
+      begin
+        SetArrayLength(OutLines, N + 2);
+        for I := 0 to N - 1 do OutLines[I] := Lines[I];
+        OutLines[N] := '[Common Keys]';
+        OutLines[N + 1] := 'Control+Alt+Shift+G=GfjWorkspaceLauncher';
+      end;
+      if not SaveStringToFile(JkmPath, JoinTextLines(OutLines), False) then
+        RaiseException('Could not update ' + JkmPath);
+      FlagPath := AddBackslash(BackupDir) + 'default.jkm.gfjline';
+      if not SaveStringToFile(FlagPath, 'added', False) then
+        RaiseException('Could not record launcher keymap state.');
+    end;
+  end;
+end;
+
+procedure RestoreLauncherForVersion(const Ver: String; var Failed: String);
+var
+  DstDir, BackupDir, MyExtPath, MyExtJsb, JkmPath, SharedPath, FlagPath: String;
+  Raw: AnsiString;
+  Lines, OutLines: TArrayOfString;
+  TrimLine, Compiler: String;
+  I, N, OutN, ResultCode: Integer;
+  Ok, HasMeaningful: Boolean;
+begin
+  DstDir := GetJawsUserSettingsDir(Ver);
+  BackupDir := GetPairBackupDir('Launcher', Ver);
+  Ok := True;
+
+  { 1. default.jkm: remove ONLY our exact launcher line. }
+  JkmPath := AddBackslash(DstDir) + 'default.jkm';
+  FlagPath := AddBackslash(BackupDir) + 'default.jkm.gfjline';
+  if FileExists(FlagPath) then
+  begin
+    if FileExists(JkmPath) then
+    begin
+      if LoadStringFromFile(JkmPath, Raw) then
+      begin
+        SplitTextLines(String(Raw), Lines);
+        N := GetArrayLength(Lines);
+        SetArrayLength(OutLines, N);
+        OutN := 0;
+        for I := 0 to N - 1 do
+        begin
+          TrimLine := Trim(Lines[I]);
+          if GfjLower(TrimLine) <> 'control+alt+shift+g=gfjworkspacelauncher' then
+          begin
+            OutLines[OutN] := Lines[I];
+            OutN := OutN + 1;
+          end;
+        end;
+        SetArrayLength(OutLines, OutN);
+        HasMeaningful := False;
+        for I := 0 to OutN - 1 do
+        begin
+          TrimLine := Trim(OutLines[I]);
+          if (TrimLine <> '') and (GfjLower(TrimLine) <> '[common keys]') then HasMeaningful := True;
+        end;
+        if (not HasMeaningful) and FileExists(AddBackslash(BackupDir) + 'default.jkm.absent') then
+        begin
+          if FileExists(JkmPath) and (not DeleteFile(JkmPath)) then Ok := False;
+        end
+        else
+        begin
+          if not SaveStringToFile(JkmPath, JoinTextLines(OutLines), False) then Ok := False;
+        end;
+      end
+      else Ok := False;
+    end;
+    DeleteFile(FlagPath);
+  end;
+
+  { 2. myExtensions.jss / myExtensions.jsb. }
+  MyExtPath := AddBackslash(DstDir) + 'myExtensions.jss';
+  MyExtJsb := AddBackslash(DstDir) + 'myExtensions.jsb';
+  FlagPath := AddBackslash(BackupDir) + 'myExtensions.jss.gfjinc';
+  if FileExists(FlagPath) then
+  begin
+    { Custom user/Leasey file: remove only the include we added and recompile natively. }
+    if FileExists(MyExtPath) then
+    begin
+      if LoadStringFromFile(MyExtPath, Raw) then
+      begin
+        SplitTextLines(String(Raw), Lines);
+        N := GetArrayLength(Lines);
+        SetArrayLength(OutLines, N);
+        OutN := 0;
+        for I := 0 to N - 1 do
+        begin
+          TrimLine := Trim(Lines[I]);
+          if GfjLower(TrimLine) <> 'include "gfjrvshared.jss"' then
+          begin
+            OutLines[OutN] := Lines[I];
+            OutN := OutN + 1;
+          end;
+        end;
+        SetArrayLength(OutLines, OutN);
+        HasMeaningful := False;
+        for I := 0 to OutN - 1 do
+        begin
+          TrimLine := Trim(OutLines[I]);
+          if (TrimLine <> '') and (Copy(TrimLine, 1, 1) <> ';') then HasMeaningful := True;
+        end;
+        if HasMeaningful then
+        begin
+          if not SaveStringToFile(MyExtPath, JoinTextLines(OutLines), False) then Ok := False;
+          Compiler := FindJawsCompiler(Ver);
+          if Compiler <> '' then
+            Exec(Compiler, '"' + MyExtPath + '"', DstDir, SW_HIDE, ewWaitUntilTerminated, ResultCode);
+          DeleteFile(AddBackslash(BackupDir) + 'myExtensions.jsb');
+          DeleteFile(AddBackslash(BackupDir) + 'myExtensions.jsb.absent');
+        end
+        else
+        begin
+          if FileExists(MyExtPath) and (not DeleteFile(MyExtPath)) then Ok := False;
+          RestoreLauncherBackup(MyExtJsb, BackupDir, 'myExtensions.jsb', Ok);
+        end;
+      end
+      else Ok := False;
+    end;
+    DeleteFile(FlagPath);
+  end
+  else
+  begin
+    if FileExists(AddBackslash(BackupDir) + 'myExtensions.jss.absent') then
+    begin
+      if FileExists(MyExtPath) and (not DeleteFile(MyExtPath)) then Ok := False;
+      RestoreLauncherBackup(MyExtJsb, BackupDir, 'myExtensions.jsb', Ok);
+      DeleteFile(AddBackslash(BackupDir) + 'myExtensions.jss.absent');
+    end
+    else
+    begin
+      RestoreLauncherBackup(MyExtJsb, BackupDir, 'myExtensions.jsb', Ok);
+      DeleteFile(AddBackslash(BackupDir) + 'myExtensions.jss.absent');
+    end;
+    DeleteFile(AddBackslash(BackupDir) + 'myExtensions.jss');
+  end;
+
+  { 3. Shared launcher module. }
+  SharedPath := AddBackslash(DstDir) + 'GfjRvShared.jss';
+  RestoreLauncherBackup(SharedPath, BackupDir, 'GfjRvShared.jss', Ok);
+
+  if not Ok then
+    RememberPair(Failed, 'Launcher', Ver)
+  else
+  begin
+    DeleteFile(AddBackslash(BackupDir) + 'myExtensions.jsb');
+    RemoveDir(BackupDir);
+  end;
+end;
+
+procedure RestoreLauncherPairs(const Pairs: String; var Failed: String);
+var
+  Year: Integer;
+  Ver: String;
+begin
+  for Year := 2024 to 2027 do
+  begin
+    Ver := IntToStr(Year);
+    if Pos(',' + 'Launcher' + Ver + ',', ',' + Pairs) > 0 then
+      RestoreLauncherForVersion(Ver, Failed);
+  end;
 end;
 
 procedure GetComponentFiles(const Component: String; var Files: TArrayOfString);
@@ -458,6 +830,11 @@ begin
           InstallComponentPair('Contacts', DetectedVersions[I]);
           RememberPair(PreviousPairs, 'Contacts', DetectedVersions[I]);
         end;
+        if WizardIsComponentSelected('launcher') then
+        begin
+          InstallLauncherForVersion(DetectedVersions[I]);
+          RememberPair(PreviousPairs, 'Launcher', DetectedVersions[I]);
+        end;
       end;
     end;
     if not SaveStringToFile(PairManifest(), PreviousPairs, False) then
@@ -481,6 +858,8 @@ begin
     if Pairs <> '' then
     begin
       Failed := '';
+      { Restore the launcher first so shared GfjRvShared.jss backup chains unwind cleanly. }
+      RestoreLauncherPairs(Pairs, Failed);
       RestorePairs('Gmail', Pairs, Failed);
       RestorePairs('Calendar', Pairs, Failed);
       RestorePairs('Contacts', Pairs, Failed);
