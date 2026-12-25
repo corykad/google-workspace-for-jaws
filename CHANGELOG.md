@@ -1,3 +1,8 @@
+
+## Unreleased hardening candidate
+
+- Spaced selected Gmail, Calendar and Contacts retries, skipped an unused Calendar details snapshot, and extended bounded Gmail compose-container lookup to find Subject in a deeper tree. The full standalone suite passed. Live coverage and open defects are recorded in HANDOFF.md and BUG_TRACKER.md.
+
 # Changelog
 
 ## 2.0.2 — Launcher hotkey

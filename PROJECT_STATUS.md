@@ -1,3 +1,5 @@
+> December 22 hardening remains in progress. See HANDOFF.md and BUG_TRACKER.md for the current candidate, live results, search-return comparison and open send-focus issue. No release approval.
+
 # Google Workspace for JAWS 2.0.0 acceptance
 
 Acceptance is scoped to CORYDESKTOP only. Other computers are outside this release gate. Production approval is pending. **Workspace (`TEST_MATRIX.csv`) has 256 Pass, 2 Not tested, and 1 historical Fail (`SRCH-03`) out of 259 cases (98.8% Pass).** **Contacts (`CONTACTS_TEST_MATRIX.csv`) has 21 Pass, 4 Not tested, and 0 Fail out of 25 cases (84.0% Pass).**

@@ -1274,7 +1274,16 @@ if GconLearnIsActive()
 	GconLearnHandleAction("new_contact")
 	return
 endIf
-if gbGconSuspended || !GconInContacts()
+if gbGconSuspended
+	TypeKey("Control+N")
+	return
+endIf
+if !GconInContacts()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts")
+		Say("Google Contacts tab is settling. Press Control+N again in a moment, or Control+Alt+N for a new browser window.", ot_screen_message)
+		return
+	endIf
 	TypeKey("Control+N")
 	return
 endIf

@@ -774,9 +774,10 @@ if giGcalJob == gcalJobEventChooserResult || giGcalJob == gcalJobCalendarToggleR
 			return
 		endIf
 	endIf
-	if giGcalAttempts > 1
-		giGcalAttempts = giGcalAttempts - 1
-		giGcalTimer = ScheduleFunction("GcalRunJob", 2)
+	if giGcalAttempts > 2
+		; Result jobs originally polled every two ticks. Charge the elapsed retry budget.
+		giGcalAttempts = giGcalAttempts - 2
+		giGcalTimer = ScheduleFunction("GcalRunJob", 4)
 	else
 		GcalCancelJob()
 	endIf
@@ -785,6 +786,16 @@ endIf
 
 if !GcalInCalendar() || GetAppMainWindow(GetFocus()) != ghGcalBrowser
 	GcalCancelJob()
+	return
+endIf
+
+if giGcalJob == gcalJobDetailsPosition
+	GcalCancelJob()
+	if IsVirtualPCCursor() && gsGcalDetailsContentID
+		GcalArmQuiet(4)
+		MoveToElementWithUniqueID(hexToDec(gsGcalDetailsContentID))
+		GcalClearQuiet()
+	endIf
 	return
 endIf
 
@@ -837,8 +848,9 @@ elif giGcalJob == gcalJobCopyFromList
 		return
 	endIf
 elif giGcalJob == gcalJobNewEvent
-	var object titleNode = doc.selectSingleNode(gcalEditorTitle)
-	if doc && titleNode
+	var object titleNode = Null()
+	if doc titleNode = doc.selectSingleNode(gcalEditorTitle) endIf
+	if titleNode
 		var string titleID = GcalAttr(titleNode, "fsID")
 		if titleID && !GcalInEditor() GcalFocusNodeByID(titleID) endIf
 		if GcalInEditor()
@@ -868,7 +880,7 @@ elif giGcalJob == gcalJobGoToDate || giGcalJob == gcalJobSearch
 		var object se = doc.selectSingleNode(gcalSearchEdit)
 		if se
 			GcalFocusNodeByID(GcalAttr(se, "fsID"))
-		elif giGcalAttempts == 20
+		elif giGcalAttempts <= 20 && giGcalAttempts > 16
 			var object sb = doc.selectSingleNode(gcalSearchBtn)
 			if sb
 				var string sbid = GcalAttr(sb, "fsID")
@@ -881,25 +893,13 @@ elif giGcalJob == gcalJobGoToDate || giGcalJob == gcalJobSearch
 		GcalCancelJob()
 		return
 	endIf
-elif giGcalJob == gcalJobDetailsPosition
-	GcalCancelJob()
-	if IsVirtualPCCursor() && gsGcalDetailsContentID
-		GcalArmQuiet(4)
-		MoveToElementWithUniqueID(hexToDec(gsGcalDetailsContentID))
-		GcalClearQuiet()
-	endIf
-	return
 elif giGcalJob == gcalJobRestoreFocus
 	if doc
 		if gsGcalPendingLabel == "Event discarded."
 			var object discardBtn = doc.selectSingleNode(gcalDiscardConfirmBtn)
 			if discardBtn
 				GcalActivateNodeByID(GcalAttr(discardBtn, "fsID"))
-				giGcalAttempts = giGcalAttempts - 1
-				if giGcalAttempts > 0
-					giGcalTimer = ScheduleFunction("GcalRunJob", 2)
-				endIf
-				return
+
 			endIf
 		endIf
 		if !doc.selectSingleNode(gcalPopupDialog) && !doc.selectSingleNode(gcalEditorSave) &&
@@ -979,13 +979,7 @@ elif giGcalJob == gcalJobConfirmCancelDone
 		var object cancelDiscardBtn = doc.selectSingleNode(gcalDiscardConfirmBtn)
 		if cancelDiscardBtn
 			GcalActivateNodeByID(GcalAttr(cancelDiscardBtn, "fsID"))
-			giGcalAttempts = giGcalAttempts - 1
-			if giGcalAttempts > 0
-				giGcalTimer = ScheduleFunction("GcalRunJob", 1)
-			endIf
-			return
-		endIf
-		if !doc.selectSingleNode(gcalEditorSave) && !doc.selectSingleNode(gcalDiscardConfirmBtn)
+		elif !doc.selectSingleNode(gcalEditorSave) && !doc.selectSingleNode(gcalDiscardConfirmBtn)
 			GcalCancelJob()
 			gbGcalEditorSnapshotValid = false
 			GcalRestoreCalendarFocus(doc)
@@ -1011,13 +1005,15 @@ elif giGcalJob == gcalJobConfirmDeleteDone
 	endIf
 endIf
 
-giGcalAttempts = giGcalAttempts - 1
+; A four-tick retry spends four of the original one-tick budget.
+giGcalAttempts = giGcalAttempts - 4
 if giGcalAttempts > 0
-	giGcalTimer = ScheduleFunction("GcalRunJob", 1)
+	giGcalTimer = ScheduleFunction("GcalRunJob", 4)
 else
 	var int timedOutJob = giGcalJob
 	GcalCancelJob()
 	GcalClearQuiet()
+	gsGcalPendingLabel = cscNull
 	if timedOutJob == gcalJobOpenDetails || timedOutJob == gcalJobOpenEdit ||
 		timedOutJob == gcalJobDeleteFromList || timedOutJob == gcalJobRsvpFromList ||
 		timedOutJob == gcalJobJoinFromList || timedOutJob == gcalJobCopyFromList
@@ -1028,7 +1024,7 @@ else
 		Say("Google Calendar did not confirm event deletion.", ot_error)
 	elif timedOutJob == gcalJobConfirmSaveDone
 		Say("Google Calendar did not confirm saving the event. Check for invalid fields or open dialogs.", ot_error)
-	elif timedOutJob == gcalJobConfirmCancelDone
+	elif timedOutJob == gcalJobConfirmCancelDone || timedOutJob == gcalJobRestoreFocus
 		Say("Google Calendar did not close the event editor.", ot_error)
 	endIf
 endIf

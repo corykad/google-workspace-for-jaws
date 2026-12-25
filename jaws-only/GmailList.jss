@@ -2180,6 +2180,8 @@ int function GfjManagedListActionXml(int action, string fallback)
 if !GfjCanNavigate()
 	if fallback == "Delete"
 		PerformScript JAWSDelete()
+	elif fallback == "Control+D" && !gbGfjSuspended && GfjInGmail() && (GfjInEditor() || GfjInInlineDraft())
+		Say("Use Escape to close or discard this draft.", ot_screen_message)
 	else
 		TypeKey(fallback)
 	endIf

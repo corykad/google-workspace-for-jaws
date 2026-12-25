@@ -776,12 +776,14 @@ EndFunction
 
 void function GconRunJob()
 giGconTimer = 0
+if !giGconJob return endIf
 if gbGconSuspended || !GconInContacts() || GetAppMainWindow(GetFocus()) != ghGconBrowser
 	GconCancelJob()
 	GconClearQuiet()
 	return
 endIf
-var object doc = GconDoc()
+var object doc = Null()
+if giGconJob != gconJobExportMenu doc = GconDoc() endIf
 if giGconJob == gconJobCreateMenu
 	if doc && GconIsEditorPage(doc)
 		GconCancelJob()
@@ -888,7 +890,7 @@ elif giGconJob == gconJobConfirmDiscard
 			if GconIsDetailsPage(doc)
 				GconHandleDetailsOpen(doc)
 			else
-				GconStartJob(gconJobReturnList, 25, 1)
+				GconStartJob(gconJobReturnList, 25, 4)
 			endIf
 			return
 		endIf
@@ -958,9 +960,10 @@ elif giGconJob == gconJobSearchFocus
 		endIf
 	endIf
 endIf
-giGconAttempts = giGconAttempts - 1
+; Four ticks consume two of the original two-tick retry intervals.
+giGconAttempts = giGconAttempts - 2
 if giGconAttempts > 0
-	giGconTimer = ScheduleFunction("GconRunJob", 2)
+	giGconTimer = ScheduleFunction("GconRunJob", 4)
 else
 	var int timedOutJob = giGconJob
 	GconCancelJob()
@@ -975,6 +978,13 @@ else
 	elif timedOutJob == gconJobExportMenu
 		StopSpeech()
 		Say("Could not open the selected contacts Export dialog.", ot_error)
+	elif timedOutJob == gconJobConfirmDiscard
+		Say("Google Contacts did not confirm discarding changes. Check whether the editor is open.", ot_error)
+	elif timedOutJob == gconJobConfirmDelete
+		Say("Google Contacts did not confirm moving the contact to Trash. Check before retrying.", ot_error)
+	elif timedOutJob == gconJobReturnList
+		gbGconReturningFromReader = false
+		Say("Google Contacts could not restore the list position.", ot_error)
 	elif timedOutJob == gconJobOpenEditor || timedOutJob == gconJobCreateMenu
 		StopSpeech()
 		Say("Could not open the contact editor.", ot_error)

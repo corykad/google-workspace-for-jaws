@@ -21,7 +21,7 @@ $null = [scriptblock]::Create($audit)
 Assert-Equal ($audit.Contains('31e_UIA_Cleanup_Discard')) $false 'Never discard an arbitrary visible draft'
 Assert-Equal ([regex]::Matches($audit, '-match \$auditSubject').Count) 3 'All draft row checks use the current audit subject'
 Assert-Equal ($audit.Contains('if (!$disc -or $afterDiscRep.ControlType')) $true 'Stop after an unsuccessful inline discard'
-Assert-Equal ($source -match '(?s)if !root && giGfjAttempts > 1\s+;[^\n]+\s+giGfjAttempts = giGfjAttempts - 1\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 2\)\s+return\s+endIf\s+GfjCancelJob\(\)\s+if !root \|\| GfjDraftKey\(root\) != gsGfjDraftControlID') $true 'Retry missing document before rechecking draft identity'
+Assert-Equal ($source -match '(?s)if !root && giGfjAttempts > 1\s+;[^\n]+\s+giGfjAttempts = giGfjAttempts - 1\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 4\)\s+return\s+endIf\s+GfjCancelJob\(\)\s+if !root \|\| GfjDraftKey\(root\) != gsGfjDraftControlID') $true 'Retry missing document before rechecking draft identity'
 Assert-Equal ($source -match '(?s)if bodyHint && StringContains\(line, bodyHint\)\s+done = true\s+elif StringContains\(line, "more message options"') $true 'Body text wins over header keywords'
 Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past unmatched body text'
 Assert-Equal ($source.Contains('GetObjectIA2UniqueID(0) == giGfjDraftFocusID') -and $source.Contains('editor.automationId == gsGfjDraftEditorID')) $true 'UIA discard requires both original editor identifiers'
@@ -100,6 +100,32 @@ Assert-Equal ($source -match '(?s)\(!gsGfjSearchReturningPath \|\| GetDocumentPa
 Assert-Equal ($source -match 'privatePath = "opaque:" \+ GfjRvOpaqueHash\(gsGfjComposeOriginPath\) endIf\s+IniWriteString\("NativeOrigin", "Path", privatePath,') $true 'Compose origin cannot write a Gmail search query to the INI through its document path'
 Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.jss syncs Gmail btb cursor via GfjMoveByBtb on Home/End/PageUp/PageDown so native Enter opens the exact focused row'
 Assert-Equal ($source.Contains('int function GfjFastExtendArrow(int step)') -and $source.Contains('int function GfjFastKeepArrow(int step)')) $true 'Shift+Up/Down and Ctrl+Up/Down use instant direct UIA selection without FSXMLDOM polling'
+# Retry guards prevent expensive confirmed-send and document searches on adjacent timer ticks.
+Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation \|\| giGfjJob == gfjVerifyMessage\s+var int readerDocAge = GetTickCount\(\) - giGfjLastReaderFullDocAt.*?readerDocAge < 400.*?ScheduleFunction\("GfjRunJob", 4\).*?return.*?giGfjLastReaderFullDocAt = GetTickCount\(\).*?GetFSXMLDomDocUnrestricted\(\)') $true 'Reader focus rescheduling cannot repeat full-document reads within 400 ms'
+$calendarActionSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
+$calendarEditorResult = [regex]::Match($calendarActionSource, '(?ms)^void function GcalHandleEditorAction\(.*?^EndFunction').Value
+Assert-Equal ($calendarEditorResult -ne '' -and $calendarEditorResult -notmatch 'GcalStartJob\(gcalJobConfirm(?:Save|Cancel)Done, \d+, 1\)') $true 'Calendar dialog results cannot schedule a full document read on the next tick'
+$draftContainerRunner = [regex]::Match($source, '(?ms)^object function GfjUiaDraftContainer\(\).*?^EndFunction').Value
+Assert-Equal ($draftContainerRunner -match 'while container && depth < 18' -and $draftContainerRunner -match 'if subjEl return container endIf' -and $draftContainerRunner -match 'fallbackBodyContainer = container' -and $draftContainerRunner -notmatch 'if subjEl \|\| \(bodyEl') $true 'Draft container continues searching for an outer Subject while preserving body fallback'
+$draftChoiceRunner = [regex]::Match($source, '(?ms)^void function GfjApplyDraftChoice\(\).*?^EndFunction').Value
+Assert-Equal ($draftChoiceRunner -match 'ScheduleFunction\("GfjRunJob", 4\)') $true 'Draft choice spaces unrestricted document retries'
+Assert-Equal ($source -match '(?s)if didFullDocumentRead \|\| giGfjJob == gfjDraftActivate \|\| giGfjJob == gfjDraftField\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 4\)') $true 'Gmail jobs space full document, draft activation and field lookup retries'
+$sendRunner = [regex]::Match($source, '(?ms)^int function GfjRunConfirmedSend\(\).*?^EndFunction').Value
+Assert-Equal ($sendRunner -match '(?s)giGfjAttempts <= 28.*?giGfjAttempts % 5.*?GfjInvokeUiaDraftButton' -and $sendRunner -match 'giGfjAttempts % 5.*?!GfjUiaDraftContainer') $true 'Confirmed send spaces UIA searches and retains a bounded timeout'
+foreach ($retryComponent in @(@('calendar\GcalCore.jss','Gcal'), @('contacts\GconCore.jss','Gcon'))) {
+    $retrySource = Get-Content -LiteralPath (Join-Path $PSScriptRoot $retryComponent[0]) -Raw
+    $retryRunner = [regex]::Match($retrySource, '(?s)void function ' + $retryComponent[1] + 'RunJob\(\).*?EndFunction').Value
+    Assert-Equal ($retryRunner -ne '' -and $retryRunner -notmatch ('ScheduleFunction\("' + $retryComponent[1] + 'RunJob", [12]\)')) $true "$($retryComponent[1]) job spaces document retries"
+    if ($retryComponent[1] -eq 'Gcal') { Assert-Equal ($retryRunner -match '(?s)if giGcalJob == gcalJobDetailsPosition.*?return\s+endIf\s+var object doc = GcalDoc\(\)') $true 'Calendar detail positioning avoids an unrestricted document read' }
+    if ($retryComponent[1] -eq 'Gcon') { Assert-Equal ($retryRunner -notmatch 'GconStartJob\(gconJobReturnList, 25, 1\)') $true 'Discard return cannot schedule another full document read on the next tick' }
+}
+
+$calendarJobSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw
+$contactsJobSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconCore.jss') -Raw
+Assert-Equal ($calendarJobSource -match '(?s)gcalJobNewEvent\s+var object titleNode = Null\(\)\s+if doc titleNode = doc.selectSingleNode') $true 'Calendar never queries a missing accessibility document'
+Assert-Equal ($calendarJobSource -match 'giGcalAttempts = giGcalAttempts - 4' -and $calendarJobSource -notmatch '(?s)GcalActivateNodeByID\(GcalAttr\((?:cancelDiscardBtn|discardBtn), "fsID"\)\)\s+giGcalAttempts') $true 'Calendar discard retries spend the common budget and always reach timeout cleanup'
+Assert-Equal ($contactsJobSource -match 'void function GconRunJob\(\)\s+giGconTimer = 0\s+if !giGconJob return endIf' -and $contactsJobSource -match 'giGconAttempts = giGconAttempts - 2') $true 'Contacts stale jobs return before snapshot and retry budget retains original duration'
+Assert-Equal ($sendRunner -match 'if gbGfjSendStatusObserved' -and ([regex]::Matches($sendRunner,'GfjFinishDraftAction\(gfjPromptSend, 2\)').Count -eq 1)) $true 'A disappeared draft cannot independently produce a successful send receipt'
 $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw
 $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
 Assert-Equal ($source.Contains('int function GfjRestoreReturnFocus()') -and $source.Contains('void function GfjOnAutoFinish()') -and $source.Contains('int function GfjGetVirtualLineNumber()') -and $source.Contains('int function GfjRestoreSavedVirtualLine(int targetLine, string targetText)') -and $source.Contains('GotoLineNumber(targetLine)') -and $source.Contains('int function GfjHasOpenDraft(object ByRef doc)') -and $source.Contains('int function GfjFocusOpenDraftBody(object ByRef doc)') -and $source.Contains('if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)') -and $compatSource.Contains('GfjOnAutoFinish()') -and $managerSource.Contains('GfjOnAutoFinish()')) $true 'Structural - application return, saved-line and draft helpers are present'
@@ -936,6 +962,15 @@ public static class GwlTestWinMsg {
     $calActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
     $calEnter = [regex]::Match($calActionsRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
     Assert-Equal ($calEnter.Contains('TypeCurrentScriptKey()') -and $calEnter.Contains('IsVirtualPCCursor()') -and !$calEnter.Contains('EnterKey()')) $true 'Calendar Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off'
+    $gmailActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw
+    $conActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconActions.jss') -Raw
+    $invokeBtnFn = [regex]::Match($gmailActionsRaw, '(?ims)^int function GfjInvokeUiaDraftButton\(.*?^EndFunction').Value
+    Assert-Equal ($invokeBtnFn.Contains('while container && depth < 18')) $true 'GfjInvokeUiaDraftButton matches GfjUiaDraftContainer 18-level ancestor bound'
+    $draftPromptFn = [regex]::Match($gmailActionsRaw, '(?ims)^int function GfjDraftPrompt\(.*?^EndFunction').Value
+    Assert-Equal ($draftPromptFn.Contains('if mode == gfjPromptSend && !existingDoc && GfjUiaDraftContainer()')) $true 'GfjDraftPrompt uses fast zero-XML UIA container check first on Ctrl+Enter send'
+    Assert-Equal ($gmailStandaloneRaw.Contains('GfjHasDialogAncestorFast() && GfjInEditor()') -and $gmailStandaloneRaw.Contains('GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast()')) $true 'Gmail web dialogs (such as Ctrl+K Insert Link) keep VPC off and pass Enter directly through in dialog edit fields'
+    Assert-Equal ($gmailStandaloneRaw.Contains('(GetFocus() == ghGfjReaderBodyDocument && !StringIsBlank(gsGfjNativeReaderFingerprint))')) $true 'Gmail Escape recognizes verified restricted reader even after Refresh or shell ID reassignment'
+    Assert-Equal ($calActionsRaw.Contains('Google Calendar tab is settling.') -and $calActionsRaw.Contains('Already in an event editor.') -and $conActionsRaw.Contains('Google Contacts tab is settling.') -and $gmailStandaloneRaw.Contains('Close the current draft or dialog before replying.')) $true 'Ctrl+N and Ctrl+R never leak New Window or Reload Tab while settling or inside editors'
 
     # Static JSL call-graph & prototype audit against the oldest installed JAWS baseline (prevents dangling prototypes from hiding runtime "unknown function call" errors).
     $baselineVer = @('2024', '2025', '2026', '2027') | Where-Object {
