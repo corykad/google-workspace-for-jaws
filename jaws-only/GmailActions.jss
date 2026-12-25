@@ -1491,6 +1491,13 @@ elif GfjCanNavigate()
 		return
 	endIf
 	TypeKey("/")
+elif !gbGfjSuspended && GfjInGmail()
+	; Preserve Ctrl+E rich-text center alignment inside Message Body, but block Chrome address-bar jump in To/Subject/dialogs.
+	if GfjInEditor() && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))), "message body")
+		TypeKey("Control+E")
+	else
+		Say("Close compose or dialog before searching mail.", ot_screen_message)
+	endIf
 else
 	TypeKey("Control+E")
 endIf

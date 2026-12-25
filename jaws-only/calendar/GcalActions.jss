@@ -484,7 +484,16 @@ if GcalLearnIsActive()
 	GcalLearnHandleAction("save")
 	return
 endIf
-if gbGcalSuspended || !GcalInCalendar()
+if gbGcalSuspended
+	TypeCurrentScriptKey()
+	return
+endIf
+if !GcalInCalendar()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")
+		Say("Open or create an event before saving.", ot_screen_message)
+		return
+	endIf
 	TypeCurrentScriptKey()
 	return
 endIf

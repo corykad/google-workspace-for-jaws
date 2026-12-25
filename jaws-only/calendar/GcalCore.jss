@@ -1194,7 +1194,21 @@ GcalStartJob(gcalJobGoToDate, 20, 1)
 EndScript
 
 Script GcalSearch ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("search")
+	return
+endIf
 if !GcalCanNavigate()
+	if !gbGcalSuspended && (GcalInCalendar() ||
+		(GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")))
+		if GcalInEditor() && StringContainsCaseInsensitive(GetObjectName(SOURCE_CACHED_DATA), "Search")
+			TypeKey("Control+A")
+		else
+			Say("Close the event editor or dialog before searching Calendar.", ot_screen_message)
+		endIf
+		return
+	endIf
 	TypeKey("Control+E")
 	return
 endIf

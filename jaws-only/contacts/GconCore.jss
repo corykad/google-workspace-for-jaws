@@ -32,6 +32,7 @@ prototype int function GconInDetailsVirtualReader()
 prototype int function GconCurrentTabIdentity()
 prototype int function GconReaderOwnsCurrentDocument()
 prototype void function GconDropStaleReaderContext()
+prototype void function GconInvalidateListCache()
 prototype int function GconLearnIsActive()
 prototype int function GconLearnSpeakHintIfActive()
 prototype void function GconLearnHandleAction(string actionKey)
@@ -160,7 +161,15 @@ globals
 	string gsGconCardBodyText,
 	int giGconLastHeaderField,
 	int giGconLastHeaderTime,
-	string gsGconLastHeaderVal
+	string gsGconLastHeaderVal,
+	int giGconCacheCount,
+	stringArray gsGconCacheFocusIDs,
+	stringArray gsGconCacheSummaries,
+	stringArray gsGconCacheFingerprints,
+	stringArray gsGconCacheNames,
+	handle ghGconCacheDoc,
+	string gsGconCachePath,
+	int giGconCacheStamp
 
 script ScriptFileName()
 ScriptAndAppNames("Google Contacts standalone " + gconVersion)
@@ -390,6 +399,7 @@ EndFunction
 
 void function GconStartJob(int job, optional int attempts, optional int delayTicks)
 GconCancelJob()
+GconInvalidateListCache()
 if job != gconJobOpenDetails gbGconAwaitSavedDetails = false endIf
 ghGconDocument = GetFocus()
 ghGconBrowser = GetAppMainWindow(ghGconDocument)
@@ -574,15 +584,89 @@ GconClearQuiet()
 return false
 EndFunction
 
+void function GconInvalidateListCache()
+giGconCacheCount = 0
+ghGconCacheDoc = Null()
+gsGconCachePath = cscNull
+giGconCacheStamp = 0
+EndFunction
+
+void function GconPopulateListCache(object ByRef rows, handle docHwnd, string curPath)
+if !rows || rows.length < 2 || rows.length > 250
+	GconInvalidateListCache()
+	return
+endIf
+var int total = rows.length
+gsGconCacheFocusIDs = new stringArray[total]
+gsGconCacheSummaries = new stringArray[total]
+gsGconCacheFingerprints = new stringArray[total]
+gsGconCacheNames = new stringArray[total]
+var int i
+for i = 1 to total
+	var object r = rows.item(i - 1)
+	var object cb = r.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
+	var string fid = GconAttr(cb, "fsID")
+	if !fid fid = GconAttr(r, "fsID") endIf
+	gsGconCacheFocusIDs[i] = fid
+	gsGconCacheSummaries[i] = GconRowSummary(r, i, total)
+	gsGconCacheFingerprints[i] = GconRowFingerprint(r)
+	gsGconCacheNames[i] = GconNodeText(cb)
+endFor
+giGconCacheCount = total
+ghGconCacheDoc = docHwnd
+gsGconCachePath = curPath
+giGconCacheStamp = GetTickCount()
+EndFunction
+
+int function GconTryCachedMoveList(int delta)
+if giGconCacheCount < 3 || GetFocus() != ghGconCacheDoc || GetDocumentPath() != gsGconCachePath
+	return false
+endIf
+var int age = GetTickCount() - giGconCacheStamp
+if age < 0 || age > 5000 return false endIf
+var int liveID = GetObjectIA2UniqueID(0)
+if !liveID return false endIf
+var int cur = 0, int i
+for i = 1 to giGconCacheCount
+	if gsGconCacheFocusIDs[i] && hexToDec(gsGconCacheFocusIDs[i]) == liveID
+		cur = i
+		i = giGconCacheCount + 1
+	endIf
+endFor
+if cur < 1 return false endIf
+var int target = cur + delta
+; Fall back to live DOM at the top/bottom boundaries so Google Contacts virtual scrolling discovers newly mounted rows.
+if target < 2 || target > giGconCacheCount - 1 return false endIf
+var string targetID = gsGconCacheFocusIDs[target]
+if !targetID return false endIf
+GconArmQuiet(8)
+if GconFocusNodeByID(targetID)
+	giGconOriginIndex = target
+	gsGconOriginFingerprint = gsGconCacheFingerprints[target]
+	gsGconOriginName = gsGconCacheNames[target]
+	StopSpeech()
+	Say(gsGconCacheSummaries[target], ot_screen_message)
+	return true
+endIf
+GconClearQuiet()
+GconInvalidateListCache()
+return false
+EndFunction
+
 int function GconMoveList(int delta)
 if !GconCanNavigateList() return false endIf
+if (delta == 1 || delta == -1) && GconTryCachedMoveList(delta)
+	return true
+endIf
 var object doc = GconDoc()
 if !doc || GconIsEditorPage(doc) || GconIsDetailsPage(doc) return false endIf
 var object rows = doc.selectNodes(gconRowContainers)
 if !rows || !rows.length
+	GconInvalidateListCache()
 	Say("No contacts are shown in this list.", ot_screen_message)
 	return true
 endIf
+GconPopulateListCache(rows, GetFocus(), GetDocumentPath())
 var int cur = GconFocusedRowIndex(rows)
 var int nextIdx = 1
 if cur <= 0

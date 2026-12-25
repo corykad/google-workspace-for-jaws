@@ -2180,8 +2180,10 @@ int function GfjManagedListActionXml(int action, string fallback)
 if !GfjCanNavigate()
 	if fallback == "Delete"
 		PerformScript JAWSDelete()
-	elif fallback == "Control+D" && !gbGfjSuspended && GfjInGmail() && (GfjInEditor() || GfjInInlineDraft())
+	elif fallback == "Control+D" && !gbGfjSuspended && GfjInGmail() && (GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast())
 		Say("Use Escape to close or discard this draft.", ot_screen_message)
+	elif fallback == "Control+Shift+A" && !gbGfjSuspended && GfjInGmail() && (GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast())
+		Say("Close compose or dialog before archiving.", ot_screen_message)
 	else
 		TypeKey(fallback)
 	endIf
@@ -2769,7 +2771,17 @@ if GfjLearnIsActive()
 	GfjLearnHandleAction("spam")
 	return
 endIf
-if gbGfjSuspended || !GfjCanNavigate()
+if gbGfjSuspended
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+if !GfjCanNavigate()
+	if GfjInGmail() || (GetObjectSubtypeCode() != wt_edit &&
+		(StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), " - Gmail") ||
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), " Mail - ")))
+		Say("Close compose or dialog before reporting spam.", ot_screen_message)
+		return
+	endIf
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
 endIf

@@ -1370,7 +1370,16 @@ if GconLearnIsActive()
 	GconLearnHandleAction("save_contact")
 	return
 endIf
-if gbGconSuspended || !GconInContacts()
+if gbGconSuspended
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+if !GconInContacts()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts")
+		Say("Open or create a contact before saving.", ot_screen_message)
+		return
+	endIf
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
 endIf
@@ -1421,7 +1430,16 @@ if GconLearnIsActive()
 	GconLearnHandleAction("search")
 	return
 endIf
-if gbGconSuspended || !GconInContacts()
+if gbGconSuspended
+	TypeKey("Control+E")
+	return
+endIf
+if !GconInContacts()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts")
+		Say("Google Contacts tab is settling. Try again in a moment.", ot_screen_message)
+		return
+	endIf
 	TypeKey("Control+E")
 	return
 endIf
@@ -1542,6 +1560,7 @@ if cur > 0
 	var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 	if cb
 		var int wasChecked = (GconAttr(cb, "checked") == "true" || GconAttr(cb, "aria-checked") == "true")
+		GconInvalidateListCache()
 		GconArmQuiet(5)
 		GconArmLiveMute(8)
 		GconActivateNodeByID(GconAttr(cb, "fsID"))
@@ -1557,6 +1576,7 @@ endIf
 EndScript
 
 void function GconDoDelete()
+GconInvalidateListCache()
 if gbGconSuspended || !GconInContacts() || GconInEditor() || GconIsFocusOnMenu() || GconHasModalDialog()
 	PerformScript JAWSDelete()
 	return
