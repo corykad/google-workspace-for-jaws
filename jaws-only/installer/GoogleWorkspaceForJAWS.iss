@@ -384,7 +384,7 @@ begin
   if FileExists(BakFile) or FileExists(FlagFile) then Exit;
   if FileExists(SrcPath) then
   begin
-    if not FileCopy(SrcPath, BakFile, False) then Result := False;
+    if not CopyFile(SrcPath, BakFile, False) then Result := False;
   end
   else
   begin
