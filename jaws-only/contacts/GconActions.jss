@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.2.2 - Contact details reader, streamlined Outlook editor,
+; Google Contacts for JAWS 1.3.0 - Contact details reader, streamlined Outlook editor,
 ; direct field shortcuts, search, labels/views, duplicates, import/export, and Gmail/Calendar integration.
 
 string function GconEditorFieldValue(object ByRef node)
@@ -426,9 +426,11 @@ gsGconActivePersonPath = GetDocumentPath()
 if !GconReaderOwnsCurrentDocument()
 	gbGconInDetailsReader = false
 	GconClearCardCache()
+	GconFrActual("EnterOpenDetails", "ownership-rejected-page-fallback", true)
 	Say("Contact details opened on the page.", ot_screen_message)
 	return
 endIf
+GconFrActual("EnterOpenDetails", "virtual-reader-open", false)
 gsGconCardAccount = GconDetectAccountIndex(doc)
 var object empNode = doc.selectSingleNode(gconDetailsEmployment)
 gsGconCardName = GconGetDetailsHeading(doc)
@@ -1044,10 +1046,12 @@ if GconCanNavigateList()
 			if !clickTarget clickTarget = row endIf
 			GconArmQuiet(16)
 			GconArmLiveMute(14)
+			GconFrExpect("EnterOpenDetails", "open-details-virtual-reader")
 			if GconActivateNodeByID(GconAttr(clickTarget, "fsID"))
 				GconStartJob(gconJobOpenDetails, 35, 2)
 				return
 			endIf
+			GconFrActual("EnterOpenDetails", "activate-row-failed", true)
 			GconClearQuiet()
 		endIf
 	endIf
@@ -1274,7 +1278,16 @@ if GconLearnIsActive()
 	GconLearnHandleAction("new_contact")
 	return
 endIf
-if gbGconSuspended || !GconInContacts()
+if gbGconSuspended
+	TypeKey("Control+N")
+	return
+endIf
+if !GconInContacts()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts")
+		Say("Google Contacts tab is settling. Press Control+N again in a moment, or Control+Alt+N for a new browser window.", ot_screen_message)
+		return
+	endIf
 	TypeKey("Control+N")
 	return
 endIf
@@ -1361,7 +1374,16 @@ if GconLearnIsActive()
 	GconLearnHandleAction("save_contact")
 	return
 endIf
-if gbGconSuspended || !GconInContacts()
+if gbGconSuspended
+	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
+	return
+endIf
+if !GconInContacts()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts")
+		Say("Open or create a contact before saving.", ot_screen_message)
+		return
+	endIf
 	if GetCurrentScriptKeyName() TypeCurrentScriptKey() endIf
 	return
 endIf
@@ -1412,7 +1434,16 @@ if GconLearnIsActive()
 	GconLearnHandleAction("search")
 	return
 endIf
-if gbGconSuspended || !GconInContacts()
+if gbGconSuspended
+	TypeKey("Control+E")
+	return
+endIf
+if !GconInContacts()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Contacts")
+		Say("Google Contacts tab is settling. Try again in a moment.", ot_screen_message)
+		return
+	endIf
 	TypeKey("Control+E")
 	return
 endIf
@@ -1533,6 +1564,7 @@ if cur > 0
 	var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
 	if cb
 		var int wasChecked = (GconAttr(cb, "checked") == "true" || GconAttr(cb, "aria-checked") == "true")
+		GconInvalidateListCache()
 		GconArmQuiet(5)
 		GconArmLiveMute(8)
 		GconActivateNodeByID(GconAttr(cb, "fsID"))
@@ -1548,6 +1580,7 @@ endIf
 EndScript
 
 void function GconDoDelete()
+GconInvalidateListCache()
 if gbGconSuspended || !GconInContacts() || GconInEditor() || GconIsFocusOnMenu() || GconHasModalDialog()
 	PerformScript JAWSDelete()
 	return

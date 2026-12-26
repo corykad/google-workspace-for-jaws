@@ -113,6 +113,7 @@ globals
 	int gbGfjSingleMessage,
 	int giGfjTimer,
 	int giGfjAttempts,
+	int giGfjLastReaderFullDocAt,
 	int giGfjMinimum,
 	int gbGfjExpandRequested,
 	int gbGfjThreadFromList,
@@ -233,7 +234,163 @@ globals
 	string gsGfjSendTrace,
 	int gbGfjHelpViewerActive,
 	int gbGfjHelpPrevVpc,
-	int gbGfjHelpFromList
+	int gbGfjHelpFromList,
+	int giGfjFrMode,
+	stringArray gaGfjFrRing,
+	int giGfjFrHead,
+	int giGfjFrPending,
+	string gsGfjFrAct,
+	string gsGfjFrExp,
+	int giGfjFrStart
+
+int function GfjFrActive()
+if giGfjFrMode == 0
+	if IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0
+		giGfjFrMode = 1
+	else
+		giGfjFrMode = 2
+	endIf
+endIf
+return giGfjFrMode == 1
+EndFunction
+
+string function GfjFrSafeRoute()
+var string p = StringLower(GetDocumentPath())
+if StringContains(p, "#search") || StringContains(p, "#apps") || StringContains(p, "#advanced-search")
+	return "#search"
+elif StringContains(p, "#inbox/") || StringContains(p, "#all/") || StringContains(p, "#sent/") || StringContains(p, "#label/")
+	return "#thread"
+elif StringContains(p, "#drafts")
+	return "#drafts"
+elif StringContains(p, "#sent")
+	return "#sent"
+elif StringContains(p, "#trash")
+	return "#trash"
+elif StringContains(p, "#spam")
+	return "#spam"
+elif StringContains(p, "#inbox")
+	return "#inbox"
+endIf
+return "#other"
+EndFunction
+
+string function GfjFrState()
+return "cls=" + GetWindowClass(GetFocus()) +
+	" dom=" + GetDomainName() +
+	" route=" + GfjFrSafeRoute() +
+	" sub=" + IntToString(GetObjectSubtypeCode()) +
+	" vpc=" + IntToString(IsVirtualPCCursor()) +
+	" forms=" + IntToString(IsFormsModeActive()) +
+	" vpcOpt=" + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
+	" restr=" + IntToString(IsVirtualDocumentViewRestricted()) +
+	" virt=" + IntToString(gbConversationMessageIsVirtualized) +
+	" rdr=" + gsGfjReaderDiag +
+	" job=" + IntToString(giGfjJob) +
+	" att=" + IntToString(giGfjAttempts) +
+	" msg=" + IntToString(GetFocusedGMailThreadMessageID())
+EndFunction
+
+void function GfjFrFlush(string reason)
+if giGfjFrPending <= 0 && !reason return endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return endIf
+var string dir = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS"
+if !fso.FolderExists(dir)
+	fso.CreateFolder(dir)
+endIf
+var string logPath = dir + "\\flight-recorder.log"
+if fso.FileExists(logPath)
+	var object existing = fso.GetFile(logPath)
+	if existing && existing.Size > 2097152
+		var string prevPath = dir + "\\flight-recorder.prev.log"
+		if fso.FileExists(prevPath) fso.DeleteFile(prevPath, true) endIf
+		fso.MoveFile(logPath, prevPath)
+	endIf
+endIf
+var object ts = fso.OpenTextFile(logPath, 8, true)
+if !ts return endIf
+if giGfjFrPending > 0
+	var int count = giGfjFrPending
+	if count > 20 count = 20 endIf
+	var int startSlot = giGfjFrHead - count + 1
+	while startSlot <= 0 startSlot = startSlot + 20 endWhile
+	var int idx = 0
+	while idx < count
+		var int slot = startSlot + idx
+		while slot > 20 slot = slot - 20 endWhile
+		if gaGfjFrRing[slot]
+			ts.WriteLine(gaGfjFrRing[slot])
+		endIf
+		idx = idx + 1
+	endWhile
+	giGfjFrPending = 0
+endIf
+if reason
+	ts.WriteLine("[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + reason + "] " + GfjFrState())
+endIf
+ts.Close()
+EndFunction
+
+void function GfjFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+if !GfjFrActive() && !forceFlush return endIf
+if !giGfjFrHead
+	gaGfjFrRing = new stringArray[21]
+endIf
+giGfjFrHead = giGfjFrHead + 1
+if giGfjFrHead > 20 giGfjFrHead = 1 endIf
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + tag + "] action=" + action +
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GfjFrState()
+giGfjFrPending = giGfjFrPending + 1
+if forceFlush || giGfjFrPending >= 20
+	GfjFrFlush(cscNull)
+endIf
+EndFunction
+
+void function GfjFrExpect(string action, string expected)
+if !GfjFrActive() return endIf
+gsGfjFrAct = action
+gsGfjFrExp = expected
+giGfjFrStart = GetTickCount()
+EndFunction
+
+void function GfjFrActual(string action, string actual, int isError)
+if !GfjFrActive() return endIf
+var int elapsed = 0
+var string exp = "normal"
+if gsGfjFrAct == action && giGfjFrStart > 0
+	elapsed = GetTickCount() - giGfjFrStart
+	if elapsed < 0 elapsed = 0 endIf
+	exp = gsGfjFrExp
+	gsGfjFrAct = cscNull
+endIf
+var string tag = "OK"
+var int flushNow = isError
+if isError
+	tag = "MISMATCH"
+elif elapsed >= 1000
+	tag = "STALL"
+	flushNow = true
+endIf
+GfjFrPush(tag, action, exp, actual, elapsed, flushNow)
+EndFunction
+
+Script GfjMarkBugSnapshot ()
+if IsSameScript()
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni, true)
+		giGfjFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gfjConfirmIni, true)
+		giGfjFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
+Say("Bug snapshot saved to flight recorder.", ot_screen_message)
+EndScript
 
 void function GfjSendTrace(string eventName)
 if !gbGfjSendTraceEnabled || StringLength(gsGfjSendTrace) > 10000 return endIf
@@ -373,8 +530,9 @@ if StringLower(GetDomainName()) == "mail.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "mail.google.com") return true endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
-if !StringIsBlank(GfjRvExtractAccountFromTitle(title)) &&
-	(StringContainsCaseInsensitive(title, " - Gmail") || StringContainsCaseInsensitive(title, " Mail - "))
+if (!StringIsBlank(GfjRvExtractAccountFromTitle(title)) &&
+	(StringContainsCaseInsensitive(title, " - Gmail") || StringContainsCaseInsensitive(title, " Mail - "))) ||
+	StringStartsWith(title, "Gmail - ") || StringContainsCaseInsensitive(title, " - Gmail - ")
 	return true
 endIf
 return false
@@ -1391,6 +1549,8 @@ if !targetFound
 	; so we do not re-restrict and reset the user's reading cursor.
 	if readableBodies == 1 && soleReadableID
 		giGfjReaderBodyID = soleReadableID
+		var int curShellID = GetFocusedGMailThreadMessageID()
+		if curShellID giGfjReaderShellID = curShellID endIf
 		return true
 	endIf
 	if !giGfjReaderBodyID && bodies.length <= 1
@@ -1483,7 +1643,10 @@ if snapToAnchor
 		restored = true
 	endIf
 	if !restored
+		GfjFrPush("FALLBACK", "ReaderRelock", "preserve-current-line", "fell-back-to-top-line-1", 0, true)
 		MoveToElementWithUniqueID(targetBodyID)
+	else
+		GfjFrPush("OK", "ReaderRelock", "preserve-current-line", "line-preserved-row-" + IntToString(GetCursorRow()), 0, false)
 	endIf
 	GfjRememberReaderAnchor()
 endIf
@@ -1713,7 +1876,10 @@ if !GfjIsNativeRestrictionHolding()
 				!(curLine && GfjFindLineInRestrictedBuffer(curLine, curRow, curBlankOffset)) &&
 				!(giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)) &&
 				!(gsGfjReaderAnchorText && GfjFindLineInRestrictedBuffer(gsGfjReaderAnchorText, giGfjReaderAnchorRow, 0))
+				GfjFrPush("FALLBACK", "BoundaryVerify", "preserve-current-line", "fell-back-to-top-line-1", 0, true)
 				MoveToElementWithUniqueID(giGfjReaderBodyID)
+			else
+				GfjFrPush("OK", "BoundaryVerify", "preserve-current-line", "line-preserved-row-" + IntToString(GetCursorRow()), 0, false)
 			endIf
 			GfjRememberReaderAnchor()
 			GfjSendTrace("native-boundary-reapplied:" + IntToString(IsVirtualDocumentViewRestricted()))
@@ -1919,6 +2085,7 @@ GfjRememberReaderAnchor()
 GfjScheduleNativeBoundaryVerify(1)
 gsGfjReaderDiag = "positioned"
 GfjSendTrace("body-start:" + IntToString(IsVirtualDocumentViewRestricted()))
+GfjFrActual("OpenMessage", "positioned-restr-" + IntToString(IsVirtualDocumentViewRestricted()), !IsVirtualDocumentViewRestricted() || IsFormsModeActive())
 StopSpeech()
 SayLine()
 return true
@@ -1945,6 +2112,7 @@ GfjSendTrace("rich-body-markers:" + IntToString(body.selectNodes(".//*[@fsText='
 EndScript
 
 void function GfjGoBackToList(optional object doc, optional string prefix)
+GfjFrExpect("EscapeReturnList", "restore-list-row")
 GfjClearReaderSettling()
 if giGfjVpcOffTimer
 	UnScheduleFunction(giGfjVpcOffTimer)
@@ -2123,7 +2291,7 @@ EndFunction
 void function GfjInvokeBack(object ByRef doc)
 if gbGfjBackRequested
 	giGfjBackAttempts = giGfjBackAttempts + 1
-	if giGfjBackAttempts == 6 && GfjThreadList(doc)
+	if giGfjBackAttempts == 2 && GfjThreadList(doc)
 		; Native Gmail shortcut is a fallback only while the conversation is still visible.
 		GfjArmQuietBack()
 		SilentlyToggleVPC(0)
@@ -2186,7 +2354,10 @@ EndFunction
 
 void function GfjRunJob()
 giGfjTimer = 0
+var int didFullDocumentRead = false
 if !giGfjJob return endIf
+var int tickStart = GetTickCount()
+var int activeJob = giGfjJob
 if giGfjJob == gfjSendConfirmWait
 	GfjCheckSendConfirmResult()
 	return
@@ -2313,7 +2484,17 @@ else
 			doc = GetFSXMLDomDoc()
 		endIf
 		if !doc
+			; Open focus events can reschedule a reader snapshot early.
+			if giGfjJob == gfjReadConversation || giGfjJob == gfjVerifyMessage
+				var int readerDocAge = GetTickCount() - giGfjLastReaderFullDocAt
+				if giGfjLastReaderFullDocAt && readerDocAge >= 0 && readerDocAge < 400
+					giGfjTimer = ScheduleFunction("GfjRunJob", 4)
+					return
+				endIf
+				giGfjLastReaderFullDocAt = GetTickCount()
+			endIf
 			GfjSendTrace("get-unrestricted-doc")
+			didFullDocumentRead = true
 			doc = GetFSXMLDomDocUnrestricted()
 		endIf
 	endIf
@@ -2469,7 +2650,7 @@ else
 				return
 			endIf
 		elif giGfjJob == gfjResumeList
-			if GetFocus() == ghGfjOriginDocument &&
+			if (!ghGfjOriginDocument || GetFocus() == ghGfjOriginDocument || GetAppMainWindow(GetFocus()) == ghGfjBrowser) &&
 				(!gsGfjSearchReturningPath || GetDocumentPath() == gsGfjSearchReturningPath) && GfjRestoreRow(doc)
 				if gbGfjMoveTempSelected
 					gbGfjMoveTempSelected = false
@@ -2486,6 +2667,7 @@ else
 			endIf
 		elif giGfjJob == gfjReturn
 			if GfjRestoreRow(doc)
+				GfjFrActual("EscapeReturnList", "row-restored", false)
 				GfjCancelJob()
 				GfjForgetConversation()
 				return
@@ -2498,10 +2680,19 @@ else
 		endIf
 	endIf
 endIf
+var int tickElapsed = GetTickCount() - tickStart
+if tickElapsed >= 450
+	GfjFrPush("STALL", "GfjRunJob:" + IntToString(activeJob), "tick<450ms", "tick-blocked", tickElapsed, true)
+endIf
 giGfjAttempts = giGfjAttempts - 1
 if giGfjAttempts > 0
-	giGfjTimer = ScheduleFunction("GfjRunJob", 1)
+	if didFullDocumentRead || giGfjJob == gfjDraftActivate || giGfjJob == gfjDraftField
+		giGfjTimer = ScheduleFunction("GfjRunJob", 4)
+	else
+		giGfjTimer = ScheduleFunction("GfjRunJob", 1)
+	endIf
 else
+	GfjFrPush("TIMEOUT", "GfjRunJob:" + IntToString(giGfjJob), "job-complete", "attempts-exhausted", tickElapsed, true)
 	if giGfjJob == gfjThread || giGfjJob == gfjAttachments
 		Say("JAWS could not identify every message. The Gmail conversation is still open.", ot_error)
 		if gbConversationMessageIsVirtualized RestoreConversationMessageRestriction() endIf
@@ -2546,6 +2737,8 @@ EndFunction
 void function GfjStartJob(int job)
 GfjCancelSearchSort()
 GfjCancelJob()
+; A new reader operation owns its own snapshot interval.
+if job == gfjReadConversation || job == gfjVerifyMessage giGfjLastReaderFullDocAt = 0 endIf
 ghGfjDocument = GetFocus()
 ghGfjBrowser = GetAppMainWindow(ghGfjDocument)
 giGfjJob = job
@@ -2571,6 +2764,7 @@ if (job == gfjReadConversation || job == gfjListCompose) && GetObjectSubtypeCode
 	GfjClearSavedReturnPosition(true)
 	GfjStartJob(job)
 	if job == gfjReadConversation
+		GfjFrExpect("OpenMessage", "restricted-body-line-1")
 		gbGfjReadingSearchResult = GfjSearchResultsTitle()
 		giGfjAttempts = 60
 		gsGfjReaderDiag = "row-fast"
@@ -2601,6 +2795,7 @@ if !subjectCell subjectCell = row.selectSingleNode("(TableCell[@role='gridcell']
 var string cellID = GetGMailNodeAttribute(subjectCell, "fsID")
 GfjStartJob(job)
 if job == gfjReadConversation
+	GfjFrExpect("OpenMessage", "restricted-body-line-1")
 	gbGfjReadingSearchResult = GfjSearchResultsTitle()
 	giGfjAttempts = 60
 	gsGfjReaderDiag = "row"
@@ -2644,6 +2839,19 @@ EndFunction
 int function GfjHandleEnter()
 if GfjLearnIsActive()
 	GfjLearnHandleAction("enter")
+	return true
+endIf
+if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && IsOnWebPage() && IsVirtualPCCursor() &&
+	GfjInGmail() && GfjHasDialogAncestorFast() && GfjInEditor()
+	; Inside a Gmail web dialog edit field (such as Ctrl+K "Edit or Insert link"),
+	; turn VPC off and pass Enter directly to Gmail so it completes the dialog action
+	; instead of merely toggling Forms Mode.
+	SilentlyToggleVPC(0)
+	if GetCurrentScriptKeyName()
+		TypeCurrentScriptKey()
+	else
+		TypeKey("Enter")
+	endIf
 	return true
 endIf
 if !gbGfjSuspended && !InHJDialog() && !UserBufferIsActive() && IsOnWebPage() && !IsVirtualPCCursor() &&
@@ -2748,8 +2956,9 @@ if ghGfjSearchDocument && ghGfjSearchDocument == GetFocus() && GfjInGmail() && !
 	endIf
 endIf
 var int inRestrictedReader = (gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() &&
-	!GfjInEditor() && !GfjInInlineDraft() && GetFocusedGMailThreadMessageID() &&
-	GetFocusedGMailThreadMessageID() == giGfjReaderShellID)
+	!GfjInEditor() && !GfjInInlineDraft() &&
+	((GetFocusedGMailThreadMessageID() && GetFocusedGMailThreadMessageID() == giGfjReaderShellID) ||
+	(GetFocus() == ghGfjReaderBodyDocument && !StringIsBlank(gsGfjNativeReaderFingerprint))))
 var object doc
 if !inRestrictedReader && !gbGfjSuspended && GfjInGmail() && !IsFocusOnMenu()
 	doc = GetFSXMLDomDocUnrestricted()
@@ -2981,6 +3190,17 @@ else
 		PerformScript VirtualFind()
 	elif needsMessage && GfjCanNavigate() && (original == "Control+R" || original == "Control+Shift+R")
 		Say("Open a conversation to reply or focus a message row.", ot_screen_message)
+	elif !gbGfjSuspended && (GfjInGmail() ||
+		(GetObjectSubtypeCode() != wt_edit &&
+		(StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), " - Gmail") ||
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), " Mail - "))))
+		if original == "Control+N"
+			Say("Close the current draft or dialog first, or press Control+Alt+N for a new browser window.", ot_screen_message)
+		elif original == "Control+R" || original == "Control+Shift+R"
+			Say("Close the current draft or dialog before replying.", ot_screen_message)
+		else
+			TypeKey(original)
+		endIf
 	else
 		TypeKey(original)
 	endIf
@@ -3511,7 +3731,7 @@ EndScript
 int function GfjShouldKeepVirtualCursor()
 if gbGfjSuspended || InHJDialog() || UserBufferIsActive() return true endIf
 if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row return false endIf
-if GfjInEditor() || GfjInInlineDraft() return false endIf
+if GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast() return false endIf
 if giGfjJob == gfjComposeField || giGfjJob == gfjListCompose || giGfjJob == gfjDraftField return false endIf
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted() return true endIf
 if giGfjJob == gfjReadConversation || giGfjJob == gfjVerifyMessage || giGfjReaderSettlingTimer return true endIf
@@ -3527,7 +3747,7 @@ if gbGfjSuspended || giGfjJob || InHJDialog() || UserBufferIsActive() || IsFocus
 endIf
 var int sub = GetObjectSubtypeCode()
 if sub == wt_row return false endIf
-if GfjInEditor() || GfjInInlineDraft()
+if GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast()
 	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
 		SilentlyToggleVPC(0)
 	endIf
@@ -3677,6 +3897,7 @@ GfjScheduleReturnRestore(4)
 EndFunction
 
 void function GfjOnAutoFinish()
+GfjFrFlush("AUTO_FINISH")
 GfjLearnStop(true)
 GfjSendTrace("auto-finish")
 GfjRestoreManageSpeech()

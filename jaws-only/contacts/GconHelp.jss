@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.2.2 - Structured In-Process Help Center, Keyboard Reference, and Context Help
+; Google Contacts for JAWS 1.3.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside contacts.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GconFormatHelpForUserBuffer(string bodyHtml)

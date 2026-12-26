@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.2.2"
+	gfjGlobalVersion = "1.3.0"
 
 void function GfjGlobalOpenTarget(string target)
 var object sh = CreateObject("Shell.Application")
@@ -752,6 +752,9 @@ endIf
 EndFunction
 
 Script GfjWorkspaceLauncher ()
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+var string frLabel = "Diagnostics - Enable Flight Recorder"
+if frOn frLabel = "Diagnostics - Disable Flight Recorder (Currently ON)" endIf
 var string items =
 	"Mail (Gmail)" + LIST_ITEM_SEPARATOR +
 	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
@@ -759,7 +762,8 @@ var string items =
 	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
 	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
-	"Help - Open Full User Guide"
+	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
+	frLabel
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gfjGlobalVersion + " - Launcher", false, 1)
 if choice == 1
 	GfjGlobalOpenTarget("https://mail.google.com")
@@ -779,6 +783,14 @@ elif choice == 7
 		GfjGlobalOpenTarget(guide)
 	else
 		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws")
+	endIf
+elif choice == 8
+	if frOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		Say("Flight recorder disabled. Restart JAWS or switch tabs to apply.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		Say("Flight recorder enabled. Logs save to LocalAppData GmailForJAWS flight-recorder.log. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
 	endIf
 endIf
 EndScript

@@ -223,7 +223,7 @@ if text != "message sent" && text != "message sent." &&
 	!StringStartsWith(text, "message sent ") && !StringStartsWith(text, "message sent.")
 	return false
 endIf
-if giGfjJob != gfjSendConfirmed || !gbGfjConfirmedSendInvoked || GetFocus() != ghGfjDocument || !GfjInGmail()
+if giGfjJob != gfjSendConfirmed || !gbGfjConfirmedSendInvoked || GetAppMainWindow(GetFocus()) != ghGfjBrowser || !GfjInGmail()
 	GfjSendTrace("native-" + source + "-outside-gate")
 	; An older queued feedback timer may finish after this send is announced.
 	var int receiptAge = GetTickCount() - giGfjCompletedSendAt
@@ -231,6 +231,15 @@ if giGfjJob != gfjSendConfirmed || !gbGfjConfirmedSendInvoked || GetFocus() != g
 		receiptAge >= 0 && receiptAge < gfjSendFeedbackMs && !gbGfjSuspended && GfjInGmail()
 		GfjSendTrace("late-status-suppressed")
 		return true
+	endIf
+	; If Gmail sent a draft outside gfjSendConfirmed (e.g. manual Send button click) and dropped focus
+	; onto an unnamed Inbox group, schedule gfjResumeList so focus lands cleanly on an Inbox row.
+	if !gbGfjSuspended && !giGfjJob && GfjInGmail() && !GfjInEditor() &&
+		!GetFocusedGMailThreadMessageID() && GetObjectSubtypeCode() != wt_row
+		ghGfjOriginDocument = GetFocus()
+		gsGfjReturnPrefix = cscNull
+		GfjStartJob(gfjResumeList)
+		giGfjAttempts = 12
 	endIf
 	return false
 endIf
@@ -241,6 +250,7 @@ EndFunction
 
 void function GfjStartConfirmedSend()
 GfjCancelJob()
+GfjFrExpect("CtrlEnterSend", "invoke-send-and-restore-focus")
 gbGfjConfirmedSendInvoked = false
 gbGfjSendStatusObserved = false
 ghGfjCompletedSendDoc = Null()
@@ -248,34 +258,53 @@ GfjStartJob(gfjSendConfirmed)
 GfjSendTrace("confirm-accepted")
 GfjArmSendFeedback()
 ; GfjStartJob already owns the scheduled callback.
-giGfjAttempts = 80
+giGfjAttempts = 40
 EndFunction
 
 int function GfjRunConfirmedSend()
 if !gbGfjConfirmedSendInvoked
+	; Give Chrome up to 500ms zero-XML to restore draft focus after closing the JAWS confirm dialog.
+	if !GfjInEditor() && !GfjInInlineDraft() && giGfjAttempts > 35
+		return false
+	endIf
+	if giGfjAttempts <= 28
+		GfjCancelJob()
+		GfjConfirmedSendTimedOut()
+		return true
+	endIf
+	; Limit expensive ancestor and descendant UIA searches to spaced attempts.
+	if (giGfjAttempts % 5) != 0 return false endIf
 	; An accessibility event can arrive synchronously during Invoke.
 	gbGfjConfirmedSendInvoked = true
 	GfjSendTrace("invoke")
 	if GfjInvokeUiaDraftButton("Send")
 		return false
 	endIf
-	var object doc = GetFSXMLDomDocUnrestricted()
-	var object root = GfjDraftRoot(doc)
-	if root
-		var object sendBtn = root.selectSingleNode(gfjSendControl)
-		if sendBtn && GfjSendOnControl(sendBtn)
-			gbGfjConfirmedSendInvoked = true
-			return false
+	; Never call GetFSXMLDomDocUnrestricted() on every 100ms tick (80x full-DOM dumps freeze JAWS for ~30s).
+	; Try the XML fallback at most twice, spaced apart, and abort cleanly if Send still cannot be invoked.
+	if giGfjAttempts == 35 || giGfjAttempts == 30
+		var object doc = GetFSXMLDomDocUnrestricted()
+		var object root = GfjDraftRoot(doc)
+		if root
+			var object sendBtn = root.selectSingleNode(gfjSendControl)
+			if sendBtn && GfjSendOnControl(sendBtn)
+				gbGfjConfirmedSendInvoked = true
+				return false
+			endIf
 		endIf
 	endIf
 	gbGfjConfirmedSendInvoked = false
 	gbGfjSendStatusObserved = false
 	return false
 endIf
-if gbGfjSendStatusObserved && !GfjUiaDraftContainer()
-	GfjCancelJob()
-	GfjFinishDraftAction(gfjPromptSend, 2)
-	return true
+if gbGfjSendStatusObserved
+	if GetObjectSubtypeCode() == wt_row || (!GfjInEditor() && (giGfjAttempts % 5) == 0 && !GfjUiaDraftContainer())
+		GfjCancelJob()
+		GfjFinishDraftAction(gfjPromptSend, 2)
+		return true
+	endIf
+; A closed editor is not a send receipt. Wait for Gmail's actual Message sent
+; status, then report an unverified outcome on timeout without invoking Send again.
 endIf
 return false
 EndFunction
@@ -283,8 +312,10 @@ EndFunction
 void function GfjConfirmedSendTimedOut()
 GfjEndDeleteFeedback()
 if !gbGfjConfirmedSendInvoked
+	GfjFrActual("CtrlEnterSend", "send-button-not-invoked", true)
 	Say("JAWS could not activate the Send button. The draft is still open.", ot_error)
 else
+	GfjFrActual("CtrlEnterSend", "send-status-unverified", true)
 	Say("JAWS could not verify that Gmail sent the message. Check the conversation or Sent before retrying.", ot_error)
 endIf
 EndFunction
@@ -361,13 +392,21 @@ if focused
 	var object expansion = focused.GetExpandCollapsePattern()
 	if expansion && expansion.ExpandCollapseState == ExpandCollapseState_Expanded return false endIf
 endIf
-var object root = GfjDraftRoot(existingDoc)
-var string ownerID = GfjDraftKey(root)
-if !root || !ownerID
-	if mode != gfjPromptSend || !GfjUiaDraftContainer()
-		return false
-	endIf
+var object root = Null()
+var string ownerID = cscNull
+; Fast zero-XML path for Ctrl+Enter send: avoid dumping a 1,000-node unrestricted DOM when UIA already
+; identifies the unique focused Compose/Reply draft (To, Cc, Bcc, Subject, or Message Body).
+if mode == gfjPromptSend && !existingDoc && GfjUiaDraftContainer()
 	ownerID = "uia-draft"
+else
+	root = GfjDraftRoot(existingDoc)
+	ownerID = GfjDraftKey(root)
+	if !root || !ownerID
+		if mode != gfjPromptSend || !GfjUiaDraftContainer()
+			return false
+		endIf
+		ownerID = "uia-draft"
+	endIf
 endIf
 gsGfjDraftEditorID = cscNull
 giGfjDraftFocusID = GetObjectIA2UniqueID(0)
@@ -416,7 +455,8 @@ if !btnCond return false endIf
 var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
 var object container = focused
 var int depth = 0
-while container && depth < 14
+; Match GfjUiaDraftContainer depth bound (18) so Send/Discard works from deeply nested Body or Subject fields.
+while container && depth < 18
 	if container.controlType == UIA_DocumentControlTypeId || container.controlType == UIA_WindowControlTypeId
 		return false
 	endIf
@@ -464,7 +504,8 @@ var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId,
 var object container = focused
 var object fallbackBodyContainer = Null()
 var int depth = 0
-while container && depth < 14
+; Compose body may be nested 14 ancestors below its Subject field.
+while container && depth < 18
 	if container.controlType == UIA_DocumentControlTypeId || container.controlType == UIA_WindowControlTypeId
 		return fallbackBodyContainer
 	endIf
@@ -488,9 +529,9 @@ while container && depth < 14
 		if hasSend == 1 && hasDiscard == 1
 			var object bodyEl = GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 5)
 			var object subjEl = GfjFindUiaDraftFieldByType(container, UIA_EditControlTypeId, 4)
-			if subjEl || (bodyEl && (container.ariaRole == "region" || container.ariaRole == "dialog" || container.ariaRole == "form"))
-				return container
-			endIf
+			; Prefer the ancestor containing Subject. A nested compose region can contain
+			; the body and buttons while Subject belongs to the outer dialog.
+			if subjEl return container endIf
 			if bodyEl && !fallbackBodyContainer
 				fallbackBodyContainer = container
 			endIf
@@ -842,6 +883,7 @@ var string status
 if mode == gfjPromptSend
 	status = "Message sent."
 	GfjSendTrace("finish-send")
+	GfjFrActual("CtrlEnterSend", "message-sent-confirmed", false)
 	; Bind late status suppression to the document whose scripted send completed.
 	if gbGfjConfirmedSendInvoked && gbGfjSendStatusObserved
 		ghGfjCompletedSendDoc = GetFocus()
@@ -885,6 +927,7 @@ if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 			GfjForgetConversation()
 			gsGfjReturnPrefix = status
 			ghGfjOriginDocument = GetFocus()
+			GfjFrPush("FALLBACK", "PostDraftFocus", "focused-inbox-row", "unnamed-group-recovering-via-resume-list", 0, false)
 			GfjStartJob(gfjResumeList)
 			GfjSendTrace("list-recovery")
 			giGfjAttempts = 16
@@ -922,7 +965,7 @@ endIf
 if !root && giGfjAttempts > 1
 	; Chrome focus can return before the accessibility document does.
 	giGfjAttempts = giGfjAttempts - 1
-	giGfjTimer = ScheduleFunction("GfjRunJob", 2)
+	giGfjTimer = ScheduleFunction("GfjRunJob", 4)
 	return
 endIf
 GfjCancelJob()
@@ -968,12 +1011,12 @@ if GfjInvokeUiaDraftButton(buttonName)
 	gsGfjDraftDiag = gsGfjDraftDiag + ";uia1"
 	giGfjDraftActivateStage = 1
 	GfjStartJob(gfjDraftActivate)
-	giGfjAttempts = 18
+	giGfjAttempts = 10
 else
 	gsGfjDraftDiag = gsGfjDraftDiag + ";uia0"
 	giGfjDraftActivateStage = 0
 	GfjStartJob(gfjDraftActivate)
-	giGfjAttempts = 18
+	giGfjAttempts = 10
 	PerformActionOnElementWithID(Action_makeVisible, decID)
 	PerformActionOnElementWithID(Action_setFocus, decID)
 endIf
@@ -1048,9 +1091,11 @@ if GfjLearnIsActive()
 endIf
 if !gbGfjSuspended && GfjInGmail()
 	if !GfjDraftPrompt(gfjPromptSend)
+		GfjFrPush("MISMATCH", "CtrlEnterSend", "identify-draft-send-control", "no-send-control:" + gsGfjDraftDiag, 0, true)
 		Say("JAWS could not identify the focused draft's Send control. " + gsGfjDraftDiag, ot_error)
 	endIf
 else
+	GfjFrPush("FALLBACK", "CtrlEnterSend", "in-gmail-draft-send", "passthrough-ctrl-enter", 0, true)
 	TypeKey("Control+Enter")
 endIf
 EndScript
@@ -1083,6 +1128,12 @@ EndScript
 
 Script GfjInbox ()
 if !GfjInGmail() || gbGfjSuspended
+	if !gbGfjSuspended && GetObjectSubtypeCode() != wt_edit &&
+		(StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), " - Gmail") ||
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), " Mail - "))
+		Say("Gmail tab is settling. Try again in a moment.", ot_screen_message)
+		return
+	endIf
 	TypeKey("Control+Shift+I")
 	return
 endIf
@@ -1447,6 +1498,13 @@ elif GfjCanNavigate()
 		return
 	endIf
 	TypeKey("/")
+elif !gbGfjSuspended && GfjInGmail()
+	; Preserve Ctrl+E rich-text center alignment inside Message Body, but block Chrome address-bar jump in To/Subject/dialogs.
+	if GfjInEditor() && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))), "message body")
+		TypeKey("Control+E")
+	else
+		Say("Close compose or dialog before searching mail.", ot_screen_message)
+	endIf
 else
 	TypeKey("Control+E")
 endIf
@@ -1565,7 +1623,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.2.2 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.3.0 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

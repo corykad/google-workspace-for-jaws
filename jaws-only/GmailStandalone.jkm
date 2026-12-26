@@ -1,5 +1,6 @@
 [Common Keys]
 Control+Alt+Shift+G=GfjWorkspaceLauncher
+Control+Alt+Shift+D=GfjMarkBugSnapshot
 Control+Shift+F12=GfjProfileCheck
 RightArrow=GfjOpenThread
 Alt+Shift+T=GfjThreadChooser
@@ -63,6 +64,7 @@ Alt+Shift+F1=GfjHelpCenter
 Alt+Shift+F2=GfjLearningCenter
 
 [Laptop Keys]
+Control+Alt+Shift+D=GfjMarkBugSnapshot
 Home=GfjListHome
 End=GfjListEnd
 PageUp=GfjListPageUp
@@ -98,6 +100,7 @@ Control+Comma=GfjPriorConversation
 Control+P=GfjPrint
 
 [Virtual Keys]
+Control+Alt+Shift+D=GfjMarkBugSnapshot
 Home=GfjListHome
 End=GfjListEnd
 PageUp=GfjListPageUp

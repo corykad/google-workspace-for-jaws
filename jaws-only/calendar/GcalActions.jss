@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.2.2 - Event details, creation, editing, deletion, RSVP, meeting links, and calendars.
+; Google Calendar for JAWS 1.0.0 - Event details, creation, editing, deletion, RSVP, meeting links, and calendars.
 
 string function GcalBuildEventSummary(object ByRef dlg)
 if !dlg return cscNull endIf
@@ -218,7 +218,7 @@ if giGcalEditorCloseChoice == 2
 		GcalArmQuiet(18)
 		GcalArmLiveMute(25)
 		if GcalActivateNodeByID(GcalAttr(saveBtn, "fsID"))
-			GcalStartJob(gcalJobConfirmSaveDone, 45, 1)
+			GcalStartJob(gcalJobConfirmSaveDone, 45, 4)
 			return
 		endIf
 		GcalClearQuiet()
@@ -231,12 +231,12 @@ elif giGcalEditorCloseChoice == 3
 		GcalArmLiveMute(25)
 		GcalActivateNodeByID(GcalAttr(cancelBtn, "fsID"))
 		gsGcalPendingLabel = "Event discarded."
-		GcalStartJob(gcalJobConfirmCancelDone, 25, 1)
+		GcalStartJob(gcalJobConfirmCancelDone, 25, 4)
 		return
 	endIf
 	TypeKey("Escape")
 	gsGcalPendingLabel = "Event discarded."
-	GcalStartJob(gcalJobConfirmCancelDone, 20, 1)
+	GcalStartJob(gcalJobConfirmCancelDone, 20, 4)
 endIf
 EndFunction
 
@@ -432,14 +432,26 @@ if GcalLearnIsActive()
 	GcalLearnHandleAction("new_event")
 	return
 endIf
-if gbGcalSuspended || !GcalInCalendar()
+if gbGcalSuspended
+	TypeKey("Control+N")
+	return
+endIf
+if !GcalInCalendar()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")
+		GcalFrPush("MISMATCH", "CtrlNNewEvent", "open-event-editor", "blocked-tab-settling", 0, true)
+		Say("Google Calendar tab is settling. Press Control+N again in a moment, or Control+Alt+N for a new browser window.", ot_screen_message)
+		return
+	endIf
 	TypeKey("Control+N")
 	return
 endIf
 if GcalInEditor()
-	TypeKey("Control+N")
+	GcalFrPush("MISMATCH", "CtrlNNewEvent", "open-event-editor", "already-in-editor", 0, false)
+	Say("Already in an event editor. Save or close this event first, or press Control+Alt+N for a new browser window.", ot_screen_message)
 	return
 endIf
+GcalFrExpect("CtrlNNewEvent", "open-event-editor-title")
 var object doc = GcalDoc()
 if doc && doc.selectSingleNode(gcalPopupCloseBtn)
 	GcalActivateNodeByID(GcalAttr(doc.selectSingleNode(gcalPopupCloseBtn), "fsID"))
@@ -475,7 +487,16 @@ if GcalLearnIsActive()
 	GcalLearnHandleAction("save")
 	return
 endIf
-if gbGcalSuspended || !GcalInCalendar()
+if gbGcalSuspended
+	TypeCurrentScriptKey()
+	return
+endIf
+if !GcalInCalendar()
+	if GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")
+		Say("Open or create an event before saving.", ot_screen_message)
+		return
+	endIf
 	TypeCurrentScriptKey()
 	return
 endIf

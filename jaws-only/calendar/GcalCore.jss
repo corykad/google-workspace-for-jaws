@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.2.2 - Core navigation, view switching, and speech hygiene.
+; Google Calendar for JAWS 1.3.0 - Core navigation, view switching, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as calendar.google.com.jsb.
 
 include "hjConst.jsh"
@@ -38,7 +38,7 @@ prototype void function GcalLearnCheckContextGuard()
 prototype void function GcalLearnCheckFirstRun()
 
 const
-	gcalVersion = "1.2.2",
+	gcalVersion = "1.3.0",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
@@ -145,10 +145,143 @@ globals
 	int giGcalEdStamp,
 	string gsGcalDiag,
 	int gbGcalHelpViewerActive,
-	int gbGcalHelpPrevVpc
+	int gbGcalHelpPrevVpc,
+	int giGcalFrMode,
+	stringArray gaGcalFrRing,
+	int giGcalFrHead,
+	int giGcalFrPending,
+	string gsGcalFrAct,
+	string gsGcalFrExp,
+	int giGcalFrStart
 
 script ScriptFileName()
 ScriptAndAppNames("Google Calendar standalone " + gcalVersion)
+EndScript
+
+int function GcalFrActive()
+if giGcalFrMode == 0
+	if IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0
+		giGcalFrMode = 1
+	else
+		giGcalFrMode = 2
+	endIf
+endIf
+return giGcalFrMode == 1
+EndFunction
+
+string function GcalFrState()
+return "cls=" + GetWindowClass(GetFocus()) +
+	" dom=" + GetDomainName() +
+	" sub=" + IntToString(GetObjectSubtypeCode()) +
+	" vpc=" + IntToString(IsVirtualPCCursor()) +
+	" forms=" + IntToString(IsFormsModeActive()) +
+	" vpcOpt=" + IntToString(GetJCFOption(OPT_VIRTUAL_PC_CURSOR)) +
+	" restr=" + IntToString(IsVirtualDocumentViewRestricted()) +
+	" rdr=" + IntToString(gbGcalInDetailsReader) +
+	" job=" + IntToString(giGcalJob) +
+	" att=" + IntToString(giGcalAttempts)
+EndFunction
+
+void function GcalFrFlush(string reason)
+if giGcalFrPending <= 0 && !reason return endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return endIf
+var string dir = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS"
+if !fso.FolderExists(dir)
+	fso.CreateFolder(dir)
+endIf
+var string logPath = dir + "\\flight-recorder.log"
+if fso.FileExists(logPath)
+	var object existing = fso.GetFile(logPath)
+	if existing && existing.Size > 2097152
+		var string prevPath = dir + "\\flight-recorder.prev.log"
+		if fso.FileExists(prevPath) fso.DeleteFile(prevPath, true) endIf
+		fso.MoveFile(logPath, prevPath)
+	endIf
+endIf
+var object ts = fso.OpenTextFile(logPath, 8, true)
+if !ts return endIf
+if giGcalFrPending > 0
+	var int count = giGcalFrPending
+	if count > 20 count = 20 endIf
+	var int startSlot = giGcalFrHead - count + 1
+	while startSlot <= 0 startSlot = startSlot + 20 endWhile
+	var int idx = 0
+	while idx < count
+		var int slot = startSlot + idx
+		while slot > 20 slot = slot - 20 endWhile
+		if gaGcalFrRing[slot]
+			ts.WriteLine(gaGcalFrRing[slot])
+		endIf
+		idx = idx + 1
+	endWhile
+	giGcalFrPending = 0
+endIf
+if reason
+	ts.WriteLine("[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CALENDAR] [" + reason + "] " + GcalFrState())
+endIf
+ts.Close()
+EndFunction
+
+void function GcalFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+if !GcalFrActive() && !forceFlush return endIf
+if !giGcalFrHead
+	gaGcalFrRing = new stringArray[21]
+endIf
+giGcalFrHead = giGcalFrHead + 1
+if giGcalFrHead > 20 giGcalFrHead = 1 endIf
+gaGcalFrRing[giGcalFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CALENDAR] [" + tag + "] action=" + action +
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GcalFrState()
+giGcalFrPending = giGcalFrPending + 1
+if forceFlush || giGcalFrPending >= 20
+	GcalFrFlush(cscNull)
+endIf
+EndFunction
+
+void function GcalFrExpect(string action, string expected)
+if !GcalFrActive() return endIf
+gsGcalFrAct = action
+gsGcalFrExp = expected
+giGcalFrStart = GetTickCount()
+EndFunction
+
+void function GcalFrActual(string action, string actual, int isError)
+if !GcalFrActive() return endIf
+var int elapsed = 0
+var string exp = "normal"
+if gsGcalFrAct == action && giGcalFrStart > 0
+	elapsed = GetTickCount() - giGcalFrStart
+	if elapsed < 0 elapsed = 0 endIf
+	exp = gsGcalFrExp
+	gsGcalFrAct = cscNull
+endIf
+var string tag = "OK"
+var int flushNow = isError
+if isError
+	tag = "MISMATCH"
+elif elapsed >= 800
+	tag = "STALL"
+	flushNow = true
+endIf
+GcalFrPush(tag, action, exp, actual, elapsed, flushNow)
+EndFunction
+
+Script GcalMarkBugSnapshot ()
+if IsSameScript()
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		giGcalFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		giGcalFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+GcalFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
+Say("Bug snapshot saved to flight recorder.", ot_screen_message)
 EndScript
 
 object function GcalDoc()
@@ -297,6 +430,7 @@ GcalLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
+GcalFrFlush("AUTO_FINISH")
 GcalLearnStop(true)
 AutoFinishEvent()
 EndFunction
@@ -774,9 +908,10 @@ if giGcalJob == gcalJobEventChooserResult || giGcalJob == gcalJobCalendarToggleR
 			return
 		endIf
 	endIf
-	if giGcalAttempts > 1
-		giGcalAttempts = giGcalAttempts - 1
-		giGcalTimer = ScheduleFunction("GcalRunJob", 2)
+	if giGcalAttempts > 2
+		; Result jobs originally polled every two ticks. Charge the elapsed retry budget.
+		giGcalAttempts = giGcalAttempts - 2
+		giGcalTimer = ScheduleFunction("GcalRunJob", 4)
 	else
 		GcalCancelJob()
 	endIf
@@ -785,6 +920,18 @@ endIf
 
 if !GcalInCalendar() || GetAppMainWindow(GetFocus()) != ghGcalBrowser
 	GcalCancelJob()
+	return
+endIf
+
+var int tickStart = GetTickCount()
+var int activeJob = giGcalJob
+if giGcalJob == gcalJobDetailsPosition
+	GcalCancelJob()
+	if IsVirtualPCCursor() && gsGcalDetailsContentID
+		GcalArmQuiet(4)
+		MoveToElementWithUniqueID(hexToDec(gsGcalDetailsContentID))
+		GcalClearQuiet()
+	endIf
 	return
 endIf
 
@@ -837,8 +984,9 @@ elif giGcalJob == gcalJobCopyFromList
 		return
 	endIf
 elif giGcalJob == gcalJobNewEvent
-	var object titleNode = doc.selectSingleNode(gcalEditorTitle)
-	if doc && titleNode
+	var object titleNode = Null()
+	if doc titleNode = doc.selectSingleNode(gcalEditorTitle) endIf
+	if titleNode
 		var string titleID = GcalAttr(titleNode, "fsID")
 		if titleID && !GcalInEditor() GcalFocusNodeByID(titleID) endIf
 		if GcalInEditor()
@@ -868,7 +1016,7 @@ elif giGcalJob == gcalJobGoToDate || giGcalJob == gcalJobSearch
 		var object se = doc.selectSingleNode(gcalSearchEdit)
 		if se
 			GcalFocusNodeByID(GcalAttr(se, "fsID"))
-		elif giGcalAttempts == 20
+		elif giGcalAttempts <= 20 && giGcalAttempts > 16
 			var object sb = doc.selectSingleNode(gcalSearchBtn)
 			if sb
 				var string sbid = GcalAttr(sb, "fsID")
@@ -881,25 +1029,13 @@ elif giGcalJob == gcalJobGoToDate || giGcalJob == gcalJobSearch
 		GcalCancelJob()
 		return
 	endIf
-elif giGcalJob == gcalJobDetailsPosition
-	GcalCancelJob()
-	if IsVirtualPCCursor() && gsGcalDetailsContentID
-		GcalArmQuiet(4)
-		MoveToElementWithUniqueID(hexToDec(gsGcalDetailsContentID))
-		GcalClearQuiet()
-	endIf
-	return
 elif giGcalJob == gcalJobRestoreFocus
 	if doc
 		if gsGcalPendingLabel == "Event discarded."
 			var object discardBtn = doc.selectSingleNode(gcalDiscardConfirmBtn)
 			if discardBtn
 				GcalActivateNodeByID(GcalAttr(discardBtn, "fsID"))
-				giGcalAttempts = giGcalAttempts - 1
-				if giGcalAttempts > 0
-					giGcalTimer = ScheduleFunction("GcalRunJob", 2)
-				endIf
-				return
+
 			endIf
 		endIf
 		if !doc.selectSingleNode(gcalPopupDialog) && !doc.selectSingleNode(gcalEditorSave) &&
@@ -979,13 +1115,7 @@ elif giGcalJob == gcalJobConfirmCancelDone
 		var object cancelDiscardBtn = doc.selectSingleNode(gcalDiscardConfirmBtn)
 		if cancelDiscardBtn
 			GcalActivateNodeByID(GcalAttr(cancelDiscardBtn, "fsID"))
-			giGcalAttempts = giGcalAttempts - 1
-			if giGcalAttempts > 0
-				giGcalTimer = ScheduleFunction("GcalRunJob", 1)
-			endIf
-			return
-		endIf
-		if !doc.selectSingleNode(gcalEditorSave) && !doc.selectSingleNode(gcalDiscardConfirmBtn)
+		elif !doc.selectSingleNode(gcalEditorSave) && !doc.selectSingleNode(gcalDiscardConfirmBtn)
 			GcalCancelJob()
 			gbGcalEditorSnapshotValid = false
 			GcalRestoreCalendarFocus(doc)
@@ -1011,13 +1141,20 @@ elif giGcalJob == gcalJobConfirmDeleteDone
 	endIf
 endIf
 
-giGcalAttempts = giGcalAttempts - 1
+; A four-tick retry spends four of the original one-tick budget.
+var int tickElapsed = GetTickCount() - tickStart
+if tickElapsed >= 450
+	GcalFrPush("STALL", "GcalRunJob:" + IntToString(activeJob), "tick<450ms", "tick-blocked", tickElapsed, true)
+endIf
+giGcalAttempts = giGcalAttempts - 4
 if giGcalAttempts > 0
-	giGcalTimer = ScheduleFunction("GcalRunJob", 1)
+	giGcalTimer = ScheduleFunction("GcalRunJob", 4)
 else
 	var int timedOutJob = giGcalJob
+	GcalFrPush("TIMEOUT", "GcalRunJob:" + IntToString(timedOutJob), "job-complete", "attempts-exhausted", tickElapsed, true)
 	GcalCancelJob()
 	GcalClearQuiet()
+	gsGcalPendingLabel = cscNull
 	if timedOutJob == gcalJobOpenDetails || timedOutJob == gcalJobOpenEdit ||
 		timedOutJob == gcalJobDeleteFromList || timedOutJob == gcalJobRsvpFromList ||
 		timedOutJob == gcalJobJoinFromList || timedOutJob == gcalJobCopyFromList
@@ -1028,7 +1165,7 @@ else
 		Say("Google Calendar did not confirm event deletion.", ot_error)
 	elif timedOutJob == gcalJobConfirmSaveDone
 		Say("Google Calendar did not confirm saving the event. Check for invalid fields or open dialogs.", ot_error)
-	elif timedOutJob == gcalJobConfirmCancelDone
+	elif timedOutJob == gcalJobConfirmCancelDone || timedOutJob == gcalJobRestoreFocus
 		Say("Google Calendar did not close the event editor.", ot_error)
 	endIf
 endIf
@@ -1198,7 +1335,21 @@ GcalStartJob(gcalJobGoToDate, 20, 1)
 EndScript
 
 Script GcalSearch ()
+if GcalLearnIsActive()
+	GcalLearnHandleAction("search")
+	return
+endIf
 if !GcalCanNavigate()
+	if !gbGcalSuspended && (GcalInCalendar() ||
+		(GetObjectSubtypeCode() != wt_edit &&
+		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")))
+		if GcalInEditor() && StringContainsCaseInsensitive(GetObjectName(SOURCE_CACHED_DATA), "Search")
+			TypeKey("Control+A")
+		else
+			Say("Close the event editor or dialog before searching Calendar.", ot_screen_message)
+		endIf
+		return
+	endIf
 	TypeKey("Control+E")
 	return
 endIf

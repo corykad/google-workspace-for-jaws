@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 (December 25, 2026)
+
+- **Gmail `Ctrl+Enter` Send Freeze & Subject-Send Focus Fix**: Eliminated the ~30-second JAWS freeze after `Ctrl+Enter` by using a fast zero-XML UIA draft check first, spacing/capping send UIA and XML fallbacks, raising `GfjInvokeUiaDraftButton` and `GfjUiaDraftContainer` ancestor bounds to 18 (fixing `Alt+4` Subject and deep Compose fields), matching browser HWND in send-status and list-recovery checks, and automatically recovering Inbox row focus whenever a send drops focus onto an unnamed Inbox group.
+- **Google Contacts `Enter` Contact Details Fix & Fast Row Cache**: Fixed two bugs that prevented `Enter` from opening the Contact Details Virtual Reader (`GconCurrentTabIdentity` now falls back to live render-widget HWND before the first tab-switch event, and `GconFocusRowByIndex` / `GconFocusedRowIndex` recover virtual-scrolled rows when Chrome leaves focus on `RootWebArea`). Added a live-ID-validated row cache so routine `Up`/`Down` arrowing skips full-DOM XML extraction.
+- **Gmail `Ctrl+K` Insert Link & Reader Refresh `Escape` Fixes**: Kept Virtual PC Cursor off inside Gmail web dialogs (`GfjHasDialogAncestorFast`) and passed `Enter` directly through dialog edit fields; synced `giGfjReaderShellID` on redraw and recognized verified restricted readers after `Refresh()` so first-press `Escape` exits immediately.
+- **Polling Hardening & Browser-Shortcut Leak Guards**: Spaced full-document retries across Gmail, Calendar, and Contacts with matched timeout budgets, and prevented `Ctrl+N`, `Ctrl+R`, `Ctrl+Shift+I`, `Ctrl+Shift+J`, `Ctrl+Shift+A`, `Ctrl+D`, `Ctrl+E`, and `Ctrl+S` from leaking destructive Chrome/Edge shortcuts while tabs settle or inside editors.
+- **Opt-In Zero-Lag Flight Recorder (`Ctrl+Alt+Shift+D`)**: Added a privacy-safe diagnostic flight recorder (off by default; toggle via double-tap `Ctrl+Alt+Shift+D` or Global Launcher `Ctrl+Alt+Shift+G`) that logs expected-vs-actual mismatches, stalls, and manual bug snapshots to `%LOCALAPPDATA%\GmailForJAWS\flight-recorder.log` with zero private email/contact/calendar prose.
+
 ## 1.2.2 (December 22, 2026)
 
 - **Hands-Free Spoken Auto-Updater & Automatic JAWS Restart**: Upgraded the pure-JAWS one-click updater (`Ctrl+Alt+Shift+G` and `Alt+Shift+F1`) and native Inno Setup installer so automatic updates clearly announce downloading, download complete, installing, and completion through JAWS, then automatically restart JAWS when finished — 100% native JAWS + Inno Setup, zero PowerShell.
