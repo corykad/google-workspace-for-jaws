@@ -394,14 +394,28 @@ gsGchatCachePath = cscNull
 giGchatMsgCacheCount = 0
 EndFunction
 
-string function GchatExtractNodeText(object ByRef n)
+string function GchatExtractSender(object ByRef n)
 if !n return cscNull endIf
-var string label = GchatAttr(n, "aria-label")
-if !label label = GchatAttr(n, "name") endIf
-if !label label = GchatAttr(n, "fsLabel") endIf
-if label
-	return GchatCleanMessageLabel(label)
+var object sBtn = n.selectSingleNode(".//Button[contains(concat(' ',@class,' '),' ZTmjQb ')]")
+if sBtn
+	var string sName = GchatAttr(sBtn, "name")
+	if !sName sName = GetXMLDomNodeText(sBtn) endIf
+	sName = GchatCleanSpaces(sName)
+	if sName return sName endIf
 endIf
+var object sTxt = n.selectSingleNode(".//*[contains(concat(' ',@class,' '),' klxd8e ')]")
+if sTxt
+	var string tName = GchatAttr(sTxt, "name")
+	if !tName tName = GetXMLDomNodeText(sTxt) endIf
+	tName = GchatCleanSpaces(tName)
+	if tName return tName endIf
+endIf
+return cscNull
+EndFunction
+
+string function GchatExtractNodeText(object ByRef n, string knownSender)
+if !n return cscNull endIf
+var string lowSender = StringLower(knownSender)
 var object parts = n.selectNodes(".//Text | .//Link | .//Edit")
 if parts && parts.length > 0
 	var string joined = cscNull
@@ -414,12 +428,10 @@ if parts && parts.length > 0
 		if piece && piece != "," && lowP != "loading" && lowP != "add reaction" &&
 			lowP != "update" && lowP != "cancel" && lowP != "formatting options" &&
 			lowP != "add emoji" && lowP != "add gif or sticker" && lowP != "upload file" &&
-			lowP != "edit message"
+			lowP != "edit message" &&
+			!(pIdx == 0 && lowSender && lowP == lowSender)
 			if !joined
 				joined = piece
-			elif pIdx == 1 && (lowP != "now" && !StringContains(lowP, " min") && !StringContains(lowP, " hr"))
-				; First piece is sender, second piece is message text.
-				joined = joined + ": " + piece
 			else
 				joined = joined + ", " + piece
 			endIf
@@ -427,10 +439,29 @@ if parts && parts.length > 0
 		pIdx = pIdx + 1
 	endWhile
 	if joined
-		return GchatCleanMessageLabel(joined)
+		joined = GchatCleanMessageLabel(joined)
+		if knownSender && !StringStartsWith(StringLower(joined), lowSender + ":")
+			if StringStartsWith(StringLower(joined), lowSender + " ")
+				joined = knownSender + ": " + StringTrimLeadingBlanks(StringChopLeft(joined, StringLength(knownSender) + 1))
+			else
+				joined = knownSender + ": " + joined
+			endIf
+		endIf
+		return joined
 	endIf
 endIf
-return GchatCleanMessageLabel(GetXMLDomNodeText(n))
+var string fallback = GchatAttr(n, "aria-label")
+if !fallback fallback = GchatAttr(n, "name") endIf
+if !fallback fallback = GetXMLDomNodeText(n) endIf
+fallback = GchatCleanMessageLabel(fallback)
+if knownSender && fallback && !StringStartsWith(StringLower(fallback), lowSender + ":")
+	if StringStartsWith(StringLower(fallback), lowSender + " ")
+		fallback = knownSender + ": " + StringTrimLeadingBlanks(StringChopLeft(fallback, StringLength(knownSender) + 1))
+	else
+		fallback = knownSender + ": " + fallback
+	endIf
+endIf
+return fallback
 EndFunction
 
 int function GchatRefreshMessages(optional int forceRefresh)
@@ -451,26 +482,41 @@ endIf
 var int total = nodes.length
 var int take = total
 if take > 25 take = 25 endIf
-gaGchatMsgCache = new stringArray[take + 1]
-var int i = 0
-var int stored = 0
-while i < take
-	; Newest-first: slot 1 = latest message (nodes.item(total - 1))
-	var object n = nodes.item(total - 1 - i)
-	var string label = GchatExtractNodeText(n)
-	if StringStartsWith(label, "You ") && !StringStartsWith(label, "You: ")
-		label = "You: " + StringTrimLeadingBlanks(StringChopLeft(label, 4))
-	endIf
+var int startIdx = total - take
+; Walk forward (oldest -> newest) so grouped continuation messages inherit their sender.
+var string curSender = cscNull
+var int seedIdx = startIdx - 5
+if seedIdx < 0 seedIdx = 0 endIf
+while seedIdx < startIdx
+	var string sSeed = GchatExtractSender(nodes.item(seedIdx))
+	if sSeed curSender = sSeed endIf
+	seedIdx = seedIdx + 1
+endWhile
+var stringArray chrono = new stringArray[take + 1]
+var int chronoCount = 0
+var int i = startIdx
+while i < total
+	var object n = nodes.item(i)
+	var string s = GchatExtractSender(n)
+	if s curSender = s endIf
+	var string label = GchatExtractNodeText(n, curSender)
 	if label
-		stored = stored + 1
-		gaGchatMsgCache[stored] = label
+		chronoCount = chronoCount + 1
+		chrono[chronoCount] = label
 	endIf
 	i = i + 1
 endWhile
-giGchatMsgCacheCount = stored
+gaGchatMsgCache = new stringArray[chronoCount + 1]
+var int slot = 1
+while slot <= chronoCount
+	; Newest-first: slot 1 = latest message (chrono[chronoCount])
+	gaGchatMsgCache[slot] = chrono[chronoCount - slot + 1]
+	slot = slot + 1
+endWhile
+giGchatMsgCacheCount = chronoCount
 giGchatCacheStamp = GetTickCount()
 gsGchatCachePath = curPath
-return stored
+return chronoCount
 EndFunction
 
 void function GchatCancelJob()
