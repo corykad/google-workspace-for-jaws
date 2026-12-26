@@ -377,6 +377,11 @@ endIf
 return "Chat"
 EndFunction
 
+int function GchatInAnyEdit()
+var int sub = GetObjectSubtypeCode()
+return sub == wt_edit || sub == wt_multiline_edit || sub == wt_editCombo
+EndFunction
+
 int function GchatInComposeBox()
 var int sub = GetObjectSubtypeCode()
 if sub == wt_edit || sub == wt_multiline_edit

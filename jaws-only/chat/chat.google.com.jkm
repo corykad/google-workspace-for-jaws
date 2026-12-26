@@ -1,6 +1,11 @@
 [Common Keys]
 Control+Alt+Shift+G=GchatWorkspaceLauncher
 Control+Alt+Shift+D=GchatMarkBugSnapshot
+UpArrow=GchatMoveUp
+DownArrow=GchatMoveDown
+Home=GchatMoveHome
+End=GchatMoveEnd
+Enter=GchatEnter
 Alt+1=GchatReadMsg1
 Alt+2=GchatReadMsg2
 Alt+3=GchatReadMsg3
@@ -32,6 +37,11 @@ Alt+Shift+F1=GchatHelpCenter
 Control+Shift+F12=GchatProfileCheck
 
 [Desktop Keys]
+UpArrow=GchatMoveUp
+DownArrow=GchatMoveDown
+Home=GchatMoveHome
+End=GchatMoveEnd
+Enter=GchatEnter
 Alt+1=GchatReadMsg1
 Alt+2=GchatReadMsg2
 Alt+3=GchatReadMsg3
@@ -65,6 +75,11 @@ Control+Shift+F12=GchatProfileCheck
 [Laptop Keys]
 Control+Alt+Shift+G=GchatWorkspaceLauncher
 Control+Alt+Shift+D=GchatMarkBugSnapshot
+UpArrow=GchatMoveUp
+DownArrow=GchatMoveDown
+Home=GchatMoveHome
+End=GchatMoveEnd
+Enter=GchatEnter
 Alt+1=GchatReadMsg1
 Alt+2=GchatReadMsg2
 Alt+3=GchatReadMsg3

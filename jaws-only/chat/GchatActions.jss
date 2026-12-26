@@ -372,6 +372,190 @@ JAWSBottomOfFile()
 SayLine()
 EndScript
 
+int function GchatGetConvList(stringArray ByRef labelsOut, stringArray ByRef idsOut)
+var object doc = GchatDoc()
+if !doc return 0 endIf
+var object items = doc.selectNodes(gchatConvItems)
+if !items || items.length <= 0 return 0 endIf
+var int total = items.length
+labelsOut = new stringArray[total + 2]
+idsOut = new stringArray[total + 2]
+var int count = 0
+var int i = 0
+while i < total
+	var object item = items.item(i)
+	var string itemIdAttr = StringLower(GchatAttr(item, "id"))
+	var object link = item.selectSingleNode(".//Link[contains(concat(' ',@class,' '),' LoYJxb ')]")
+	if !link link = item endIf
+	var string fsID = GchatAttr(link, "fsID")
+	var string rawName = GchatAttr(link, "name")
+	if !rawName rawName = GchatAttr(item, "name") endIf
+	if !rawName rawName = GetXMLDomNodeText(link) endIf
+	var string lowRaw = StringLower(rawName)
+	var int isSpace = StringContains(itemIdAttr, "space/") || StringContains(lowRaw, " space ") || StringEndsWith(lowRaw, " space")
+	var int isUnread = StringContains(lowRaw, "unread") || StringContains(lowRaw, "new message")
+	var string cleanName = GchatCleanConvName(rawName)
+	if fsID && cleanName
+		var string prefix = "Direct: "
+		if isSpace prefix = "Space: " endIf
+		var string display = prefix + cleanName
+		if isUnread display = "Unread, " + display endIf
+		count = count + 1
+		labelsOut[count] = display
+		idsOut[count] = fsID
+	endIf
+	i = i + 1
+endWhile
+return count
+EndFunction
+
+int function GchatFindFocusedConvIndex(stringArray ByRef ids, int count)
+var int curId = GetObjectIA2UniqueID(0)
+var int i = 1
+while i <= count
+	if hexToDec(ids[i]) == curId
+		return i
+	endIf
+	i = i + 1
+endWhile
+return 0
+EndFunction
+
+int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech)
+var stringArray labels
+var stringArray ids
+var int count = GchatGetConvList(labels, ids)
+if count <= 0
+	Say("No conversations found in sidebar.", ot_error)
+	return false
+endIf
+if targetIdx < 1 targetIdx = 1 endIf
+if targetIdx > count targetIdx = count endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GchatSetVpc(0)
+endIf
+var int decID = hexToDec(ids[targetIdx])
+PerformActionOnElementWithID(Action_makeVisible, decID)
+PerformActionOnElementWithID(Action_setFocus, decID)
+var string spoken = labels[targetIdx] + ", " + IntToString(targetIdx) + " of " + IntToString(count)
+if prefixSpeech
+	spoken = prefixSpeech + " " + spoken
+endIf
+Say(spoken, ot_selected_item)
+return true
+EndFunction
+
+void function GchatMoveConvList(int delta)
+var stringArray labels
+var stringArray ids
+var int count = GchatGetConvList(labels, ids)
+if count <= 0
+	Say("No conversations found.", ot_error)
+	return
+endIf
+var int cur = GchatFindFocusedConvIndex(ids, count)
+var int nextIdx = cur + delta
+if cur <= 0
+	if delta < 0 nextIdx = count else nextIdx = 1 endIf
+endIf
+if nextIdx < 1
+	nextIdx = 1
+	Say("Top of list.", ot_screen_message)
+elif nextIdx > count
+	nextIdx = count
+	Say("Bottom of list.", ot_screen_message)
+endIf
+var int decID = hexToDec(ids[nextIdx])
+PerformActionOnElementWithID(Action_makeVisible, decID)
+PerformActionOnElementWithID(Action_setFocus, decID)
+Say(labels[nextIdx] + ", " + IntToString(nextIdx) + " of " + IntToString(count), ot_selected_item)
+EndFunction
+
+int function GchatReturnToConvList()
+var stringArray labels
+var stringArray ids
+var int count = GchatGetConvList(labels, ids)
+if count <= 0
+	Say("No conversations in list.", ot_error)
+	return false
+endIf
+var string curTitle = StringLower(GchatActiveTitle())
+var int matchIdx = 1
+var int i = 1
+while i <= count
+	if curTitle && curTitle != "chat home" && StringContains(StringLower(labels[i]), curTitle)
+		matchIdx = i
+		i = count + 1
+	endIf
+	i = i + 1
+endWhile
+return GchatFocusConvAt(matchIdx, "Conversation list.")
+EndFunction
+
+Script GchatMoveUp ()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+	PerformScript SayPriorLine()
+	return
+endIf
+GchatFrBread("ListUp")
+GchatMoveConvList(0 - 1)
+EndScript
+
+Script GchatMoveDown ()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+	PerformScript SayNextLine()
+	return
+endIf
+GchatFrBread("ListDown")
+GchatMoveConvList(1)
+EndScript
+
+Script GchatMoveHome ()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+	PerformScript JAWSHome()
+	return
+endIf
+GchatFrBread("ListHome")
+GchatFocusConvAt(1)
+EndScript
+
+Script GchatMoveEnd ()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+	PerformScript JAWSEnd()
+	return
+endIf
+GchatFrBread("ListEnd")
+var stringArray labels
+var stringArray ids
+var int count = GchatGetConvList(labels, ids)
+if count > 0
+	GchatFocusConvAt(count)
+endIf
+EndScript
+
+Script GchatEnter ()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
+		PerformScript Enter()
+	else
+		TypeKey("Enter")
+	endIf
+	return
+endIf
+GchatFrBread("Enter")
+var stringArray labels
+var stringArray ids
+var int count = GchatGetConvList(labels, ids)
+if count > 0
+	var int cur = GchatFindFocusedConvIndex(ids, count)
+	if cur > 0
+		GchatOpenConversationByID(ids[cur], labels[cur])
+		return
+	endIf
+endIf
+TypeKey("Enter")
+EndScript
+
 Script GchatEscape ()
 GchatFrBread("Escape")
 if UserBufferIsActive()
@@ -388,8 +572,14 @@ if UserBufferIsActive()
 	PerformScript UpALevel()
 	return
 endIf
-if !gbGchatSuspended && GchatInChat() && !GchatInComposeBox() && !GchatInMenu()
-	if GchatFocusComposeInput(true)
+if !gbGchatSuspended && GchatInChat() && !GchatInMenu()
+	; If user is inside an inline "Edit message" box, let Escape cancel that edit first.
+	if GchatInAnyEdit() && StringContainsCaseInsensitive(GetObjectName(), "Edit message")
+		TypeKey("Escape")
+		return
+	endIf
+	; From the Message Input box or anywhere inside an open conversation, Escape returns straight to the Conversation List!
+	if GchatReturnToConvList()
 		return
 	endIf
 endIf
