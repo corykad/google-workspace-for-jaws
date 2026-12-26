@@ -411,13 +411,19 @@ EndFunction
 
 int function GchatFindFocusedConvIndex(stringArray ByRef ids, int count)
 var int curId = GetObjectIA2UniqueID(0)
+var int parentId = GetObjectIA2UniqueID(1)
 var int i = 1
 while i <= count
-	if hexToDec(ids[i]) == curId
+	var int targetDec = hexToDec(ids[i])
+	if targetDec && (targetDec == curId || targetDec == parentId)
+		giGchatListIdx = i
 		return i
 	endIf
 	i = i + 1
 endWhile
+if giGchatListIdx >= 1 && giGchatListIdx <= count
+	return giGchatListIdx
+endIf
 return 0
 EndFunction
 
@@ -431,6 +437,7 @@ if count <= 0
 endIf
 if targetIdx < 1 targetIdx = 1 endIf
 if targetIdx > count targetIdx = count endIf
+giGchatListIdx = targetIdx
 if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	GchatSetVpc(0)
 endIf
@@ -465,6 +472,7 @@ elif nextIdx > count
 	nextIdx = count
 	Say("Bottom of list.", ot_screen_message)
 endIf
+giGchatListIdx = nextIdx
 var int decID = hexToDec(ids[nextIdx])
 PerformActionOnElementWithID(Action_makeVisible, decID)
 PerformActionOnElementWithID(Action_setFocus, decID)
@@ -614,4 +622,64 @@ EndScript
 
 Script GchatHelpCenter ()
 GchatShowHelpCenter()
+EndScript
+
+Script GchatConversationOptions ()
+GchatFrBread("ConvOptions")
+if gbGchatSuspended || !GchatInChat()
+	TypeCurrentScriptKey()
+	return
+endIf
+if !GchatInAnyEdit() && !GchatInMenu()
+	; In the Conversation List: Tab moves to the conversation's "More options" button, Enter opens it
+	; (Delete conversation, Leave space, Mark as unread, Mute, Pin, Hide).
+	TypeKey("Tab")
+	Delay(1)
+	TypeKey("Enter")
+	Say("Conversation options. Arrow to Delete, Leave space, Mute, or Mark unread.", ot_screen_message)
+	return
+endIf
+; Inside an open conversation: activate the conversation header menu button.
+var object doc = GchatDoc()
+if doc
+	var object hBtn = doc.selectSingleNode(gchatHeaderMenuBtn)
+	if hBtn
+		var string fsID = GchatAttr(hBtn, "fsID")
+		if fsID
+			PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+			Say("Chat and space options menu.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
+Say("Press Escape to return to the conversation list, then press Delete or Applications for options.", ot_screen_message)
+EndScript
+
+Script GchatDeleteOrLeave ()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+	PerformScript JAWSDelete()
+	return
+endIf
+PerformScript GchatConversationOptions()
+EndScript
+
+Script GchatAttachFile ()
+GchatFrBread("AttachFile")
+if gbGchatSuspended || !GchatInChat()
+	TypeCurrentScriptKey()
+	return
+endIf
+var object doc = GchatDoc()
+if doc
+	var object uBtn = doc.selectSingleNode(gchatUploadBtn)
+	if uBtn
+		var string fsID = GchatAttr(uBtn, "fsID")
+		if fsID
+			PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+			Say("Upload file.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
+Say("Upload file button not found. Open a chat or space first.", ot_error)
 EndScript

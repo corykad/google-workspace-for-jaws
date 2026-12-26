@@ -34,7 +34,9 @@ const
 	gchatNewChatBtn = "//Button[(@name='New chat' or @aria-label='New chat') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatSearchBtn = "//*[(@name='Search chat' or @aria-label='Search chat') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatCreateSpaceItem = "//*[(@name='Create a space' or @aria-label='Create a space' or normalize-space(.)='Create a space') and not(ancestor-or-self::*[@aria-hidden='true'])]",
-	gchatSpaceNameEdit = "//Edit[contains(@name,'Enter space name') or contains(@aria-label,'Enter space name')]"
+	gchatSpaceNameEdit = "//Edit[contains(@name,'Enter space name') or contains(@aria-label,'Enter space name')]",
+	gchatUploadBtn = "//Button[(@name='Upload file' or @aria-label='Upload file' or contains(@name,'Upload file')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatHeaderMenuBtn = "//*[contains(concat(' ',@class,' '),' Bqp03e ')]//Button[contains(concat(' ',@class,' '),' ofAD3 ') or contains(@aria-label,'options') or contains(@name,'options')]"
 
 globals
 	int gbGchatSuspended,
@@ -51,6 +53,7 @@ globals
 	string gsGchatLastNewestMsg,
 	string gsGchatLastReadMsg,
 	string gsGchatPendingLabel,
+	int giGchatListIdx,
 	int giGchatCacheStamp,
 	string gsGchatCachePath,
 	stringArray gaGchatMsgCache,
@@ -336,17 +339,27 @@ EndFunction
 string function GchatCleanConvName(string raw)
 var string s = GchatCleanSpaces(raw)
 if !s return cscNull endIf
-s = StringReplaceSubStrings(s, " Press tab for more options.", "")
+var int cutPos = StringContains(s, " Press tab for more options")
+if cutPos > 1
+	s = StringTrimLeadingAndTrailingBlanks(StringLeft(s, cutPos - 1))
+endIf
 s = StringReplaceSubStrings(s, "Press tab for more options.", "")
-s = StringTrimLeadingAndTrailingBlanks(s)
-if StringEndsWith(StringLower(s), " space")
+if StringStartsWith(StringLower(s), "unread ")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 7))
+endIf
+if StringEndsWith(StringLower(s), " 1 notification")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 15))
+endIf
+if StringEndsWith(StringLower(s), " conversation")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 13))
+elif StringEndsWith(StringLower(s), " space")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 6))
 elif StringLength(s) > 5 && StringEndsWith(s, "Space")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 5))
 elif StringEndsWith(StringLower(s), " direct message")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 15))
 endIf
-return s
+return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
 string function GchatActiveTitle()
