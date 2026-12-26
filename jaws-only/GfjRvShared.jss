@@ -761,6 +761,7 @@ var string items =
 	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
 	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
 	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
+	"Chat (Google Chat and Spaces)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
 	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
 	frLabel
@@ -776,15 +777,17 @@ elif choice == 4
 elif choice == 5
 	GfjGlobalOpenTarget("https://tasks.google.com")
 elif choice == 6
-	GfjGlobalCheckForUpdates()
+	GfjGlobalOpenTarget("https://chat.google.com")
 elif choice == 7
+	GfjGlobalCheckForUpdates()
+elif choice == 8
 	var string guide = GetEnvironmentVariable("LOCALAPPDATA") + "\\GoogleWorkspaceForJAWS\\App\\docs\\USER_GUIDE.html"
 	if FileExists(guide)
 		GfjGlobalOpenTarget(guide)
 	else
 		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws")
 	endIf
-elif choice == 8
+elif choice == 9
 	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
 		Say("Flight recorder disabled. Restart JAWS or switch tabs to apply.", ot_screen_message)

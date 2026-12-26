@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Build', 'Install', 'Update', 'InstallOrUpdate', 'Restore', 'ListVersions')]
     [string] $Mode = 'Build',
-    [ValidateSet('Gmail', 'Calendar', 'Contacts', 'All')]
+    [ValidateSet('Gmail', 'Calendar', 'Contacts', 'Chat', 'All')]
     [string] $Component = 'Gmail',
     [string[]] $JawsVersion = @(),
     [string] $Language = '',
@@ -18,6 +18,7 @@ $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
 $names = @('Gmail.jss', 'Gmail.jsb', 'Gmail.jkm')
 $calendarNames = @('calendar.google.com.jss', 'calendar.google.com.jsb', 'calendar.google.com.jkm')
 $contactsNames = @('contacts.google.com.jss', 'contacts.google.com.jsb', 'contacts.google.com.jkm')
+$chatNames = @('chat.google.com.jss', 'chat.google.com.jsb', 'chat.google.com.jkm')
 
 function Get-JawsProgramDir([string] $Version) {
     foreach ($view in @([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32)) {
@@ -86,6 +87,9 @@ function Get-ReceiptPath([string] $Version, [string] $Lang, [string] $Comp = 'Gm
     if ($Comp -eq 'Contacts') {
         return Join-Path $stateDirectory "contacts-active-$Version-$Lang.json"
     }
+    if ($Comp -eq 'Chat') {
+        return Join-Path $stateDirectory "chat-active-$Version-$Lang.json"
+    }
     $legacy = Join-Path $stateDirectory 'active.json'
     if ($Version -eq '2027' -and $Lang.Equals('enu', [StringComparison]::OrdinalIgnoreCase)) {
         if ((Test-Path -LiteralPath $legacy -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $stateDirectory "active-$Version-$Lang.json") -PathType Leaf)) {
@@ -134,7 +138,7 @@ function Restore-OriginalFiles([string] $SettingsDir, $Record) {
 }
 
 function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $ReceiptPath, [string] $Comp = 'Gmail') {
-    $label = if ($Comp -eq 'Calendar') { 'Google Calendar' } elseif ($Comp -eq 'Contacts') { 'Google Contacts' } else { 'Gmail' }
+    $label = if ($Comp -eq 'Calendar') { 'Google Calendar' } elseif ($Comp -eq 'Contacts') { 'Google Contacts' } elseif ($Comp -eq 'Chat') { 'Google Chat' } else { 'Gmail' }
     $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
     if (!(Test-Path -LiteralPath $ReceiptPath -PathType Leaf)) {
         throw "No active $label for JAWS installation has been recorded for JAWS $Version ($Lang)."
@@ -594,7 +598,7 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
     }
 
     if ($effectiveMode -in 'Install', 'Update') {
-        foreach ($app in 'Chrome', 'msedge', 'Gmail', 'calendar.google.com', 'contacts.google.com') {
+        foreach ($app in 'Chrome', 'msedge', 'Gmail', 'calendar.google.com', 'contacts.google.com', 'chat.google.com') {
             $config = Join-Path $settings "$app.jcf"
             if ((Test-Path -LiteralPath $config) -and (Select-String -LiteralPath $config -Pattern '^\s*AppSettingsEnabled\s*=\s*0\s*$' -Quiet)) {
                 Write-Warning "JAWS $Version ($Lang) has customized settings disabled for $app. Check Manage Application Settings before testing shortcuts."
@@ -1198,6 +1202,140 @@ function Invoke-ContactsInstallOrBuildTarget([string] $TargetMode, [string] $Ver
     }
 }
 
+function Build-ChatSource([string] $Version, [string] $Lang) {
+    $chatDir = Join-Path $PSScriptRoot 'chat'
+    $corePath = Join-Path $chatDir 'GchatCore.jss'
+    $actionsPath = Join-Path $chatDir 'GchatActions.jss'
+    $helpPath = Join-Path $chatDir 'GchatHelp.jss'
+    foreach ($p in $corePath, $actionsPath, $helpPath) {
+        if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Required Chat build file missing: $p" }
+    }
+    $core = (Get-Content -LiteralPath $corePath -Raw).Replace("`r`n", "`n")
+    $actions = (Get-Content -LiteralPath $actionsPath -Raw).Replace("`r`n", "`n")
+    $help = (Get-Content -LiteralPath $helpPath -Raw).Replace("`r`n", "`n")
+    $shims = ""
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetFSXMLDomDocUnrestricted')) {
+        $shims += "`nobject function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)`nreturn GetFSXMLDomDoc(XMLString)`nEndFunction`n"
+    }
+    if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
+        $shims += "`nstring function GetObjectIA2Attribute(string attributeName, optional int level)`nreturn cscNull`nEndFunction`n"
+    }
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart())
+}
+
+function Invoke-ChatInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
+    $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $compilerSettings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) "Freedom Scientific\JAWS\$Version\Settings\$Lang"
+    $jawsDir = Get-JawsProgramDir $Version
+    $compiler = if ($jawsDir) { Join-Path $jawsDir 'scompile.exe' } else { Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$Version\scompile.exe" }
+    if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw "JAWS $Version script compiler not found: $compiler"
+    }
+    $receipt = Get-ReceiptPath $Version $Lang 'Chat'
+    $effectiveMode = $TargetMode
+    if ($TargetMode -eq 'InstallOrUpdate') {
+        $effectiveMode = if (Test-Path -LiteralPath $receipt -PathType Leaf) { 'Update' } else { 'Install' }
+    }
+    if ($effectiveMode -eq 'Install' -and (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+        throw "Google Chat for JAWS is already installed for JAWS $Version ($Lang). Use -Mode Update or -Mode InstallOrUpdate."
+    }
+    $previous = $null
+    if ($effectiveMode -eq 'Update') {
+        if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) {
+            throw "Install Google Chat for JAWS for JAWS $Version ($Lang) before updating it."
+        }
+        $previous = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        if (!$Force) {
+            foreach ($file in $previous.Files) {
+                Assert-FileHash (Join-Path $settings $file.Name) $file.StandaloneHash
+                if ($file.OriginalHash) {
+                    Assert-FileHash (Join-Path $previous.Backup $file.Name) $file.OriginalHash
+                }
+            }
+        }
+    }
+    $chatDir = Join-Path $PSScriptRoot 'chat'
+    $keymap = Join-Path $chatDir 'chat.google.com.jkm'
+    if (!(Test-Path -LiteralPath $keymap -PathType Leaf)) { throw "Required Chat keymap missing: $keymap" }
+
+    New-Item -ItemType Directory -Path $compilerSettings -Force | Out-Null
+    $id = [Guid]::NewGuid().ToString('N')
+    $source = Join-Path $compilerSettings "GchatStandalone$id.jss"
+    $binary = Join-Path $compilerSettings "GchatStandalone$id.jsb"
+    $merged = Build-ChatSource $Version $Lang
+
+    try {
+        [IO.File]::WriteAllText($source, $merged, [Text.UTF8Encoding]::new($false))
+        & $compiler $source
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath $binary -PathType Leaf)) {
+            throw "JAWS $Version could not compile Google Chat for JAWS."
+        }
+
+        $build = Join-Path $PSScriptRoot 'build'
+        New-Item -ItemType Directory -Path $build -Force | Out-Null
+        Copy-Item -LiteralPath $binary -Destination (Join-Path $build 'chat.google.com.jsb') -Force
+        Copy-Item -LiteralPath $keymap -Destination (Join-Path $build 'chat.google.com.jkm') -Force
+        if ($effectiveMode -eq 'Build') {
+            Write-Output "Built Google Chat for JAWS $scriptVersion for JAWS $Version ($Lang) in $build. Active JAWS scripts were left in place."
+            return
+        }
+
+        New-Item -ItemType Directory -Path $settings -Force | Out-Null
+        $snapshot = Join-Path $stateDirectory ("chat-" + $id)
+        New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+        $backup = $snapshot
+        if ($previous) { $backup = $previous.Backup }
+        $outputs = @{
+            'chat.google.com.jss' = $source
+            'chat.google.com.jsb' = $binary
+            'chat.google.com.jkm' = $keymap
+        }
+        $files = foreach ($name in $chatNames) {
+            $priorHash = $null
+            $active = Join-Path $settings $name
+            if (Test-Path -LiteralPath $active -PathType Leaf) {
+                $copy = Join-Path $snapshot $name
+                Copy-Item -LiteralPath $active -Destination $copy
+                $priorHash = (Get-FileHash -LiteralPath $copy).Hash
+                Assert-FileHash $active $priorHash
+            }
+            $originalHash = $priorHash
+            $previousStandaloneHash = $null
+            if ($previous) {
+                $priorEntry = $previous.Files | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+                $originalHash = $priorEntry.OriginalHash
+                $previousStandaloneHash = $priorEntry.StandaloneHash
+            }
+            Copy-Item -LiteralPath $outputs[$name] -Destination $active -Force
+            [ordered]@{
+                Name = $name
+                OriginalHash = $originalHash
+                PreviousStandaloneHash = $previousStandaloneHash
+                StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
+            }
+        }
+        $record = [ordered]@{
+            Component = 'Chat'
+            Version = $scriptVersion
+            JawsVersion = $Version
+            Language = $Lang
+            Backup = $backup
+            InstalledAt = (Get-Date).ToString('o')
+            Files = $files
+        }
+        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
+        if ($previous -and (Test-Path -LiteralPath $snapshot)) {
+            Remove-Item -LiteralPath $snapshot -Recurse -Force
+        }
+        Write-Output "Installed Google Chat for JAWS $scriptVersion for JAWS $Version ($Lang). Previous files are backed up in $backup."
+        Write-Output "Restart JAWS $Version to load the scripts."
+    } finally {
+        foreach ($temp in $source, $binary) {
+            if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force }
+        }
+    }
+}
+
 if ($Mode -eq 'ListVersions') {
     $installed = Get-InstalledJawsVersions
     if ($installed.Count -eq 0) {
@@ -1241,6 +1379,16 @@ if ($Mode -eq 'Restore' -and $All) {
                 $restoredAny = $true
             }
         }
+        if ($Component -in 'Chat', 'All') {
+            $chatReceipts = @(Get-ChildItem -LiteralPath $stateDirectory -Filter 'chat-active*.json' -File -ErrorAction SilentlyContinue)
+            foreach ($rFile in $chatReceipts) {
+                $rec = Get-Content -LiteralPath $rFile.FullName -Raw | ConvertFrom-Json
+                $ver = if ($rec.PSObject.Properties['JawsVersion'] -and $rec.JawsVersion) { [string]$rec.JawsVersion } else { '2027' }
+                $lang = if ($rec.PSObject.Properties['Language'] -and $rec.Language) { [string]$rec.Language } else { 'enu' }
+                Invoke-RestoreTarget $ver $lang $rFile.FullName 'Chat'
+                $restoredAny = $true
+            }
+        }
     }
     if (!$restoredAny) {
         Write-Output "No active $Component for JAWS installations were found to restore."
@@ -1275,7 +1423,7 @@ if ($JawsVersion.Count -gt 0) {
     }
 }
 
-$targetComponents = if ($Component -eq 'All') { @('Gmail', 'Calendar', 'Contacts') } else { @($Component) }
+$targetComponents = if ($Component -eq 'All') { @('Gmail', 'Calendar', 'Contacts', 'Chat') } else { @($Component) }
 foreach ($ver in $targetVersions) {
     $langs = Get-JawsLanguages $ver $Language
     foreach ($lang in $langs) {
@@ -1287,6 +1435,8 @@ foreach ($ver in $targetVersions) {
                 Invoke-CalendarInstallOrBuildTarget $Mode $ver $lang
             } elseif ($comp -eq 'Contacts') {
                 Invoke-ContactsInstallOrBuildTarget $Mode $ver $lang
+            } elseif ($comp -eq 'Chat') {
+                Invoke-ChatInstallOrBuildTarget $Mode $ver $lang
             } else {
                 Invoke-InstallOrBuildTarget $Mode $ver $lang
             }

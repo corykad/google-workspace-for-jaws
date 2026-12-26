@@ -1,0 +1,427 @@
+; Google Chat & Spaces for JAWS 2.0.2 - MSN/AIM-style actions, Alt+1..0 reader, unified switcher.
+
+int function GchatFocusComposeInput(optional int announce)
+if gbGchatSuspended || !GchatInChat() return false endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GchatSetVpc(0)
+endIf
+if GchatInComposeBox()
+	if announce Say("Message input.", ot_screen_message) endIf
+	return true
+endIf
+var object doc = GchatDoc()
+if !doc return false endIf
+var object nodes = doc.selectNodes(gchatComposeNodes)
+if !nodes || nodes.length <= 0 return false endIf
+; Prefer the last visible compose box (thread reply or main chat input).
+var object ed = nodes.item(nodes.length - 1)
+var string fsID = GchatAttr(ed, "fsID")
+if !fsID return false endIf
+var int decID = hexToDec(fsID)
+PerformActionOnElementWithID(Action_makeVisible, decID)
+if PerformActionOnElementWithID(Action_setFocus, decID)
+	if announce Say("Message input.", ot_screen_message) endIf
+	return true
+endIf
+return false
+EndFunction
+
+void function GchatReadRecent(int index)
+GchatFrBread("Alt+" + IntToString(index))
+if gbGchatSuspended || !GchatInChat()
+	Say("Google Chat scripts are paused.", ot_error)
+	return
+endIf
+var int count = GchatRefreshMessages(false)
+if count <= 0
+	count = GchatRefreshMessages(true)
+endIf
+if count <= 0
+	Say("No messages in this conversation. Press Control+K to choose a chat or space.", ot_error)
+	return
+endIf
+if index > count
+	Say("Only " + IntToString(count) + " messages loaded in this chat.", ot_error)
+	return
+endIf
+var string msg = gaGchatMsgCache[index]
+gsGchatLastReadMsg = msg
+if IsSameScript()
+	CopyToClipboard(msg)
+	Say("Copied message " + IntToString(index) + ".", ot_screen_message)
+	return
+endIf
+Say(msg, ot_screen_message)
+EndFunction
+
+void function GchatOpenConversationByID(string fsID, string label)
+if !fsID return endIf
+GchatFrExpect("OpenConversation", "focus-chat-compose")
+gsGchatPendingLabel = label
+GchatInvalidateMsgCache()
+var int decID = hexToDec(fsID)
+PerformActionOnElementWithID(Action_makeVisible, decID)
+PerformActionOnElementWithID(Action_doDefaultAction, decID)
+GchatStartJob(gchatJobFocusCompose, 14, 3)
+EndFunction
+
+void function GchatShowConversationSwitcher(int filterMode)
+; filterMode: 0 = All (Unified DMs + Spaces), 1 = Direct Messages only, 2 = Spaces only, 3 = Jump to first Unread
+GchatFrBread("Switcher:" + IntToString(filterMode))
+if gbGchatSuspended || !GchatInChat()
+	Say("Google Chat scripts are paused.", ot_error)
+	return
+endIf
+var object doc = GchatDoc()
+if !doc
+	Say("Could not read Google Chat sidebar.", ot_error)
+	return
+endIf
+var object items = doc.selectNodes(gchatConvItems)
+var int total = 0
+if items total = items.length endIf
+var stringArray unreadLabels = new stringArray[total + 2]
+var stringArray unreadIds = new stringArray[total + 2]
+var int unreadCount = 0
+var stringArray normalLabels = new stringArray[total + 2]
+var stringArray normalIds = new stringArray[total + 2]
+var int normalCount = 0
+var int i = 0
+while i < total
+	var object item = items.item(i)
+	var string itemIdAttr = StringLower(GchatAttr(item, "id"))
+	var object link = item.selectSingleNode(".//Link[contains(concat(' ',@class,' '),' LoYJxb ')]")
+	if !link link = item endIf
+	var string fsID = GchatAttr(link, "fsID")
+	var string rawName = GchatAttr(link, "name")
+	if !rawName rawName = GchatAttr(item, "name") endIf
+	if !rawName rawName = GetXMLDomNodeText(link) endIf
+	var string lowRaw = StringLower(rawName)
+	var int isSpace = StringContains(itemIdAttr, "space/") || StringContains(lowRaw, " space ") || StringEndsWith(lowRaw, " space")
+	var int isDirect = !isSpace
+	var int isUnread = StringContains(lowRaw, "unread") || StringContains(lowRaw, "new message")
+	var int includeItem = true
+	if filterMode == 1 && !isDirect includeItem = false endIf
+	if filterMode == 2 && !isSpace includeItem = false endIf
+	if filterMode == 3 && !isUnread includeItem = false endIf
+	var string cleanName = GchatCleanConvName(rawName)
+	if includeItem && fsID && cleanName
+		var string prefix = "Direct: "
+		if isSpace prefix = "Space: " endIf
+		var string display = prefix + cleanName
+		if isUnread
+			display = "[Unread] " + display
+			unreadCount = unreadCount + 1
+			unreadLabels[unreadCount] = display
+			unreadIds[unreadCount] = fsID
+		else
+			normalCount = normalCount + 1
+			normalLabels[normalCount] = display
+			normalIds[normalCount] = fsID
+		endIf
+	endIf
+	i = i + 1
+endWhile
+
+if filterMode == 3
+	if unreadCount > 0
+		GchatOpenConversationByID(unreadIds[1], unreadLabels[1])
+	else
+		Say("No unread chats or spaces.", ot_screen_message)
+	endIf
+	return
+endIf
+
+var int combinedCount = unreadCount + normalCount
+var stringArray pickIds = new stringArray[combinedCount + 4]
+var stringArray pickLabels = new stringArray[combinedCount + 4]
+var string listText = cscNull
+var int idx = 0
+var int u = 1
+while u <= unreadCount
+	idx = idx + 1
+	pickIds[idx] = unreadIds[u]
+	pickLabels[idx] = unreadLabels[u]
+	if listText listText = listText + LIST_ITEM_SEPARATOR endIf
+	listText = listText + unreadLabels[u]
+	u = u + 1
+endWhile
+var int r = 1
+while r <= normalCount
+	idx = idx + 1
+	pickIds[idx] = normalIds[r]
+	pickLabels[idx] = normalLabels[r]
+	if listText listText = listText + LIST_ITEM_SEPARATOR endIf
+	listText = listText + normalLabels[r]
+	r = r + 1
+endWhile
+
+var int newChatOption = idx + 1
+if listText listText = listText + LIST_ITEM_SEPARATOR endIf
+listText = listText + "+ Start a new Direct Message or Space"
+
+var string title = "Chats and Spaces (" + IntToString(combinedCount) + ")"
+if filterMode == 1
+	title = "Direct Messages (" + IntToString(combinedCount) + ")"
+elif filterMode == 2
+	title = "Spaces (" + IntToString(combinedCount) + ")"
+endIf
+
+var int chosen = DlgSelectItemInList(listText, title, false, 1)
+if chosen <= 0 return endIf
+if chosen == newChatOption
+	PerformScript GchatNewChatOrSpace()
+	return
+endIf
+GchatOpenConversationByID(pickIds[chosen], pickLabels[chosen])
+EndFunction
+
+Script GchatReadMsg1 ()
+GchatReadRecent(1)
+EndScript
+
+Script GchatReadMsg2 ()
+GchatReadRecent(2)
+EndScript
+
+Script GchatReadMsg3 ()
+GchatReadRecent(3)
+EndScript
+
+Script GchatReadMsg4 ()
+GchatReadRecent(4)
+EndScript
+
+Script GchatReadMsg5 ()
+GchatReadRecent(5)
+EndScript
+
+Script GchatReadMsg6 ()
+GchatReadRecent(6)
+EndScript
+
+Script GchatReadMsg7 ()
+GchatReadRecent(7)
+EndScript
+
+Script GchatReadMsg8 ()
+GchatReadRecent(8)
+EndScript
+
+Script GchatReadMsg9 ()
+GchatReadRecent(9)
+EndScript
+
+Script GchatReadMsg10 ()
+GchatReadRecent(10)
+EndScript
+
+Script GchatSwitcher ()
+GchatShowConversationSwitcher(0)
+EndScript
+
+Script GchatDirectMessages ()
+GchatShowConversationSwitcher(1)
+EndScript
+
+Script GchatSpaces ()
+GchatShowConversationSwitcher(2)
+EndScript
+
+Script GchatNextUnread ()
+GchatShowConversationSwitcher(3)
+EndScript
+
+Script GchatFocusMessageInput ()
+GchatFrBread("Alt+M")
+if !GchatFocusComposeInput(true)
+	Say("No message input found. Press Control+K to open a chat or space.", ot_error)
+endIf
+EndScript
+
+Script GchatNewChatOrSpace ()
+GchatFrBread("Ctrl+N")
+if gbGchatSuspended || !GchatInChat()
+	TypeCurrentScriptKey()
+	return
+endIf
+var string opts =
+	"1. Start a new Direct Message" + LIST_ITEM_SEPARATOR +
+	"2. Create a new Space"
+var int pick = DlgSelectItemInList(opts, "New Google Chat or Space", false, 1)
+if pick <= 0 return endIf
+var object doc = GchatDoc()
+if !doc return endIf
+var object btn = doc.selectSingleNode(gchatNewChatBtn)
+if !btn
+	Say("Could not find New chat button.", ot_error)
+	return
+endIf
+var string btnId = GchatAttr(btn, "fsID")
+if !btnId return endIf
+PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(btnId))
+if pick == 1
+	Say("New chat opened. Type a person's name or email.", ot_screen_message)
+elif pick == 2
+	GchatStartJob(gchatJobCreateSpace, 12, 3)
+endIf
+EndScript
+
+Script GchatNewBrowserWindow ()
+TypeKey("Control+N")
+EndScript
+
+Script GchatSearch ()
+GchatFrBread("Ctrl+E")
+if gbGchatSuspended || !GchatInChat()
+	TypeCurrentScriptKey()
+	return
+endIf
+var object doc = GchatDoc()
+if doc
+	var object sb = doc.selectSingleNode(gchatSearchBtn)
+	if sb
+		var string fsID = GchatAttr(sb, "fsID")
+		if fsID
+			PerformActionOnElementWithID(Action_setFocus, hexToDec(fsID))
+			PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+			Say("Search chat.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
+TypeKey("/")
+EndScript
+
+Script GchatToggleAutoSpeak ()
+GchatFrBread("ToggleAutoSpeak")
+var int cur = GchatAutoSpeakEnabled()
+if cur
+	IniWriteInteger("Chat", "AutoSpeak", 0, gchatIniFile, true)
+	giGchatAutoSpeak = 2
+	if giGchatWatchTimer
+		UnScheduleFunction(giGchatWatchTimer)
+		giGchatWatchTimer = 0
+	endIf
+	Say("Auto-speak incoming chat messages off.", ot_screen_message)
+else
+	IniWriteInteger("Chat", "AutoSpeak", 1, gchatIniFile, true)
+	giGchatAutoSpeak = 1
+	GchatScheduleWatch()
+	Say("Auto-speak incoming chat messages on.", ot_screen_message)
+endIf
+EndScript
+
+Script GchatStatusSummary ()
+GchatFrBread("Status")
+var int count = GchatRefreshMessages(false)
+var string speakState = "off"
+if GchatAutoSpeakEnabled() speakState = "on" endIf
+Say(GchatActiveKind() + ": " + GchatActiveTitle() + ". " +
+	IntToString(count) + " recent messages. Auto-speak " + speakState + ".", ot_screen_message)
+EndScript
+
+Script GchatVirtualizeLastMessage ()
+GchatFrBread("VirtLastMsg")
+var string msg = gsGchatLastReadMsg
+if !msg
+	if GchatRefreshMessages(true) > 0
+		msg = gaGchatMsgCache[1]
+	endIf
+endIf
+if !msg
+	Say("No message available to inspect.", ot_error)
+	return
+endIf
+gbGchatHelpPrevVpc = IsVirtualPCCursor()
+gbGchatHelpViewerActive = true
+UserBufferClear()
+UserBufferAddText("GOOGLE CHAT MESSAGE INSPECTOR")
+UserBufferAddText("=============================")
+UserBufferAddText(GchatActiveKind() + ": " + GchatActiveTitle())
+UserBufferAddText("")
+UserBufferAddText(msg)
+UserBufferAddText("")
+UserBufferAddText("Press Escape to return to the message input box.")
+UserBufferActivate()
+JAWSTopOfFile()
+SayLine()
+EndScript
+
+Script GchatMessageHistoryViewer ()
+GchatFrBread("HistoryViewer")
+var int count = GchatRefreshMessages(true)
+if count <= 0
+	Say("No messages loaded in this conversation.", ot_error)
+	return
+endIf
+gbGchatHelpPrevVpc = IsVirtualPCCursor()
+gbGchatHelpViewerActive = true
+UserBufferClear()
+UserBufferAddText("GOOGLE CHAT HISTORY - " + GchatActiveKind() + ": " + GchatActiveTitle())
+UserBufferAddText("====================================================")
+UserBufferAddText("Showing " + IntToString(count) + " recent messages (oldest to newest). Press Escape to return.")
+UserBufferAddText("")
+var int i = count
+while i >= 1
+	UserBufferAddText(IntToString(i) + ". " + gaGchatMsgCache[i])
+	i = i - 1
+endWhile
+UserBufferActivate()
+JAWSBottomOfFile()
+SayLine()
+EndScript
+
+Script GchatEscape ()
+GchatFrBread("Escape")
+if UserBufferIsActive()
+	if gbGchatHelpViewerActive
+		gbGchatHelpViewerActive = false
+		UserBufferDeactivate()
+		if !gbGchatHelpPrevVpc && IsVirtualPCCursor()
+			GchatSetVpc(0)
+		endIf
+		GchatFocusComposeInput(false)
+		Say("Returned to chat.", ot_screen_message)
+		return
+	endIf
+	PerformScript UpALevel()
+	return
+endIf
+if !gbGchatSuspended && GchatInChat() && !GchatInComposeBox() && !GchatInMenu()
+	if GchatFocusComposeInput(true)
+		return
+	endIf
+endIf
+TypeKey("Escape")
+EndScript
+
+Script GchatToggleStandalone ()
+gbGchatSuspended = !gbGchatSuspended
+if gbGchatSuspended
+	GchatCancelJob()
+	Say("Google Chat standalone scripts paused. Press Alt+Shift+L to resume.", ot_screen_message)
+else
+	GchatScheduleVpcOff()
+	GchatScheduleWatch()
+	Say("Google Chat standalone scripts resumed.", ot_screen_message)
+endIf
+EndScript
+
+Script GchatProfileCheck ()
+var string state = "active"
+if gbGchatSuspended state = "paused" endIf
+var string autoStr = "off"
+if GchatAutoSpeakEnabled() autoStr = "on" endIf
+Say("Google Chat standalone " + gchatVersion + ", " + state +
+	", " + GchatActiveKind() + " " + GchatActiveTitle() +
+	", auto-speak " + autoStr + ".", ot_screen_message)
+EndScript
+
+Script GchatWorkspaceLauncher ()
+GchatShowLauncher()
+EndScript
+
+Script GchatHelpCenter ()
+GchatShowHelpCenter()
+EndScript

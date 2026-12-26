@@ -730,6 +730,12 @@ try {
     foreach ($name in @('GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss', 'contacts.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $conDir $name) -Destination $pkgCon
     }
+    $chatDir = Join-Path $PSScriptRoot 'chat'
+    $pkgChat = Join-Path $package 'chat'
+    New-Item -ItemType Directory -Path $pkgChat -Force | Out-Null
+    foreach ($name in @('GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss', 'chat.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $chatDir $name) -Destination $pkgChat
+    }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
     $receiptName = if ($primaryJawsVer -eq '2027') { 'active.json' } else { "active-$primaryJawsVer-enu.json" }
     $receipt = Join-Path $env:LOCALAPPDATA "GmailForJAWS/Standalone/$receiptName"
@@ -1044,6 +1050,9 @@ public static class GwlTestWinMsg {
 
         $conSrcPaths = @('contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $conSrcPaths @() 'Google Contacts'
+
+        $chatSrcPaths = @('chat\GchatCore.jss', 'chat\GchatActions.jss', 'chat\GchatHelp.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        & $assertResolvedCalls $chatSrcPaths @() 'Google Chat'
 
         # Also validate every prototype injected by Manage-GmailStandalone.ps1.
         $mgrRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw

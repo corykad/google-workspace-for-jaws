@@ -3471,11 +3471,110 @@ else
 endIf
 EndFunction
 
+int function GfjInEmbeddedChat()
+if gbGfjSuspended || !IsOnWebPage() return false endIf
+var string p = StringLower(GetDocumentPath())
+var string d = StringLower(GetDomainName())
+return StringContains(p, "#chat") || StringContains(d, "chat.google.com")
+EndFunction
+
+int function GfjTryEmbeddedChatMsg(int index)
+if !GfjInEmbeddedChat() return false endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if !doc doc = GetFSXMLDomDoc() endIf
+if !doc
+	Say("No chat messages loaded.", ot_error)
+	return true
+endIf
+var object nodes = doc.selectNodes("//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]")
+if !nodes || nodes.length <= 0
+	Say("No messages in this chat.", ot_error)
+	return true
+endIf
+var int total = nodes.length
+if index > total
+	Say("Only " + IntToString(total) + " messages loaded in this chat.", ot_error)
+	return true
+endIf
+var object n = nodes.item(total - index)
+var string label = GetGMailNodeAttribute(n, "name")
+if !label label = GetGMailNodeAttribute(n, "aria-label") endIf
+if !label label = GetXMLDomNodeText(n) endIf
+label = StringTrimLeadingAndTrailingBlanks(label)
+while StringContains(label, "  ")
+	label = StringReplaceSubStrings(label, "  ", " ")
+endWhile
+label = StringReplaceSubStrings(label, " , ", ", ")
+label = StringReplaceSubStrings(label, " ,", ",")
+while StringRight(label, 1) == "," || StringRight(label, 1) == " "
+	label = StringChopRight(label, 1)
+endWhile
+if !label
+	Say("Message " + IntToString(index) + " is empty.", ot_error)
+	return true
+endIf
+if IsSameScript()
+	CopyToClipboard(label)
+	Say("Copied chat message " + IntToString(index) + ".", ot_screen_message)
+else
+	Say(label, ot_screen_message)
+endIf
+return true
+EndFunction
+
+Script GfjChatMsg6 ()
+if GfjTryEmbeddedChatMsg(6) return endIf
+TypeCurrentScriptKey()
+EndScript
+
+Script GfjChatMsg7 ()
+if GfjTryEmbeddedChatMsg(7) return endIf
+TypeCurrentScriptKey()
+EndScript
+
+Script GfjChatMsg8 ()
+if GfjTryEmbeddedChatMsg(8) return endIf
+TypeCurrentScriptKey()
+EndScript
+
+Script GfjChatMsg9 ()
+if GfjTryEmbeddedChatMsg(9) return endIf
+TypeCurrentScriptKey()
+EndScript
+
+Script GfjChatMsg10 ()
+if GfjTryEmbeddedChatMsg(10) return endIf
+TypeCurrentScriptKey()
+EndScript
+
+Script GfjChatFocusInput ()
+if !GfjInEmbeddedChat()
+	TypeCurrentScriptKey()
+	return
+endIf
+if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	SilentlyToggleVPC(0)
+endIf
+var object doc = GetFSXMLDomDocUnrestricted()
+if doc
+	var object nodes = doc.selectNodes("//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(ancestor-or-self::*[@aria-hidden='true'])]")
+	if nodes && nodes.length > 0
+		var string fsID = GetGMailNodeAttribute(nodes.item(nodes.length - 1), "fsID")
+		if fsID && PerformActionOnElementWithID(Action_setFocus, hexToDec(fsID))
+			Say("Message input.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
+Say("No chat message input found.", ot_error)
+EndScript
+
 Script GfjHeaderFrom ()
 if GfjLearnIsActive()
 	GfjLearnHandleAction("hdr_from")
 	return
 endIf
+if GfjTryEmbeddedChatMsg(1) return endIf
 if GfjTryDraftFieldJump(1) return endIf
 GfjSpeakHeaderField(1, "From")
 EndScript
@@ -3625,6 +3724,7 @@ if GfjLearnIsActive()
 	GfjLearnHandleAction("hdr_date")
 	return
 endIf
+if GfjTryEmbeddedChatMsg(2) return endIf
 if GfjTryDraftFieldJump(2) return endIf
 if !gbGfjSuspended && GfjInGmail() && GfjCanNavigate()
 	if gbConversationMessageIsVirtualized || GetFocusedGMailThreadMessageID()
@@ -3647,6 +3747,7 @@ if GfjLearnIsActive()
 	GfjLearnHandleAction("hdr_to")
 	return
 endIf
+if GfjTryEmbeddedChatMsg(3) return endIf
 if GfjTryDraftFieldJump(3) return endIf
 GfjSpeakHeaderField(3, "To")
 EndScript
@@ -3656,6 +3757,7 @@ if GfjLearnIsActive()
 	GfjLearnHandleAction("hdr_cc")
 	return
 endIf
+if GfjTryEmbeddedChatMsg(4) return endIf
 if GfjTryDraftFieldJump(4) return endIf
 GfjSpeakHeaderField(4, "CC")
 EndScript
@@ -3665,6 +3767,7 @@ if GfjLearnIsActive()
 	GfjLearnHandleAction("hdr_subject")
 	return
 endIf
+if GfjTryEmbeddedChatMsg(5) return endIf
 if GfjTryDraftFieldJump(5) return endIf
 GfjSpeakHeaderField(5, "Subject")
 EndScript

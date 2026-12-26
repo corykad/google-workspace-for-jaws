@@ -1,0 +1,615 @@
+; Google Chat & Spaces for JAWS 2.0.2 - Classic MSN Messenger / AIM experience.
+; Compiled standalone for JAWS 2024-2027 as chat.google.com.jsb.
+; 100% native JAWS script-only deployment (zero companion apps, extensions, or PowerShell).
+
+include "hjConst.jsh"
+include "common.jsm"
+include "MSAAconst.jsh"
+include "UIA.jsh"
+import "UIA.jsd"
+
+prototype object function GetFSXMLDomDoc(optional string byRef XMLString)
+prototype object function GetFSXMLDomDocUnrestricted(optional string byRef XMLString)
+prototype string function GetXMLDomNodeText(object node)
+prototype string function GetObjectIA2Attribute(string attributeName, optional int level)
+prototype int function GetTabID()
+
+prototype void function GchatShowHelpCenter()
+prototype void function GchatShowLauncher()
+prototype int function GchatFocusComposeInput(optional int announce)
+prototype void function GchatOpenConversationByID(string fsID, string label)
+
+const
+	gchatVersion = "2.0.2",
+	gchatIniFile = "GmailForJAWS.ini",
+	gchatJobNone = 0,
+	gchatJobFocusCompose = 1,
+	gchatJobCreateSpace = 2,
+	gchatJobNewDirect = 3,
+	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25, 2026)
+	gchatMsgNodes = "//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatConvLinks = "//*[contains(concat(' ',@class,' '),' IL9EXe ') and not(ancestor-or-self::*[@aria-hidden='true'])]//Link[contains(concat(' ',@class,' '),' LoYJxb ')]",
+	gchatConvItems = "//*[contains(concat(' ',@class,' '),' IL9EXe ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatNewChatBtn = "//Button[(@name='New chat' or @aria-label='New chat') and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatSearchBtn = "//*[(@name='Search chat' or @aria-label='Search chat') and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatCreateSpaceItem = "//*[(@name='Create a space' or @aria-label='Create a space' or normalize-space(.)='Create a space') and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatSpaceNameEdit = "//Edit[contains(@name,'Enter space name') or contains(@aria-label,'Enter space name')]"
+
+globals
+	int gbGchatSuspended,
+	int giGchatAutoSpeak,
+	int giGchatVpcTimer,
+	int giGchatVpcPasses,
+	int giGchatWatchTimer,
+	int giGchatJob,
+	int giGchatAttempts,
+	int giGchatTimer,
+	handle ghGchatDoc,
+	handle ghGchatBrowser,
+	string gsGchatLastRoute,
+	string gsGchatLastNewestMsg,
+	string gsGchatLastReadMsg,
+	string gsGchatPendingLabel,
+	int giGchatCacheStamp,
+	string gsGchatCachePath,
+	stringArray gaGchatMsgCache,
+	int giGchatMsgCacheCount,
+	int gbGchatHelpViewerActive,
+	int gbGchatHelpPrevVpc,
+	int giGchatFrMode,
+	stringArray gaGchatFrRing,
+	int giGchatFrHead,
+	int giGchatFrPending,
+	string gsGchatFrAct,
+	string gsGchatFrExp,
+	int giGchatFrStart,
+	stringArray gaGchatFrTrail,
+	intArray gaGchatFrTrailAt,
+	int giGchatFrTrailHead,
+	int giGchatFrTrailCount
+
+script ScriptFileName()
+ScriptAndAppNames("Google Chat standalone " + gchatVersion)
+EndScript
+
+void function GchatFrBread(string cmd)
+if !giGchatFrTrailHead
+	gaGchatFrTrail = new stringArray[6]
+	gaGchatFrTrailAt = new intArray[6]
+endIf
+giGchatFrTrailHead = giGchatFrTrailHead + 1
+if giGchatFrTrailHead > 5 giGchatFrTrailHead = 1 endIf
+gaGchatFrTrail[giGchatFrTrailHead] = cmd
+gaGchatFrTrailAt[giGchatFrTrailHead] = GetTickCount()
+if giGchatFrTrailCount < 5 giGchatFrTrailCount = giGchatFrTrailCount + 1 endIf
+EndFunction
+
+string function GchatFrTrailText()
+if giGchatFrTrailCount <= 0 return "none" endIf
+var int nowTick = GetTickCount()
+var string out = cscNull
+var int i = 0
+while i < giGchatFrTrailCount
+	var int slot = giGchatFrTrailHead - i
+	while slot <= 0 slot = slot + 5 endWhile
+	var int age = nowTick - gaGchatFrTrailAt[slot]
+	if age < 0 age = 0 endIf
+	var string ageStr = IntToString(age) + "ms"
+	if age >= 10000
+		ageStr = IntToString(age / 1000) + "s"
+	endIf
+	if out out = out + ">" endIf
+	out = out + gaGchatFrTrail[slot] + "(-" + ageStr + ")"
+	i = i + 1
+endWhile
+return out
+EndFunction
+
+int function GchatFrActive()
+if giGchatFrMode == 0
+	if IniReadInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile) != 0
+		giGchatFrMode = 1
+	else
+		giGchatFrMode = 2
+	endIf
+endIf
+return giGchatFrMode == 1
+EndFunction
+
+string function GchatSafeRoute()
+var string p = StringLower(GetDocumentPath())
+if StringContains(p, "/room/") || StringContains(p, "/space/") return "/space" endIf
+if StringContains(p, "/dm/") return "/dm" endIf
+if StringContains(p, "/home") return "/home" endIf
+if StringContains(p, "/mentions") return "/mentions" endIf
+if StringContains(p, "/starred") return "/starred" endIf
+return "/chat"
+EndFunction
+
+string function GchatFrState()
+return "cls=" + GetWindowClass(GetFocus()) +
+	" dom=" + GetDomainName() +
+	" route=" + GchatSafeRoute() +
+	" sub=" + IntToString(GetObjectSubtypeCode()) +
+	" vpc=" + IntToString(IsVirtualPCCursor()) +
+	" forms=" + IntToString(IsFormsModeActive()) +
+	" vpcOpt=" + IntToString(GetJCFOption(OPT_VIRTUAL_PC_CURSOR)) +
+	" job=" + IntToString(giGchatJob) +
+	" att=" + IntToString(giGchatAttempts) +
+	" trail=" + GchatFrTrailText()
+EndFunction
+
+void function GchatFrFlush(string reason)
+if giGchatFrPending <= 0 && !reason return endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return endIf
+var string dir = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS"
+if !fso.FolderExists(dir)
+	fso.CreateFolder(dir)
+endIf
+var string logPath = dir + "\\flight-recorder.log"
+if fso.FileExists(logPath)
+	var object existing = fso.GetFile(logPath)
+	if existing && existing.Size > 2097152
+		var string prevPath = dir + "\\flight-recorder.prev.log"
+		if fso.FileExists(prevPath) fso.DeleteFile(prevPath, true) endIf
+		fso.MoveFile(logPath, prevPath)
+	endIf
+endIf
+var object ts = fso.OpenTextFile(logPath, 8, true)
+if !ts return endIf
+if giGchatFrPending > 0
+	var int count = giGchatFrPending
+	if count > 20 count = 20 endIf
+	var int startSlot = giGchatFrHead - count + 1
+	while startSlot <= 0 startSlot = startSlot + 20 endWhile
+	var int idx = 0
+	while idx < count
+		var int slot = startSlot + idx
+		while slot > 20 slot = slot - 20 endWhile
+		if gaGchatFrRing[slot]
+			ts.WriteLine(gaGchatFrRing[slot])
+		endIf
+		idx = idx + 1
+	endWhile
+	giGchatFrPending = 0
+endIf
+if reason
+	ts.WriteLine("[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CHAT] [" + reason + "] " + GchatFrState())
+endIf
+ts.Close()
+EndFunction
+
+void function GchatFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush, optional string frozenState)
+if !GchatFrActive() && !forceFlush return endIf
+if !giGchatFrHead
+	gaGchatFrRing = new stringArray[21]
+endIf
+giGchatFrHead = giGchatFrHead + 1
+if giGchatFrHead > 20 giGchatFrHead = 1 endIf
+var string stateStr = frozenState
+if !stateStr stateStr = GchatFrState() endIf
+gaGchatFrRing[giGchatFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CHAT] [" + tag + "] action=" + action +
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
+giGchatFrPending = giGchatFrPending + 1
+if forceFlush || giGchatFrPending >= 20
+	GchatFrFlush(cscNull)
+endIf
+EndFunction
+
+void function GchatFrExpect(string action, string expected)
+GchatFrBread(action)
+if !GchatFrActive() return endIf
+gsGchatFrAct = action
+gsGchatFrExp = expected
+giGchatFrStart = GetTickCount()
+EndFunction
+
+void function GchatFrActual(string action, string actual, int isError)
+if !GchatFrActive() return endIf
+var int elapsed = 0
+var string exp = "normal"
+if gsGchatFrAct == action && giGchatFrStart > 0
+	elapsed = GetTickCount() - giGchatFrStart
+	if elapsed < 0 elapsed = 0 endIf
+	exp = gsGchatFrExp
+	gsGchatFrAct = cscNull
+endIf
+var string tag = "OK"
+var int flushNow = isError
+if isError
+	tag = "MISMATCH"
+elif elapsed >= 800
+	tag = "STALL"
+	flushNow = true
+endIf
+GchatFrPush(tag, action, exp, actual, elapsed, flushNow)
+EndFunction
+
+Script GchatMarkBugSnapshot ()
+if IsSameScript()
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile, true)
+		giGchatFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gchatIniFile, true)
+		giGchatFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+var string snapState = GchatFrState()
+var string items =
+	"1. Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save snapshot with no note"
+var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+var string note = "no-note"
+if pick == 1
+	note = "lag-or-froze"
+elif pick == 2
+	note = "wrong-focus-or-lost-place"
+elif pick == 3
+	note = "key-did-nothing-or-wrong-action"
+elif pick == 4
+	note = "reader-or-vpc-bug"
+elif pick == 5
+	note = "speech-missing-or-duplicated"
+elif pick == 6
+	var string customNote = cscNull
+	if InputBox("Short note on what went wrong:", "Flight Recorder Note", customNote) && !StringIsBlank(customNote)
+		note = StringReplaceSubStrings(StringTrimLeadingAndTrailingBlanks(customNote), "|", "/")
+	endIf
+endIf
+GchatFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", note, 0, true, snapState)
+Say("Bug snapshot saved: " + note + ".", ot_screen_message)
+EndScript
+
+int function GchatInChat()
+if !IsOnWebPage() return false endIf
+var string dom = StringLower(GetDomainName())
+if StringContains(dom, "chat.google.com") return true endIf
+var string path = StringLower(GetDocumentPath())
+if StringContains(dom, "mail.google.com") && StringContains(path, "#chat") return true endIf
+return false
+EndFunction
+
+int function GchatAutoSpeakEnabled()
+if giGchatAutoSpeak == 0
+	if IniReadInteger("Chat", "AutoSpeak", 1, gchatIniFile) != 0
+		giGchatAutoSpeak = 1
+	else
+		giGchatAutoSpeak = 2
+	endIf
+endIf
+return giGchatAutoSpeak == 1
+EndFunction
+
+object function GchatDoc()
+var object doc = GetFSXMLDomDocUnrestricted()
+if !doc doc = GetFSXMLDomDoc() endIf
+return doc
+EndFunction
+
+string function GchatAttr(object ByRef node, string attrName)
+if !node return cscNull endIf
+var object a = node.attributes.getNamedItem(attrName)
+if a return a.nodeValue endIf
+return cscNull
+EndFunction
+
+string function GchatCleanSpaces(string raw)
+var string s = StringTrimLeadingAndTrailingBlanks(raw)
+while StringContains(s, "  ")
+	s = StringReplaceSubStrings(s, "  ", " ")
+endWhile
+return s
+EndFunction
+
+string function GchatCleanMessageLabel(string raw)
+var string s = GchatCleanSpaces(raw)
+if !s return cscNull endIf
+s = StringReplaceSubStrings(s, " , ", ", ")
+s = StringReplaceSubStrings(s, " ,", ",")
+if StringEndsWith(StringLower(s), ", loading")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 9))
+elif StringEndsWith(StringLower(s), " loading")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 8))
+endIf
+while StringRight(s, 1) == "," || StringRight(s, 1) == " "
+	s = StringChopRight(s, 1)
+endWhile
+return StringTrimLeadingAndTrailingBlanks(s)
+EndFunction
+
+string function GchatCleanConvName(string raw)
+var string s = GchatCleanSpaces(raw)
+if !s return cscNull endIf
+s = StringReplaceSubStrings(s, " Press tab for more options.", "")
+s = StringReplaceSubStrings(s, "Press tab for more options.", "")
+s = StringTrimLeadingAndTrailingBlanks(s)
+if StringEndsWith(StringLower(s), " space")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 6))
+elif StringEndsWith(StringLower(s), " direct message")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 15))
+endIf
+return s
+EndFunction
+
+string function GchatActiveTitle()
+var string t = StringTrimLeadingAndTrailingBlanks(GetWindowName(GetAppMainWindow(GetFocus())))
+var int idx = StringContains(t, " - Chat - ")
+if idx > 1
+	return StringTrimLeadingAndTrailingBlanks(StringLeft(t, idx - 1))
+endIf
+idx = StringContains(t, " - Google Chrome")
+if idx > 1
+	t = StringTrimLeadingAndTrailingBlanks(StringLeft(t, idx - 1))
+endIf
+idx = StringContains(t, " - Microsoft Edge")
+if idx > 1
+	t = StringTrimLeadingAndTrailingBlanks(StringLeft(t, idx - 1))
+endIf
+if StringLower(t) == "chat" return "Chat Home" endIf
+return t
+EndFunction
+
+string function GchatActiveKind()
+var string p = StringLower(GetDocumentPath())
+if StringContains(p, "/space/") || StringContains(p, "/room/")
+	return "Space"
+elif StringContains(p, "/dm/")
+	return "Direct chat"
+endIf
+return "Chat"
+EndFunction
+
+int function GchatInComposeBox()
+var int sub = GetObjectSubtypeCode()
+if sub == wt_edit || sub == wt_multiline_edit
+	var string cls = " " + GetObjectIA2Attribute("class") + " "
+	if StringContains(cls, " hj99tb ") || StringContains(cls, " editable ")
+		return true
+	endIf
+endIf
+return false
+EndFunction
+
+void function GchatInvalidateMsgCache()
+giGchatCacheStamp = 0
+gsGchatCachePath = cscNull
+giGchatMsgCacheCount = 0
+EndFunction
+
+int function GchatRefreshMessages(optional int forceRefresh)
+var string curPath = GetDocumentPath()
+var int age = GetTickCount() - giGchatCacheStamp
+if !forceRefresh && giGchatCacheStamp > 0 && age >= 0 && age < 600 && curPath == gsGchatCachePath && giGchatMsgCacheCount > 0
+	return giGchatMsgCacheCount
+endIf
+var object doc = GchatDoc()
+if !doc return 0 endIf
+var object nodes = doc.selectNodes(gchatMsgNodes)
+if !nodes || nodes.length <= 0
+	giGchatMsgCacheCount = 0
+	giGchatCacheStamp = GetTickCount()
+	gsGchatCachePath = curPath
+	return 0
+endIf
+var int total = nodes.length
+var int take = total
+if take > 25 take = 25 endIf
+gaGchatMsgCache = new stringArray[take + 1]
+var int i = 0
+var int stored = 0
+while i < take
+	; Newest-first: slot 1 = latest message (nodes.item(total - 1))
+	var object n = nodes.item(total - 1 - i)
+	var string label = GchatAttr(n, "name")
+	if !label label = GchatAttr(n, "aria-label") endIf
+	if !label label = GetXMLDomNodeText(n) endIf
+	label = GchatCleanMessageLabel(label)
+	if label
+		stored = stored + 1
+		gaGchatMsgCache[stored] = label
+	endIf
+	i = i + 1
+endWhile
+giGchatMsgCacheCount = stored
+giGchatCacheStamp = GetTickCount()
+gsGchatCachePath = curPath
+return stored
+EndFunction
+
+void function GchatCancelJob()
+if giGchatTimer
+	UnScheduleFunction(giGchatTimer)
+	giGchatTimer = 0
+endIf
+giGchatJob = gchatJobNone
+giGchatAttempts = 0
+EndFunction
+
+void function GchatStartJob(int job, optional int attempts, optional int delayTicks)
+GchatFrBread("Job:" + IntToString(job))
+GchatCancelJob()
+ghGchatDoc = GetFocus()
+ghGchatBrowser = GetAppMainWindow(ghGchatDoc)
+giGchatJob = job
+if attempts > 0
+	giGchatAttempts = attempts
+else
+	giGchatAttempts = 12
+endIf
+var int waitTicks = delayTicks
+if waitTicks <= 0 waitTicks = 2 endIf
+giGchatTimer = ScheduleFunction("GchatRunJob", waitTicks)
+EndFunction
+
+void function GchatRunJob()
+giGchatTimer = 0
+if !giGchatJob return endIf
+var int tickStart = GetTickCount()
+var int activeJob = giGchatJob
+if !GchatInChat() || GetAppMainWindow(GetFocus()) != ghGchatBrowser
+	GchatCancelJob()
+	return
+endIf
+if giGchatJob == gchatJobFocusCompose
+	if GchatFocusComposeInput(false)
+		var string openedName = gsGchatPendingLabel
+		if !openedName openedName = GchatActiveKind() + ": " + GchatActiveTitle() endIf
+		gsGchatPendingLabel = cscNull
+		; Seed latest message silently so switching chats does not auto-speak old history.
+		if GchatRefreshMessages(true) > 0
+			gsGchatLastNewestMsg = gaGchatMsgCache[1]
+			gsGchatLastRoute = GetDocumentPath()
+		endIf
+		Say(openedName + ". Message input.", ot_screen_message)
+		GchatFrActual("OpenConversation", "compose-focused", false)
+		GchatCancelJob()
+		return
+	endIf
+elif giGchatJob == gchatJobCreateSpace
+	var object doc = GchatDoc()
+	if doc
+		var object spEd = doc.selectSingleNode(gchatSpaceNameEdit)
+		if spEd
+			var string edId = GchatAttr(spEd, "fsID")
+			if edId
+				PerformActionOnElementWithID(Action_setFocus, hexToDec(edId))
+			endIf
+			Say("Enter space name.", ot_screen_message)
+			GchatCancelJob()
+			return
+		endIf
+		var object spItem = doc.selectSingleNode(gchatCreateSpaceItem)
+		if spItem
+			var string spId = GchatAttr(spItem, "fsID")
+			if spId
+				PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(spId))
+			endIf
+		endIf
+	endIf
+endIf
+var int tickElapsed = GetTickCount() - tickStart
+if tickElapsed >= 450
+	GchatFrPush("STALL", "GchatRunJob:" + IntToString(activeJob), "tick<450ms", "tick-blocked", tickElapsed, true)
+endIf
+giGchatAttempts = giGchatAttempts - 1
+if giGchatAttempts > 0
+	giGchatTimer = ScheduleFunction("GchatRunJob", 4)
+else
+	GchatFrPush("TIMEOUT", "GchatRunJob:" + IntToString(activeJob), "job-complete", "attempts-exhausted", tickElapsed, true)
+	GchatCancelJob()
+endIf
+EndFunction
+
+void function GchatSetVpc(int onOff)
+SetJCFOption(OPT_VIRTUAL_PC_CURSOR, onOff)
+EndFunction
+
+int function GchatInMenu()
+var int sub = GetObjectSubtypeCode()
+return sub == wt_menu || sub == wt_contextMenu
+EndFunction
+
+void function GchatScheduleVpcOff()
+if giGchatVpcTimer
+	UnScheduleFunction(giGchatVpcTimer)
+	giGchatVpcTimer = 0
+endIf
+if gbGchatSuspended || !GchatInChat() || InHJDialog() || UserBufferIsActive() return endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GchatSetVpc(0)
+endIf
+giGchatVpcPasses = 3
+giGchatVpcTimer = ScheduleFunction("GchatRunVpcOffGuard", 4)
+EndFunction
+
+void function GchatRunVpcOffGuard()
+giGchatVpcTimer = 0
+if gbGchatSuspended || !GchatInChat() || InHJDialog() || UserBufferIsActive()
+	giGchatVpcPasses = 0
+	return
+endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GchatSetVpc(0)
+endIf
+if giGchatVpcPasses > 1
+	giGchatVpcPasses = giGchatVpcPasses - 1
+	giGchatVpcTimer = ScheduleFunction("GchatRunVpcOffGuard", 4)
+else
+	giGchatVpcPasses = 0
+endIf
+EndFunction
+
+void function GchatScheduleWatch()
+if giGchatWatchTimer
+	UnScheduleFunction(giGchatWatchTimer)
+	giGchatWatchTimer = 0
+endIf
+if gbGchatSuspended || !GchatAutoSpeakEnabled() return endIf
+giGchatWatchTimer = ScheduleFunction("GchatPollIncoming", 20)
+EndFunction
+
+void function GchatPollIncoming()
+giGchatWatchTimer = 0
+if gbGchatSuspended || !GchatAutoSpeakEnabled() || !GchatInChat() || InHJDialog() || UserBufferIsActive() || giGchatJob
+	return
+endIf
+var string curRoute = GetDocumentPath()
+var string safe = GchatSafeRoute()
+if safe == "/space" || safe == "/dm"
+	var int n = GchatRefreshMessages(true)
+	if n > 0
+		var string newest = gaGchatMsgCache[1]
+		if curRoute != gsGchatLastRoute || StringIsBlank(gsGchatLastNewestMsg)
+			gsGchatLastRoute = curRoute
+			gsGchatLastNewestMsg = newest
+		elif newest != gsGchatLastNewestMsg
+			gsGchatLastNewestMsg = newest
+			; Avoid re-announcing messages we just sent ourselves ("You ...").
+			if !StringStartsWith(StringLower(newest), "you ")
+				Say(newest, ot_screen_message)
+			endIf
+		endIf
+	endIf
+endIf
+GchatScheduleWatch()
+EndFunction
+
+void function AutoStartEvent()
+AutoStartEvent()
+GchatInvalidateMsgCache()
+GchatScheduleVpcOff()
+GchatScheduleWatch()
+EndFunction
+
+void function AutoFinishEvent()
+if giGchatFrPending > 0
+	GchatFrFlush(cscNull)
+endIf
+if giGchatWatchTimer
+	UnScheduleFunction(giGchatWatchTimer)
+	giGchatWatchTimer = 0
+endIf
+AutoFinishEvent()
+EndFunction
+
+void function DocumentLoadedEvent()
+GchatInvalidateMsgCache()
+if !gbGchatSuspended && GchatInChat()
+	GchatScheduleVpcOff()
+	GchatScheduleWatch()
+	return
+endIf
+DocumentLoadedEvent()
+EndFunction
