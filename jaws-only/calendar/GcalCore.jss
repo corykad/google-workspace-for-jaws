@@ -152,7 +152,44 @@ globals
 	int giGcalFrPending,
 	string gsGcalFrAct,
 	string gsGcalFrExp,
-	int giGcalFrStart
+	int giGcalFrStart,
+	stringArray gaGcalFrTrail,
+	intArray gaGcalFrTrailAt,
+	int giGcalFrTrailHead,
+	int giGcalFrTrailCount
+
+void function GcalFrBread(string cmd)
+if !giGcalFrTrailHead
+	gaGcalFrTrail = new stringArray[6]
+	gaGcalFrTrailAt = new intArray[6]
+endIf
+giGcalFrTrailHead = giGcalFrTrailHead + 1
+if giGcalFrTrailHead > 5 giGcalFrTrailHead = 1 endIf
+gaGcalFrTrail[giGcalFrTrailHead] = cmd
+gaGcalFrTrailAt[giGcalFrTrailHead] = GetTickCount()
+if giGcalFrTrailCount < 5 giGcalFrTrailCount = giGcalFrTrailCount + 1 endIf
+EndFunction
+
+string function GcalFrTrailText()
+if giGcalFrTrailCount <= 0 return "none" endIf
+var int nowTick = GetTickCount()
+var string out = cscNull
+var int i = 0
+while i < giGcalFrTrailCount
+	var int slot = giGcalFrTrailHead - i
+	while slot <= 0 slot = slot + 5 endWhile
+	var int age = nowTick - gaGcalFrTrailAt[slot]
+	if age < 0 age = 0 endIf
+	var string ageStr = IntToString(age) + "ms"
+	if age >= 10000
+		ageStr = IntToString(age / 1000) + "s"
+	endIf
+	if out out = out + ">" endIf
+	out = out + gaGcalFrTrail[slot] + "(-" + ageStr + ")"
+	i = i + 1
+endWhile
+return out
+EndFunction
 
 script ScriptFileName()
 ScriptAndAppNames("Google Calendar standalone " + gcalVersion)
@@ -179,7 +216,8 @@ return "cls=" + GetWindowClass(GetFocus()) +
 	" restr=" + IntToString(IsVirtualDocumentViewRestricted()) +
 	" rdr=" + IntToString(gbGcalInDetailsReader) +
 	" job=" + IntToString(giGcalJob) +
-	" att=" + IntToString(giGcalAttempts)
+	" att=" + IntToString(giGcalAttempts) +
+	" trail=" + GcalFrTrailText()
 EndFunction
 
 void function GcalFrFlush(string reason)
@@ -223,15 +261,17 @@ endIf
 ts.Close()
 EndFunction
 
-void function GcalFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+void function GcalFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush, optional string frozenState)
 if !GcalFrActive() && !forceFlush return endIf
 if !giGcalFrHead
 	gaGcalFrRing = new stringArray[21]
 endIf
 giGcalFrHead = giGcalFrHead + 1
 if giGcalFrHead > 20 giGcalFrHead = 1 endIf
+var string stateStr = frozenState
+if !stateStr stateStr = GcalFrState() endIf
 gaGcalFrRing[giGcalFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CALENDAR] [" + tag + "] action=" + action +
-	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GcalFrState()
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGcalFrPending = giGcalFrPending + 1
 if forceFlush || giGcalFrPending >= 20
 	GcalFrFlush(cscNull)
@@ -239,6 +279,7 @@ endIf
 EndFunction
 
 void function GcalFrExpect(string action, string expected)
+GcalFrBread(action)
 if !GcalFrActive() return endIf
 gsGcalFrAct = action
 gsGcalFrExp = expected
@@ -280,8 +321,35 @@ if IsSameScript()
 	endIf
 	return
 endIf
-GcalFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
-Say("Bug snapshot saved to flight recorder.", ot_screen_message)
+var string snapState = GcalFrState()
+var string items =
+	"1. Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save snapshot with no note"
+var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+var string note = "no-note"
+if pick == 1
+	note = "lag-or-froze"
+elif pick == 2
+	note = "wrong-focus-or-lost-place"
+elif pick == 3
+	note = "key-did-nothing-or-wrong-action"
+elif pick == 4
+	note = "reader-or-vpc-bug"
+elif pick == 5
+	note = "speech-missing-or-duplicated"
+elif pick == 6
+	var string customNote = cscNull
+	if InputBox("Short note on what went wrong:", "Flight Recorder Note", customNote) && !StringIsBlank(customNote)
+		note = StringReplaceSubStrings(StringTrimLeadingAndTrailingBlanks(customNote), "|", "/")
+	endIf
+endIf
+GcalFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", note, 0, true, snapState)
+Say("Bug snapshot saved: " + note + ".", ot_screen_message)
 EndScript
 
 object function GcalDoc()
@@ -507,6 +575,7 @@ giGcalAttempts = 0
 EndFunction
 
 void function GcalStartJob(int job, optional int attempts, optional int delayTicks)
+GcalFrBread("Job:" + IntToString(job))
 GcalCancelJob()
 ghGcalDocument = GetFocus()
 ghGcalBrowser = GetAppMainWindow(ghGcalDocument)

@@ -241,7 +241,44 @@ globals
 	int giGfjFrPending,
 	string gsGfjFrAct,
 	string gsGfjFrExp,
-	int giGfjFrStart
+	int giGfjFrStart,
+	stringArray gaGfjFrTrail,
+	intArray gaGfjFrTrailAt,
+	int giGfjFrTrailHead,
+	int giGfjFrTrailCount
+
+void function GfjFrBread(string cmd)
+if !giGfjFrTrailHead
+	gaGfjFrTrail = new stringArray[6]
+	gaGfjFrTrailAt = new intArray[6]
+endIf
+giGfjFrTrailHead = giGfjFrTrailHead + 1
+if giGfjFrTrailHead > 5 giGfjFrTrailHead = 1 endIf
+gaGfjFrTrail[giGfjFrTrailHead] = cmd
+gaGfjFrTrailAt[giGfjFrTrailHead] = GetTickCount()
+if giGfjFrTrailCount < 5 giGfjFrTrailCount = giGfjFrTrailCount + 1 endIf
+EndFunction
+
+string function GfjFrTrailText()
+if giGfjFrTrailCount <= 0 return "none" endIf
+var int nowTick = GetTickCount()
+var string out = cscNull
+var int i = 0
+while i < giGfjFrTrailCount
+	var int slot = giGfjFrTrailHead - i
+	while slot <= 0 slot = slot + 5 endWhile
+	var int age = nowTick - gaGfjFrTrailAt[slot]
+	if age < 0 age = 0 endIf
+	var string ageStr = IntToString(age) + "ms"
+	if age >= 10000
+		ageStr = IntToString(age / 1000) + "s"
+	endIf
+	if out out = out + ">" endIf
+	out = out + gaGfjFrTrail[slot] + "(-" + ageStr + ")"
+	i = i + 1
+endWhile
+return out
+EndFunction
 
 int function GfjFrActive()
 if giGfjFrMode == 0
@@ -287,7 +324,8 @@ return "cls=" + GetWindowClass(GetFocus()) +
 	" rdr=" + gsGfjReaderDiag +
 	" job=" + IntToString(giGfjJob) +
 	" att=" + IntToString(giGfjAttempts) +
-	" msg=" + IntToString(GetFocusedGMailThreadMessageID())
+	" msg=" + IntToString(GetFocusedGMailThreadMessageID()) +
+	" trail=" + GfjFrTrailText()
 EndFunction
 
 void function GfjFrFlush(string reason)
@@ -331,15 +369,17 @@ endIf
 ts.Close()
 EndFunction
 
-void function GfjFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+void function GfjFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush, optional string frozenState)
 if !GfjFrActive() && !forceFlush return endIf
 if !giGfjFrHead
 	gaGfjFrRing = new stringArray[21]
 endIf
 giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
+var string stateStr = frozenState
+if !stateStr stateStr = GfjFrState() endIf
 gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + tag + "] action=" + action +
-	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GfjFrState()
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
 	GfjFrFlush(cscNull)
@@ -347,6 +387,7 @@ endIf
 EndFunction
 
 void function GfjFrExpect(string action, string expected)
+GfjFrBread(action)
 if !GfjFrActive() return endIf
 gsGfjFrAct = action
 gsGfjFrExp = expected
@@ -388,8 +429,36 @@ if IsSameScript()
 	endIf
 	return
 endIf
-GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
-Say("Bug snapshot saved to flight recorder.", ot_screen_message)
+; Freeze exact live state BEFORE opening any dialog so focus/VPC/job fields stay accurate.
+var string snapState = GfjFrState()
+var string items =
+	"1. Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save snapshot with no note"
+var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+var string note = "no-note"
+if pick == 1
+	note = "lag-or-froze"
+elif pick == 2
+	note = "wrong-focus-or-lost-place"
+elif pick == 3
+	note = "key-did-nothing-or-wrong-action"
+elif pick == 4
+	note = "reader-or-vpc-bug"
+elif pick == 5
+	note = "speech-missing-or-duplicated"
+elif pick == 6
+	var string customNote = cscNull
+	if InputBox("Short note on what went wrong:", "Flight Recorder Note", customNote) && !StringIsBlank(customNote)
+		note = StringReplaceSubStrings(StringTrimLeadingAndTrailingBlanks(customNote), "|", "/")
+	endIf
+endIf
+GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", note, 0, true, snapState)
+Say("Bug snapshot saved: " + note + ".", ot_screen_message)
 EndScript
 
 void function GfjSendTrace(string eventName)
@@ -2780,6 +2849,7 @@ endIf
 EndFunction
 
 void function GfjStartJob(int job)
+GfjFrBread("Job:" + IntToString(job))
 GfjCancelSearchSort()
 GfjCancelJob()
 ; A new reader operation owns its own snapshot interval.
@@ -2882,6 +2952,7 @@ return true
 EndFunction
 
 int function GfjHandleEnter()
+GfjFrBread("Enter")
 if GfjLearnIsActive()
 	GfjLearnHandleAction("enter")
 	return true
@@ -2949,6 +3020,7 @@ endIf
 EndScript
 
 Script GfjBack ()
+GfjFrBread("Escape")
 if GfjLearnIsActive()
 	GfjLearnHandleAction("escape")
 	return
