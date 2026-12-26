@@ -169,10 +169,156 @@ globals
 	stringArray gsGconCacheNames,
 	handle ghGconCacheDoc,
 	string gsGconCachePath,
-	int giGconCacheStamp
+	int giGconCacheStamp,
+	int giGconFrMode,
+	stringArray gaGconFrRing,
+	int giGconFrHead,
+	int giGconFrPending,
+	string gsGconFrAct,
+	string gsGconFrExp,
+	int giGconFrStart
 
 script ScriptFileName()
 ScriptAndAppNames("Google Contacts standalone " + gconVersion)
+EndScript
+
+int function GconFrActive()
+if giGconFrMode == 0
+	if IniReadInteger("Diagnostics", "FlightRecorder", 0, gconIniFile) != 0
+		giGconFrMode = 1
+	else
+		giGconFrMode = 2
+	endIf
+endIf
+return giGconFrMode == 1
+EndFunction
+
+string function GconFrSafeRoute()
+var string p = StringLower(GetDocumentPath())
+if StringContains(p, "/person/") return "/person" endIf
+if StringContains(p, "/new") return "/new" endIf
+if StringContains(p, "/search/") return "/search" endIf
+if StringContains(p, "/merge") return "/merge" endIf
+if StringContains(p, "/trash") return "/trash" endIf
+if StringContains(p, "/label/") return "/label" endIf
+return "/list"
+EndFunction
+
+string function GconFrState()
+return "cls=" + GetWindowClass(GetFocus()) +
+	" dom=" + GetDomainName() +
+	" route=" + GconFrSafeRoute() +
+	" sub=" + IntToString(GetObjectSubtypeCode()) +
+	" vpc=" + IntToString(IsVirtualPCCursor()) +
+	" forms=" + IntToString(IsFormsModeActive()) +
+	" vpcOpt=" + IntToString(GetJCFOption(OPT_VIRTUAL_PC_CURSOR)) +
+	" restr=" + IntToString(IsVirtualDocumentViewRestricted()) +
+	" rdr=" + IntToString(gbGconInDetailsReader) +
+	" job=" + IntToString(giGconJob) +
+	" att=" + IntToString(giGconAttempts) +
+	" tab=" + IntToString(GconCurrentTabIdentity())
+EndFunction
+
+void function GconFrFlush(string reason)
+if giGconFrPending <= 0 && !reason return endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return endIf
+var string dir = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS"
+if !fso.FolderExists(dir)
+	fso.CreateFolder(dir)
+endIf
+var string logPath = dir + "\\flight-recorder.log"
+if fso.FileExists(logPath)
+	var object existing = fso.GetFile(logPath)
+	if existing && existing.Size > 2097152
+		var string prevPath = dir + "\\flight-recorder.prev.log"
+		if fso.FileExists(prevPath) fso.DeleteFile(prevPath, true) endIf
+		fso.MoveFile(logPath, prevPath)
+	endIf
+endIf
+var object ts = fso.OpenTextFile(logPath, 8, true)
+if !ts return endIf
+if giGconFrPending > 0
+	var int count = giGconFrPending
+	if count > 20 count = 20 endIf
+	var int startSlot = giGconFrHead - count + 1
+	while startSlot <= 0 startSlot = startSlot + 20 endWhile
+	var int idx = 0
+	while idx < count
+		var int slot = startSlot + idx
+		while slot > 20 slot = slot - 20 endWhile
+		if gaGconFrRing[slot]
+			ts.WriteLine(gaGconFrRing[slot])
+		endIf
+		idx = idx + 1
+	endWhile
+	giGconFrPending = 0
+endIf
+if reason
+	ts.WriteLine("[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CONTACTS] [" + reason + "] " + GconFrState())
+endIf
+ts.Close()
+EndFunction
+
+void function GconFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+if !GconFrActive() && !forceFlush return endIf
+if !giGconFrHead
+	gaGconFrRing = new stringArray[21]
+endIf
+giGconFrHead = giGconFrHead + 1
+if giGconFrHead > 20 giGconFrHead = 1 endIf
+gaGconFrRing[giGconFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CONTACTS] [" + tag + "] action=" + action +
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GconFrState()
+giGconFrPending = giGconFrPending + 1
+if forceFlush || giGconFrPending >= 20
+	GconFrFlush(cscNull)
+endIf
+EndFunction
+
+void function GconFrExpect(string action, string expected)
+if !GconFrActive() return endIf
+gsGconFrAct = action
+gsGconFrExp = expected
+giGconFrStart = GetTickCount()
+EndFunction
+
+void function GconFrActual(string action, string actual, int isError)
+if !GconFrActive() return endIf
+var int elapsed = 0
+var string exp = "normal"
+if gsGconFrAct == action && giGconFrStart > 0
+	elapsed = GetTickCount() - giGconFrStart
+	if elapsed < 0 elapsed = 0 endIf
+	exp = gsGconFrExp
+	gsGconFrAct = cscNull
+endIf
+var string tag = "OK"
+var int flushNow = isError
+if isError
+	tag = "MISMATCH"
+elif elapsed >= 800
+	tag = "STALL"
+	flushNow = true
+endIf
+GconFrPush(tag, action, exp, actual, elapsed, flushNow)
+EndFunction
+
+Script GconMarkBugSnapshot ()
+if IsSameScript()
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gconIniFile) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gconIniFile, true)
+		giGconFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gconIniFile, true)
+		giGconFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
+Say("Bug snapshot saved to flight recorder.", ot_screen_message)
 EndScript
 
 object function GconDoc()
@@ -544,6 +690,25 @@ if liveID
 		endIf
 	EndForEach
 endIf
+; Fallback when Chrome keeps DOM focus on RootWebArea after focusing a virtual-scrolled row checkbox:
+; recover the exact last-announced contact row by fingerprint on the same Contacts route.
+if GetObjectSubtypeCode() == wt_document && gsGconOriginFingerprint && gsGconOriginPath == GetDocumentPath()
+	var int bestIdx = 0
+	var int bestDist = 999999
+	i = 0
+	ForEach r in rows
+		i = i + 1
+		if GconRowFingerprint(r) == gsGconOriginFingerprint
+			var int dist = i - giGconOriginIndex
+			if dist < 0 dist = giGconOriginIndex - i endIf
+			if dist < bestDist
+				bestDist = dist
+				bestIdx = i
+			endIf
+		endIf
+	EndForEach
+	if bestIdx > 0 return bestIdx endIf
+endIf
 return 0
 EndFunction
 
@@ -566,16 +731,27 @@ if !rows || !rows.length || targetIdx < 1 || targetIdx > rows.length return fals
 var object row = rows.item(targetIdx - 1)
 if !row return false endIf
 var object cb = row.selectSingleNode(".//CheckBox[contains(concat(' ',@class,' '),' KGC9Kd-muHVFf-bMcfAe ')]")
+var object ob = row.selectSingleNode(gconRowOpenBtn)
 var string targetID = GconAttr(cb, "fsID")
+if !targetID targetID = GconAttr(ob, "fsID") endIf
 if !targetID targetID = GconAttr(row, "fsID") endIf
 if !targetID return false endIf
 var int qTicks = quietTicks
 if qTicks <= 0 qTicks = 8 endIf
 GconArmQuiet(qTicks)
 if GconFocusNodeByID(targetID)
+	; On virtual-scrolled rows Chrome can ignore Action_setFocus on a hover checkbox and leave focus on RootWebArea.
+	if GetObjectSubtypeCode() == wt_document && ob
+		var string obID = GconAttr(ob, "fsID")
+		if obID && obID != targetID
+			GconFocusNodeByID(obID)
+		endIf
+	endIf
 	giGconOriginIndex = targetIdx
 	gsGconOriginFingerprint = GconRowFingerprint(row)
+	gsGconOriginPath = GetDocumentPath()
 	gsGconOriginName = GconNodeText(cb)
+	if !gsGconOriginName && ob gsGconOriginName = GconNodeText(ob) endIf
 	StopSpeech()
 	Say(GconRowSummary(row, targetIdx, rows.length), ot_screen_message)
 	return true
@@ -643,6 +819,7 @@ GconArmQuiet(8)
 if GconFocusNodeByID(targetID)
 	giGconOriginIndex = target
 	gsGconOriginFingerprint = gsGconCacheFingerprints[target]
+	gsGconOriginPath = gsGconCachePath
 	gsGconOriginName = gsGconCacheNames[target]
 	StopSpeech()
 	Say(gsGconCacheSummaries[target], ot_screen_message)
@@ -685,9 +862,14 @@ int function GconCurrentTabIdentity()
 var int tabID = GetTabID()
 if tabID return tabID endIf
 ; The domain profile can receive a tab event even when GetTabID returns zero.
-if ghGconObservedBrowser && ghGconObservedBrowser == GetAppMainWindow(GetFocus())
+if ghGconObservedBrowser && ghGconObservedBrowser == GetAppMainWindow(GetFocus()) && giGconObservedTab
 	return giGconObservedTab
 endIf
+; When Google Contacts is already the active tab on Chrome launch or JAWS restart,
+; BrowserTabChangedEvent has not fired yet and GetTabID() returns 0. Use the live
+; render-widget HWND (GetFocus()) so Contact Details reader ownership succeeds.
+var handle focusHwnd = GetFocus()
+if focusHwnd return focusHwnd endIf
 return 0
 EndFunction
 
@@ -757,7 +939,8 @@ giGconObservedTab = tabID
 ghGconObservedBrowser = GetAppMainWindow(hWnd)
 if GconLearnIsActive() GconLearnStop(true) endIf
 if (gbGconInDetailsReader || gbGconRestoreDetailsAfterHelp) && (!tabID || tabID != giGconReaderTabID || ghGconObservedBrowser != ghGconReaderBrowser)
-	if gbGconHelpModalReturning && tabID && ghGconObservedBrowser == ghGconReaderBrowser
+	if (gbGconHelpModalReturning || (gsGconActivePersonPath && GetDocumentPath() == gsGconActivePersonPath)) &&
+		tabID && ghGconObservedBrowser == ghGconReaderBrowser
 		giGconReaderTabID = tabID
 	else
 		GconInvalidateReader()
@@ -778,6 +961,7 @@ GconLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
+GconFrFlush("AUTO_FINISH")
 if !InHJDialog()
 	GconLearnStop(true)
 	if gbGconInDetailsReader
@@ -861,6 +1045,8 @@ EndFunction
 void function GconRunJob()
 giGconTimer = 0
 if !giGconJob return endIf
+var int tickStart = GetTickCount()
+var int activeJob = giGconJob
 if gbGconSuspended || !GconInContacts() || GetAppMainWindow(GetFocus()) != ghGconBrowser
 	GconCancelJob()
 	GconClearQuiet()
@@ -1045,11 +1231,16 @@ elif giGconJob == gconJobSearchFocus
 	endIf
 endIf
 ; Four ticks consume two of the original two-tick retry intervals.
+var int tickElapsed = GetTickCount() - tickStart
+if tickElapsed >= 450
+	GconFrPush("STALL", "GconRunJob:" + IntToString(activeJob), "tick<450ms", "tick-blocked", tickElapsed, true)
+endIf
 giGconAttempts = giGconAttempts - 2
 if giGconAttempts > 0
 	giGconTimer = ScheduleFunction("GconRunJob", 4)
 else
 	var int timedOutJob = giGconJob
+	GconFrPush("TIMEOUT", "GconRunJob:" + IntToString(timedOutJob), "job-complete", "attempts-exhausted", GetTickCount() - tickStart, true)
 	GconCancelJob()
 	GconClearQuiet()
 	if timedOutJob == gconJobConfirmSave

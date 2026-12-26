@@ -1,3 +1,16 @@
+## Flight Recorder & Contacts `Enter` Fix — December 25, 2026
+
+- **Contacts `Enter` -> Contact Details Virtual Reader FIXED & LIVE-VERIFIED (`jaws-only/contacts/GconCore.jss`)**:
+  - **Root cause 1**: When Google Contacts was already the active tab on Chrome launch or JAWS restart (before any `BrowserTabChangedEvent` fired), `GetTabID()` returned `0`, so `GconCurrentTabIdentity()` returned `0` and `GconReaderOwnsCurrentDocument()` rejected opening the Contact Details Virtual Reader (`"Contact details opened on the page."`). Fixed by falling back to `GetFocus()` (render-widget HWND) as a non-zero synthetic tab ID until a tab event fires, and upgrading `giGconReaderTabID` in `BrowserTabChangedEvent` when the exact same `/person/...` path is active in the same browser.
+  - **Root cause 2**: On virtual-scrolled contact rows, `Action_setFocus` on the hover-only `.KGC9Kd-muHVFf-bMcfAe` checkbox left Chrome focus on `RootWebArea` (`wt_document`), causing `GconFocusedRowIndex()` to return `0` (so `Down` repeated row 1 and `Enter` did nothing). Fixed `GconFocusRowByIndex()` to fall back to `gconRowOpenBtn` (`.dgqZp` / `.d5NbRd-EScbFb-JIbuQc`) and save `gsGconOriginPath`, and added a same-route fingerprint fallback in `GconFocusedRowIndex()` when focus is on `wt_document`.
+  - **Live-verified on JAWS 2027 Chrome (`contacts.google.com.jsb` `FB93E67C...`)**: `Down` focused `Amanda Lexa, 1 of 10` (`+136 ms`), `Down` focused `Andrea Everett, 2 of 10` (`+131 ms`), `Enter` opened Contact Details Virtual Reader (`734 ms`, spoke full contact details), and `Escape` returned cleanly to `Andrea Everett, 2 of 10`.
+- **Zero-Lag Privacy-Safe Flight Recorder BUILT & LIVE-VERIFIED (`GmailStandalone.jss`, `GmailActions.jss`, `GmailList.jss`, `GcalCore.jss`, `GcalActions.jss`, `GconCore.jss`, `GconActions.jss`, `GfjRvShared.jss`, all 3 `.jkm` files)**:
+  - Logs to `%LOCALAPPDATA%\GmailForJAWS\flight-recorder.log` (auto-rotates at 2 MB to `flight-recorder.prev.log`, zero private prose, zero PowerShell).
+  - Controlled via `[Diagnostics] FlightRecorder=1` in `GmailForJAWS.ini` (**enabled ON locally now** for the user's 1-day test run; defaults to `0` for public users).
+  - **`Ctrl+Alt+Shift+D`** (bound in Gmail, Calendar, and Contacts): single press immediately saves a `USER_BUG_SNAPSHOT` (`"Bug snapshot saved to flight recorder."`); double-tap toggles continuous `FlightRecorder` ON/OFF. Also toggleable via Global Launcher (`Ctrl+Alt+Shift+G`).
+  - Automatically flushes its 20-slot in-memory ring buffer on `MISMATCH`, `TIMEOUT`, `FALLBACK`, `STALL` (`>= 450 ms` job tick or `>= 800–1000 ms` action), `USER_BUG_SNAPSHOT`, and `AUTO_FINISH`. Live-verified both automatic `[OK] EnterOpenDetails` and `[USER_BUG_SNAPSHOT]` entries in `flight-recorder.log`.
+- **Next step**: Let the user run normally for a day with `FlightRecorder=1`, then inspect `%LOCALAPPDATA%\GmailForJAWS\flight-recorder.log` to fix any remaining real-world glitches before cutting `v1.3.0` on `public-main -> main`.
+
 ## Hardening & Bug-Fix Checkpoint — December 25, 2026
 
 - **Completed Codex + Gemini hardening pass on `production/1.0` (internal `2.0.2`)**:

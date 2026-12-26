@@ -439,6 +439,7 @@ endIf
 if !GcalInCalendar()
 	if GetObjectSubtypeCode() != wt_edit &&
 		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")
+		GcalFrPush("MISMATCH", "CtrlNNewEvent", "open-event-editor", "blocked-tab-settling", 0, true)
 		Say("Google Calendar tab is settling. Press Control+N again in a moment, or Control+Alt+N for a new browser window.", ot_screen_message)
 		return
 	endIf
@@ -446,9 +447,11 @@ if !GcalInCalendar()
 	return
 endIf
 if GcalInEditor()
+	GcalFrPush("MISMATCH", "CtrlNNewEvent", "open-event-editor", "already-in-editor", 0, false)
 	Say("Already in an event editor. Save or close this event first, or press Control+Alt+N for a new browser window.", ot_screen_message)
 	return
 endIf
+GcalFrExpect("CtrlNNewEvent", "open-event-editor-title")
 var object doc = GcalDoc()
 if doc && doc.selectSingleNode(gcalPopupCloseBtn)
 	GcalActivateNodeByID(GcalAttr(doc.selectSingleNode(gcalPopupCloseBtn), "fsID"))

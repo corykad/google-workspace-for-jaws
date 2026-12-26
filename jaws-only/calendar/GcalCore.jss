@@ -145,10 +145,143 @@ globals
 	int giGcalEdStamp,
 	string gsGcalDiag,
 	int gbGcalHelpViewerActive,
-	int gbGcalHelpPrevVpc
+	int gbGcalHelpPrevVpc,
+	int giGcalFrMode,
+	stringArray gaGcalFrRing,
+	int giGcalFrHead,
+	int giGcalFrPending,
+	string gsGcalFrAct,
+	string gsGcalFrExp,
+	int giGcalFrStart
 
 script ScriptFileName()
 ScriptAndAppNames("Google Calendar standalone " + gcalVersion)
+EndScript
+
+int function GcalFrActive()
+if giGcalFrMode == 0
+	if IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0
+		giGcalFrMode = 1
+	else
+		giGcalFrMode = 2
+	endIf
+endIf
+return giGcalFrMode == 1
+EndFunction
+
+string function GcalFrState()
+return "cls=" + GetWindowClass(GetFocus()) +
+	" dom=" + GetDomainName() +
+	" sub=" + IntToString(GetObjectSubtypeCode()) +
+	" vpc=" + IntToString(IsVirtualPCCursor()) +
+	" forms=" + IntToString(IsFormsModeActive()) +
+	" vpcOpt=" + IntToString(GetJCFOption(OPT_VIRTUAL_PC_CURSOR)) +
+	" restr=" + IntToString(IsVirtualDocumentViewRestricted()) +
+	" rdr=" + IntToString(gbGcalInDetailsReader) +
+	" job=" + IntToString(giGcalJob) +
+	" att=" + IntToString(giGcalAttempts)
+EndFunction
+
+void function GcalFrFlush(string reason)
+if giGcalFrPending <= 0 && !reason return endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return endIf
+var string dir = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS"
+if !fso.FolderExists(dir)
+	fso.CreateFolder(dir)
+endIf
+var string logPath = dir + "\\flight-recorder.log"
+if fso.FileExists(logPath)
+	var object existing = fso.GetFile(logPath)
+	if existing && existing.Size > 2097152
+		var string prevPath = dir + "\\flight-recorder.prev.log"
+		if fso.FileExists(prevPath) fso.DeleteFile(prevPath, true) endIf
+		fso.MoveFile(logPath, prevPath)
+	endIf
+endIf
+var object ts = fso.OpenTextFile(logPath, 8, true)
+if !ts return endIf
+if giGcalFrPending > 0
+	var int count = giGcalFrPending
+	if count > 20 count = 20 endIf
+	var int startSlot = giGcalFrHead - count + 1
+	while startSlot <= 0 startSlot = startSlot + 20 endWhile
+	var int idx = 0
+	while idx < count
+		var int slot = startSlot + idx
+		while slot > 20 slot = slot - 20 endWhile
+		if gaGcalFrRing[slot]
+			ts.WriteLine(gaGcalFrRing[slot])
+		endIf
+		idx = idx + 1
+	endWhile
+	giGcalFrPending = 0
+endIf
+if reason
+	ts.WriteLine("[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CALENDAR] [" + reason + "] " + GcalFrState())
+endIf
+ts.Close()
+EndFunction
+
+void function GcalFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+if !GcalFrActive() && !forceFlush return endIf
+if !giGcalFrHead
+	gaGcalFrRing = new stringArray[21]
+endIf
+giGcalFrHead = giGcalFrHead + 1
+if giGcalFrHead > 20 giGcalFrHead = 1 endIf
+gaGcalFrRing[giGcalFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CALENDAR] [" + tag + "] action=" + action +
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GcalFrState()
+giGcalFrPending = giGcalFrPending + 1
+if forceFlush || giGcalFrPending >= 20
+	GcalFrFlush(cscNull)
+endIf
+EndFunction
+
+void function GcalFrExpect(string action, string expected)
+if !GcalFrActive() return endIf
+gsGcalFrAct = action
+gsGcalFrExp = expected
+giGcalFrStart = GetTickCount()
+EndFunction
+
+void function GcalFrActual(string action, string actual, int isError)
+if !GcalFrActive() return endIf
+var int elapsed = 0
+var string exp = "normal"
+if gsGcalFrAct == action && giGcalFrStart > 0
+	elapsed = GetTickCount() - giGcalFrStart
+	if elapsed < 0 elapsed = 0 endIf
+	exp = gsGcalFrExp
+	gsGcalFrAct = cscNull
+endIf
+var string tag = "OK"
+var int flushNow = isError
+if isError
+	tag = "MISMATCH"
+elif elapsed >= 800
+	tag = "STALL"
+	flushNow = true
+endIf
+GcalFrPush(tag, action, exp, actual, elapsed, flushNow)
+EndFunction
+
+Script GcalMarkBugSnapshot ()
+if IsSameScript()
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		giGcalFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		giGcalFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+GcalFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
+Say("Bug snapshot saved to flight recorder.", ot_screen_message)
 EndScript
 
 object function GcalDoc()
@@ -297,6 +430,7 @@ GcalLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
+GcalFrFlush("AUTO_FINISH")
 GcalLearnStop(true)
 AutoFinishEvent()
 EndFunction
@@ -789,6 +923,8 @@ if !GcalInCalendar() || GetAppMainWindow(GetFocus()) != ghGcalBrowser
 	return
 endIf
 
+var int tickStart = GetTickCount()
+var int activeJob = giGcalJob
 if giGcalJob == gcalJobDetailsPosition
 	GcalCancelJob()
 	if IsVirtualPCCursor() && gsGcalDetailsContentID
@@ -1006,11 +1142,16 @@ elif giGcalJob == gcalJobConfirmDeleteDone
 endIf
 
 ; A four-tick retry spends four of the original one-tick budget.
+var int tickElapsed = GetTickCount() - tickStart
+if tickElapsed >= 450
+	GcalFrPush("STALL", "GcalRunJob:" + IntToString(activeJob), "tick<450ms", "tick-blocked", tickElapsed, true)
+endIf
 giGcalAttempts = giGcalAttempts - 4
 if giGcalAttempts > 0
 	giGcalTimer = ScheduleFunction("GcalRunJob", 4)
 else
 	var int timedOutJob = giGcalJob
+	GcalFrPush("TIMEOUT", "GcalRunJob:" + IntToString(timedOutJob), "job-complete", "attempts-exhausted", tickElapsed, true)
 	GcalCancelJob()
 	GcalClearQuiet()
 	gsGcalPendingLabel = cscNull

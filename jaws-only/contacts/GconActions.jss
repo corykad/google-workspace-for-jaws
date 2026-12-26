@@ -426,9 +426,11 @@ gsGconActivePersonPath = GetDocumentPath()
 if !GconReaderOwnsCurrentDocument()
 	gbGconInDetailsReader = false
 	GconClearCardCache()
+	GconFrActual("EnterOpenDetails", "ownership-rejected-page-fallback", true)
 	Say("Contact details opened on the page.", ot_screen_message)
 	return
 endIf
+GconFrActual("EnterOpenDetails", "virtual-reader-open", false)
 gsGconCardAccount = GconDetectAccountIndex(doc)
 var object empNode = doc.selectSingleNode(gconDetailsEmployment)
 gsGconCardName = GconGetDetailsHeading(doc)
@@ -1044,10 +1046,12 @@ if GconCanNavigateList()
 			if !clickTarget clickTarget = row endIf
 			GconArmQuiet(16)
 			GconArmLiveMute(14)
+			GconFrExpect("EnterOpenDetails", "open-details-virtual-reader")
 			if GconActivateNodeByID(GconAttr(clickTarget, "fsID"))
 				GconStartJob(gconJobOpenDetails, 35, 2)
 				return
 			endIf
+			GconFrActual("EnterOpenDetails", "activate-row-failed", true)
 			GconClearQuiet()
 		endIf
 	endIf

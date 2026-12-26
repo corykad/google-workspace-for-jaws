@@ -234,7 +234,163 @@ globals
 	string gsGfjSendTrace,
 	int gbGfjHelpViewerActive,
 	int gbGfjHelpPrevVpc,
-	int gbGfjHelpFromList
+	int gbGfjHelpFromList,
+	int giGfjFrMode,
+	stringArray gaGfjFrRing,
+	int giGfjFrHead,
+	int giGfjFrPending,
+	string gsGfjFrAct,
+	string gsGfjFrExp,
+	int giGfjFrStart
+
+int function GfjFrActive()
+if giGfjFrMode == 0
+	if IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0
+		giGfjFrMode = 1
+	else
+		giGfjFrMode = 2
+	endIf
+endIf
+return giGfjFrMode == 1
+EndFunction
+
+string function GfjFrSafeRoute()
+var string p = StringLower(GetDocumentPath())
+if StringContains(p, "#search") || StringContains(p, "#apps") || StringContains(p, "#advanced-search")
+	return "#search"
+elif StringContains(p, "#inbox/") || StringContains(p, "#all/") || StringContains(p, "#sent/") || StringContains(p, "#label/")
+	return "#thread"
+elif StringContains(p, "#drafts")
+	return "#drafts"
+elif StringContains(p, "#sent")
+	return "#sent"
+elif StringContains(p, "#trash")
+	return "#trash"
+elif StringContains(p, "#spam")
+	return "#spam"
+elif StringContains(p, "#inbox")
+	return "#inbox"
+endIf
+return "#other"
+EndFunction
+
+string function GfjFrState()
+return "cls=" + GetWindowClass(GetFocus()) +
+	" dom=" + GetDomainName() +
+	" route=" + GfjFrSafeRoute() +
+	" sub=" + IntToString(GetObjectSubtypeCode()) +
+	" vpc=" + IntToString(IsVirtualPCCursor()) +
+	" forms=" + IntToString(IsFormsModeActive()) +
+	" vpcOpt=" + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
+	" restr=" + IntToString(IsVirtualDocumentViewRestricted()) +
+	" virt=" + IntToString(gbConversationMessageIsVirtualized) +
+	" rdr=" + gsGfjReaderDiag +
+	" job=" + IntToString(giGfjJob) +
+	" att=" + IntToString(giGfjAttempts) +
+	" msg=" + IntToString(GetFocusedGMailThreadMessageID())
+EndFunction
+
+void function GfjFrFlush(string reason)
+if giGfjFrPending <= 0 && !reason return endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return endIf
+var string dir = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS"
+if !fso.FolderExists(dir)
+	fso.CreateFolder(dir)
+endIf
+var string logPath = dir + "\\flight-recorder.log"
+if fso.FileExists(logPath)
+	var object existing = fso.GetFile(logPath)
+	if existing && existing.Size > 2097152
+		var string prevPath = dir + "\\flight-recorder.prev.log"
+		if fso.FileExists(prevPath) fso.DeleteFile(prevPath, true) endIf
+		fso.MoveFile(logPath, prevPath)
+	endIf
+endIf
+var object ts = fso.OpenTextFile(logPath, 8, true)
+if !ts return endIf
+if giGfjFrPending > 0
+	var int count = giGfjFrPending
+	if count > 20 count = 20 endIf
+	var int startSlot = giGfjFrHead - count + 1
+	while startSlot <= 0 startSlot = startSlot + 20 endWhile
+	var int idx = 0
+	while idx < count
+		var int slot = startSlot + idx
+		while slot > 20 slot = slot - 20 endWhile
+		if gaGfjFrRing[slot]
+			ts.WriteLine(gaGfjFrRing[slot])
+		endIf
+		idx = idx + 1
+	endWhile
+	giGfjFrPending = 0
+endIf
+if reason
+	ts.WriteLine("[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + reason + "] " + GfjFrState())
+endIf
+ts.Close()
+EndFunction
+
+void function GfjFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+if !GfjFrActive() && !forceFlush return endIf
+if !giGfjFrHead
+	gaGfjFrRing = new stringArray[21]
+endIf
+giGfjFrHead = giGfjFrHead + 1
+if giGfjFrHead > 20 giGfjFrHead = 1 endIf
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + tag + "] action=" + action +
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GfjFrState()
+giGfjFrPending = giGfjFrPending + 1
+if forceFlush || giGfjFrPending >= 20
+	GfjFrFlush(cscNull)
+endIf
+EndFunction
+
+void function GfjFrExpect(string action, string expected)
+if !GfjFrActive() return endIf
+gsGfjFrAct = action
+gsGfjFrExp = expected
+giGfjFrStart = GetTickCount()
+EndFunction
+
+void function GfjFrActual(string action, string actual, int isError)
+if !GfjFrActive() return endIf
+var int elapsed = 0
+var string exp = "normal"
+if gsGfjFrAct == action && giGfjFrStart > 0
+	elapsed = GetTickCount() - giGfjFrStart
+	if elapsed < 0 elapsed = 0 endIf
+	exp = gsGfjFrExp
+	gsGfjFrAct = cscNull
+endIf
+var string tag = "OK"
+var int flushNow = isError
+if isError
+	tag = "MISMATCH"
+elif elapsed >= 1000
+	tag = "STALL"
+	flushNow = true
+endIf
+GfjFrPush(tag, action, exp, actual, elapsed, flushNow)
+EndFunction
+
+Script GfjMarkBugSnapshot ()
+if IsSameScript()
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni, true)
+		giGfjFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gfjConfirmIni, true)
+		giGfjFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
+Say("Bug snapshot saved to flight recorder.", ot_screen_message)
+EndScript
 
 void function GfjSendTrace(string eventName)
 if !gbGfjSendTraceEnabled || StringLength(gsGfjSendTrace) > 10000 return endIf
@@ -1487,7 +1643,10 @@ if snapToAnchor
 		restored = true
 	endIf
 	if !restored
+		GfjFrPush("FALLBACK", "ReaderRelock", "preserve-current-line", "fell-back-to-top-line-1", 0, true)
 		MoveToElementWithUniqueID(targetBodyID)
+	else
+		GfjFrPush("OK", "ReaderRelock", "preserve-current-line", "line-preserved-row-" + IntToString(GetCursorRow()), 0, false)
 	endIf
 	GfjRememberReaderAnchor()
 endIf
@@ -1717,7 +1876,10 @@ if !GfjIsNativeRestrictionHolding()
 				!(curLine && GfjFindLineInRestrictedBuffer(curLine, curRow, curBlankOffset)) &&
 				!(giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)) &&
 				!(gsGfjReaderAnchorText && GfjFindLineInRestrictedBuffer(gsGfjReaderAnchorText, giGfjReaderAnchorRow, 0))
+				GfjFrPush("FALLBACK", "BoundaryVerify", "preserve-current-line", "fell-back-to-top-line-1", 0, true)
 				MoveToElementWithUniqueID(giGfjReaderBodyID)
+			else
+				GfjFrPush("OK", "BoundaryVerify", "preserve-current-line", "line-preserved-row-" + IntToString(GetCursorRow()), 0, false)
 			endIf
 			GfjRememberReaderAnchor()
 			GfjSendTrace("native-boundary-reapplied:" + IntToString(IsVirtualDocumentViewRestricted()))
@@ -1923,6 +2085,7 @@ GfjRememberReaderAnchor()
 GfjScheduleNativeBoundaryVerify(1)
 gsGfjReaderDiag = "positioned"
 GfjSendTrace("body-start:" + IntToString(IsVirtualDocumentViewRestricted()))
+GfjFrActual("OpenMessage", "positioned-restr-" + IntToString(IsVirtualDocumentViewRestricted()), !IsVirtualDocumentViewRestricted() || IsFormsModeActive())
 StopSpeech()
 SayLine()
 return true
@@ -1949,6 +2112,7 @@ GfjSendTrace("rich-body-markers:" + IntToString(body.selectNodes(".//*[@fsText='
 EndScript
 
 void function GfjGoBackToList(optional object doc, optional string prefix)
+GfjFrExpect("EscapeReturnList", "restore-list-row")
 GfjClearReaderSettling()
 if giGfjVpcOffTimer
 	UnScheduleFunction(giGfjVpcOffTimer)
@@ -2192,6 +2356,8 @@ void function GfjRunJob()
 giGfjTimer = 0
 var int didFullDocumentRead = false
 if !giGfjJob return endIf
+var int tickStart = GetTickCount()
+var int activeJob = giGfjJob
 if giGfjJob == gfjSendConfirmWait
 	GfjCheckSendConfirmResult()
 	return
@@ -2501,6 +2667,7 @@ else
 			endIf
 		elif giGfjJob == gfjReturn
 			if GfjRestoreRow(doc)
+				GfjFrActual("EscapeReturnList", "row-restored", false)
 				GfjCancelJob()
 				GfjForgetConversation()
 				return
@@ -2513,6 +2680,10 @@ else
 		endIf
 	endIf
 endIf
+var int tickElapsed = GetTickCount() - tickStart
+if tickElapsed >= 450
+	GfjFrPush("STALL", "GfjRunJob:" + IntToString(activeJob), "tick<450ms", "tick-blocked", tickElapsed, true)
+endIf
 giGfjAttempts = giGfjAttempts - 1
 if giGfjAttempts > 0
 	if didFullDocumentRead || giGfjJob == gfjDraftActivate || giGfjJob == gfjDraftField
@@ -2521,6 +2692,7 @@ if giGfjAttempts > 0
 		giGfjTimer = ScheduleFunction("GfjRunJob", 1)
 	endIf
 else
+	GfjFrPush("TIMEOUT", "GfjRunJob:" + IntToString(giGfjJob), "job-complete", "attempts-exhausted", tickElapsed, true)
 	if giGfjJob == gfjThread || giGfjJob == gfjAttachments
 		Say("JAWS could not identify every message. The Gmail conversation is still open.", ot_error)
 		if gbConversationMessageIsVirtualized RestoreConversationMessageRestriction() endIf
@@ -2592,6 +2764,7 @@ if (job == gfjReadConversation || job == gfjListCompose) && GetObjectSubtypeCode
 	GfjClearSavedReturnPosition(true)
 	GfjStartJob(job)
 	if job == gfjReadConversation
+		GfjFrExpect("OpenMessage", "restricted-body-line-1")
 		gbGfjReadingSearchResult = GfjSearchResultsTitle()
 		giGfjAttempts = 60
 		gsGfjReaderDiag = "row-fast"
@@ -2622,6 +2795,7 @@ if !subjectCell subjectCell = row.selectSingleNode("(TableCell[@role='gridcell']
 var string cellID = GetGMailNodeAttribute(subjectCell, "fsID")
 GfjStartJob(job)
 if job == gfjReadConversation
+	GfjFrExpect("OpenMessage", "restricted-body-line-1")
 	gbGfjReadingSearchResult = GfjSearchResultsTitle()
 	giGfjAttempts = 60
 	gsGfjReaderDiag = "row"
@@ -3723,6 +3897,7 @@ GfjScheduleReturnRestore(4)
 EndFunction
 
 void function GfjOnAutoFinish()
+GfjFrFlush("AUTO_FINISH")
 GfjLearnStop(true)
 GfjSendTrace("auto-finish")
 GfjRestoreManageSpeech()

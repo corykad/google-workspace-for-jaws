@@ -1,5 +1,6 @@
 [Common Keys]
 Control+Alt+Shift+G=GcalWorkspaceLauncher
+Control+Alt+Shift+D=GcalMarkBugSnapshot
 Control+LeftArrow=GcalPrevPeriod
 Control+RightArrow=GcalNextPeriod
 Alt+1=GcalViewDay
@@ -57,6 +58,7 @@ Alt+Shift+F2=GcalLearningCenter
 Control+Shift+F12=GcalProfileCheck
 
 [Laptop Keys]
+Control+Alt+Shift+D=GcalMarkBugSnapshot
 Control+LeftArrow=GcalPrevPeriod
 Control+RightArrow=GcalNextPeriod
 Control+N=GcalNewEvent

@@ -419,6 +419,7 @@ if sub != wt_document && !(sub == wt_groupBox && StringIsBlank(GetObjectName()))
 	return
 endIf
 ; Step 1: Fast zero-XML net-zero btb nudge (jk/kj) when recovering a post-delete RootWebArea drop.
+GfjFrPush("FALLBACK", "VerifyListFocus", "row-focused", "rescuing-dropped-focus-sub-" + IntToString(sub), 0, false)
 if (goGfjInstantLastUia || giGfjInstantNextRowID) && gbGfjVerifySetFocusTried < 1
 	gbGfjVerifySetFocusTried = 1
 	GfjRefocusBtbZeroShift()

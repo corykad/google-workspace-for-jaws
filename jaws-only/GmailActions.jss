@@ -250,6 +250,7 @@ EndFunction
 
 void function GfjStartConfirmedSend()
 GfjCancelJob()
+GfjFrExpect("CtrlEnterSend", "invoke-send-and-restore-focus")
 gbGfjConfirmedSendInvoked = false
 gbGfjSendStatusObserved = false
 ghGfjCompletedSendDoc = Null()
@@ -311,8 +312,10 @@ EndFunction
 void function GfjConfirmedSendTimedOut()
 GfjEndDeleteFeedback()
 if !gbGfjConfirmedSendInvoked
+	GfjFrActual("CtrlEnterSend", "send-button-not-invoked", true)
 	Say("JAWS could not activate the Send button. The draft is still open.", ot_error)
 else
+	GfjFrActual("CtrlEnterSend", "send-status-unverified", true)
 	Say("JAWS could not verify that Gmail sent the message. Check the conversation or Sent before retrying.", ot_error)
 endIf
 EndFunction
@@ -880,6 +883,7 @@ var string status
 if mode == gfjPromptSend
 	status = "Message sent."
 	GfjSendTrace("finish-send")
+	GfjFrActual("CtrlEnterSend", "message-sent-confirmed", false)
 	; Bind late status suppression to the document whose scripted send completed.
 	if gbGfjConfirmedSendInvoked && gbGfjSendStatusObserved
 		ghGfjCompletedSendDoc = GetFocus()
@@ -923,6 +927,7 @@ if !GetFocusedGMailThreadMessageID() && !IsVirtualPCCursor() && !GfjInEditor()
 			GfjForgetConversation()
 			gsGfjReturnPrefix = status
 			ghGfjOriginDocument = GetFocus()
+			GfjFrPush("FALLBACK", "PostDraftFocus", "focused-inbox-row", "unnamed-group-recovering-via-resume-list", 0, false)
 			GfjStartJob(gfjResumeList)
 			GfjSendTrace("list-recovery")
 			giGfjAttempts = 16
@@ -1086,9 +1091,11 @@ if GfjLearnIsActive()
 endIf
 if !gbGfjSuspended && GfjInGmail()
 	if !GfjDraftPrompt(gfjPromptSend)
+		GfjFrPush("MISMATCH", "CtrlEnterSend", "identify-draft-send-control", "no-send-control:" + gsGfjDraftDiag, 0, true)
 		Say("JAWS could not identify the focused draft's Send control. " + gsGfjDraftDiag, ot_error)
 	endIf
 else
+	GfjFrPush("FALLBACK", "CtrlEnterSend", "in-gmail-draft-send", "passthrough-ctrl-enter", 0, true)
 	TypeKey("Control+Enter")
 endIf
 EndScript
