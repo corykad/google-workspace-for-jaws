@@ -617,66 +617,92 @@ elif giGchatJob == gchatJobDeleteOpenMenu
 		return
 	endIf
 elif giGchatJob == gchatJobDeletePickItem
-	var object mDoc = GchatDoc()
-	if mDoc
-		var object mItems = mDoc.selectNodes("//MenuItem | //*[@role='menuitem']")
-		if mItems && mItems.length > 0
-			var int mIdx = 0
-			var object bestItem = Null()
-			var string bestLabel = cscNull
-			while mIdx < mItems.length
-				var object mNode = mItems.item(mIdx)
-				var string mName = GchatCleanSpaces(GchatAttr(mNode, "name"))
-				if !mName mName = GchatCleanSpaces(GetXMLDomNodeText(mNode)) endIf
-				var string lowM = StringLower(mName)
-				if StringContains(lowM, "delete") || StringStartsWith(lowM, "leave")
-					bestItem = mNode
-					bestLabel = mName
-					mIdx = mItems.length
-				elif !bestItem && StringStartsWith(lowM, "hide")
-					bestItem = mNode
-					bestLabel = mName
-				endIf
-				mIdx = mIdx + 1
-			endWhile
-			if bestItem
-				var string mFsId = GchatAttr(bestItem, "fsID")
-				if mFsId
-					PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(mFsId))
-					gsGchatPendingLabel = bestLabel
-					GchatStartJob(gchatJobDeleteConfirm, 10, 3)
-					return
+	; Use UIA directly from the focused menu item (verified live: all 8 items expose UIA_MenuItemControlTypeId + InvokePattern).
+	var object curEl = FSUIAGetFocusedElement()
+	var object menuRoot = curEl
+	var int d = 0
+	while menuRoot && d < 8
+		if menuRoot.controlType == UIA_MenuControlTypeId || StringContains(" " + menuRoot.className + " ", " O68mGe ")
+			d = 8
+		else
+			menuRoot = FSUIAGetParentOfElement(menuRoot)
+			d = d + 1
+		endIf
+	endWhile
+	if !menuRoot menuRoot = FSUIAGetParentOfElement(curEl) endIf
+	if menuRoot
+		var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
+		if miCond
+			var object mItems = menuRoot.FindAll(TreeScope_Descendants, miCond)
+			if mItems && mItems.count > 0
+				var int mIdx = 0
+				var object bestItem = Null()
+				var string bestLabel = cscNull
+				while mIdx < mItems.count
+					var object mNode = mItems(mIdx)
+					var string mName = GchatCleanSpaces(mNode.name)
+					var string lowM = StringLower(mName)
+					if StringContains(lowM, "delete") || StringStartsWith(lowM, "leave")
+						bestItem = mNode
+						bestLabel = mName
+						mIdx = mItems.count
+					elif !bestItem && StringStartsWith(lowM, "hide")
+						bestItem = mNode
+						bestLabel = mName
+					endIf
+					mIdx = mIdx + 1
+				endWhile
+				if bestItem
+					var object mInv = bestItem.GetInvokePattern()
+					if mInv
+						mInv.Invoke()
+						gsGchatPendingLabel = bestLabel
+						GchatStartJob(gchatJobDeleteConfirm, 8, 3)
+						return
+					endIf
 				endIf
 			endIf
 		endIf
 	endIf
 elif giGchatJob == gchatJobDeleteConfirm
-	var object cDoc = GchatDoc()
-	if cDoc
-		var object cBtns = cDoc.selectNodes("//Button[ancestor::*[@role='dialog' or @role='alertdialog']]")
-		if cBtns && cBtns.length > 0
-			var int cIdx = 0
-			while cIdx < cBtns.length
-				var object cBtn = cBtns.item(cIdx)
-				var string cName = GchatCleanSpaces(GchatAttr(cBtn, "name"))
-				if !cName cName = GchatCleanSpaces(GetXMLDomNodeText(cBtn)) endIf
-				var string lowC = StringLower(cName)
-				if lowC == "delete" || lowC == "delete conversation" || lowC == "delete direct message" ||
-					lowC == "leave" || lowC == "leave space" || lowC == "hide"
-					var string cFsId = GchatAttr(cBtn, "fsID")
-					if cFsId
-						PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(cFsId))
-						Say("Done: " + cName + ".", ot_screen_message)
-						GchatCancelJob()
-						return
+	; Check UIA dialog buttons first for Google Chat's final Delete/Leave confirmation.
+	var object cFocus = FSUIAGetFocusedElement()
+	var object dlgRoot = cFocus
+	var int dd = 0
+	while dlgRoot && dd < 10
+		if dlgRoot.ariaRole == "dialog" || dlgRoot.ariaRole == "alertdialog" || dlgRoot.controlType == UIA_WindowControlTypeId
+			dd = 10
+		else
+			dlgRoot = FSUIAGetParentOfElement(dlgRoot)
+			dd = dd + 1
+		endIf
+	endWhile
+	if dlgRoot
+		var object bCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+		if bCond
+			var object cBtns = dlgRoot.FindAll(TreeScope_Descendants, bCond)
+			if cBtns && cBtns.count > 0
+				var int cIdx = 0
+				while cIdx < cBtns.count
+					var object cBtn = cBtns(cIdx)
+					var string cName = GchatCleanSpaces(cBtn.name)
+					var string lowC = StringLower(cName)
+					if lowC == "delete" || lowC == "delete conversation" || lowC == "delete direct message" ||
+						lowC == "leave" || lowC == "leave space" || lowC == "hide"
+						var object bInv = cBtn.GetInvokePattern()
+						if bInv
+							bInv.Invoke()
+							Say("Done: " + cName + ".", ot_screen_message)
+							GchatCancelJob()
+							return
+						endIf
 					endIf
-				endIf
-				cIdx = cIdx + 1
-			endWhile
+					cIdx = cIdx + 1
+				endWhile
+			endIf
 		endIf
 	endIf
-	; If no confirmation dialog appeared (e.g. Hide completed immediately), finish cleanly after 2 polls.
-	if giGchatAttempts <= 8
+	if giGchatAttempts <= 6
 		if gsGchatPendingLabel
 			Say("Done: " + gsGchatPendingLabel + ".", ot_screen_message)
 			gsGchatPendingLabel = cscNull
