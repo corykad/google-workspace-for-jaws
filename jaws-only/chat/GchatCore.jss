@@ -661,7 +661,8 @@ elif giGchatJob == gchatJobDeleteConfirm
 				var string cName = GchatCleanSpaces(GchatAttr(cBtn, "name"))
 				if !cName cName = GchatCleanSpaces(GetXMLDomNodeText(cBtn)) endIf
 				var string lowC = StringLower(cName)
-				if lowC == "delete" || lowC == "delete conversation" || lowC == "leave" || lowC == "leave space" || lowC == "hide"
+				if lowC == "delete" || lowC == "delete conversation" || lowC == "delete direct message" ||
+					lowC == "leave" || lowC == "leave space" || lowC == "hide"
 					var string cFsId = GchatAttr(cBtn, "fsID")
 					if cFsId
 						PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(cFsId))

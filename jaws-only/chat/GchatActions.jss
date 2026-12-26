@@ -638,6 +638,11 @@ while el && depth < 8
 				while bi < btns.count
 					var object b = btns(bi)
 					if b && (StringLower(b.name) == "options" || StringContains(" " + b.className + " ", " xP6kcb "))
+						var object ec = b.GetExpandCollapsePattern()
+						if ec
+							ec.Expand()
+							return true
+						endIf
 						var object inv = b.GetInvokePattern()
 						if inv
 							inv.Invoke()
