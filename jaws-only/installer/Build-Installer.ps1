@@ -13,17 +13,18 @@ if (!$SkipTests) {
 }
 
 $isccCandidates = @(
-    (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
-    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+    "$env:LOCALAPPDATA\Programs\Inno Setup [67]\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup [67]\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup [67]\ISCC.exe"
 )
-$iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
+
+$iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -Path $_ -PathType Leaf) } | Select-Object -First 1 |Resolve-Path
 if (!$iscc) {
     $cmd = Get-Command iscc -ErrorAction SilentlyContinue
     if ($cmd) { $iscc = $cmd.Source }
 }
 if (!$iscc) {
-    throw 'Inno Setup 6 (ISCC.exe) was not found. Install Inno Setup 6 and retry.'
+    throw 'Inno Setup 6 or 7 (ISCC.exe) was not found. Install Inno Setup 6 or 7 and retry.'
 }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
