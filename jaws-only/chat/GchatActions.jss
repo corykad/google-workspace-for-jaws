@@ -541,8 +541,28 @@ if count > 0
 endIf
 EndScript
 
+int function GchatFocusedIsConvItem()
+var object el = FSUIAGetFocusedElement()
+if !el return false endIf
+if el.controlType == UIA_ButtonControlTypeId || el.controlType == UIA_MenuItemControlTypeId
+	return false
+endIf
+var int d = 0
+while el && d < 6
+	if StringContains(" " + el.className + " ", " IL9EXe ")
+		return true
+	endIf
+	if el.ariaRole == "dialog" || el.ariaRole == "alertdialog" || el.controlType == UIA_MenuControlTypeId
+		return false
+	endIf
+	el = FSUIAGetParentOfElement(el)
+	d = d + 1
+endWhile
+return false
+EndFunction
+
 Script GchatEnter ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat() || !GchatFocusedIsConvItem()
 	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 		PerformScript Enter()
 	else
@@ -704,7 +724,9 @@ if choice != 2
 	Say("Canceled.", ot_screen_message)
 	return
 endIf
+gbGchatQuietDelete = true
 GchatStartJob(gchatJobDeleteOpenMenu, 10, 3)
+gbGchatQuietDelete = true
 EndScript
 
 Script GchatAttachFile ()

@@ -19,6 +19,7 @@ prototype void function GchatShowLauncher()
 prototype int function GchatFocusComposeInput(optional int announce)
 prototype void function GchatOpenConversationByID(string fsID, string label)
 prototype int function GchatInvokeFocusedRowOptions()
+prototype int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech)
 
 const
 	gchatVersion = "2.0.2",
@@ -30,6 +31,7 @@ const
 	gchatJobDeleteOpenMenu = 4,
 	gchatJobDeletePickItem = 5,
 	gchatJobDeleteConfirm = 6,
+	gchatJobDeleteFinish = 7,
 	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25, 2026)
 	gchatMsgNodes = "//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(@name='Edit message' or @aria-label='Edit message') and not(ancestor-or-self::*[@aria-hidden='true'])]",
@@ -51,6 +53,8 @@ globals
 	int giGchatJob,
 	int giGchatAttempts,
 	int giGchatTimer,
+	int gbGchatQuietDelete,
+	string gsGchatDeleteTargetAid,
 	handle ghGchatDoc,
 	handle ghGchatBrowser,
 	string gsGchatLastRoute,
@@ -351,6 +355,13 @@ s = StringReplaceSubStrings(s, "Press tab for more options.", "")
 if StringStartsWith(StringLower(s), "unread ")
 	s = StringTrimLeadingBlanks(StringChopLeft(s, 7))
 endIf
+if StringStartsWith(StringLower(s), "away ")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 5))
+elif StringStartsWith(StringLower(s), "active ")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 7))
+elif StringStartsWith(StringLower(s), "do not disturb ")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 15))
+endIf
 if StringEndsWith(StringLower(s), " 1 notification")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 15))
 endIf
@@ -548,6 +559,7 @@ if giGchatTimer
 endIf
 giGchatJob = gchatJobNone
 giGchatAttempts = 0
+gbGchatQuietDelete = false
 EndFunction
 
 void function GchatStartJob(int job, optional int attempts, optional int delayTicks)
@@ -612,12 +624,16 @@ elif giGchatJob == gchatJobCreateSpace
 		endIf
 	endIf
 elif giGchatJob == gchatJobDeleteOpenMenu
+	gbGchatQuietDelete = true
 	if GchatInvokeFocusedRowOptions()
 		GchatStartJob(gchatJobDeletePickItem, 10, 3)
+		gbGchatQuietDelete = true
 		return
 	endIf
 elif giGchatJob == gchatJobDeletePickItem
-	; Use UIA directly from the focused menu item (verified live: all 8 items expose UIA_MenuItemControlTypeId + InvokePattern).
+	gbGchatQuietDelete = true
+	; Use UIA directly from the focused menu item, then SetFocus + Enter (Google Chat's Material
+	; menu ignores UIA InvokePattern on MenuItem and only activates on Enter).
 	var object curEl = FSUIAGetFocusedElement()
 	var object menuRoot = curEl
 	var int d = 0
@@ -653,20 +669,31 @@ elif giGchatJob == gchatJobDeletePickItem
 					mIdx = mIdx + 1
 				endWhile
 				if bestItem
-					var object mInv = bestItem.GetInvokePattern()
-					if mInv
-						mInv.Invoke()
-						gsGchatPendingLabel = bestLabel
-						GchatStartJob(gchatJobDeleteConfirm, 8, 3)
-						return
-					endIf
+					bestItem.SetFocus()
+					Delay(1)
+					TypeKey("Enter")
+					gsGchatPendingLabel = bestLabel
+					GchatStartJob(gchatJobDeleteConfirm, 10, 3)
+					gbGchatQuietDelete = true
+					return
 				endIf
 			endIf
 		endIf
 	endIf
 elif giGchatJob == gchatJobDeleteConfirm
-	; Check UIA dialog buttons first for Google Chat's final Delete/Leave confirmation.
+	gbGchatQuietDelete = true
 	var object cFocus = FSUIAGetFocusedElement()
+	; Google Chat focuses the confirmation "Delete"/"Leave" button directly inside its modal dialog.
+	if cFocus && cFocus.controlType == UIA_ButtonControlTypeId
+		var string focName = StringLower(GchatCleanSpaces(cFocus.name))
+		if focName == "delete" || focName == "delete conversation" || focName == "delete direct message" ||
+			focName == "leave" || focName == "leave space" || focName == "hide"
+			TypeKey("Enter")
+			GchatStartJob(gchatJobDeleteFinish, 3, 5)
+			gbGchatQuietDelete = true
+			return
+		endIf
+	endIf
 	var object dlgRoot = cFocus
 	var int dd = 0
 	while dlgRoot && dd < 10
@@ -689,27 +716,31 @@ elif giGchatJob == gchatJobDeleteConfirm
 					var string lowC = StringLower(cName)
 					if lowC == "delete" || lowC == "delete conversation" || lowC == "delete direct message" ||
 						lowC == "leave" || lowC == "leave space" || lowC == "hide"
-						var object bInv = cBtn.GetInvokePattern()
-						if bInv
-							bInv.Invoke()
-							Say("Done: " + cName + ".", ot_screen_message)
-							GchatCancelJob()
-							return
-						endIf
+						cBtn.SetFocus()
+						Delay(1)
+						TypeKey("Enter")
+						GchatStartJob(gchatJobDeleteFinish, 3, 5)
+						gbGchatQuietDelete = true
+						return
 					endIf
 					cIdx = cIdx + 1
 				endWhile
 			endIf
 		endIf
 	endIf
-	if giGchatAttempts <= 6
-		if gsGchatPendingLabel
-			Say("Done: " + gsGchatPendingLabel + ".", ot_screen_message)
-			gsGchatPendingLabel = cscNull
-		endIf
+	if giGchatAttempts <= 5
+		gbGchatQuietDelete = false
 		GchatCancelJob()
+		Say("Could not confirm delete.", ot_error)
 		return
 	endIf
+elif giGchatJob == gchatJobDeleteFinish
+	gbGchatQuietDelete = false
+	GchatCancelJob()
+	if !GchatFocusConvAt(giGchatListIdx, "Deleted.")
+		Say("Deleted.", ot_screen_message)
+	endIf
+	return
 endIf
 var int tickElapsed = GetTickCount() - tickStart
 if tickElapsed >= 450
@@ -796,6 +827,21 @@ if safe == "/space" || safe == "/dm"
 	endIf
 endIf
 GchatScheduleWatch()
+EndFunction
+
+void function MenuModeEvent(handle winHandle, int mode)
+if gbGchatQuietDelete return endIf
+MenuModeEvent(winHandle, mode)
+EndFunction
+
+void function SayObjectTypeAndText(optional int nLevel, int includeContainerName)
+if gbGchatQuietDelete return endIf
+SayObjectTypeAndText(nLevel, includeContainerName)
+EndFunction
+
+void function FocusChangedEvent(handle FocusWindow, handle PrevWindow)
+if gbGchatQuietDelete return endIf
+FocusChangedEvent(FocusWindow, PrevWindow)
 EndFunction
 
 void function AutoStartEvent()
