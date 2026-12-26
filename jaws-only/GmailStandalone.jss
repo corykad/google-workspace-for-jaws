@@ -2234,6 +2234,39 @@ endIf
 return true
 EndFunction
 
+int function GfjTryFastReturnRow()
+if GetObjectSubtypeCode() != wt_row || GetFocusedGMailThreadMessageID() || GfjInEditor()
+	return false
+endIf
+if gsGfjSearchReturningPath && GetDocumentPath() != gsGfjSearchReturningPath
+	return false
+endIf
+var string cachedName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
+if !cachedName return false endIf
+var int hasOrigin = (!StringIsBlank(gsGfjOriginKey) || !StringIsBlank(gsGfjOriginSubject)) && ghGfjOriginDocument == GetFocus()
+if hasOrigin
+	if StringIsBlank(gsGfjOriginSubject) || !StringContainsCaseInsensitive(cachedName, gsGfjOriginSubject)
+		return false
+	endIf
+endIf
+gbGfjGmailCursorSynced = StringContains(" " + GetObjectIA2Attribute("class") + " ", " btb ")
+GfjClearFocusVerify()
+GfjArmQuietList()
+if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
+	DevirtualizeConversationMessage()
+endIf
+if IsVirtualPCCursor() SilentlyToggleVPC(0) endIf
+var string spoken = cachedName
+if gbGfjSingleMessage
+	gbGfjSingleMessage = false
+	spoken = "This conversation has only one message."
+elif gsGfjReturnPrefix
+	spoken = gsGfjReturnPrefix + " " + cachedName
+endIf
+Say(spoken, ot_selected_item)
+return true
+EndFunction
+
 int function GfjRestoreRow(object ByRef doc)
 if !doc || doc.selectSingleNode(gfjExpandAll) || GfjThreadList(doc) return false endIf
 var object rows = doc.selectNodes(gfjRows)
@@ -2463,6 +2496,14 @@ else
 	endIf
 	if !waitThreadFocus
 		if giGfjJob == gfjReturn
+			; Zero-XML fast return: if Gmail's 'u' shortcut already returned focus to the
+			; matching Inbox/list row, finish immediately without a full-Inbox XML DOM dump.
+			if GfjTryFastReturnRow()
+				GfjFrActual("EscapeReturnList", "row-restored-fast", false)
+				GfjCancelJob()
+				GfjForgetConversation()
+				return
+			endIf
 			; While Gmail is still showing the open message shell right after Escape, trigger Back via 'u' immediately
 			; on tick 1 without waiting for a full-DOM XML dump of a 1,000-node HTML message.
 			if !gbGfjBackRequested && GetFocusedGMailThreadMessageID()
@@ -2473,6 +2514,10 @@ else
 				waitThreadFocus = true
 			elif gbGfjBackRequested && GetFocusedGMailThreadMessageID() && giGfjBackAttempts < 5
 				giGfjBackAttempts = giGfjBackAttempts + 1
+				waitThreadFocus = true
+			elif gbGfjBackRequested && !GetFocusedGMailThreadMessageID() && GetObjectSubtypeCode() != wt_row && giGfjAttempts > 46
+				; Give Chrome up to ~400ms to finish transitioning focus to the Inbox row before
+				; falling back to a full unrestricted XML DOM dump.
 				waitThreadFocus = true
 			endIf
 		endIf
