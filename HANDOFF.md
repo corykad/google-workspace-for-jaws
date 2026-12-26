@@ -1,3 +1,16 @@
+## Public `v1.3.0` Published & Page-Load DOM Storm Fix (`77b9bd6`) — December 25, 2026
+
+- **Public `v1.3.0` published on GitHub (`https://github.com/corykad/google-workspace-for-jaws/releases/tag/v1.3.0`)**:
+  - Public `origin/main` commit `454412f` (from `PublicMainWorktree2` branch `public-main`).
+  - Assets: `GoogleWorkspaceForJAWS-1.3.0-Setup.exe` (`2,330,093` bytes, SHA-256 `8206BB72529172502867EA3B9F80AB7405F2967FC3D81CED3849E1AFD42D1AD4`) and `GoogleWorkspaceForJAWS-1.3.0-Portable.zip` (`703,889` bytes, 32 entries, 0 forbidden files, SHA-256 `A202FC0554C67F4074130C6CD2B84A93E9D73EC10532AB7122F298E23B671D95`).
+- **First real-world Flight Recorder catch FIXED & INSTALLED (`77b9bd6` on `production/1.0`, NOT yet pushed to `main`)**:
+  - User pressed `Ctrl+Alt+Shift+D` during initial Gmail page load lag (`route=#inbox sub=53`). Traced to `GfjShouldKeepVirtualCursor()` and `GfjRestoreReturnFocus()` falling through to `GetFSXMLDomDocUnrestricted()` up to ~17 times across `GfjOnAutoStart()`, `GfjHandleDocumentLoaded()`, `GfjScheduleVpcOff()`, and 6 passes of `GfjRunVpcOffGuard()`.
+  - Fixed with 0 ms `GfjIsPureListRoute()` fast exit in `GfjShouldKeepVirtualCursor()` and `GfjRestoreReturnFocus()`, early stop + 4-pass cap + `>= 250 ms` `[STALL]` logging in `GfjRunVpcOffGuard()`, and silencing idle `AUTO_FINISH` disk writes in Gmail, Calendar, and Contacts (`if giG*FrPending > 0`).
+  - `Test-Standalone.ps1 -SkipLauncherKeyboard` PASSED; installed into local JAWS 2027 `enu` (`Gmail.jsb` `C02CA3E8...`, `calendar.google.com.jsb` `7AA3CA19...`, `contacts.google.com.jsb` `890A0158...`).
+- **Next steps (after user's ~1-day Flight Recorder run)**:
+  1. Inspect `%LOCALAPPDATA%\GmailForJAWS\flight-recorder.log` and fix any additional issues caught.
+  2. **Align local dev version string** (currently `2.0.2` in `production/1.0` while public `main` is `1.3.0`) to `1.3.1` across all local dev scripts/manifests/tests before cutting **`v1.3.1`** so `JAWSKey+Q` and `Ctrl+Shift+F12` match the public version number.
+
 ## Flight Recorder & Contacts `Enter` Fix — December 25, 2026
 
 - **Contacts `Enter` -> Contact Details Virtual Reader FIXED & LIVE-VERIFIED (`jaws-only/contacts/GconCore.jss`)**:
