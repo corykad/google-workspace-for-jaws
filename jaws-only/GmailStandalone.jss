@@ -3497,18 +3497,27 @@ if index > total
 	return true
 endIf
 var object n = nodes.item(total - index)
-var string label = GetGMailNodeAttribute(n, "name")
-if !label label = GetGMailNodeAttribute(n, "aria-label") endIf
+var string label = GetGMailNodeAttribute(n, "aria-label")
+if !label label = GetGMailNodeAttribute(n, "name") endIf
 if !label label = GetXMLDomNodeText(n) endIf
 label = StringTrimLeadingAndTrailingBlanks(label)
+while StringContains(label, " Add reaction")
+	label = StringReplaceSubStrings(label, " Add reaction", "")
+endWhile
 while StringContains(label, "  ")
 	label = StringReplaceSubStrings(label, "  ", " ")
 endWhile
 label = StringReplaceSubStrings(label, " , ", ", ")
 label = StringReplaceSubStrings(label, " ,", ",")
+if StringEndsWith(StringLower(label), ", loading")
+	label = StringTrimLeadingAndTrailingBlanks(StringChopRight(label, 9))
+endIf
 while StringRight(label, 1) == "," || StringRight(label, 1) == " "
 	label = StringChopRight(label, 1)
 endWhile
+if StringStartsWith(label, "You ")
+	label = "You: " + StringTrimLeadingBlanks(StringChopLeft(label, 4))
+endIf
 if !label
 	Say("Message " + IntToString(index) + " is empty.", ot_error)
 	return true

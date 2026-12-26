@@ -28,7 +28,7 @@ const
 	gchatJobNewDirect = 3,
 	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25, 2026)
 	gchatMsgNodes = "//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
-	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(@name='Edit message' or @aria-label='Edit message') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatConvLinks = "//*[contains(concat(' ',@class,' '),' IL9EXe ') and not(ancestor-or-self::*[@aria-hidden='true'])]//Link[contains(concat(' ',@class,' '),' LoYJxb ')]",
 	gchatConvItems = "//*[contains(concat(' ',@class,' '),' IL9EXe ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatNewChatBtn = "//Button[(@name='New chat' or @aria-label='New chat') and not(ancestor-or-self::*[@aria-hidden='true'])]",
@@ -316,6 +316,10 @@ EndFunction
 string function GchatCleanMessageLabel(string raw)
 var string s = GchatCleanSpaces(raw)
 if !s return cscNull endIf
+while StringContains(s, " Add reaction")
+	s = StringReplaceSubStrings(s, " Add reaction", "")
+endWhile
+s = GchatCleanSpaces(s)
 s = StringReplaceSubStrings(s, " , ", ", ")
 s = StringReplaceSubStrings(s, " ,", ",")
 if StringEndsWith(StringLower(s), ", loading")
@@ -337,6 +341,8 @@ s = StringReplaceSubStrings(s, "Press tab for more options.", "")
 s = StringTrimLeadingAndTrailingBlanks(s)
 if StringEndsWith(StringLower(s), " space")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 6))
+elif StringLength(s) > 5 && StringEndsWith(s, "Space")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 5))
 elif StringEndsWith(StringLower(s), " direct message")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 15))
 endIf
@@ -388,6 +394,45 @@ gsGchatCachePath = cscNull
 giGchatMsgCacheCount = 0
 EndFunction
 
+string function GchatExtractNodeText(object ByRef n)
+if !n return cscNull endIf
+var string label = GchatAttr(n, "aria-label")
+if !label label = GchatAttr(n, "name") endIf
+if !label label = GchatAttr(n, "fsLabel") endIf
+if label
+	return GchatCleanMessageLabel(label)
+endIf
+var object parts = n.selectNodes(".//Text | .//Link | .//Edit")
+if parts && parts.length > 0
+	var string joined = cscNull
+	var int pIdx = 0
+	var int pCount = parts.length
+	while pIdx < pCount
+		var object pNode = parts.item(pIdx)
+		var string piece = GchatCleanSpaces(GetXMLDomNodeText(pNode))
+		var string lowP = StringLower(piece)
+		if piece && piece != "," && lowP != "loading" && lowP != "add reaction" &&
+			lowP != "update" && lowP != "cancel" && lowP != "formatting options" &&
+			lowP != "add emoji" && lowP != "add gif or sticker" && lowP != "upload file" &&
+			lowP != "edit message"
+			if !joined
+				joined = piece
+			elif pIdx == 1 && (lowP != "now" && !StringContains(lowP, " min") && !StringContains(lowP, " hr"))
+				; First piece is sender, second piece is message text.
+				joined = joined + ": " + piece
+			else
+				joined = joined + ", " + piece
+			endIf
+		endIf
+		pIdx = pIdx + 1
+	endWhile
+	if joined
+		return GchatCleanMessageLabel(joined)
+	endIf
+endIf
+return GchatCleanMessageLabel(GetXMLDomNodeText(n))
+EndFunction
+
 int function GchatRefreshMessages(optional int forceRefresh)
 var string curPath = GetDocumentPath()
 var int age = GetTickCount() - giGchatCacheStamp
@@ -412,10 +457,10 @@ var int stored = 0
 while i < take
 	; Newest-first: slot 1 = latest message (nodes.item(total - 1))
 	var object n = nodes.item(total - 1 - i)
-	var string label = GchatAttr(n, "name")
-	if !label label = GchatAttr(n, "aria-label") endIf
-	if !label label = GetXMLDomNodeText(n) endIf
-	label = GchatCleanMessageLabel(label)
+	var string label = GchatExtractNodeText(n)
+	if StringStartsWith(label, "You ") && !StringStartsWith(label, "You: ")
+		label = "You: " + StringTrimLeadingBlanks(StringChopLeft(label, 4))
+	endIf
 	if label
 		stored = stored + 1
 		gaGchatMsgCache[stored] = label
