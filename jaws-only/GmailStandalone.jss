@@ -3728,6 +3728,19 @@ endIf
 GfjComposeShortcut("f", "Control+F", true)
 EndScript
 
+int function GfjIsPureListRoute()
+var string p = StringLower(GfjNormalizeConversationPath(GetDocumentPath()))
+var int hashPos = StringContains(p, "#")
+if hashPos <= 0 return false endIf
+var string frag = StringChopLeft(p, hashPos)
+; Bare list routes have no "/" segment at all (e.g. inbox, sent, drafts, starred,
+; snoozed, scheduled, imp, spam, trash, all). Thread URLs always append "/<threadId>".
+if StringContains(frag, "/") return false endIf
+return frag == "inbox" || frag == "sent" || frag == "drafts" || frag == "starred" ||
+	frag == "snoozed" || frag == "scheduled" || frag == "imp" || frag == "spam" ||
+	frag == "trash" || frag == "all"
+EndFunction
+
 int function GfjShouldKeepVirtualCursor()
 if gbGfjSuspended || InHJDialog() || UserBufferIsActive() return true endIf
 if !IsVirtualPCCursor() && GetObjectSubtypeCode() == wt_row return false endIf
@@ -3736,6 +3749,7 @@ if giGfjJob == gfjComposeField || giGfjJob == gfjListCompose || giGfjJob == gfjD
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted() return true endIf
 if giGfjJob == gfjReadConversation || giGfjJob == gfjVerifyMessage || giGfjReaderSettlingTimer return true endIf
 if GetFocusedGMailThreadMessageID() return true endIf
+if GfjIsPureListRoute() return false endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc && GfjThreadList(doc) return true endIf
 return false
@@ -3777,6 +3791,12 @@ if (gbGfjReturnPending || !IsVirtualDocumentViewRestricted()) &&
 endIf
 if gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() && IsVirtualPCCursor()
 	return true
+endIf
+; Fast zero-XML exit on pure list routes (e.g. #inbox, #sent, #drafts) with no open
+; compose query and no focused thread shell: avoids repeated full-Inbox DOM dumps on load.
+if !GetFocusedGMailThreadMessageID() && GfjIsPureListRoute() &&
+	!StringContains(StringLower(GetDocumentPath()), "compose=")
+	return false
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc && GfjHasOpenDraft(doc)
@@ -3897,7 +3917,9 @@ GfjScheduleReturnRestore(4)
 EndFunction
 
 void function GfjOnAutoFinish()
-GfjFrFlush("AUTO_FINISH")
+if giGfjFrPending > 0
+	GfjFrFlush(cscNull)
+endIf
 GfjLearnStop(true)
 GfjSendTrace("auto-finish")
 GfjRestoreManageSpeech()
@@ -3924,6 +3946,7 @@ endIf
 EndFunction
 
 void function GfjRunVpcOffGuard()
+var int t0 = GetTickCount()
 giGfjVpcOffTimer = 0
 if !GfjInGmail()
 	giGfjVpcOffPasses = 0
@@ -3940,9 +3963,17 @@ endIf
 if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	SilentlyToggleVPC(0)
 endIf
+var int sub = GetObjectSubtypeCode()
 if !giGfjJob && !GfjInEditor() && !IsFocusOnMenu() &&
-	(GetObjectSubtypeCode() == wt_document || (GetObjectSubtypeCode() == wt_groupBox && StringIsBlank(GetObjectName())))
+	(sub == wt_document || (sub == wt_groupBox && StringIsBlank(GetObjectName())))
 	GfjVerifyListFocus()
+elif !IsVirtualPCCursor() && GetJcfOption(OPT_VIRTUAL_PC_CURSOR) == 0 && (sub == wt_row || GfjInEditor())
+	giGfjVpcOffPasses = 0
+	return
+endIf
+var int elapsed = GetTickCount() - t0
+if elapsed >= 250
+	GfjFrPush("STALL", "VpcOffGuard", "fast-vpc-off", "slow-guard-pass", elapsed, true)
 endIf
 if giGfjVpcOffPasses > 1
 	giGfjVpcOffPasses = giGfjVpcOffPasses - 1
@@ -3963,7 +3994,7 @@ if GfjShouldKeepVirtualCursor() return endIf
 if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	SilentlyToggleVPC(0)
 endIf
-giGfjVpcOffPasses = 6
+giGfjVpcOffPasses = 4
 giGfjVpcOffTimer = ScheduleFunction("GfjRunVpcOffGuard", 4)
 EndFunction
 

@@ -961,7 +961,9 @@ GconLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
-GconFrFlush("AUTO_FINISH")
+if giGconFrPending > 0
+	GconFrFlush(cscNull)
+endIf
 if !InHJDialog()
 	GconLearnStop(true)
 	if gbGconInDetailsReader

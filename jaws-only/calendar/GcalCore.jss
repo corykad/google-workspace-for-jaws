@@ -430,7 +430,9 @@ GcalLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
-GcalFrFlush("AUTO_FINISH")
+if giGcalFrPending > 0
+	GcalFrFlush(cscNull)
+endIf
 GcalLearnStop(true)
 AutoFinishEvent()
 EndFunction
