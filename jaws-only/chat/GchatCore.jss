@@ -18,6 +18,7 @@ prototype void function GchatShowHelpCenter()
 prototype void function GchatShowLauncher()
 prototype int function GchatFocusComposeInput(optional int announce)
 prototype void function GchatOpenConversationByID(string fsID, string label)
+prototype int function GchatInvokeFocusedRowOptions()
 
 const
 	gchatVersion = "2.0.2",
@@ -26,6 +27,9 @@ const
 	gchatJobFocusCompose = 1,
 	gchatJobCreateSpace = 2,
 	gchatJobNewDirect = 3,
+	gchatJobDeleteOpenMenu = 4,
+	gchatJobDeletePickItem = 5,
+	gchatJobDeleteConfirm = 6,
 	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25, 2026)
 	gchatMsgNodes = "//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(@name='Edit message' or @aria-label='Edit message') and not(ancestor-or-self::*[@aria-hidden='true'])]",
@@ -606,6 +610,78 @@ elif giGchatJob == gchatJobCreateSpace
 				PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(spId))
 			endIf
 		endIf
+	endIf
+elif giGchatJob == gchatJobDeleteOpenMenu
+	if GchatInvokeFocusedRowOptions()
+		GchatStartJob(gchatJobDeletePickItem, 10, 3)
+		return
+	endIf
+elif giGchatJob == gchatJobDeletePickItem
+	var object mDoc = GchatDoc()
+	if mDoc
+		var object mItems = mDoc.selectNodes("//MenuItem | //*[@role='menuitem']")
+		if mItems && mItems.length > 0
+			var int mIdx = 0
+			var object bestItem = Null()
+			var string bestLabel = cscNull
+			while mIdx < mItems.length
+				var object mNode = mItems.item(mIdx)
+				var string mName = GchatCleanSpaces(GchatAttr(mNode, "name"))
+				if !mName mName = GchatCleanSpaces(GetXMLDomNodeText(mNode)) endIf
+				var string lowM = StringLower(mName)
+				if StringContains(lowM, "delete") || StringStartsWith(lowM, "leave")
+					bestItem = mNode
+					bestLabel = mName
+					mIdx = mItems.length
+				elif !bestItem && StringStartsWith(lowM, "hide")
+					bestItem = mNode
+					bestLabel = mName
+				endIf
+				mIdx = mIdx + 1
+			endWhile
+			if bestItem
+				var string mFsId = GchatAttr(bestItem, "fsID")
+				if mFsId
+					PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(mFsId))
+					gsGchatPendingLabel = bestLabel
+					GchatStartJob(gchatJobDeleteConfirm, 10, 3)
+					return
+				endIf
+			endIf
+		endIf
+	endIf
+elif giGchatJob == gchatJobDeleteConfirm
+	var object cDoc = GchatDoc()
+	if cDoc
+		var object cBtns = cDoc.selectNodes("//Button[ancestor::*[@role='dialog' or @role='alertdialog']]")
+		if cBtns && cBtns.length > 0
+			var int cIdx = 0
+			while cIdx < cBtns.length
+				var object cBtn = cBtns.item(cIdx)
+				var string cName = GchatCleanSpaces(GchatAttr(cBtn, "name"))
+				if !cName cName = GchatCleanSpaces(GetXMLDomNodeText(cBtn)) endIf
+				var string lowC = StringLower(cName)
+				if lowC == "delete" || lowC == "delete conversation" || lowC == "leave" || lowC == "leave space" || lowC == "hide"
+					var string cFsId = GchatAttr(cBtn, "fsID")
+					if cFsId
+						PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(cFsId))
+						Say("Done: " + cName + ".", ot_screen_message)
+						GchatCancelJob()
+						return
+					endIf
+				endIf
+				cIdx = cIdx + 1
+			endWhile
+		endIf
+	endIf
+	; If no confirmation dialog appeared (e.g. Hide completed immediately), finish cleanly after 2 polls.
+	if giGchatAttempts <= 8
+		if gsGchatPendingLabel
+			Say("Done: " + gsGchatPendingLabel + ".", ot_screen_message)
+			gsGchatPendingLabel = cscNull
+		endIf
+		GchatCancelJob()
+		return
 	endIf
 endIf
 var int tickElapsed = GetTickCount() - tickStart

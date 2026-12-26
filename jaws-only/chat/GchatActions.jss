@@ -624,54 +624,64 @@ Script GchatHelpCenter ()
 GchatShowHelpCenter()
 EndScript
 
+int function GchatInvokeFocusedRowOptions()
+var object el = FSUIAGetFocusedElement()
+var int depth = 0
+while el && depth < 8
+	var string cls = " " + el.className + " "
+	if StringContains(cls, " IL9EXe ")
+		var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+		if btnCond
+			var object btns = el.FindAll(TreeScope_Descendants, btnCond)
+			if btns && btns.count > 0
+				var int bi = 0
+				while bi < btns.count
+					var object b = btns(bi)
+					if b && (StringLower(b.name) == "options" || StringContains(" " + b.className + " ", " xP6kcb "))
+						var object inv = b.GetInvokePattern()
+						if inv
+							inv.Invoke()
+							return true
+						endIf
+					endIf
+					bi = bi + 1
+				endWhile
+			endIf
+		endIf
+		return false
+	endIf
+	el = FSUIAGetParentOfElement(el)
+	depth = depth + 1
+endWhile
+return false
+EndFunction
+
 Script GchatConversationOptions ()
 GchatFrBread("ConvOptions")
 if gbGchatSuspended || !GchatInChat()
 	TypeCurrentScriptKey()
 	return
 endIf
-var object doc = GchatDoc()
-if !doc
-	Say("Could not read Google Chat.", ot_error)
-	return
-endIf
 if !GchatInAnyEdit() && !GchatInMenu()
-	; In the Conversation List: directly invoke the focused item's "Options" button (xP6kcb)
-	; so we never drift onto "Show all/fewer for Direct messages".
-	var object items = doc.selectNodes(gchatConvItems)
-	if items && items.length > 0
-		var stringArray labels
-		var stringArray ids
-		var int count = GchatGetConvList(labels, ids)
-		var int cur = GchatFindFocusedConvIndex(ids, count)
-		if cur >= 1 && cur <= items.length
-			var object row = items.item(cur - 1)
-			var object optBtn = row.selectSingleNode(".//Button[contains(concat(' ',@class,' '),' xP6kcb ') or @name='Options' or @aria-label='Options']")
-			if optBtn
-				var string optId = GchatAttr(optBtn, "fsID")
-				if optId
-					var int decOpt = hexToDec(optId)
-					PerformActionOnElementWithID(Action_makeVisible, decOpt)
-					PerformActionOnElementWithID(Action_setFocus, decOpt)
-					PerformActionOnElementWithID(Action_doDefaultAction, decOpt)
-					Say("Options for " + labels[cur] + ". Arrow to Delete, Leave, Mute, or Mark unread.", ot_screen_message)
-					return
-				endIf
-			endIf
-		endIf
-	endIf
-endIf
-; Inside an open conversation: activate the conversation header menu button.
-var object hBtn = doc.selectSingleNode(gchatHeaderMenuBtn)
-if hBtn
-	var string fsID = GchatAttr(hBtn, "fsID")
-	if fsID
-		PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
-		Say("Chat and space options menu.", ot_screen_message)
+	if GchatInvokeFocusedRowOptions()
+		Say("Conversation options.", ot_screen_message)
 		return
 	endIf
 endIf
-Say("Press Escape to return to the conversation list, then press Delete or Applications for options.", ot_screen_message)
+; Inside an open conversation: activate the conversation header menu button.
+var object doc = GchatDoc()
+if doc
+	var object hBtn = doc.selectSingleNode(gchatHeaderMenuBtn)
+	if hBtn
+		var string fsID = GchatAttr(hBtn, "fsID")
+		if fsID
+			PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+			Say("Chat and space options menu.", ot_screen_message)
+			return
+		endIf
+	endIf
+endIf
+Say("Move to a conversation in the list and press Applications for options.", ot_screen_message)
 EndScript
 
 Script GchatDeleteOrLeave ()
@@ -679,7 +689,17 @@ if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor
 	PerformScript JAWSDelete()
 	return
 endIf
-PerformScript GchatConversationOptions()
+GchatFrBread("DeleteConv")
+var string convName = GchatCleanConvName(GetObjectName())
+if !convName convName = "this conversation" endIf
+var int choice = DlgSelectItemInList(
+	"Cancel" + LIST_ITEM_SEPARATOR + "Yes, delete or leave",
+	"Delete or leave " + convName + "?", false, 1)
+if choice != 2
+	Say("Canceled.", ot_screen_message)
+	return
+endIf
+GchatStartJob(gchatJobDeleteOpenMenu, 10, 3)
 EndScript
 
 Script GchatAttachFile ()
