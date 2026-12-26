@@ -18,7 +18,7 @@ $isccCandidates = @(
     "$env:ProgramFiles\Inno Setup [67]\ISCC.exe"
 )
 
-$iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -Path $_ -PathType Leaf) } | Select-Object -First 1
+$iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -Path $_ -PathType Leaf) } | Select-Object -First 1 |Resolve-Path
 if (!$iscc) {
     $cmd = Get-Command iscc -ErrorAction SilentlyContinue
     if ($cmd) { $iscc = $cmd.Source }
