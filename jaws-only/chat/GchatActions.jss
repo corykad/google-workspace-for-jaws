@@ -630,26 +630,45 @@ if gbGchatSuspended || !GchatInChat()
 	TypeCurrentScriptKey()
 	return
 endIf
-if !GchatInAnyEdit() && !GchatInMenu()
-	; In the Conversation List: Tab moves to the conversation's "More options" button, Enter opens it
-	; (Delete conversation, Leave space, Mark as unread, Mute, Pin, Hide).
-	TypeKey("Tab")
-	Delay(1)
-	TypeKey("Enter")
-	Say("Conversation options. Arrow to Delete, Leave space, Mute, or Mark unread.", ot_screen_message)
+var object doc = GchatDoc()
+if !doc
+	Say("Could not read Google Chat.", ot_error)
 	return
 endIf
-; Inside an open conversation: activate the conversation header menu button.
-var object doc = GchatDoc()
-if doc
-	var object hBtn = doc.selectSingleNode(gchatHeaderMenuBtn)
-	if hBtn
-		var string fsID = GchatAttr(hBtn, "fsID")
-		if fsID
-			PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
-			Say("Chat and space options menu.", ot_screen_message)
-			return
+if !GchatInAnyEdit() && !GchatInMenu()
+	; In the Conversation List: directly invoke the focused item's "Options" button (xP6kcb)
+	; so we never drift onto "Show all/fewer for Direct messages".
+	var object items = doc.selectNodes(gchatConvItems)
+	if items && items.length > 0
+		var stringArray labels
+		var stringArray ids
+		var int count = GchatGetConvList(labels, ids)
+		var int cur = GchatFindFocusedConvIndex(ids, count)
+		if cur >= 1 && cur <= items.length
+			var object row = items.item(cur - 1)
+			var object optBtn = row.selectSingleNode(".//Button[contains(concat(' ',@class,' '),' xP6kcb ') or @name='Options' or @aria-label='Options']")
+			if optBtn
+				var string optId = GchatAttr(optBtn, "fsID")
+				if optId
+					var int decOpt = hexToDec(optId)
+					PerformActionOnElementWithID(Action_makeVisible, decOpt)
+					PerformActionOnElementWithID(Action_setFocus, decOpt)
+					PerformActionOnElementWithID(Action_doDefaultAction, decOpt)
+					Say("Options for " + labels[cur] + ". Arrow to Delete, Leave, Mute, or Mark unread.", ot_screen_message)
+					return
+				endIf
+			endIf
 		endIf
+	endIf
+endIf
+; Inside an open conversation: activate the conversation header menu button.
+var object hBtn = doc.selectSingleNode(gchatHeaderMenuBtn)
+if hBtn
+	var string fsID = GchatAttr(hBtn, "fsID")
+	if fsID
+		PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+		Say("Chat and space options menu.", ot_screen_message)
+		return
 	endIf
 endIf
 Say("Press Escape to return to the conversation list, then press Delete or Applications for options.", ot_screen_message)
