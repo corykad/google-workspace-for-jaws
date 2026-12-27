@@ -20,6 +20,7 @@ prototype int function GchatFocusComposeInput(optional int announce)
 prototype void function GchatOpenConversationByID(string fsID, string label)
 prototype int function GchatInvokeFocusedRowOptions()
 prototype int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech)
+prototype int function GchatClickFocusedObject()
 
 const
 	gchatVersion = "2.0.2",
@@ -32,6 +33,7 @@ const
 	gchatJobDeletePickItem = 5,
 	gchatJobDeleteConfirm = 6,
 	gchatJobDeleteFinish = 7,
+	gchatJobClickFocused = 8,
 	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25, 2026)
 	gchatMsgNodes = "//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(@name='Edit message' or @aria-label='Edit message') and not(ancestor-or-self::*[@aria-hidden='true'])]",
@@ -54,6 +56,9 @@ globals
 	int giGchatAttempts,
 	int giGchatTimer,
 	int gbGchatQuietDelete,
+	int giGchatQuietUntil,
+	string gsGchatPrevTitle,
+	string gsGchatPrevPath,
 	string gsGchatDeleteTargetAid,
 	handle ghGchatDoc,
 	handle ghGchatBrowser,
@@ -344,6 +349,22 @@ endWhile
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
+int function GchatQuietActive()
+if gbGchatQuietDelete return true endIf
+if giGchatQuietUntil > 0
+	var int rem = giGchatQuietUntil - GetTickCount()
+	if rem > 0 && rem < 3000
+		return true
+	endIf
+	giGchatQuietUntil = 0
+endIf
+return false
+EndFunction
+
+void function GchatArmQuiet(int ms)
+giGchatQuietUntil = GetTickCount() + ms
+EndFunction
+
 string function GchatCleanConvName(string raw)
 var string s = GchatCleanSpaces(raw)
 if !s return cscNull endIf
@@ -354,19 +375,33 @@ endIf
 s = StringReplaceSubStrings(s, "Press tab for more options.", "")
 if StringStartsWith(StringLower(s), "unread ")
 	s = StringTrimLeadingBlanks(StringChopLeft(s, 7))
+elif StringLength(s) > 6 && StringStartsWith(s, "Unread")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 6))
 endIf
 if StringStartsWith(StringLower(s), "away ")
 	s = StringTrimLeadingBlanks(StringChopLeft(s, 5))
+elif StringLength(s) > 4 && StringStartsWith(s, "Away")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 4))
 elif StringStartsWith(StringLower(s), "active ")
 	s = StringTrimLeadingBlanks(StringChopLeft(s, 7))
+elif StringLength(s) > 6 && StringStartsWith(s, "Active")
+	s = StringTrimLeadingBlanks(StringChopLeft(s, 6))
 elif StringStartsWith(StringLower(s), "do not disturb ")
 	s = StringTrimLeadingBlanks(StringChopLeft(s, 15))
 endIf
-if StringEndsWith(StringLower(s), " 1 notification")
-	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 15))
+var int notifPos = StringContains(StringLower(s), " notification")
+if notifPos > 1
+	; Trim trailing "<N> Notification(s)" whether spaced or concatenated onto "Conversation"
+	var string beforeNotif = StringTrimLeadingAndTrailingBlanks(StringLeft(s, notifPos - 1))
+	while StringLength(beforeNotif) > 1 && StringContains("0123456789 ", StringRight(beforeNotif, 1))
+		beforeNotif = StringChopRight(beforeNotif, 1)
+	endWhile
+	s = StringTrimLeadingAndTrailingBlanks(beforeNotif)
 endIf
 if StringEndsWith(StringLower(s), " conversation")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 13))
+elif StringLength(s) > 12 && StringEndsWith(s, "Conversation")
+	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 12))
 elif StringEndsWith(StringLower(s), " space")
 	s = StringTrimLeadingAndTrailingBlanks(StringChopRight(s, 6))
 elif StringLength(s) > 5 && StringEndsWith(s, "Space")
@@ -587,16 +622,25 @@ if !GchatInChat() || GetAppMainWindow(GetFocus()) != ghGchatBrowser
 	GchatCancelJob()
 	return
 endIf
-if giGchatJob == gchatJobFocusCompose
-	if GchatFocusComposeInput(false)
-		var string openedName = gsGchatPendingLabel
-		if !openedName openedName = GchatActiveKind() + ": " + GchatActiveTitle() endIf
+if giGchatJob == gchatJobClickFocused
+	GchatClickFocusedObject()
+	GchatStartJob(gchatJobFocusCompose, 14, 3)
+	return
+elif giGchatJob == gchatJobFocusCompose
+	var string curPath = GetDocumentPath()
+	var string curTitle = GchatActiveTitle()
+	var int routeChanged = (curPath != gsGchatPrevPath) || (StringLower(curTitle) != StringLower(gsGchatPrevTitle))
+	; Wait for Google Chat to actually switch conversations before declaring success
+	; (allow completion after 6 ticks if user re-opened the already-active conversation).
+	if (routeChanged || giGchatAttempts <= 8) && GchatFocusComposeInput(false)
+		var string openedName = GchatActiveKind() + ": " + curTitle
 		gsGchatPendingLabel = cscNull
 		; Seed latest message silently so switching chats does not auto-speak old history.
 		if GchatRefreshMessages(true) > 0
 			gsGchatLastNewestMsg = gaGchatMsgCache[1]
-			gsGchatLastRoute = GetDocumentPath()
+			gsGchatLastRoute = curPath
 		endIf
+		GchatArmQuiet(450)
 		Say(openedName + ". Message input.", ot_screen_message)
 		GchatFrActual("OpenConversation", "compose-focused", false)
 		GchatCancelJob()
@@ -737,6 +781,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 elif giGchatJob == gchatJobDeleteFinish
 	gbGchatQuietDelete = false
 	GchatCancelJob()
+	StopSpeech()
 	if !GchatFocusConvAt(giGchatListIdx, "Deleted.")
 		Say("Deleted.", ot_screen_message)
 	endIf
@@ -830,17 +875,35 @@ GchatScheduleWatch()
 EndFunction
 
 void function MenuModeEvent(handle winHandle, int mode)
-if gbGchatQuietDelete return endIf
+if GchatQuietActive() return endIf
 MenuModeEvent(winHandle, mode)
 EndFunction
 
-void function SayObjectTypeAndText(optional int nLevel, int includeContainerName)
-if gbGchatQuietDelete return endIf
-SayObjectTypeAndText(nLevel, includeContainerName)
+int function FocusRedirectedOnFocusChangedEventEx (
+	handle hwndFocus, int nObject, int nChild,
+	handle hwndPrevFocus, int nPrevObject, int nPrevChild,
+	int nChangeDepth)
+if GchatQuietActive() return true endIf
+return FocusRedirectedOnFocusChangedEventEx (hwndFocus, nObject, nChild, hwndPrevFocus, nPrevObject, nPrevChild, nChangeDepth)
+EndFunction
+
+void function SayObjectTypeAndText(optional int nLevel, int includeContainerName, int drawHighLight)
+if GchatQuietActive() return endIf
+SayObjectTypeAndText(nLevel, includeContainerName, drawHighLight)
+EndFunction
+
+int function ShouldProcessLiveRegion(string text, string attribs)
+if GchatQuietActive() return false endIf
+return ShouldProcessLiveRegion(text, attribs)
+EndFunction
+
+int function SpeakLiveRegionEvent(string text, int suggestedOutputType, int containsSpeechMarkup)
+if GchatQuietActive() return false endIf
+return SpeakLiveRegionEvent(text, suggestedOutputType, containsSpeechMarkup)
 EndFunction
 
 void function FocusChangedEvent(handle FocusWindow, handle PrevWindow)
-if gbGchatQuietDelete return endIf
+if GchatQuietActive() return endIf
 FocusChangedEvent(FocusWindow, PrevWindow)
 EndFunction
 

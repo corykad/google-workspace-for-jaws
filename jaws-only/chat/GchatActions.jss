@@ -54,15 +54,32 @@ endIf
 Say(msg, ot_screen_message)
 EndFunction
 
+int function GchatClickFocusedObject()
+var int iLeft, int iRight, int iTop, int iBottom
+if !GetObjectRect(iLeft, iRight, iTop, iBottom) return false endIf
+if iRight <= iLeft || iBottom <= iTop return false endIf
+var int cx = (iLeft + iRight) / 2
+var int cy = (iTop + iBottom) / 2
+SaveCursor()
+JAWSCursor()
+MoveTo(cx, cy)
+LeftMouseButton()
+RestoreCursor()
+return true
+EndFunction
+
 void function GchatOpenConversationByID(string fsID, string label)
 if !fsID return endIf
 GchatFrExpect("OpenConversation", "focus-chat-compose")
 gsGchatPendingLabel = label
+gsGchatPrevTitle = GchatActiveTitle()
+gsGchatPrevPath = GetDocumentPath()
 GchatInvalidateMsgCache()
+GchatArmQuiet(600)
 var int decID = hexToDec(fsID)
 PerformActionOnElementWithID(Action_makeVisible, decID)
-PerformActionOnElementWithID(Action_doDefaultAction, decID)
-GchatStartJob(gchatJobFocusCompose, 14, 3)
+PerformActionOnElementWithID(Action_setFocus, decID)
+GchatStartJob(gchatJobClickFocused, 6, 2)
 EndFunction
 
 void function GchatShowConversationSwitcher(int filterMode)
@@ -441,6 +458,7 @@ giGchatListIdx = targetIdx
 if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
 	GchatSetVpc(0)
 endIf
+GchatArmQuiet(550)
 var int decID = hexToDec(ids[targetIdx])
 PerformActionOnElementWithID(Action_makeVisible, decID)
 PerformActionOnElementWithID(Action_setFocus, decID)
@@ -473,6 +491,7 @@ elif nextIdx > count
 	Say("Bottom of list.", ot_screen_message)
 endIf
 giGchatListIdx = nextIdx
+GchatArmQuiet(550)
 var int decID = hexToDec(ids[nextIdx])
 PerformActionOnElementWithID(Action_makeVisible, decID)
 PerformActionOnElementWithID(Action_setFocus, decID)
@@ -571,15 +590,15 @@ if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor
 	return
 endIf
 GchatFrBread("Enter")
-var stringArray labels
-var stringArray ids
-var int count = GchatGetConvList(labels, ids)
-if count > 0
-	var int cur = GchatFindFocusedConvIndex(ids, count)
-	if cur > 0
-		GchatOpenConversationByID(ids[cur], labels[cur])
-		return
-	endIf
+GchatFrExpect("OpenConversation", "focus-chat-compose")
+gsGchatPrevTitle = GchatActiveTitle()
+gsGchatPrevPath = GetDocumentPath()
+gsGchatPendingLabel = GchatCleanConvName(GetObjectName())
+GchatInvalidateMsgCache()
+GchatArmQuiet(500)
+if GchatClickFocusedObject()
+	GchatStartJob(gchatJobFocusCompose, 14, 3)
+	return
 endIf
 TypeKey("Enter")
 EndScript
