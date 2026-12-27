@@ -458,14 +458,19 @@ endIf
 EndFunction
 
 Script GfjWorkspaceLauncher ()
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+var string frLabel = "Diagnostics - Enable Flight Recorder"
+if frOn frLabel = "Diagnostics - Disable Flight Recorder (Currently ON)" endIf
 var string items =
 	"Mail (Gmail)" + LIST_ITEM_SEPARATOR +
 	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
 	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
 	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
 	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
+	"Chat (Google Chat and Spaces)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
-	"Help - Open Full User Guide"
+	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
+	frLabel
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 2.0.2 - Launcher", false, 1)
 if choice == 1
 	GfjOpenUrlOrFile("https://mail.google.com")
@@ -478,9 +483,19 @@ elif choice == 4
 elif choice == 5
 	GfjOpenUrlOrFile("https://tasks.google.com")
 elif choice == 6
-	GfjCheckForUpdates()
+	GfjOpenUrlOrFile("https://chat.google.com")
 elif choice == 7
+	GfjCheckForUpdates()
+elif choice == 8
 	GfjOpenUserGuide()
+elif choice == 9
+	if frOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		Say("Flight recorder disabled.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
+	endIf
 endIf
 EndScript
 

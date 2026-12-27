@@ -444,10 +444,10 @@ if UserBufferIsActive()
 	return GconInDetailsVirtualReader()
 endIf
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-if !IsOnWebPage() return false endIf
 if StringLower(GetDomainName()) == "contacts.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "contacts.google.com") return true endIf
+if !IsOnWebPage() return false endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
 if StringContainsCaseInsensitive(title, "Google Contacts") return true endIf
 return false

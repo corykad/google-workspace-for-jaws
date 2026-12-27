@@ -1,3 +1,27 @@
+## Full-Suite End-to-End Audit & Pre-Dev-Branch Bug Fixes — December 26, 2026
+
+- **Live end-to-end verification completed across all 4 apps + Global/In-App Launchers on JAWS 2027 Chrome** (`production/1.0`, internal `2.0.2`, `[Diagnostics] FlightRecorder=1` preserved):
+  - **Gmail (`Gmail.jsb`)**: `Down` (`+130 ms`), `Enter` (`+548 ms` to body line 1), `Alt+1` (`0 ms`), `Escape` (`+487 ms` exact row), `Ctrl+N` (`+276 ms` `To recipients`), `Escape` -> `Discard draft` -> auto-recovered Inbox row — **PASS**.
+  - **Google Contacts (`contacts.google.com.jsb`)**: `Down` (`+146 ms` / `+131 ms`), `Enter` (`+695 ms` Contact Details Virtual Reader), `Escape` (exact row), `Ctrl+N` (`First name edit`), `Escape` (untouched -> exact row) — **PASS**.
+  - **Google Calendar (`calendar.google.com.jsb`)**: `Alt+Shift+D` (`20 events`), `Down` (`+283 ms`), `Enter` (`+259 ms` Event Details), `Escape` (`+306 ms` exact event), and **`Ctrl+N` (`+342 ms` directly into Event Editor `Title` `xTiIn`, zero leaked Chrome window)** — **PASS**.
+  - **Google Chat & Spaces (`chat.google.com.jsb`)**: MSN/AIM conversation list, `Enter` open, `Escape` return, `Alt+1`–`Alt+9` with sender attribution, `Alt+Shift+M`/`H`/`W`, `Ctrl+K`, `Ctrl+N`, `Shift+F10` Options menu, and back-to-back silent `Delete`/`Leave` — **PASS**.
+  - **Global & In-App Workspace Launchers (`Ctrl+Alt+Shift+G`)**: Opens in `+112 ms` with all 9 items (Mail, Calendar, Contacts, Drive, Tasks, Chat, Updates, Help, Flight Recorder toggle) — **PASS**.
+- **4 bugs found and fixed in this pass**:
+  1. **Suite-wide `IsOnWebPage()` false-negative on `Chrome_RenderWidgetHostHWND` (`GcalCore.jss`, `GmailStandalone.jss`, `GconCore.jss`, `GchatCore.jss`)**: Flight Recorder caught `cls=Chrome_RenderWidgetHostHWND dom=calendar.google.com` returning `IsOnWebPage() == false` transiently, causing `GcalInCalendar()` to misfire and `Ctrl+N` to leak a new Chrome window. Fixed all 4 apps to reject `Chrome_WidgetWin*` first, then accept exact `GetDomainName()` / `GetDocumentPath()` before falling back to `!IsOnWebPage()`. Live-verified Calendar `Ctrl+N` opens `Title` (`+342 ms`).
+  2. **Google Workspace Enterprise Calendar title recognition (`GcalCore.jss`, `GcalActions.jss`)**: Added `GcalTitleIsCalendar(title)` matching both `"Google Calendar"` and `" - Calendar - "` (e.g. `"Perkins School for the Blind - Calendar - Week of ..."`) across `GcalInCalendar()`, `GcalSearch()`, `GcalNewEvent()`, and `GcalSaveEvent()`.
+  3. **Google Chat `/home` Delete menu timeout (`GchatCore.jss`)**: `gchatJobDeletePickItem` now detects when the open menu (`Home item menu`) has items but no `Delete`/`Leave`/`Hide` option, immediately closes the menu (`Escape`), clears `gbGchatQuietDelete`, cancels the job, and speaks a clear message directing the user to the sidebar conversation list.
+  4. **In-App Workspace Launchers missing Google Chat & Flight Recorder (`GmailHelp.jss`, `GcalHelp.jss`, `GconHelp.jss`)**: Aligned all 3 in-app `Ctrl+Alt+Shift+G` launchers with `GfjRvShared.jss` (9 items including `"Chat (Google Chat and Spaces)"` and `"Diagnostics - Enable/Disable Flight Recorder"`).
+- **Verification & Installed JAWS 2027 `enu` SHA-256 Hashes**:
+  - `jaws-only/Test-Standalone.ps1 -SkipLauncherKeyboard` **PASSED (exit 0)** (JAWS 2026 + 2027 native `scompile.exe`, isolated install/update/rollback, 0 unresolved calls / 0 dangling prototypes in static call-graph audit, synthetic 2027 vendor compile).
+  - `Gmail.jsb`: `0A1B8DFB78CB436089EB7672AC15F3BE5D2FA82417E55043B03DEAAC4C404C23`
+  - `calendar.google.com.jsb`: `D76EE72F71A3F749E9ADC0F4A6720A6A80BE053FDEF77645726C44FD55E6E9DD`
+  - `contacts.google.com.jsb`: `54101EA4ABEECD3752253E4188C77B65C918CC08863AAD39FAD633B28BA664B9`
+  - `chat.google.com.jsb`: `7D43FDB1CE65DB62047FB29D4E33D56C569DED33EB614D16D235D5217FA61203`
+  - `myExtensions.jsb`: `70FF0ADBEAD137F607DE946E982E7B58ECBEB237B710CB387C6037251B36666A`
+- **Next steps before public release**:
+  - Push `production/1.0` to the user's dev branch as desired.
+  - Before cutting the next public release on `main`, align all version strings (`2.0.2` in domain scripts + `1.0.0` in `GfjRvShared.jss` `gfjGlobalVersion`) to the target public version (e.g. `1.4.0`) and rebuild `Setup.exe` and `Portable.zip`.
+
 ## MSN/AIM-Style Google Chat & Spaces (`chat.google.com` + Embedded Gmail `#chat`) — December 26, 2026
 
 - **Built, installed, and live-verified full Google Chat & Spaces support** (`jaws-only/chat/GchatCore.jss`, `GchatActions.jss`, `GchatHelp.jss`, `chat.google.com.jkm`, embedded Gmail `#chat` hooks in `GmailStandalone.jss`/`.jkm`, Global Launcher entry in `GfjRvShared.jss`, `Manage-GmailStandalone.ps1`, and `Test-Standalone.ps1`):

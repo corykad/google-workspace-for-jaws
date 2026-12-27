@@ -594,10 +594,10 @@ EndFunction
 
 int function GfjInGmail()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-if !IsOnWebPage() return false endIf
 if StringLower(GetDomainName()) == "mail.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "mail.google.com") return true endIf
+if !IsOnWebPage() return false endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
 if (!StringIsBlank(GfjRvExtractAccountFromTitle(title)) &&
 	(StringContainsCaseInsensitive(title, " - Gmail") || StringContainsCaseInsensitive(title, " Mail - "))) ||

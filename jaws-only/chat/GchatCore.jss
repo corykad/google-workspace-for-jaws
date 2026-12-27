@@ -295,11 +295,12 @@ Say("Bug snapshot saved: " + note + ".", ot_screen_message)
 EndScript
 
 int function GchatInChat()
-if !IsOnWebPage() return false endIf
+if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
 var string dom = StringLower(GetDomainName())
 if StringContains(dom, "chat.google.com") return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(dom, "mail.google.com") && StringContains(path, "#chat") return true endIf
+if !IsOnWebPage() return false endIf
 return false
 EndFunction
 
@@ -744,6 +745,17 @@ elif giGchatJob == gchatJobDeletePickItem
 					; Focus bestItem now; next 100ms tick verifies focus landed before pressing Enter.
 					bestItem.SetFocus()
 					gsGchatPendingLabel = bestLabel
+				elif StringContains(StringLower(GchatCleanSpaces(menuRoot.name)), "home") || giGchatAttempts <= 12
+					; Menu is open (e.g. Home item menu) and has no Delete/Leave/Hide option; close cleanly.
+					TypeKey("Escape")
+					gbGchatQuietDelete = false
+					GchatCancelJob()
+					if StringContains(StringLower(GchatCleanSpaces(menuRoot.name)), "home")
+						Say("Delete is only available from the sidebar conversation list, not Home. Press Escape to open the sidebar list.", ot_screen_message)
+					else
+						Say("Delete or Leave is not available for this item.", ot_screen_message)
+					endIf
+					return
 				endIf
 			endIf
 		endIf

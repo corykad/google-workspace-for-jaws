@@ -383,14 +383,20 @@ if !t t = node.text endIf
 return GcalCleanText(t)
 EndFunction
 
+int function GcalTitleIsCalendar(string title)
+if StringContainsCaseInsensitive(title, "Google Calendar") return true endIf
+if StringContainsCaseInsensitive(title, " - Calendar - ") return true endIf
+return false
+EndFunction
+
 int function GcalInCalendar()
 if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-if !IsOnWebPage() return false endIf
 if StringLower(GetDomainName()) == "calendar.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "calendar.google.com") return true endIf
+if !IsOnWebPage() return false endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
-if StringContainsCaseInsensitive(title, "Google Calendar") return true endIf
+if GcalTitleIsCalendar(title) return true endIf
 return false
 EndFunction
 
@@ -1413,7 +1419,7 @@ endIf
 if !GcalCanNavigate()
 	if !gbGcalSuspended && (GcalInCalendar() ||
 		(GetObjectSubtypeCode() != wt_edit &&
-		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")))
+		GcalTitleIsCalendar(GetWindowName(GetAppMainWindow(GetFocus())))))
 		if GcalInEditor() && StringContainsCaseInsensitive(GetObjectName(SOURCE_CACHED_DATA), "Search")
 			TypeKey("Control+A")
 		else

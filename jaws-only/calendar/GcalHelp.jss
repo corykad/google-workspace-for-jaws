@@ -431,14 +431,19 @@ endIf
 EndFunction
 
 Script GcalWorkspaceLauncher ()
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+var string frLabel = "Diagnostics - Enable Flight Recorder"
+if frOn frLabel = "Diagnostics - Disable Flight Recorder (Currently ON)" endIf
 var string items =
 	"Mail (Gmail)|" +
 	"Calendar (Google Calendar)|" +
 	"Contacts (Google Contacts)|" +
 	"Drive (Google Drive)|" +
 	"Tasks (Google Tasks)|" +
+	"Chat (Google Chat and Spaces)|" +
 	"Updates - Check for Updates (GitHub)|" +
-	"Help - Open Full User Guide"
+	"Help - Open Full User Guide|" +
+	frLabel
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gcalVersion + " - Launcher", false)
 if choice == 1
 	GcalOpenUrlOrFile("https://mail.google.com")
@@ -451,9 +456,19 @@ elif choice == 4
 elif choice == 5
 	GcalOpenUrlOrFile("https://tasks.google.com")
 elif choice == 6
-	GcalCheckForUpdates()
+	GcalOpenUrlOrFile("https://chat.google.com")
 elif choice == 7
+	GcalCheckForUpdates()
+elif choice == 8
 	GcalOpenUserGuide()
+elif choice == 9
+	if frOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		Say("Flight recorder disabled.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
+	endIf
 endIf
 EndScript
 
