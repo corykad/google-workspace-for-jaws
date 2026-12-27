@@ -1,3 +1,15 @@
+## Accessible Browse, Search & Join Spaces in Google Chat (`dev`) — December 26, 2026
+
+- **Added full keyboard-driven Browse, Search, and Join Spaces** in `jaws-only/chat/GchatCore.jss`, `GchatActions.jss`, `GchatHelp.jss`, and `chat.google.com.jkm`:
+  - **`Alt+Shift+B`** (also available inside `Ctrl+N` and `Ctrl+K` / `Alt+Shift+S`): Opens Browse Spaces and focuses the `Search spaces` edit box (`Edit.GfUqDb`); pressing `Alt+Shift+B` again from `Search spaces` jumps straight into the results.
+  - **Search & Browse**: Type any search query in `Search spaces`, then press **`Down Arrow`** or **`Enter`** to move into the combined spaces results (`Spaces that might interest you` + `Browse Spaces Results`). Use **`Up`/`Down`/`Home`/`End`** to browse cleanly with `1 of N` speech (`Up` from item 1 returns directly to `Search spaces`); press **`Ctrl+E`** anytime to jump back to `Search spaces`.
+  - **Preview & Join (`Enter`)**: Pressing `Enter` on any space opens Google Chat's preview and presents a clean JAWS action picker (`Join this space`, `Preview space in browser`, `Back to Browse Spaces list`). Choosing `Join this space` activates Google Chat's `Join` button (`eGtg6`), invalidates the sidebar list cache, and speaks `"Joined <Space>."`.
+  - **`Escape`**: Closes an open space preview first (returning to that exact space in Browse Spaces), or returns straight to the MSN/AIM Conversation List.
+- **Verification**:
+  - `jaws-only/Test-Standalone.ps1 -SkipLauncherKeyboard` **PASSED** (JAWS 2026 + 2027 compile, 0 unresolved calls / 0 dangling prototypes).
+  - Installed into JAWS 2027 `enu`: `chat.google.com.jsb` SHA-256 `6DCFD5DDE48E94E253D497C36E9D538F8C935BB2931E3865A7C4C70E7D7571F1`.
+  - Initial live test of `Alt+Shift+B` jumped from `Search spaces` to `Free Stuff at Perkins` (`+132 ms`) and caught duplicate text + partial list count (both fixed in `6DCFD5DD...`). Full post-fix live verification (`Down`/`Up`/`Enter` Join picker/`Escape`) awaits a clean JAWS restart because repeated `ReloadAllConfigs` COM calls earlier in the session wedged `jfw.exe`.
+
 ## Full-Suite End-to-End Audit & Pre-Dev-Branch Bug Fixes — December 26, 2026
 
 - **Live end-to-end verification completed across all 4 apps + Global/In-App Launchers on JAWS 2027 Chrome** (`production/1.0`, internal `2.0.2`, `[Diagnostics] FlightRecorder=1` preserved):

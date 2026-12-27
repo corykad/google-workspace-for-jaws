@@ -32,7 +32,8 @@ UserBufferAddText("  Ctrl+K or Alt+Shift+C Unified Chats & Spaces Switcher (Unre
 UserBufferAddText("  Ctrl+Shift+U          Jump directly to the next Unread chat or space")
 UserBufferAddText("  Alt+Shift+D           Direct Messages picker")
 UserBufferAddText("  Alt+Shift+S           Spaces picker")
-UserBufferAddText("  Ctrl+N                Start a new Direct Message or Create a Space")
+UserBufferAddText("  Alt+Shift+B           Browse, search, and join Spaces (Down/Up arrows + Enter to join)")
+UserBufferAddText("  Ctrl+N                Start a new Direct Message, Create a Space, or Browse Spaces")
 UserBufferAddText("  Alt+M                 Jump straight to the Message Input box")
 UserBufferAddText("  Ctrl+E                Search Google Chat")
 UserBufferAddText("  Escape                Close viewer/dialog or return to Message Input")
@@ -67,6 +68,7 @@ UserBufferAddText("You are in Google Chat (" + kind + ": " + title + ").")
 UserBufferAddText("")
 UserBufferAddText("Press Alt+1 through Alt+9 (and Alt+0) to hear the 10 newest messages without leaving the compose box (double-tap copies).")
 UserBufferAddText("Press Ctrl+K or Alt+Shift+C for the unified Chats and Spaces switcher (clearly labeled Direct vs Space, with Unread first).")
+UserBufferAddText("Press Alt+Shift+B to browse, search, and join Spaces (type to search, Down Arrow to browse results, Enter to join or preview).")
 UserBufferAddText("Press Ctrl+Shift+U to jump to the next unread conversation.")
 UserBufferAddText("Press Alt+M to focus the Message Input box, or Alt+Shift+H to read recent history.")
 UserBufferAddText("Press Alt+Shift+M to toggle automatic speaking of new incoming messages.")
@@ -122,7 +124,8 @@ var string items =
 	"1. Complete Hot Key Help" + LIST_ITEM_SEPARATOR +
 	"2. Context Help for this view" + LIST_ITEM_SEPARATOR +
 	"3. Unified Chats and Spaces Switcher" + LIST_ITEM_SEPARATOR +
-	"4. Toggle Auto-Speak Incoming Messages"
+	"4. Browse, Search, and Join Spaces" + LIST_ITEM_SEPARATOR +
+	"5. Toggle Auto-Speak Incoming Messages"
 var int choice = DlgSelectItemInList(items, "Google Chat for JAWS " + gchatVersion + " - Help Center", false, 1)
 if choice == 1
 	PerformScript HotKeyHelp()
@@ -131,6 +134,8 @@ elif choice == 2
 elif choice == 3
 	PerformScript GchatSwitcher()
 elif choice == 4
+	PerformScript GchatBrowseSpaces()
+elif choice == 5
 	PerformScript GchatToggleAutoSpeak()
 endIf
 EndFunction

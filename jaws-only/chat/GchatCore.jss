@@ -22,6 +22,9 @@ prototype int function GchatInvokeFocusedRowOptions()
 prototype int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech, optional int forceRefresh)
 prototype int function GchatClickFocusedObject()
 prototype int function GchatGetConvList(stringArray ByRef labelsOut, stringArray ByRef idsOut, optional int forceRefresh)
+prototype int function GchatFocusBrowseSearch(optional int announce)
+prototype int function GchatFocusBrowseAt(int targetIdx, optional string prefixSpeech)
+prototype void function GchatPromptBrowseAction()
 
 const
 	gchatVersion = "2.0.2",
@@ -35,7 +38,10 @@ const
 	gchatJobDeleteConfirm = 6,
 	gchatJobDeleteFinish = 7,
 	gchatJobClickFocused = 8,
-	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25, 2026)
+	gchatJobBrowseOpen = 9,
+	gchatJobBrowseToResults = 10,
+	gchatJobBrowsePreview = 11,
+	; Verified chat.google.com DOM/XML selectors (live UIA audit Dec 25-26, 2026)
 	gchatMsgNodes = "//*[contains(concat(' ',@class,' '),' nF6pT ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatComposeNodes = "//*[(self::Edit or @role='textbox') and (contains(concat(' ',@class,' '),' hj99tb ') or contains(concat(' ',@class,' '),' editable ')) and not(@name='Edit message' or @aria-label='Edit message') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatConvLinks = "//*[contains(concat(' ',@class,' '),' IL9EXe ') and not(ancestor-or-self::*[@aria-hidden='true'])]//Link[contains(concat(' ',@class,' '),' LoYJxb ')]",
@@ -45,7 +51,13 @@ const
 	gchatCreateSpaceItem = "//*[(@name='Create a space' or @aria-label='Create a space' or normalize-space(.)='Create a space') and not(ancestor-or-self::*[@aria-hidden='true'])]",
 	gchatSpaceNameEdit = "//Edit[contains(@name,'Enter space name') or contains(@aria-label,'Enter space name')]",
 	gchatUploadBtn = "//Button[(@name='Upload file' or @aria-label='Upload file' or contains(@name,'Upload file')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
-	gchatHeaderMenuBtn = "//*[contains(concat(' ',@class,' '),' Bqp03e ')]//Button[contains(concat(' ',@class,' '),' ofAD3 ') or contains(@aria-label,'options') or contains(@name,'options')]"
+	gchatHeaderMenuBtn = "//*[contains(concat(' ',@class,' '),' Bqp03e ')]//Button[contains(concat(' ',@class,' '),' ofAD3 ') or contains(@aria-label,'options') or contains(@name,'options')]",
+	gchatBrowseSpacesBtn = "//Button[(@name='Browse spaces' or @aria-label='Browse spaces' or contains(concat(' ',@class,' '),' Yzhf2c ')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatBrowseSearchEdit = "//Edit[(@name='Search spaces' or @aria-label='Search spaces' or contains(concat(' ',@class,' '),' GfUqDb ')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatBrowseItems = "//*[(contains(concat(' ',@class,' '),' RRisJb ') or contains(concat(' ',@class,' '),' OBIkHd ') or (self::ListItem and (ancestor::List[@name='Spaces that might interest you'] or ancestor::List[@name='Browse Spaces Results']))) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatBrowseJoinBtn = "//Button[(@name='Join' or @aria-label='Join' or contains(concat(' ',@class,' '),' eGtg6 ')) and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatBrowsePreviewCloseBtn = "//Button[contains(concat(' ',@class,' '),' VfJHQd ') and contains(concat(' ',@class,' '),' AlKKaf ') and not(ancestor-or-self::*[@aria-hidden='true'])]",
+	gchatBrowseBackBtn = "//Button[(@name='Go back' or @aria-label='Go back') and contains(concat(' ',@class,' '),' MWUdIb ') and not(ancestor-or-self::*[@aria-hidden='true'])]"
 
 globals
 	int gbGchatSuspended,
@@ -69,6 +81,8 @@ globals
 	string gsGchatLastReadMsg,
 	string gsGchatPendingLabel,
 	int giGchatListIdx,
+	int giGchatBrowseIdx,
+	string gsGchatBrowsePendingName,
 	stringArray gaGchatListLabels,
 	stringArray gaGchatListIds,
 	int giGchatListCount,
@@ -858,6 +872,34 @@ elif giGchatJob == gchatJobDeleteFinish
 		else
 			Say("Deleted.", ot_screen_message)
 		endIf
+		return
+	endIf
+elif giGchatJob == gchatJobBrowseOpen
+	if GchatFocusBrowseSearch(false)
+		GchatCancelJob()
+		Say("Browse spaces. Type to search, press Down Arrow to browse spaces, or Escape to return.", ot_screen_message)
+		return
+	endIf
+elif giGchatJob == gchatJobBrowseToResults
+	GchatCancelJob()
+	if !GchatFocusBrowseAt(1, "Search results.")
+		Say("No spaces found. Edit your search or press Escape to return.", ot_screen_message)
+	endIf
+	return
+elif giGchatJob == gchatJobBrowsePreview
+	var object pDoc = GchatDoc()
+	if pDoc
+		var object pvJoinBtn = pDoc.selectSingleNode(gchatBrowseJoinBtn)
+		var object pvCloseBtn = pDoc.selectSingleNode(gchatBrowsePreviewCloseBtn)
+		if pvJoinBtn || pvCloseBtn
+			GchatCancelJob()
+			GchatPromptBrowseAction()
+			return
+		endIf
+	endIf
+	if giGchatAttempts <= 1
+		GchatCancelJob()
+		Say("Could not open space preview.", ot_error)
 		return
 	endIf
 endIf

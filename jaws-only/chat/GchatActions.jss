@@ -176,6 +176,8 @@ endWhile
 var int newChatOption = idx + 1
 if listText listText = listText + LIST_ITEM_SEPARATOR endIf
 listText = listText + "+ Start a new Direct Message or Space"
+var int browseOption = idx + 2
+listText = listText + LIST_ITEM_SEPARATOR + "+ Browse and join Spaces"
 
 var string title = "Chats and Spaces (" + IntToString(combinedCount) + ")"
 if filterMode == 1
@@ -188,6 +190,9 @@ var int chosen = DlgSelectItemInList(listText, title, false, 1)
 if chosen <= 0 return endIf
 if chosen == newChatOption
 	PerformScript GchatNewChatOrSpace()
+	return
+elif chosen == browseOption
+	PerformScript GchatBrowseSpaces()
 	return
 endIf
 GchatOpenConversationByID(pickIds[chosen], pickLabels[chosen])
@@ -264,9 +269,14 @@ if gbGchatSuspended || !GchatInChat()
 endIf
 var string opts =
 	"1. Start a new Direct Message" + LIST_ITEM_SEPARATOR +
-	"2. Create a new Space"
+	"2. Create a new Space" + LIST_ITEM_SEPARATOR +
+	"3. Browse and join Spaces"
 var int pick = DlgSelectItemInList(opts, "New Google Chat or Space", false, 1)
 if pick <= 0 return endIf
+if pick == 3
+	PerformScript GchatBrowseSpaces()
+	return
+endIf
 var object doc = GchatDoc()
 if !doc return endIf
 var object btn = doc.selectSingleNode(gchatNewChatBtn)
@@ -292,6 +302,9 @@ Script GchatSearch ()
 GchatFrBread("Ctrl+E")
 if gbGchatSuspended || !GchatInChat()
 	TypeCurrentScriptKey()
+	return
+endIf
+if GchatFocusBrowseSearch(true)
 	return
 endIf
 var object doc = GchatDoc()
@@ -533,8 +546,236 @@ endWhile
 return GchatFocusConvAt(matchIdx, "Conversation list.", false)
 EndFunction
 
+int function GchatInBrowseSearchEdit()
+var object el = FSUIAGetFocusedElement()
+if !el return false endIf
+if StringContains(" " + el.className + " ", " GfUqDb ") return true endIf
+if el.controlType == UIA_EditControlTypeId && StringLower(GchatCleanSpaces(el.name)) == "search spaces"
+	return true
+endIf
+return false
+EndFunction
+
+int function GchatFocusedIsBrowseItem()
+var object el = FSUIAGetFocusedElement()
+if !el return false endIf
+var int d = 0
+while el && d < 6
+	var string cls = " " + el.className + " "
+	if StringContains(cls, " RRisJb ") || StringContains(cls, " OBIkHd ")
+		return true
+	endIf
+	if el.ariaRole == "dialog" || el.ariaRole == "alertdialog" || el.controlType == UIA_MenuControlTypeId
+		return false
+	endIf
+	el = FSUIAGetParentOfElement(el)
+	d = d + 1
+endWhile
+return false
+EndFunction
+
+int function GchatFocusBrowseSearch(optional int announce)
+var object doc = GchatDoc()
+if !doc return false endIf
+var object sb = doc.selectSingleNode(gchatBrowseSearchEdit)
+if !sb return false endIf
+var string fsID = GchatAttr(sb, "fsID")
+if !fsID return false endIf
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GchatSetVpc(0)
+endIf
+GchatArmQuiet(450)
+var int decID = hexToDec(fsID)
+PerformActionOnElementWithID(Action_makeVisible, decID)
+PerformActionOnElementWithID(Action_setFocus, decID)
+if announce
+	Say("Search spaces edit. Type to search, or press Down Arrow to browse results.", ot_screen_message)
+endIf
+return true
+EndFunction
+
+int function GchatGetBrowseList(stringArray ByRef labelsOut, stringArray ByRef idsOut)
+var object doc = GchatDoc()
+if !doc return 0 endIf
+var object items = doc.selectNodes(gchatBrowseItems)
+if !items || items.length <= 0 return 0 endIf
+var int total = items.length
+labelsOut = new stringArray[total + 2]
+idsOut = new stringArray[total + 2]
+var int count = 0
+var int i = 0
+while i < total
+	var object item = items.item(i)
+	var string fsID = GchatAttr(item, "fsID")
+	var string rawName = GchatCleanSpaces(GchatAttr(item, "aria-label"))
+	if !rawName rawName = GchatCleanSpaces(GchatAttr(item, "name")) endIf
+	if !rawName rawName = GchatCleanSpaces(GchatAttr(item, "fsText")) endIf
+	if !rawName rawName = GchatCleanSpaces(GetXMLDomNodeText(item)) endIf
+	if fsID && rawName
+		count = count + 1
+		labelsOut[count] = rawName
+		idsOut[count] = fsID
+	endIf
+	i = i + 1
+endWhile
+return count
+EndFunction
+
+int function GchatFocusBrowseAt(int targetIdx, optional string prefixSpeech)
+var stringArray labels
+var stringArray ids
+var int count = GchatGetBrowseList(labels, ids)
+if count <= 0 return false endIf
+if targetIdx < 1 targetIdx = 1 endIf
+if targetIdx > count targetIdx = count endIf
+giGchatBrowseIdx = targetIdx
+if IsVirtualPCCursor() || GetJCFOption(OPT_VIRTUAL_PC_CURSOR) != 0
+	GchatSetVpc(0)
+endIf
+GchatArmQuiet(450)
+var int decID = hexToDec(ids[targetIdx])
+PerformActionOnElementWithID(Action_makeVisible, decID)
+PerformActionOnElementWithID(Action_setFocus, decID)
+var string spoken = labels[targetIdx] + ", " + IntToString(targetIdx) + " of " + IntToString(count)
+if prefixSpeech
+	spoken = prefixSpeech + " " + spoken
+endIf
+Say(spoken, ot_selected_item)
+return true
+EndFunction
+
+void function GchatMoveBrowseList(int delta)
+var stringArray labels
+var stringArray ids
+var int count = GchatGetBrowseList(labels, ids)
+if count <= 0
+	Say("No spaces found. Press Escape or Alt+Shift+B to search.", ot_screen_message)
+	return
+endIf
+var int cur = giGchatBrowseIdx
+if cur < 1 || cur > count cur = 1 endIf
+var int nextIdx = cur + delta
+if nextIdx < 1
+	; Up from the first space returns straight to the Search spaces edit box!
+	if GchatFocusBrowseSearch(true)
+		return
+	endIf
+	nextIdx = 1
+	Say("Top of spaces list.", ot_screen_message)
+elif nextIdx > count
+	nextIdx = count
+	Say("Bottom of spaces list.", ot_screen_message)
+endIf
+GchatFocusBrowseAt(nextIdx)
+EndFunction
+
+int function GchatCloseBrowsePreview()
+var object doc = GchatDoc()
+if !doc return false endIf
+var object closeBtn = doc.selectSingleNode(gchatBrowsePreviewCloseBtn)
+if !closeBtn return false endIf
+var string fsID = GchatAttr(closeBtn, "fsID")
+if !fsID return false endIf
+GchatArmQuiet(400)
+PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+return true
+EndFunction
+
+void function GchatPromptBrowseAction()
+var string spName = gsGchatBrowsePendingName
+if !spName spName = "this space" endIf
+var object doc = GchatDoc()
+var int hasJoin = false
+var string joinId = cscNull
+if doc
+	var object jBtn = doc.selectSingleNode(gchatBrowseJoinBtn)
+	if jBtn
+		joinId = GchatAttr(jBtn, "fsID")
+		if joinId hasJoin = true endIf
+	endIf
+endIf
+var string opts = cscNull
+if hasJoin
+	opts = "Join this space" + LIST_ITEM_SEPARATOR +
+		"Preview space in browser" + LIST_ITEM_SEPARATOR +
+		"Back to Browse Spaces list"
+else
+	opts = "View space in browser" + LIST_ITEM_SEPARATOR +
+		"Back to Browse Spaces list"
+endIf
+var int choice = DlgSelectItemInList(opts, spName, false, 1)
+if hasJoin
+	if choice == 1
+		GchatArmQuiet(500)
+		PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(joinId))
+		GchatInvalidateListCache()
+		Say("Joined " + spName + ".", ot_screen_message)
+		return
+	elif choice == 2
+		Say("Previewing " + spName + ". Press Escape to close preview.", ot_screen_message)
+		return
+	else
+		GchatCloseBrowsePreview()
+		GchatFocusBrowseAt(giGchatBrowseIdx, "Closed preview.")
+		return
+	endIf
+else
+	if choice == 1
+		Say("Viewing " + spName + ". Press Escape to return.", ot_screen_message)
+		return
+	else
+		GchatCloseBrowsePreview()
+		GchatFocusBrowseAt(giGchatBrowseIdx, "Closed preview.")
+		return
+	endIf
+endIf
+EndFunction
+
+Script GchatBrowseSpaces ()
+GchatFrBread("BrowseSpaces")
+if gbGchatSuspended || !GchatInChat()
+	TypeCurrentScriptKey()
+	return
+endIf
+; If Browse Spaces is already open and user is inside Search spaces, jump straight to results; otherwise focus Search spaces.
+if GchatInBrowseSearchEdit()
+	if !GchatFocusBrowseAt(1, "Browse spaces results.")
+		Say("No spaces shown. Type a space name and press Enter to search.", ot_screen_message)
+	endIf
+	return
+endIf
+if GchatFocusBrowseSearch(true)
+	return
+endIf
+var object doc = GchatDoc()
+if !doc
+	Say("Could not read Google Chat.", ot_error)
+	return
+endIf
+var object btn = doc.selectSingleNode(gchatBrowseSpacesBtn)
+if !btn
+	Say("Browse spaces button not found.", ot_error)
+	return
+endIf
+var string fsID = GchatAttr(btn, "fsID")
+if !fsID return endIf
+GchatArmQuiet(500)
+PerformActionOnElementWithID(Action_makeVisible, hexToDec(fsID))
+PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
+GchatStartJob(gchatJobBrowseOpen, 14, 2)
+EndScript
+
 Script GchatMoveUp ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInMenu() || !GchatInChat()
+	PerformScript SayPriorLine()
+	return
+endIf
+if GchatFocusedIsBrowseItem()
+	GchatFrBread("BrowseUp")
+	GchatMoveBrowseList(0 - 1)
+	return
+endIf
+if GchatInAnyEdit()
 	PerformScript SayPriorLine()
 	return
 endIf
@@ -543,7 +784,23 @@ GchatMoveConvList(0 - 1)
 EndScript
 
 Script GchatMoveDown ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInMenu() || !GchatInChat()
+	PerformScript SayNextLine()
+	return
+endIf
+if GchatInBrowseSearchEdit()
+	GchatFrBread("BrowseSearchDown")
+	if !GchatFocusBrowseAt(1, "Browse spaces.")
+		Say("No spaces listed. Type a space name and press Enter.", ot_screen_message)
+	endIf
+	return
+endIf
+if GchatFocusedIsBrowseItem()
+	GchatFrBread("BrowseDown")
+	GchatMoveBrowseList(1)
+	return
+endIf
+if GchatInAnyEdit()
 	PerformScript SayNextLine()
 	return
 endIf
@@ -556,6 +813,11 @@ if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor
 	PerformScript JAWSHome()
 	return
 endIf
+if GchatFocusedIsBrowseItem()
+	GchatFrBread("BrowseHome")
+	GchatFocusBrowseAt(1)
+	return
+endIf
 GchatFrBread("ListHome")
 GchatFocusConvAt(1)
 EndScript
@@ -563,6 +825,16 @@ EndScript
 Script GchatMoveEnd ()
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
 	PerformScript JAWSEnd()
+	return
+endIf
+if GchatFocusedIsBrowseItem()
+	GchatFrBread("BrowseEnd")
+	var stringArray bLabels
+	var stringArray bIds
+	var int bCount = GchatGetBrowseList(bLabels, bIds)
+	if bCount > 0
+		GchatFocusBrowseAt(bCount)
+	endIf
 	return
 endIf
 GchatFrBread("ListEnd")
@@ -595,6 +867,40 @@ return false
 EndFunction
 
 Script GchatEnter ()
+if !gbGchatSuspended && !InHJDialog() && !UserBufferIsActive() && !IsVirtualPCCursor() && !GchatInMenu() && GchatInChat()
+	if GchatInBrowseSearchEdit()
+		GchatFrBread("BrowseSearchEnter")
+		TypeKey("Enter")
+		GchatStartJob(gchatJobBrowseToResults, 1, 5)
+		return
+	endIf
+	if GchatFocusedIsBrowseItem()
+		GchatFrBread("BrowseEnter")
+		gsGchatBrowsePendingName = GchatCleanSpaces(GetObjectName())
+		var object bEl = FSUIAGetFocusedElement()
+		var int bd = 0
+		while bEl && bd < 6
+			var string bCls = " " + bEl.className + " "
+			if StringContains(bCls, " RRisJb ") || StringContains(bCls, " OBIkHd ")
+				var object inv = bEl.GetInvokePattern()
+				if inv
+					GchatArmQuiet(500)
+					inv.Invoke()
+					GchatStartJob(gchatJobBrowsePreview, 12, 3)
+					return
+				endIf
+				bd = 6
+			else
+				bEl = FSUIAGetParentOfElement(bEl)
+				bd = bd + 1
+			endIf
+		endWhile
+		GchatArmQuiet(500)
+		GchatClickFocusedObject()
+		GchatStartJob(gchatJobBrowsePreview, 12, 3)
+		return
+	endIf
+endIf
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat() || !GchatFocusedIsConvItem()
 	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 		PerformScript Enter()
@@ -647,12 +953,17 @@ if UserBufferIsActive()
 	return
 endIf
 if !gbGchatSuspended && GchatInChat() && !GchatInMenu() && !GchatInModalDialog()
+	; If a Browse Spaces preview pane is open, close the preview first and return to the Browse Spaces list.
+	if GchatCloseBrowsePreview()
+		GchatFocusBrowseAt(giGchatBrowseIdx, "Closed preview.")
+		return
+	endIf
 	; If user is inside an inline "Edit message" box, let Escape cancel that edit first.
 	if GchatInAnyEdit() && StringContainsCaseInsensitive(GetObjectName(), "Edit message")
 		TypeKey("Escape")
 		return
 	endIf
-	; From the Message Input box or anywhere inside an open conversation, Escape returns straight to the Conversation List!
+	; From the Message Input box or Browse Spaces, Escape returns straight to the Conversation List!
 	if GchatReturnToConvList()
 		return
 	endIf
