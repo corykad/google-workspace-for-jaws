@@ -598,7 +598,8 @@ endIf
 EndFunction
 
 int function GfjInGmail()
-if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
+var string cls = GetWindowClass(GetFocus())
+if StringStartsWith(cls, "Chrome_WidgetWin") || cls == "DirectUIHWND" return false endIf
 if StringLower(GetDomainName()) == "mail.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "mail.google.com") return true endIf
@@ -1928,6 +1929,9 @@ if StringIsBlank(gsGfjNativeReaderAccount) || curAccount != gsGfjNativeReaderAcc
 endIf
 if !GfjIsNativeRestrictionHolding()
 	var object doc = GetFSXMLDomDocUnrestricted()
+	if GetFocus() != ghGfjReaderBodyDocument || UserBufferIsActive() || UserBufferIsActiveResultsViewer() || !GfjInGmail()
+		return
+	endIf
 	var object freshShell = GfjRvResolveVerifiedShell(doc, 0, gsGfjNativeReaderFingerprint)
 	if freshShell
 		var object freshBody = freshShell.selectSingleNode(gfjReadingBody)
