@@ -21,6 +21,7 @@ prototype void function GchatOpenConversationByID(string fsID, string label)
 prototype int function GchatInvokeFocusedRowOptions()
 prototype int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech)
 prototype int function GchatClickFocusedObject()
+prototype int function GchatGetConvList(stringArray ByRef labelsOut, stringArray ByRef idsOut)
 
 const
 	gchatVersion = "2.0.2",
@@ -59,7 +60,8 @@ globals
 	int giGchatQuietUntil,
 	string gsGchatPrevTitle,
 	string gsGchatPrevPath,
-	string gsGchatDeleteTargetAid,
+	string gsGchatDeletedName,
+	int giGchatDeletedCount,
 	handle ghGchatDoc,
 	handle ghGchatBrowser,
 	string gsGchatLastRoute,
@@ -733,7 +735,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 		if focName == "delete" || focName == "delete conversation" || focName == "delete direct message" ||
 			focName == "leave" || focName == "leave space" || focName == "hide"
 			TypeKey("Enter")
-			GchatStartJob(gchatJobDeleteFinish, 3, 5)
+			GchatStartJob(gchatJobDeleteFinish, 15, 3)
 			gbGchatQuietDelete = true
 			return
 		endIf
@@ -763,7 +765,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 						cBtn.SetFocus()
 						Delay(1)
 						TypeKey("Enter")
-						GchatStartJob(gchatJobDeleteFinish, 3, 5)
+						GchatStartJob(gchatJobDeleteFinish, 15, 3)
 						gbGchatQuietDelete = true
 						return
 					endIf
@@ -779,13 +781,38 @@ elif giGchatJob == gchatJobDeleteConfirm
 		return
 	endIf
 elif giGchatJob == gchatJobDeleteFinish
-	gbGchatQuietDelete = false
-	GchatCancelJob()
-	StopSpeech()
-	if !GchatFocusConvAt(giGchatListIdx, "Deleted.")
-		Say("Deleted.", ot_screen_message)
+	; Wait for positive evidence that Google Chat actually removed the deleted row from the sidebar
+	; before focusing and announcing the next surviving conversation.
+	var stringArray fLabels
+	var stringArray fIds
+	var int fCount = GchatGetConvList(fLabels, fIds)
+	var int removed = false
+	if giGchatDeletedCount > 0 && fCount < giGchatDeletedCount
+		removed = true
+	elif fCount > 0 && gsGchatDeletedName
+		var int checkIdx = giGchatListIdx
+		if checkIdx < 1 checkIdx = 1 endIf
+		if checkIdx > fCount checkIdx = fCount endIf
+		if !StringContains(StringLower(fLabels[checkIdx]), gsGchatDeletedName)
+			removed = true
+		endIf
 	endIf
-	return
+	if removed || giGchatAttempts <= 1
+		gbGchatQuietDelete = false
+		GchatCancelJob()
+		StopSpeech()
+		if fCount > 0
+			var int nextIdx = giGchatListIdx
+			if nextIdx < 1 nextIdx = 1 endIf
+			if nextIdx > fCount nextIdx = fCount endIf
+			if !GchatFocusConvAt(nextIdx, "Deleted.")
+				Say("Deleted.", ot_screen_message)
+			endIf
+		else
+			Say("Deleted.", ot_screen_message)
+		endIf
+		return
+	endIf
 endIf
 var int tickElapsed = GetTickCount() - tickStart
 if tickElapsed >= 450

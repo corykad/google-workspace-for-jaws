@@ -743,6 +743,10 @@ if choice != 2
 	Say("Canceled.", ot_screen_message)
 	return
 endIf
+var stringArray preLabels
+var stringArray preIds
+giGchatDeletedCount = GchatGetConvList(preLabels, preIds)
+gsGchatDeletedName = StringLower(convName)
 gbGchatQuietDelete = true
 GchatStartJob(gchatJobDeleteOpenMenu, 10, 3)
 gbGchatQuietDelete = true
