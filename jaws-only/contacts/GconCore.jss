@@ -445,7 +445,7 @@ if InHJDialog() return false endIf
 if UserBufferIsActive()
 	return GconInDetailsVirtualReader()
 endIf
-if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
+if GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND" return false endIf
 if StringLower(GetDomainName()) == "contacts.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "contacts.google.com") return true endIf

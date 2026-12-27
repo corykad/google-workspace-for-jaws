@@ -395,7 +395,7 @@ return false
 EndFunction
 
 int function GcalInCalendar()
-if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
+if GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND" return false endIf
 if StringLower(GetDomainName()) == "calendar.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "calendar.google.com") return true endIf

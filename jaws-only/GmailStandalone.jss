@@ -598,8 +598,7 @@ endIf
 EndFunction
 
 int function GfjInGmail()
-var string cls = GetWindowClass(GetFocus())
-if StringStartsWith(cls, "Chrome_WidgetWin") || cls == "DirectUIHWND" return false endIf
+if GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND" return false endIf
 if StringLower(GetDomainName()) == "mail.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "mail.google.com") return true endIf

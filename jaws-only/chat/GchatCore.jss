@@ -314,7 +314,7 @@ Say("Bug snapshot saved: " + note + ".", ot_screen_message)
 EndScript
 
 int function GchatInChat()
-if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
+if GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND" return false endIf
 var string dom = StringLower(GetDomainName())
 if StringContains(dom, "chat.google.com") return true endIf
 var string path = StringLower(GetDocumentPath())

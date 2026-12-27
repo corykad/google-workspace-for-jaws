@@ -1182,4 +1182,39 @@ EndScript
     }
 }
 
+# Systemic safety guardrails: strict Chrome_RenderWidgetHostHWND whitelist, post-DOM focus re-check,
+# deferred Help Center activation, VPC-off guard UserBuffer bailouts, and zero-blank-line Help rendering.
+foreach ($appGuard in @(
+    @('GmailStandalone.jss', 'int function GfjInGmail()'),
+    @('calendar\GcalCore.jss', 'int function GcalInCalendar()'),
+    @('contacts\GconCore.jss', 'int function GconInContacts()'),
+    @('chat\GchatCore.jss', 'int function GchatInChat()')
+)) {
+    $rawGuard = Get-Content -LiteralPath (Join-Path $PSScriptRoot $appGuard[0]) -Raw
+    $fnBody = [regex]::Match($rawGuard, '(?ims)^' + [regex]::Escape($appGuard[1]) + '(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($fnBody.Contains('GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND"')) $true "$($appGuard[0]) enforces strict Chrome_RenderWidgetHostHWND whitelist"
+}
+foreach ($vpcGuard in @(
+    @('GmailStandalone.jss', 'void function GfjRunVpcOffGuard()', 'gbGfjHelpViewerActive'),
+    @('calendar\GcalCore.jss', 'void function GcalRunVpcOffGuard()', 'gbGcalHelpViewerActive'),
+    @('contacts\GconCore.jss', 'void function GconRunVpcOffGuard()', 'GconShouldKeepVirtualCursor()'),
+    @('chat\GchatCore.jss', 'void function GchatRunVpcOffGuard()', 'gbGchatHelpViewerActive')
+)) {
+    $rawVpc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $vpcGuard[0]) -Raw
+    $fnBody = [regex]::Match($rawVpc, '(?ims)^' + [regex]::Escape($vpcGuard[1]) + '(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($fnBody.Contains($vpcGuard[2])) $true "$($vpcGuard[0]) $($vpcGuard[1]) bails out while Help/UserBuffer is active"
+}
+foreach ($helpGuard in @(
+    @('GmailHelp.jss', 'void function GfjOpenPendingHtmlHelp()', 'ScheduleFunction("GfjOpenPendingHtmlHelp", 4)'),
+    @('calendar\GcalHelp.jss', 'void function GcalOpenPendingHtmlHelp()', 'ScheduleFunction("GcalOpenPendingHtmlHelp", 4)'),
+    @('contacts\GconHelp.jss', 'void function GconOpenPendingHtmlHelp()', 'ScheduleFunction("GconOpenPendingHtmlHelp", 4)'),
+    @('chat\GchatHelp.jss', 'void function GchatOpenPendingHtmlHelp()', 'ScheduleFunction("GchatOpenPendingHtmlHelp", 4)')
+)) {
+    $rawHelp = Get-Content -LiteralPath (Join-Path $PSScriptRoot $helpGuard[0]) -Raw
+    Assert-Equal ($rawHelp.Contains($helpGuard[1]) -and $rawHelp.Contains($helpGuard[2]) -and $rawHelp.Contains('StringTrimLeadingAndTrailingBlanks(part)') -and $rawHelp.Contains('UserBufferAddText(clean + nl,') -and $rawHelp.Contains('UserBufferAddText(hText + nl,')) $true "$($helpGuard[0]) defers Help Center activation and enforces clean heading/line formatting"
+}
+$gmailBoundaryFn = [regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw), '(?ims)^void function GfjVerifyNativeReaderBoundary\(\)(.*?)^EndFunction').Groups[1].Value
+Assert-Equal ($gmailBoundaryFn -match '(?s)GetFSXMLDomDocUnrestricted\(\).*?GetFocus\(\)\s*!=\s*ghGfjReaderBodyDocument') $true 'GfjVerifyNativeReaderBoundary re-verifies focus after GetFSXMLDomDocUnrestricted()'
+Write-Output 'PASS: Systemic safety guardrails (Chrome_RenderWidgetHostHWND whitelist, post-DOM focus re-check, deferred Help Center, VPC-off UserBuffer bailouts, clean Help line breaks).'
+
 Write-Output 'LIVE SEND-02 NOT RUN by this offline suite. See tests/POST_SEND_OBSERVATION.md and tests/Test-Send02Reader.ps1.'
