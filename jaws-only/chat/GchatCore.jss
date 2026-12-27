@@ -735,7 +735,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 		if focName == "delete" || focName == "delete conversation" || focName == "delete direct message" ||
 			focName == "leave" || focName == "leave space" || focName == "hide"
 			TypeKey("Enter")
-			GchatStartJob(gchatJobDeleteFinish, 15, 3)
+			GchatStartJob(gchatJobDeleteFinish, 4, 6)
 			gbGchatQuietDelete = true
 			return
 		endIf
@@ -765,7 +765,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 						cBtn.SetFocus()
 						Delay(1)
 						TypeKey("Enter")
-						GchatStartJob(gchatJobDeleteFinish, 15, 3)
+						GchatStartJob(gchatJobDeleteFinish, 4, 6)
 						gbGchatQuietDelete = true
 						return
 					endIf
