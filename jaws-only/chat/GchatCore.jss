@@ -92,6 +92,8 @@ globals
 	stringArray gaGchatMsgCache,
 	int giGchatMsgCacheCount,
 	int gbGchatHelpViewerActive,
+	stringArray gaGchatHelpHeadings,
+	int giGchatHelpHeadingCount,
 	int gbGchatHelpPrevVpc,
 	int giGchatFrMode,
 	stringArray gaGchatFrRing,

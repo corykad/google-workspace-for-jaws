@@ -6,12 +6,12 @@ var string nl = cscBufferNewLine
 var string s = bodyHtml
 s = StringReplaceSubStrings(s, "<h1>", cscNull)
 s = StringReplaceSubStrings(s, "</h1>", nl + nl)
-s = StringReplaceSubStrings(s, "<h2>", nl + "Section: ")
-s = StringReplaceSubStrings(s, "<h2 ", nl + "Section: <h2 ")
+s = StringReplaceSubStrings(s, "<h2>", nl + "@@H2@@")
+s = StringReplaceSubStrings(s, "<h2 ", nl + "@@H2@@<h2 ")
 s = StringReplaceSubStrings(s, "</h2>", nl)
 s = StringReplaceSubStrings(s, "<p>", cscNull)
 s = StringReplaceSubStrings(s, "</p>", nl + nl)
-s = StringReplaceSubStrings(s, "<li>", "  * ")
+s = StringReplaceSubStrings(s, "<li>", "@@LI@@")
 s = StringReplaceSubStrings(s, "</li>", nl)
 s = StringReplaceSubStrings(s, "</ul>", nl)
 s = StringReplaceSubStrings(s, "</ol>", nl)
@@ -52,23 +52,57 @@ s = StringReplaceSubStrings(s, "&amp;", "&")
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
-; The reference lists sections in document order after its contents heading.
+int function GconIsHelpHeadingLine(string lineText)
+var string clean = StringTrimLeadingAndTrailingBlanks(lineText)
+if !clean || giGconHelpHeadingCount <= 0 return false endIf
+var int i = 1
+while i <= giGconHelpHeadingCount
+	if clean == gaGconHelpHeadings[i]
+		return true
+	endIf
+	i = i + 1
+endWhile
+return false
+EndFunction
+
 void function GconJumpHelpSection(int target)
 if !gbGconHelpViewerActive || !UserBufferIsActive() || target < 1 return endIf
+var int headingIdx = target + 1
+if headingIdx > giGconHelpHeadingCount
+	Say("Section unavailable.", ot_screen_message)
+	return
+endIf
+var string wanted = gaGconHelpHeadings[headingIdx]
 JAWSTopOfFile()
 var int steps = 0
 while steps < 500 && NextLine()
 	steps = steps + 1
-	if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
-		if target == 0
-			StopSpeech()
-			SayLine()
-			return
-		endIf
-		target = target - 1
+	if StringTrimLeadingAndTrailingBlanks(GetLine()) == wanted
+		StopSpeech()
+		SayLine()
+		return
 	endIf
 endWhile
 Say("Section unavailable.", ot_screen_message)
+EndFunction
+
+void function GconHelpOpenCenterLink()
+GconShowHelpCenter()
+EndFunction
+
+void function GconHelpOpenLearnLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGconHelpViewerActive = false
+PerformScript GconLearningCenter()
+EndFunction
+
+void function GconHelpCloseLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGconHelpViewerActive = false
+if !gbGconHelpPrevVpc && IsVirtualPCCursor()
+	GconSilentlyToggleVPC(0)
+endIf
+Say("Help closed.", ot_screen_message)
 EndFunction
 
 void function GconShowHtmlHelp(string winTitle, string bodyHtml)
@@ -90,10 +124,10 @@ if !gbGconRestoreDetailsAfterHelp
 	gbGconHelpPrevVpc = IsVirtualPCCursor()
 endIf
 gbGconHelpViewerActive = true
-var string rendered = GconFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
+gaGconHelpHeadings = new stringArray[40]
+giGconHelpHeadingCount = 0
+var string rendered = GconFormatHelpForUserBuffer(bodyHtml)
 UserBufferClear()
-; Give the Virtual Viewer actual heading control types. Keep the section
-; prefix for the existing H and Shift+H navigation scripts.
 var string nl = cscBufferNewLine
 var int role = WT_HTML_HEADING1
 var int inContents = false
@@ -107,21 +141,39 @@ while StringLength(rendered) > 0
 	else
 		rendered = cscNull
 	endIf
-	if StringStartsWith(part, "Section: ")
+	if StringStartsWith(part, "@@H2@@")
+		part = StringChopLeft(part, 6)
+		var string hText = StringTrimLeadingAndTrailingBlanks(part)
 		role = WT_HTML_HEADING2
-		inContents = StringStartsWith(part, "Section: Table of Contents")
+		inContents = (hText == "Table of Contents")
+		if hText && giGconHelpHeadingCount < 38
+			giGconHelpHeadingCount = giGconHelpHeadingCount + 1
+			gaGconHelpHeadings[giGconHelpHeadingCount] = hText
+		endIf
 	endIf
 	if role
 		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
-	elif inContents && StringStartsWith(part, "  * ")
+	elif inContents && StringStartsWith(part, "@@LI@@")
 		sectionIndex = sectionIndex + 1
-		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 4))
+		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 6))
 		UserBufferAddText(label, "GconJumpHelpSection(" + IntToString(sectionIndex) + ")", label)
+	elif StringStartsWith(part, "@@LI@@")
+		UserBufferAddText(StringChopLeft(part, 6))
 	else
 		UserBufferAddText(part)
 	endIf
 	role = 0
 endWhile
+UserBufferAddText(nl)
+if giGconHelpHeadingCount < 38
+	giGconHelpHeadingCount = giGconHelpHeadingCount + 1
+	gaGconHelpHeadings[giGconHelpHeadingCount] = "More Help Options"
+endIf
+UserBufferAddText("More Help Options" + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, WT_HTML_HEADING2, 0)
+UserBufferAddText("Open Help Center (Browse all chapters)", "GconHelpOpenCenterLink()", "Open Help Center")
+UserBufferAddText("Open Interactive Learning Center (Safe Practice)", "GconHelpOpenLearnLink()", "Open Interactive Learning Center")
+UserBufferAddText("Close Help", "GconHelpCloseLink()", "Close Help")
+UserBufferAddText(nl + "Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()

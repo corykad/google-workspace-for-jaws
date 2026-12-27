@@ -233,6 +233,8 @@ globals
 	int giGfjSendTraceStart,
 	string gsGfjSendTrace,
 	int gbGfjHelpViewerActive,
+	stringArray gaGfjHelpHeadings,
+	int giGfjHelpHeadingCount,
 	int gbGfjHelpPrevVpc,
 	int gbGfjHelpFromList,
 	int giGfjFrMode,

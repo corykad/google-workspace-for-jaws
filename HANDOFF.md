@@ -1,3 +1,22 @@
+## Native JAWS-Style Help System Rework & Browse Spaces Live Verification (`dev`) — December 26, 2026
+
+- **Completed full live verification of Browse, Search, and Join Spaces on JAWS 2027 Chrome**:
+  - `GchatBrowseSpaces` (`Alt+Shift+B`) -> focused `Edit('Search spaces')` (`"Browse spaces. Type to search, press Down Arrow to browse spaces, or Escape to return."`).
+  - `Down` -> `Free Stuff at Perkins` (`RRisJb`), `Down` -> `Secondary Where's Waldo` (`OBIkHd`), `Up` -> `Free Stuff at Perkins`, `Up` -> returned straight to `Edit('Search spaces')`.
+  - `Enter` on space -> opened JAWS Action Picker (`Join this space`, `1 of 3`); canceling closed the preview and restored exact focus to `Free Stuff at Perkins`; `Escape` returned cleanly to `Conversation list. Direct: Kim Charlson, 1 of 5`.
+  - Polished `GchatFocusBrowseAt()` to prefer clean `GetObjectName()` so space cards speak once with zero text duplication.
+- **Reworked Help system across all 4 apps modeled on native Freedom Scientific JAWS Help** (`GmailHelp.jss`, `GcalHelp.jss`, `GconHelp.jss`, `GchatHelp.jss`):
+  - Eliminated robotic `"Section: "` heading prefixes and `"  * "` asterisk bullets using internal parser markers (`@@H2@@`, `@@LI@@`) + `ga*HelpHeadings` tracking.
+  - Live-verified clean native JAWS Virtual Viewer speech on JAWS 2027 Chrome: `"Table of Contents heading level 2"`, `"Link Everyday Commands at a Glance"`, `"Context Help: Google Calendar - Main View heading level 1"`, `"About This Area heading level 2"`.
+  - Added native JAWS interactive footer links (`Open Help Center`, `Open Interactive Learning Center` / `Switcher` / `Browse Spaces`, `Close Help`) and standard `"Press Escape to close this message."` closing line.
+  - Upgraded `GchatHelp.jss` from raw ASCII text to full parity: structured HTML headings (`WT_HTML_HEADING1`/`WT_HTML_HEADING2`), clickable Table of Contents links, `H`/`Shift+H` heading navigation, truly context-aware `JAWSKey+F1` (Browse Spaces search, Browse Spaces results, Open Conversation compose box, Conversation List) with double-tap `JAWSKey+F1` -> 8-chapter Google Chat Help Center.
+- **Verification & Installed JAWS 2027 `enu` SHA-256 Hashes**:
+  - `jaws-only/Test-Standalone.ps1 -SkipLauncherKeyboard` **PASSED** (JAWS 2026 + 2027 compile, 0 unresolved calls / 0 dangling prototypes).
+  - `Gmail.jsb`: `6FEB8597CBC9ADA707A4F5A718C03BE21D75CEBAC7CEE32ED195D1CBDD4F12DB`
+  - `calendar.google.com.jsb`: `CF94419FE299E0C912BE79546A10C4547316E27C7E72A98981E3360502B44ECF`
+  - `contacts.google.com.jsb`: `5A0F2C5BC1AA30C11C5EA7453FD19407736E3ABDF5ACB0F1364AB29CB336F7FD`
+  - `chat.google.com.jsb`: `4CBD983FD93E75F5D93FF4C0EBBEA1FD3F3A869CE15FF461C09F484804859B33`
+
 ## Accessible Browse, Search & Join Spaces in Google Chat (`dev`) — December 26, 2026
 
 - **Added full keyboard-driven Browse, Search, and Join Spaces** in `jaws-only/chat/GchatCore.jss`, `GchatActions.jss`, `GchatHelp.jss`, and `chat.google.com.jkm`:

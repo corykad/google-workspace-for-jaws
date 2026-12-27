@@ -145,6 +145,8 @@ globals
 	int giGcalEdStamp,
 	string gsGcalDiag,
 	int gbGcalHelpViewerActive,
+	stringArray gaGcalHelpHeadings,
+	int giGcalHelpHeadingCount,
 	int gbGcalHelpPrevVpc,
 	int giGcalFrMode,
 	stringArray gaGcalFrRing,

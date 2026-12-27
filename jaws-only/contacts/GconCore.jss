@@ -138,6 +138,8 @@ globals
 	string gsGconInitWebsite,
 	string gsGconInitNotes,
 	int gbGconHelpViewerActive,
+	stringArray gaGconHelpHeadings,
+	int giGconHelpHeadingCount,
 	int gbGconHelpPrevVpc,
 	int gbGconRestoreDetailsAfterHelp,
 	int giGconDetailsHelpRow,

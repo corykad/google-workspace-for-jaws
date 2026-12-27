@@ -16,12 +16,12 @@ var string nl = cscBufferNewLine
 var string s = bodyHtml
 s = StringReplaceSubStrings(s, "<h1>", cscNull)
 s = StringReplaceSubStrings(s, "</h1>", nl + nl)
-s = StringReplaceSubStrings(s, "<h2>", nl + "Section: ")
-s = StringReplaceSubStrings(s, "<h2 ", nl + "Section: <h2 ")
+s = StringReplaceSubStrings(s, "<h2>", nl + "@@H2@@")
+s = StringReplaceSubStrings(s, "<h2 ", nl + "@@H2@@<h2 ")
 s = StringReplaceSubStrings(s, "</h2>", nl)
 s = StringReplaceSubStrings(s, "<p>", cscNull)
 s = StringReplaceSubStrings(s, "</p>", nl + nl)
-s = StringReplaceSubStrings(s, "<li>", "  * ")
+s = StringReplaceSubStrings(s, "<li>", "@@LI@@")
 s = StringReplaceSubStrings(s, "</li>", nl)
 s = StringReplaceSubStrings(s, "</ul>", nl)
 s = StringReplaceSubStrings(s, "</ol>", nl)
@@ -62,23 +62,57 @@ s = StringReplaceSubStrings(s, "&amp;", "&")
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
-; The reference lists sections in document order after its contents heading.
+int function GcalIsHelpHeadingLine(string lineText)
+var string clean = StringTrimLeadingAndTrailingBlanks(lineText)
+if !clean || giGcalHelpHeadingCount <= 0 return false endIf
+var int i = 1
+while i <= giGcalHelpHeadingCount
+	if clean == gaGcalHelpHeadings[i]
+		return true
+	endIf
+	i = i + 1
+endWhile
+return false
+EndFunction
+
 void function GcalJumpHelpSection(int target)
 if !gbGcalHelpViewerActive || !UserBufferIsActive() || target < 1 return endIf
+var int headingIdx = target + 1
+if headingIdx > giGcalHelpHeadingCount
+	Say("Section unavailable.", ot_screen_message)
+	return
+endIf
+var string wanted = gaGcalHelpHeadings[headingIdx]
 JAWSTopOfFile()
 var int steps = 0
 while steps < 500 && NextLine()
 	steps = steps + 1
-	if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
-		if target == 0
-			StopSpeech()
-			SayLine()
-			return
-		endIf
-		target = target - 1
+	if StringTrimLeadingAndTrailingBlanks(GetLine()) == wanted
+		StopSpeech()
+		SayLine()
+		return
 	endIf
 endWhile
 Say("Section unavailable.", ot_screen_message)
+EndFunction
+
+void function GcalHelpOpenCenterLink()
+GcalShowHelpCenter()
+EndFunction
+
+void function GcalHelpOpenLearnLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGcalHelpViewerActive = false
+PerformScript GcalLearningCenter()
+EndFunction
+
+void function GcalHelpCloseLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGcalHelpViewerActive = false
+if !gbGcalHelpPrevVpc && IsVirtualPCCursor()
+	GcalSilentlyToggleVPC(0)
+endIf
+Say("Help closed.", ot_screen_message)
 EndFunction
 
 void function GcalShowHtmlHelp(string winTitle, string bodyHtml)
@@ -89,10 +123,10 @@ elif UserBufferIsActive()
 endIf
 gbGcalHelpPrevVpc = IsVirtualPCCursor()
 gbGcalHelpViewerActive = true
-var string rendered = GcalFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
+gaGcalHelpHeadings = new stringArray[40]
+giGcalHelpHeadingCount = 0
+var string rendered = GcalFormatHelpForUserBuffer(bodyHtml)
 UserBufferClear()
-; Give the Virtual Viewer actual heading control types. Keep the section
-; prefix for the existing H and Shift+H navigation scripts.
 var string nl = cscBufferNewLine
 var int role = WT_HTML_HEADING1
 var int inContents = false
@@ -106,21 +140,39 @@ while StringLength(rendered) > 0
 	else
 		rendered = cscNull
 	endIf
-	if StringStartsWith(part, "Section: ")
+	if StringStartsWith(part, "@@H2@@")
+		part = StringChopLeft(part, 6)
+		var string hText = StringTrimLeadingAndTrailingBlanks(part)
 		role = WT_HTML_HEADING2
-		inContents = StringStartsWith(part, "Section: Table of Contents")
+		inContents = (hText == "Table of Contents")
+		if hText && giGcalHelpHeadingCount < 38
+			giGcalHelpHeadingCount = giGcalHelpHeadingCount + 1
+			gaGcalHelpHeadings[giGcalHelpHeadingCount] = hText
+		endIf
 	endIf
 	if role
 		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
-	elif inContents && StringStartsWith(part, "  * ")
+	elif inContents && StringStartsWith(part, "@@LI@@")
 		sectionIndex = sectionIndex + 1
-		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 4))
+		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 6))
 		UserBufferAddText(label, "GcalJumpHelpSection(" + IntToString(sectionIndex) + ")", label)
+	elif StringStartsWith(part, "@@LI@@")
+		UserBufferAddText(StringChopLeft(part, 6))
 	else
 		UserBufferAddText(part)
 	endIf
 	role = 0
 endWhile
+UserBufferAddText(nl)
+if giGcalHelpHeadingCount < 38
+	giGcalHelpHeadingCount = giGcalHelpHeadingCount + 1
+	gaGcalHelpHeadings[giGcalHelpHeadingCount] = "More Help Options"
+endIf
+UserBufferAddText("More Help Options" + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, WT_HTML_HEADING2, 0)
+UserBufferAddText("Open Help Center (Browse all chapters)", "GcalHelpOpenCenterLink()", "Open Help Center")
+UserBufferAddText("Open Interactive Learning Center (Safe Practice)", "GcalHelpOpenLearnLink()", "Open Interactive Learning Center")
+UserBufferAddText("Close Help", "GcalHelpCloseLink()", "Close Help")
+UserBufferAddText(nl + "Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
@@ -129,14 +181,14 @@ EndFunction
 Script MoveToNextHeading ()
 if gbGcalHelpViewerActive && UserBufferIsActive()
 	var int steps = 0
-	while steps < 250
+	while steps < 300
 		var int prevRow = GetCursorRow()
 		if !NextLine() || GetCursorRow() == prevRow
 			Say("No more help sections.", ot_screen_message)
 			return
 		endIf
 		steps = steps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GcalIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
@@ -151,7 +203,7 @@ EndScript
 Script MoveToPriorHeading ()
 if gbGcalHelpViewerActive && UserBufferIsActive()
 	var int steps = 0
-	while steps < 250
+	while steps < 300
 		var int prevRow = GetCursorRow()
 		if !PriorLine() || GetCursorRow() == prevRow
 			JAWSTopOfFile()
@@ -160,7 +212,7 @@ if gbGcalHelpViewerActive && UserBufferIsActive()
 			return
 		endIf
 		steps = steps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GcalIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return

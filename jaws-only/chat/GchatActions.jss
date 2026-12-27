@@ -636,7 +636,9 @@ GchatArmQuiet(450)
 var int decID = hexToDec(ids[targetIdx])
 PerformActionOnElementWithID(Action_makeVisible, decID)
 PerformActionOnElementWithID(Action_setFocus, decID)
-var string spoken = labels[targetIdx] + ", " + IntToString(targetIdx) + " of " + IntToString(count)
+var string liveLabel = GchatCleanSpaces(GetObjectName())
+if !liveLabel liveLabel = labels[targetIdx] endIf
+var string spoken = liveLabel + ", " + IntToString(targetIdx) + " of " + IntToString(count)
 if prefixSpeech
 	spoken = prefixSpeech + " " + spoken
 endIf
