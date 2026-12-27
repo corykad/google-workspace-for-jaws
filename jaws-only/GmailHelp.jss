@@ -107,6 +107,15 @@ Say("Help closed.", ot_screen_message)
 EndFunction
 
 void function GfjShowHtmlHelp(string winTitle, string bodyHtml)
+if giGfjPendingHelpTimer
+	UnScheduleFunction(giGfjPendingHelpTimer)
+	giGfjPendingHelpTimer = 0
+endIf
+if giGfjVpcOffTimer
+	UnScheduleFunction(giGfjVpcOffTimer)
+	giGfjVpcOffTimer = 0
+endIf
+giGfjVpcOffPasses = 0
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()
 elif UserBufferIsActive()
@@ -174,6 +183,20 @@ UserBufferAddText("Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
+EndFunction
+
+void function GfjOpenPendingHtmlHelp()
+giGfjPendingHelpTimer = 0
+if InHJDialog()
+	giGfjPendingHelpTimer = ScheduleFunction("GfjOpenPendingHtmlHelp", 2)
+	return
+endIf
+var string title = gsGfjPendingHelpTitle
+var string body = gsGfjPendingHelpBody
+gsGfjPendingHelpTitle = cscNull
+gsGfjPendingHelpBody = cscNull
+if !body || gbGfjSuspended || !GfjInGmail() return endIf
+GfjShowHtmlHelp(title, body)
 EndFunction
 
 Script MoveToNextHeading ()
@@ -750,7 +773,12 @@ else
 		"</ul>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this window and return to Gmail.</p>"
 endIf
-GfjShowHtmlHelp(title, body)
+gsGfjPendingHelpTitle = title
+gsGfjPendingHelpBody = body
+if giGfjPendingHelpTimer
+	UnScheduleFunction(giGfjPendingHelpTimer)
+endIf
+giGfjPendingHelpTimer = ScheduleFunction("GfjOpenPendingHtmlHelp", 4)
 EndFunction
 
 Script GfjHelpCenter ()

@@ -112,6 +112,15 @@ Say("Help closed.", ot_screen_message)
 EndFunction
 
 void function GchatShowHtmlHelp(string winTitle, string bodyHtml)
+if giGchatPendingHelpTimer
+	UnScheduleFunction(giGchatPendingHelpTimer)
+	giGchatPendingHelpTimer = 0
+endIf
+if giGchatVpcTimer
+	UnScheduleFunction(giGchatVpcTimer)
+	giGchatVpcTimer = 0
+endIf
+giGchatVpcPasses = 0
 if UserBufferIsActive()
 	UserBufferDeactivate()
 endIf
@@ -177,6 +186,20 @@ UserBufferAddText("Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
+EndFunction
+
+void function GchatOpenPendingHtmlHelp()
+giGchatPendingHelpTimer = 0
+if InHJDialog()
+	giGchatPendingHelpTimer = ScheduleFunction("GchatOpenPendingHtmlHelp", 2)
+	return
+endIf
+var string title = gsGchatPendingHelpTitle
+var string body = gsGchatPendingHelpBody
+gsGchatPendingHelpTitle = cscNull
+gsGchatPendingHelpBody = cscNull
+if !body || gbGchatSuspended || !GchatInChat() return endIf
+GchatShowHtmlHelp(title, body)
 EndFunction
 
 Script MoveToNextHeading ()
@@ -437,7 +460,12 @@ if choice <= 0
 	return
 endIf
 if choice == 6
-	GchatShowHtmlHelp("Google Chat Keyboard Command Reference", GchatBuildHotKeyHelpHtml())
+	gsGchatPendingHelpTitle = "Google Chat Keyboard Command Reference"
+	gsGchatPendingHelpBody = GchatBuildHotKeyHelpHtml()
+	if giGchatPendingHelpTimer
+		UnScheduleFunction(giGchatPendingHelpTimer)
+	endIf
+	giGchatPendingHelpTimer = ScheduleFunction("GchatOpenPendingHtmlHelp", 4)
 	return
 elif choice == 7
 	PerformScript ScreenSensitiveHelp()
@@ -501,5 +529,10 @@ elif choice == 5
 		"<li>Press Alt+Shift+O inside an open chat or space to open its header options menu.</li>" +
 		"</ul>"
 endIf
-GchatShowHtmlHelp(title, body)
+gsGchatPendingHelpTitle = title
+gsGchatPendingHelpBody = body
+if giGchatPendingHelpTimer
+	UnScheduleFunction(giGchatPendingHelpTimer)
+endIf
+giGchatPendingHelpTimer = ScheduleFunction("GchatOpenPendingHtmlHelp", 4)
 EndFunction

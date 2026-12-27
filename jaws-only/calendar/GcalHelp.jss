@@ -116,6 +116,15 @@ Say("Help closed.", ot_screen_message)
 EndFunction
 
 void function GcalShowHtmlHelp(string winTitle, string bodyHtml)
+if giGcalPendingHelpTimer
+	UnScheduleFunction(giGcalPendingHelpTimer)
+	giGcalPendingHelpTimer = 0
+endIf
+if giGcalVpcOffTimer
+	UnScheduleFunction(giGcalVpcOffTimer)
+	giGcalVpcOffTimer = 0
+endIf
+giGcalVpcOffPasses = 0
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()
 elif UserBufferIsActive()
@@ -182,6 +191,20 @@ UserBufferAddText("Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
+EndFunction
+
+void function GcalOpenPendingHtmlHelp()
+giGcalPendingHelpTimer = 0
+if InHJDialog()
+	giGcalPendingHelpTimer = ScheduleFunction("GcalOpenPendingHtmlHelp", 2)
+	return
+endIf
+var string title = gsGcalPendingHelpTitle
+var string body = gsGcalPendingHelpBody
+gsGcalPendingHelpTitle = cscNull
+gsGcalPendingHelpBody = cscNull
+if !body || gbGcalSuspended || !GcalInCalendar() return endIf
+GcalShowHtmlHelp(title, body)
 EndFunction
 
 Script MoveToNextHeading ()
@@ -663,7 +686,12 @@ else
 		"<p>Version " + gcalVersion + " - Strictly script-only deployment with integrated semantic HTML Help Center, offline HTML manual (<code>docs\\USER_GUIDE.html</code>), and optional Workspace Launcher. Not affiliated with Google, Microsoft, or Freedom Scientific.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this window.</p>"
 endIf
-GcalShowHtmlHelp(title, body)
+gsGcalPendingHelpTitle = title
+gsGcalPendingHelpBody = body
+if giGcalPendingHelpTimer
+	UnScheduleFunction(giGcalPendingHelpTimer)
+endIf
+giGcalPendingHelpTimer = ScheduleFunction("GcalOpenPendingHtmlHelp", 4)
 EndFunction
 
 Script GcalHelpCenter ()

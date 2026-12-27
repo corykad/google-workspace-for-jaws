@@ -235,6 +235,9 @@ globals
 	int gbGfjHelpViewerActive,
 	stringArray gaGfjHelpHeadings,
 	int giGfjHelpHeadingCount,
+	int giGfjPendingHelpTimer,
+	string gsGfjPendingHelpTitle,
+	string gsGfjPendingHelpBody,
 	int gbGfjHelpPrevVpc,
 	int gbGfjHelpFromList,
 	int giGfjFrMode,
@@ -4179,7 +4182,7 @@ EndFunction
 void function GfjRunVpcOffGuard()
 var int t0 = GetTickCount()
 giGfjVpcOffTimer = 0
-if !GfjInGmail()
+if gbGfjHelpViewerActive || UserBufferIsActive() || UserBufferIsActiveResultsViewer() || !GfjInGmail()
 	giGfjVpcOffPasses = 0
 	return
 endIf

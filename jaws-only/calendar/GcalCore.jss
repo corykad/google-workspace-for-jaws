@@ -147,6 +147,9 @@ globals
 	int gbGcalHelpViewerActive,
 	stringArray gaGcalHelpHeadings,
 	int giGcalHelpHeadingCount,
+	int giGcalPendingHelpTimer,
+	string gsGcalPendingHelpTitle,
+	string gsGcalPendingHelpBody,
 	int gbGcalHelpPrevVpc,
 	int giGcalFrMode,
 	stringArray gaGcalFrRing,
@@ -459,7 +462,7 @@ EndFunction
 
 void function GcalRunVpcOffGuard()
 giGcalVpcOffTimer = 0
-if !GcalInCalendar() || GcalShouldKeepVirtualCursor()
+if gbGcalHelpViewerActive || UserBufferIsActive() || UserBufferIsActiveResultsViewer() || !GcalInCalendar() || GcalShouldKeepVirtualCursor()
 	giGcalVpcOffPasses = 0
 	return
 endIf

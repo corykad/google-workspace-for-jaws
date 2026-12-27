@@ -94,6 +94,9 @@ globals
 	int gbGchatHelpViewerActive,
 	stringArray gaGchatHelpHeadings,
 	int giGchatHelpHeadingCount,
+	int giGchatPendingHelpTimer,
+	string gsGchatPendingHelpTitle,
+	string gsGchatPendingHelpBody,
 	int gbGchatHelpPrevVpc,
 	int giGchatFrMode,
 	stringArray gaGchatFrRing,
@@ -948,7 +951,7 @@ EndFunction
 
 void function GchatRunVpcOffGuard()
 giGchatVpcTimer = 0
-if gbGchatSuspended || !GchatInChat() || InHJDialog() || UserBufferIsActive()
+if gbGchatSuspended || gbGchatHelpViewerActive || !GchatInChat() || InHJDialog() || UserBufferIsActive()
 	giGchatVpcPasses = 0
 	return
 endIf
