@@ -389,11 +389,21 @@ JAWSBottomOfFile()
 SayLine()
 EndScript
 
-int function GchatGetConvList(stringArray ByRef labelsOut, stringArray ByRef idsOut)
+int function GchatGetConvList(stringArray ByRef labelsOut, stringArray ByRef idsOut, optional int forceRefresh)
+var int age = GetTickCount() - giGchatListStamp
+if !forceRefresh && giGchatListStamp > 0 && age >= 0 && age < 5000 && giGchatListCount > 0
+	labelsOut = gaGchatListLabels
+	idsOut = gaGchatListIds
+	return giGchatListCount
+endIf
 var object doc = GchatDoc()
 if !doc return 0 endIf
 var object items = doc.selectNodes(gchatConvItems)
-if !items || items.length <= 0 return 0 endIf
+if !items || items.length <= 0
+	giGchatListCount = 0
+	giGchatListStamp = GetTickCount()
+	return 0
+endIf
 var int total = items.length
 labelsOut = new stringArray[total + 2]
 idsOut = new stringArray[total + 2]
@@ -423,6 +433,10 @@ while i < total
 	endIf
 	i = i + 1
 endWhile
+gaGchatListLabels = labelsOut
+gaGchatListIds = idsOut
+giGchatListCount = count
+giGchatListStamp = GetTickCount()
 return count
 EndFunction
 
@@ -444,10 +458,10 @@ endIf
 return 0
 EndFunction
 
-int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech)
+int function GchatFocusConvAt(int targetIdx, optional string prefixSpeech, optional int forceRefresh)
 var stringArray labels
 var stringArray ids
-var int count = GchatGetConvList(labels, ids)
+var int count = GchatGetConvList(labels, ids, forceRefresh)
 if count <= 0
 	Say("No conversations found in sidebar.", ot_error)
 	return false
@@ -501,7 +515,7 @@ EndFunction
 int function GchatReturnToConvList()
 var stringArray labels
 var stringArray ids
-var int count = GchatGetConvList(labels, ids)
+var int count = GchatGetConvList(labels, ids, true)
 if count <= 0
 	Say("No conversations in list.", ot_error)
 	return false
@@ -516,7 +530,7 @@ while i <= count
 	endIf
 	i = i + 1
 endWhile
-return GchatFocusConvAt(matchIdx, "Conversation list.")
+return GchatFocusConvAt(matchIdx, "Conversation list.", false)
 EndFunction
 
 Script GchatMoveUp ()
@@ -603,6 +617,19 @@ endIf
 TypeKey("Enter")
 EndScript
 
+int function GchatInModalDialog()
+var object el = FSUIAGetFocusedElement()
+var int d = 0
+while el && d < 8
+	if el.ariaRole == "dialog" || el.ariaRole == "alertdialog"
+		return true
+	endIf
+	el = FSUIAGetParentOfElement(el)
+	d = d + 1
+endWhile
+return false
+EndFunction
+
 Script GchatEscape ()
 GchatFrBread("Escape")
 if UserBufferIsActive()
@@ -619,7 +646,7 @@ if UserBufferIsActive()
 	PerformScript UpALevel()
 	return
 endIf
-if !gbGchatSuspended && GchatInChat() && !GchatInMenu()
+if !gbGchatSuspended && GchatInChat() && !GchatInMenu() && !GchatInModalDialog()
 	; If user is inside an inline "Edit message" box, let Escape cancel that edit first.
 	if GchatInAnyEdit() && StringContainsCaseInsensitive(GetObjectName(), "Edit message")
 		TypeKey("Escape")
@@ -743,12 +770,11 @@ if choice != 2
 	Say("Canceled.", ot_screen_message)
 	return
 endIf
-var stringArray preLabels
-var stringArray preIds
-giGchatDeletedCount = GchatGetConvList(preLabels, preIds)
+; Use cached count (0ms) so we start the UIA delete immediately without a blocking XML dump.
+giGchatDeletedCount = giGchatListCount
 gsGchatDeletedName = StringLower(convName)
 gbGchatQuietDelete = true
-GchatStartJob(gchatJobDeleteOpenMenu, 12, 1)
+GchatStartJob(gchatJobDeleteOpenMenu, 14, 1)
 gbGchatQuietDelete = true
 EndScript
 
