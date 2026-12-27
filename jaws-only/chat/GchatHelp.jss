@@ -122,52 +122,58 @@ giGchatHelpHeadingCount = 0
 var string rendered = GchatFormatHelpForUserBuffer(bodyHtml)
 UserBufferClear()
 var string nl = cscBufferNewLine
-var int role = WT_HTML_HEADING1
+var int isFirstLine = true
 var int inContents = false
 var int sectionIndex = 0
+var int role = 0
 while StringLength(rendered) > 0
 	var int stopAt = StringContains(rendered, nl)
 	var string part = rendered
 	if stopAt > 0
-		part = StringLeft(rendered, stopAt - 1 + StringLength(nl))
-		rendered = StringChopLeft(rendered, StringLength(part))
+		part = StringLeft(rendered, stopAt - 1)
+		rendered = StringChopLeft(rendered, stopAt - 1 + StringLength(nl))
 	else
 		rendered = cscNull
 	endIf
-	if StringStartsWith(part, "@@H2@@")
-		part = StringChopLeft(part, 6)
-		var string hText = StringTrimLeadingAndTrailingBlanks(part)
+	var string clean = StringTrimLeadingAndTrailingBlanks(part)
+	if !clean
+		; No stray blank lines inside sections.
+	elif isFirstLine
+		isFirstLine = false
+		role = WT_HTML_HEADING1
+		UserBufferAddText(clean + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif StringStartsWith(clean, "@@H2@@")
+		var string hText = StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6))
 		role = WT_HTML_HEADING2
 		inContents = (hText == "Table of Contents")
 		if hText && giGchatHelpHeadingCount < 38
 			giGchatHelpHeadingCount = giGchatHelpHeadingCount + 1
 			gaGchatHelpHeadings[giGchatHelpHeadingCount] = hText
 		endIf
-	endIf
-	if role
-		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
-	elif inContents && StringStartsWith(part, "@@LI@@")
+		UserBufferAddText("")
+		UserBufferAddText(hText + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif inContents && StringStartsWith(clean, "@@LI@@")
 		sectionIndex = sectionIndex + 1
-		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 6))
+		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6))
 		UserBufferAddText(label, "GchatJumpHelpSection(" + IntToString(sectionIndex) + ")", label)
-	elif StringStartsWith(part, "@@LI@@")
-		UserBufferAddText(StringChopLeft(part, 6))
+	elif StringStartsWith(clean, "@@LI@@")
+		UserBufferAddText(StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6)))
 	else
-		UserBufferAddText(part)
+		UserBufferAddText(clean)
 	endIf
 	role = 0
 endWhile
-UserBufferAddText(nl)
+UserBufferAddText("")
 if giGchatHelpHeadingCount < 38
 	giGchatHelpHeadingCount = giGchatHelpHeadingCount + 1
-	gaGchatHelpHeadings[giGchatHelpHeadingCount] = "More Help Options"
+	gaGchatHelpHeadings[giGchatHelpHeadingCount] = "More Help"
 endIf
-UserBufferAddText("More Help Options" + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, WT_HTML_HEADING2, 0)
+UserBufferAddText("More Help" + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, WT_HTML_HEADING2, 0)
 UserBufferAddText("Open Google Chat Help Center (Browse all chapters)", "GchatHelpOpenCenterLink()", "Open Help Center")
 UserBufferAddText("Open Chats and Spaces Switcher", "GchatHelpOpenSwitcherLink()", "Open Switcher")
 UserBufferAddText("Browse, Search, and Join Spaces", "GchatHelpOpenBrowseLink()", "Browse Spaces")
 UserBufferAddText("Close Help", "GchatHelpCloseLink()", "Close Help")
-UserBufferAddText(nl + "Press Escape to close this message.")
+UserBufferAddText("Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
