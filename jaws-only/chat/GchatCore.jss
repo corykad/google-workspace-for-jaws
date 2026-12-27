@@ -672,7 +672,7 @@ elif giGchatJob == gchatJobCreateSpace
 elif giGchatJob == gchatJobDeleteOpenMenu
 	gbGchatQuietDelete = true
 	if GchatInvokeFocusedRowOptions()
-		GchatStartJob(gchatJobDeletePickItem, 10, 3)
+		GchatStartJob(gchatJobDeletePickItem, 12, 1)
 		gbGchatQuietDelete = true
 		return
 	endIf
@@ -716,10 +716,9 @@ elif giGchatJob == gchatJobDeletePickItem
 				endWhile
 				if bestItem
 					bestItem.SetFocus()
-					Delay(1)
 					TypeKey("Enter")
 					gsGchatPendingLabel = bestLabel
-					GchatStartJob(gchatJobDeleteConfirm, 10, 3)
+					GchatStartJob(gchatJobDeleteConfirm, 12, 1)
 					gbGchatQuietDelete = true
 					return
 				endIf
@@ -735,7 +734,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 		if focName == "delete" || focName == "delete conversation" || focName == "delete direct message" ||
 			focName == "leave" || focName == "leave space" || focName == "hide"
 			TypeKey("Enter")
-			GchatStartJob(gchatJobDeleteFinish, 4, 6)
+			GchatStartJob(gchatJobDeleteFinish, 5, 3)
 			gbGchatQuietDelete = true
 			return
 		endIf
@@ -763,9 +762,8 @@ elif giGchatJob == gchatJobDeleteConfirm
 					if lowC == "delete" || lowC == "delete conversation" || lowC == "delete direct message" ||
 						lowC == "leave" || lowC == "leave space" || lowC == "hide"
 						cBtn.SetFocus()
-						Delay(1)
 						TypeKey("Enter")
-						GchatStartJob(gchatJobDeleteFinish, 4, 6)
+						GchatStartJob(gchatJobDeleteFinish, 5, 3)
 						gbGchatQuietDelete = true
 						return
 					endIf
@@ -774,7 +772,7 @@ elif giGchatJob == gchatJobDeleteConfirm
 			endIf
 		endIf
 	endIf
-	if giGchatAttempts <= 5
+	if giGchatAttempts <= 3
 		gbGchatQuietDelete = false
 		GchatCancelJob()
 		Say("Could not confirm delete.", ot_error)
@@ -820,7 +818,13 @@ if tickElapsed >= 450
 endIf
 giGchatAttempts = giGchatAttempts - 1
 if giGchatAttempts > 0
-	giGchatTimer = ScheduleFunction("GchatRunJob", 4)
+	if giGchatJob == gchatJobDeleteOpenMenu || giGchatJob == gchatJobDeletePickItem || giGchatJob == gchatJobDeleteConfirm
+		giGchatTimer = ScheduleFunction("GchatRunJob", 1)
+	elif giGchatJob == gchatJobDeleteFinish
+		giGchatTimer = ScheduleFunction("GchatRunJob", 2)
+	else
+		giGchatTimer = ScheduleFunction("GchatRunJob", 4)
+	endIf
 else
 	GchatFrPush("TIMEOUT", "GchatRunJob:" + IntToString(activeJob), "job-complete", "attempts-exhausted", tickElapsed, true)
 	GchatCancelJob()

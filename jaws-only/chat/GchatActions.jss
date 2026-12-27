@@ -748,7 +748,7 @@ var stringArray preIds
 giGchatDeletedCount = GchatGetConvList(preLabels, preIds)
 gsGchatDeletedName = StringLower(convName)
 gbGchatQuietDelete = true
-GchatStartJob(gchatJobDeleteOpenMenu, 10, 3)
+GchatStartJob(gchatJobDeleteOpenMenu, 12, 1)
 gbGchatQuietDelete = true
 EndScript
 
