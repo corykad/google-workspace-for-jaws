@@ -17,10 +17,10 @@
 
 ## Final Private `1.4.0` RC Packages & Installed Local Hashes
 
-- **Setup:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Setup.exe` (`2,358,761 B`, SHA-256 `00DF15D3EDA0D594EEF0B33D2C1692F37EDF3470E788B10C3821A1F960C20B88`)
-- **Portable:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Portable.zip` (`802,033 B`, SHA-256 `C7DB48EA5DFC68081EBD85F51D03483401097E8A4E79A80913C274B6E91A0E30`, 39 entries, 0 forbidden files)
-- **Installed JAWS 2027 `enu` (exact match with final `1.4.0` packages — includes 4-app `AutoFinishEvent` teardown + 300ms Delete fallback + Delete Flight Recorder timing):**
-  - `Gmail.jsb`: `C9DC3DC9E1B7...`, `calendar.google.com.jsb`: `9F303DB47CFC...`, `contacts.google.com.jsb`: `846AA81BFB97...`, `chat.google.com.jsb`: `5EDBEC103AD9...`, `myExtensions.jsb`: `B6E829A0DB28...`
+- **Setup:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Setup.exe` (`2,358,757 B`, SHA-256 `6AFCDDC6808560AE21408EC270568AB6B51FFC599FC8BB3BA3C43BCB49ABC3D5`)
+- **Portable:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Portable.zip` (`802,017 B`, SHA-256 `123A0FDBA34B6F56C0754B78778B25077BD291036E28B150E0892B9607F49BD7`, 39 entries, 0 forbidden files)
+- **Installed JAWS 2027 `enu` (exact match with final `1.4.0` packages — includes 4-app `AutoFinishEvent` teardown + 300ms Delete fallback + 1-poll fast-delete fallback):**
+  - `Gmail.jsb`: `65D6A36B37D6...`, `calendar.google.com.jsb`: `9F303DB47CFC...`, `contacts.google.com.jsb`: `846AA81BFB97...`, `chat.google.com.jsb`: `5EDBEC103AD9...`, `myExtensions.jsb`: `B6E829A0DB28...`
 - **Automated validation:** Full 10-group `Test-Standalone.ps1` (incl. Launcher Win32 ListBox keyboard tests) + isolated Inno Setup install/uninstall exact rollback + `Update-GoogleWorkspace.ps1` Chat/Launcher component fix all **PASS**.
 
 ## Matrix Totals

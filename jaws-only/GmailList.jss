@@ -2053,8 +2053,8 @@ if !gbGfjFastDispatched
 		return false
 	endIf
 	giGfjFastTogglePolls = giGfjFastTogglePolls + 1
-	if giGfjFastTogglePolls >= 3
-		; Fall back cleanly to the XML path if Gmail ignored the UIA checkbox invoke.
+	if giGfjFastTogglePolls >= 1
+		; Fall back immediately to the XML path if Gmail ignored the UIA checkbox invoke.
 		var int fallbackAction = giGfjFastAction
 		var string fallbackKey = "Delete"
 		if fallbackAction == gfjActionArchive fallbackKey = "Control+Shift+A"
