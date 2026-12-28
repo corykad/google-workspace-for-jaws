@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 (December 28, 2026)
+
+- **Gmail Reader Buffer-Scan Freeze Fix (`GfjFindLineInRestrictedBuffer`)**: Replaced the synchronous 400-line top-down scan with an outward search from `preferredRow` (`±1..25`), early exit on exact match, a `150`-line fallback cap, and a hard 250 ms `GetTickCount()` budget so reader boundary recovery cannot stall JAWS during thread/DOM transitions.
+- **Inno Setup 7 & Build Pipeline Improvements**: Added Inno Setup 7 + 6 path detection in `Build-Installer.ps1`, replaced deprecated `FileCopy` with `CopyFile` in `GoogleWorkspaceForJAWS.iss`, and added `-WhatIf`-safe `Cleanup-Artifacts.ps1` (co-authored with Zuhair Mahmoud).
+- **Version Bump (`1.4.1`)**: Synchronized all four apps, Global Launcher, installer, updater, and documentation to `1.4.1` so machines running earlier `1.4.0` builds cleanly receive this update.
+
 ## 1.4.0 (December 28, 2026)
 
 - **Google Chat & Spaces for JAWS (`chat.google.com`)**: Added first-class standalone Google Chat & Spaces support with a unified MSN/AIM-style Conversation List (`Up`/`Down`/`Home`/`End`), fast `Enter`/`Escape` open and return, `Alt+1`–`Alt+9`/`Alt+0` recent message reader with sender attribution and double-tap clipboard copy, auto-speak toggle (`Alt+Shift+M`), transcript viewer (`Alt+Shift+H`), last-message viewer (`Alt+Shift+V`), quick switchers (`Ctrl+K`, `Alt+Shift+D`, `Alt+Shift+S`, `Ctrl+Shift+U`), Search (`Ctrl+E`), New Chat/Space (`Ctrl+N`), Browse Spaces (`Alt+Shift+B`), Options menu (`Shift+F10`/`Applications`), standard JAWS keymap overrides (resolving Chrome Address Bar "Unknown script call" errors), and full `Setup.exe`/`Portable.zip`/Updater packaging.

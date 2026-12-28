@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.0"
+	gfjGlobalVersion = "1.4.1"
 
 void function GfjGlobalOpenTarget(string target)
 var object sh = CreateObject("Shell.Application")
