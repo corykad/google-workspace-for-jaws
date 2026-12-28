@@ -1049,6 +1049,14 @@ if giGchatWatchTimer
 	UnScheduleFunction(giGchatWatchTimer)
 	giGchatWatchTimer = 0
 endIf
+if giGchatVpcTimer
+	UnScheduleFunction(giGchatVpcTimer)
+	giGchatVpcTimer = 0
+	giGchatVpcPasses = 0
+endIf
+if !InHJDialog()
+	GchatCancelJob()
+endIf
 AutoFinishEvent()
 EndFunction
 

@@ -4173,6 +4173,14 @@ endIf
 if giGfjVpcOffTimer
 	UnScheduleFunction(giGfjVpcOffTimer)
 	giGfjVpcOffTimer = 0
+	giGfjVpcOffPasses = 0
+endIf
+if giGfjReturnTimer
+	UnScheduleFunction(giGfjReturnTimer)
+	giGfjReturnTimer = 0
+endIf
+if !InHJDialog()
+	GfjCancelJob()
 endIf
 if giGfjFrPending > 0
 	GfjFrFlush(cscNull)

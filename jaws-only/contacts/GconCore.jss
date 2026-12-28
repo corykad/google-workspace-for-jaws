@@ -1032,14 +1032,19 @@ GconLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
+if giGconVpcOffTimer
+	UnScheduleFunction(giGconVpcOffTimer)
+	giGconVpcOffTimer = 0
+	giGconVpcOffPasses = 0
+endIf
 if giGconFrPending > 0
 	GconFrFlush(cscNull)
 endIf
 if !InHJDialog()
 	GconLearnStop(true)
+	GconCancelJob()
 	if gbGconInDetailsReader
 		GconInvalidateReader()
-		GconCancelJob()
 	endIf
 endIf
 AutoFinishEvent()

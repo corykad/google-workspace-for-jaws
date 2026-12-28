@@ -59,7 +59,10 @@ Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $t
     Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
 }
 Assert-Equal ($source.Contains('if GetFocus() != ghGfjReaderBodyDocument || !IsVirtualDocumentViewRestricted()')) $true 'GfjFindLineInRestrictedBuffer aborts immediately if focus leaves Gmail for Electron/other apps'
-Assert-Equal ($source.Contains('if giGfjNativeVerifyTimer')) $true 'GfjOnAutoFinish cancels pending native boundary verify timer on app switch'
+Assert-Equal ($source.Contains('if giGfjNativeVerifyTimer') -and $source.Contains('GfjCancelJob()')) $true 'GfjOnAutoFinish cancels pending timers and jobs on app switch'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?GcalCancelJob\(\)') $true 'Calendar AutoFinishEvent cancels pending timers and jobs on app switch'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGconVpcOffTimer.*?GconCancelJob\(\)') $true 'Contacts AutoFinishEvent cancels pending timers and jobs on app switch'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'chat\GchatCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGchatVpcTimer.*?GchatCancelJob\(\)') $true 'Chat AutoFinishEvent cancels pending timers and jobs on app switch'
 Assert-Equal ($source.Contains('Gmail standalone 1.4.0 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'

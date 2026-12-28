@@ -509,6 +509,14 @@ GcalLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
+if giGcalVpcOffTimer
+	UnScheduleFunction(giGcalVpcOffTimer)
+	giGcalVpcOffTimer = 0
+	giGcalVpcOffPasses = 0
+endIf
+if !InHJDialog()
+	GcalCancelJob()
+endIf
 if giGcalFrPending > 0
 	GcalFrFlush(cscNull)
 endIf
