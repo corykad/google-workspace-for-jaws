@@ -261,6 +261,41 @@ if !GchatFocusComposeInput(true)
 endIf
 EndScript
 
+int function GchatActivateNewChatBtn()
+; Fast pure-UIA lookup first (works even right after DlgSelectItemInList closes without full XML dump).
+var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
+if uia
+	var handle rootWin = GetAppMainWindow(GetFocus())
+	if rootWin
+		var object rootEl = uia.GetElementFromHandle(rootWin)
+		if rootEl
+			var object cType = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+			var object cName = uia.CreateStringPropertyCondition(UIA_NamePropertyId, "New chat")
+			var object cBoth = uia.CreateAndCondition(cType, cName)
+			var object uiaBtn = rootEl.FindFirst(TreeScope_Descendants, cBoth)
+			if uiaBtn
+				var object inv = uiaBtn.GetInvokePattern()
+				if inv
+					inv.Invoke()
+					return true
+				endIf
+				uiaBtn.SetFocus()
+				TypeKey("Enter")
+				return true
+			endIf
+		endIf
+	endIf
+endIf
+var object doc = GchatDoc()
+if !doc return false endIf
+var object btn = doc.selectSingleNode(gchatNewChatBtn)
+if !btn return false endIf
+var string btnId = GchatAttr(btn, "fsID")
+if !btnId return false endIf
+PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(btnId))
+return true
+EndFunction
+
 Script GchatNewChatOrSpace ()
 GchatFrBread("Ctrl+N")
 if gbGchatSuspended || !GchatInChat()
@@ -277,16 +312,10 @@ if pick == 3
 	PerformScript GchatBrowseSpaces()
 	return
 endIf
-var object doc = GchatDoc()
-if !doc return endIf
-var object btn = doc.selectSingleNode(gchatNewChatBtn)
-if !btn
+if !GchatActivateNewChatBtn()
 	Say("Could not find New chat button.", ot_error)
 	return
 endIf
-var string btnId = GchatAttr(btn, "fsID")
-if !btnId return endIf
-PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(btnId))
 if pick == 1
 	Say("New chat opened. Type a person's name or email.", ot_screen_message)
 elif pick == 2
