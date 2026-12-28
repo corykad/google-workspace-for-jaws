@@ -17,10 +17,10 @@
 
 ## Final Private `1.4.0` RC Packages & Installed Local Hashes
 
-- **Setup:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Setup.exe` (`2,359,344 B`, SHA-256 `C45C6C541D0082016A41DF950833294407176B9A899F663960E3A6A8C3F1BE92`)
-- **Portable:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Portable.zip` (`802,991 B`, SHA-256 `F583188124B1007C873FF9ACEAEDAC6DE4D48CA88A13AA24CDEC92C313BA4047`, 39 entries, 0 forbidden files)
-- **Installed JAWS 2027 `enu` (exact match with final `1.4.0` packages — includes 4-app `AutoFinishEvent` teardown + fast Delete + UIA `GchatActivateNewChatBtn()`):**
-  - `Gmail.jsb`: `65D6A36B37D6...`, `calendar.google.com.jsb`: `9F303DB47CFC...`, `contacts.google.com.jsb`: `846AA81BFB97...`, `chat.google.com.jsb`: `47662622B075...`, `myExtensions.jsb`: `B6E829A0DB28...`
+- **Setup:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Setup.exe` (`2,359,650 B`, SHA-256 `EB49855AAFFA805B05E73BE8ECF7EFC2221298B9F05BE70388E71E21C5DC8C2C`)
+- **Portable:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Portable.zip` (`804,001 B`, SHA-256 `D7576BFC93BAD019E8D2A7B10937CD4306F8A46884B7EB16434FD8E750E4C4AB`, 39 entries, 0 forbidden files)
+- **Installed JAWS 2027 `enu` (exact match with final `1.4.0` packages — includes 4-app `AutoFinishEvent` teardown + fast Delete + UIA `GchatActivateNewChatBtn()` + `GchatInPopupOrForeignList()` dropdown arrow passthrough):**
+  - `Gmail.jsb`: `65D6A36B37D6...`, `calendar.google.com.jsb`: `9F303DB47CFC...`, `contacts.google.com.jsb`: `846AA81BFB97...`, `chat.google.com.jsb`: `27D7A3AB9259...`, `myExtensions.jsb`: `B6E829A0DB28...`
 - **Automated validation:** Full 10-group `Test-Standalone.ps1` (incl. Launcher Win32 ListBox keyboard tests) + isolated Inno Setup install/uninstall exact rollback + `Update-GoogleWorkspace.ps1` Chat/Launcher component fix all **PASS**.
 
 ## Matrix Totals

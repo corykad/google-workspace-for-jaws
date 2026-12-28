@@ -796,9 +796,41 @@ PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(fsID))
 GchatStartJob(gchatJobBrowseOpen, 14, 2)
 EndScript
 
+prototype int function GchatFocusedIsConvItem()
+
+int function GchatInPopupOrForeignList()
+var int sub = GetObjectSubtypeCode()
+if sub == wt_listBox || sub == wt_listBoxItem || sub == wt_comboBox || sub == wt_editCombo || sub == wt_menu || sub == wt_contextMenu
+	return true
+endIf
+var object el = FSUIAGetFocusedElement()
+if !el return false endIf
+if GchatFocusedIsConvItem() || GchatFocusedIsBrowseItem()
+	return false
+endIf
+var int d = 0
+while el && d < 6
+	var string r = StringLower(el.ariaRole)
+	if r == "option" || r == "listbox" || r == "combobox" || r == "menu" || r == "menuitem" || r == "dialog" || r == "alertdialog"
+		return true
+	endIf
+	if el.controlType == UIA_ListItemControlTypeId || el.controlType == UIA_ListControlTypeId ||
+		el.controlType == UIA_ComboBoxControlTypeId || el.controlType == UIA_MenuItemControlTypeId
+		return true
+	endIf
+	el = FSUIAGetParentOfElement(el)
+	d = d + 1
+endWhile
+return false
+EndFunction
+
 Script GchatMoveUp ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInMenu() || !GchatInChat()
-	PerformScript SayPriorLine()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || !GchatInChat()
+	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
+		PerformScript SayPriorLine()
+	else
+		TypeCurrentScriptKey()
+	endIf
 	return
 endIf
 if GchatFocusedIsBrowseItem()
@@ -806,8 +838,8 @@ if GchatFocusedIsBrowseItem()
 	GchatMoveBrowseList(0 - 1)
 	return
 endIf
-if GchatInAnyEdit()
-	PerformScript SayPriorLine()
+if GchatInAnyEdit() || GchatInMenu() || GchatInPopupOrForeignList()
+	TypeCurrentScriptKey()
 	return
 endIf
 GchatFrBread("ListUp")
@@ -815,8 +847,12 @@ GchatMoveConvList(0 - 1)
 EndScript
 
 Script GchatMoveDown ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInMenu() || !GchatInChat()
-	PerformScript SayNextLine()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || !GchatInChat()
+	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
+		PerformScript SayNextLine()
+	else
+		TypeCurrentScriptKey()
+	endIf
 	return
 endIf
 if GchatInBrowseSearchEdit()
@@ -831,8 +867,8 @@ if GchatFocusedIsBrowseItem()
 	GchatMoveBrowseList(1)
 	return
 endIf
-if GchatInAnyEdit()
-	PerformScript SayNextLine()
+if GchatInAnyEdit() || GchatInMenu() || GchatInPopupOrForeignList()
+	TypeCurrentScriptKey()
 	return
 endIf
 GchatFrBread("ListDown")
@@ -840,8 +876,12 @@ GchatMoveConvList(1)
 EndScript
 
 Script GchatMoveHome ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
-	PerformScript JAWSHome()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || GchatInPopupOrForeignList() || !GchatInChat()
+	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
+		PerformScript JAWSHome()
+	else
+		TypeCurrentScriptKey()
+	endIf
 	return
 endIf
 if GchatFocusedIsBrowseItem()
@@ -854,8 +894,12 @@ GchatFocusConvAt(1)
 EndScript
 
 Script GchatMoveEnd ()
-if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
-	PerformScript JAWSEnd()
+if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || GchatInPopupOrForeignList() || !GchatInChat()
+	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
+		PerformScript JAWSEnd()
+	else
+		TypeCurrentScriptKey()
+	endIf
 	return
 endIf
 if GchatFocusedIsBrowseItem()
