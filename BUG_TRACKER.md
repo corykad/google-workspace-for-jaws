@@ -10,7 +10,13 @@ Live-verified Dec 28, 2026 on JAWS 2027 Chrome (`45f9ee6`) on a real-world multi
 
 Root causes fixed across all five paths in `GmailActions.jss` and `GmailStandalone.jss`. Dec 28 live JAWS 2027 Chrome check verified that when `Discard draft` dropped focus onto Gmail's unnamed Inbox `Group`, `gfjResumeList` automatically recovered focus to the exact originating Inbox row `:c8` (`Down` `+129ms` -> `:cl`, `Up` `+130ms` -> `:c8`). Full live `Ctrl+Enter` send from Subject remains pending explicit disposable send authorization.
 
-## GFJ-BUG-CAL-CTRLN-FOCUS — First Ctrl+N after tab activation or inside editor leaks browser shortcuts (Candidate fixed; Chrome_RenderWidgetHostHWND whitelist enforced Dec 26; awaiting final 1.4.0 live recheck)
+## GFJ-BUG-CAL-CTRLN-FOCUS — First Ctrl+N after tab activation or inside editor leaks browser shortcuts (Resolved & live-verified PASS on JAWS 2027 Chrome 1.4.0, Dec 28)
+
+Live-verified Dec 28, 2026 on final `1.4.0` build in JAWS 2027 Chrome immediately after `Ctrl+2` tab switch into Calendar: `Ctrl+N` opened `New event. Title edit.` (`Edit 'Title'`) with zero leaked Chrome window, `Tab` -> `Start date`, `Shift+Tab` -> `Title`, untouched `Escape` -> `Event editor closed.`. `Chrome_RenderWidgetHostHWND` whitelist enforced across all 4 apps (`45f9ee6`) and guarded in `Test-Standalone.ps1`.
+
+## GFJ-BUG-CON-HELP-H — Google Contacts Help H/Shift+H said "No more help sections." (Resolved & live-verified PASS on JAWS 2027 Chrome 1.4.0, Dec 28)
+
+Caught live during `1.4.0` 4-app Help verification: `GconActions.jss` `MoveToNextHeading()` and `MoveToPriorHeading()` still matched legacy `"Section: "` prefix instead of `GconIsHelpHeadingLine(GetLine())`. Fixed both scripts in `jaws-only/contacts/GconActions.jss`, added regression guard in `jaws-only/Test-Standalone.ps1`, rebuilt `1.4.0` packages, synced `contacts.google.com.jsb` (`466F4FD6...`), and live-verified `Insert+H` (`heading level 1`) -> `h` (`Table of Contents heading level 2`) -> `Shift+H` (`Table of Contents heading level 2`) -> 1st-press `Escape` (`Aaron Spelker Button`).
 
 When tab focus is still settling onto `Chrome_RenderWidgetHostHWND` (`!IsOnWebPage()` / `Chrome_WidgetWin_1`) right after switching to Gmail, Calendar, or Contacts — or when already inside an editor — `GcalNewEvent`, `GconNewContact`, `GfjComposeShortcut`, `GfjInbox`, and `GfjManagedListActionXml` fell back to `TypeKey("Control+N")` (New Browser Window), `TypeKey("Control+R")` (Reload Tab!), `TypeKey("Control+Shift+I")` (Chrome DevTools), or `TypeKey("Control+D")` (Bookmark Tab). Fixed across `GcalActions.jss`, `GconActions.jss`, `GmailStandalone.jss`, `GmailActions.jss`, and `GmailList.jss` to speak clear guidance (reminding `Ctrl+Alt+N` opens a new browser window) instead of leaking destructive browser shortcuts. Offline `Test-Standalone.ps1` passed; live JAWS verification pending.
 

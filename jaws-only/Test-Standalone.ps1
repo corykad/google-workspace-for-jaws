@@ -649,6 +649,7 @@ $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -matc
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
 Assert-Equal ($conSource.Contains('gconVersion = "1.4.0"')) $true 'Google Contacts version is synchronized at 1.4.0'
 Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
+Assert-Equal ($conSource.Contains('"Section: "')) $false 'Google Contacts Help uses native JAWS headings instead of legacy Section: prefix'
 Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('GconFormatHelpForUserBuffer(bodyHtml)') -and $conSource.Contains('WT_HTML_HEADING1') -and $conSource.Contains('WT_HTML_HEADING2') -and $conSource.Contains('false, role, 0)') -and (-not $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
 $dropStaleFn = [regex]::Match($conSource, '(?ims)^void function GconDropStaleReaderContext\(\)(.*?)^EndFunction').Groups[1].Value
 Assert-Equal ($dropStaleFn.Contains('if InHJDialog() return endIf')) $true 'CONT-20: GconDropStaleReaderContext ignores modal JAWS dialogs so Details reader identity is preserved'

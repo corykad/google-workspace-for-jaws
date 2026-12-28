@@ -1,41 +1,34 @@
-# Google Workspace for JAWS — Current Handoff (`dev` — v1.4.0 Release Candidate)
+# Google Workspace for JAWS — Current Handoff (`dev` — v1.4.0 Release Candidate Ready for Review)
 
 **Updated:** December 28, 2026 | **Branch:** `dev` | **Public `main`:** `454412f` (`v1.3.0`, untouched)
-**Backup of pre-session JAWS 2026 & 2027 profiles + receipts:** `%LOCALAPPDATA%\GmailForJAWS\Backups\SESSION-20261228-092057`
+**Pre-session Backup (JAWS 2026 & 2027 profiles + receipts):** `%LOCALAPPDATA%\GmailForJAWS\Backups\SESSION-20261228-092057`
 
-## Release Strategy Assessment (`1.3.1` vs `1.4.0`)
+## Release Strategy (`1.3.1` vs `1.4.0`)
 
-- **Recommendation: Proceed directly with `v1.4.0` (do NOT cut a separate `1.3.1`).**
-- Commits between `v1.3.0` (`454412f`) and `dev` (`45f9ee6`) tightly combine the 4-app `Chrome_RenderWidgetHostHWND` whitelist, 4-app native JAWS-style Help rework, 4-app In-App Launcher alignment, and Google Chat & Spaces. Cherry-picking a partial `1.3.1` would create unnecessary merge risk and duplicate validation work when `1.4.0` is already compiled, packaged, and passing all 10 automated test groups.
+- **Recommendation: Ship `v1.4.0` directly (skip a separate `1.3.1`).** The `dev` fixes (4-app `Chrome_RenderWidgetHostHWND` whitelist, 4-app native JAWS Help rework, 4-app Launcher alignment, and Google Chat & Spaces) are tightly integrated, synchronized to `1.4.0`, and now live-verified across all 4 apps on JAWS 2027 Chrome.
 
-## Completed in This Session (Dec 28, 2026)
+## Live-Verified Results on Exact Packaged `1.4.0` Build (Dec 28, 2026)
 
-1. **Flight Recorder & Live Gmail Defect Reconciliation (`45f9ee6`, JAWS 2027 Chrome)**:
-   - Audited `%LOCALAPPDATA%\GmailForJAWS\flight-recorder.log`: zero stalls, mismatches, fallbacks, or snapshots since `45f9ee6` (Dec 27–28); 100% privacy-clean; verified Chat coverage and idle `AutoFinishEvent` flush guards across all 4 apps.
-   - Live-verified **PASS** via physical OS keys:
-     - `GFJ-BUG-COMPOSE-SUBJECT-DEPTH`: `Ctrl+N` (`+268ms`) -> `Alt+4` (`+118ms` Subject) -> `Alt+5` (`+126ms` Body) -> `Alt+4` (`+121ms` Subject).
-     - `GFJ-BUG-CTRLK-DIALOG-ENTER`: `Ctrl+K` (`+120ms`) -> `Tab` (`+118ms` Link) -> `a` -> `Enter` (`+118ms` applied link, returned to `Message Body`).
-     - `GFJ-BUG-READER-REFRESH-RELOCK`: `Enter` on `:c8` -> `Down` -> `Insert+Escape` (JAWS Refresh) -> `Down` stayed in body -> **1st physical `Escape`** returned directly to exact `:c8`.
-     - Draft discard unnamed-group recovery (`gfjResumeList` restored `:c8`, `Down` `+129ms`, `Up` `+130ms`), native JAWS-style Gmail Help (`Insert+H` -> `h` -> 1st-press `Escape`), and In-App Launcher (`+114ms`).
-2. **First-Class Google Chat Packaging, Docs, Updater Fix & `1.4.0` Version Synchronization**:
-   - Wired Google Chat (`chat.google.com.*`, `CHAT_SHORTCUTS.txt`, `chat` component, Start Menu/Desktop shortcuts) into `Build-Installer.ps1`, `GoogleWorkspaceForJAWS.iss`, `Update-GoogleWorkspace.ps1`, `PORTABLE_INSTALL.txt`, `docs/commands.json` (37 Chat commands; 156 total), `docs/QUICK_START.txt`, and `docs/USER_GUIDE.html`.
-   - Synchronized `1.4.0` across all 4 domain scripts, `GfjRvShared.jss` (`gfjGlobalVersion = "1.4.0"`), `Manage-GmailStandalone.ps1`, `GoogleWorkspaceLauncher.ps1`, installer, docs, and `Test-Standalone.ps1` (added Group 10 Chat checks).
-   - **Fixed `Update-GoogleWorkspace.ps1` bug**: `Get-SetupComponents` / `Install-RecordedJawsComponents` now accept `Chat202x` and `Launcher202x` pairs cleanly.
-3. **Full Suite, Private `1.4.0` RC Packages & Isolated Setup/Rollback Verification**:
-   - **Full `jaws-only/Test-Standalone.ps1` (all 10 groups, including Launcher Win32 ListBox keyboard tests)**: **PASSED (exit 0)**.
-   - Built private RC packages in `jaws-only/dist/`:
-     - `GoogleWorkspaceForJAWS-1.4.0-Setup.exe`: `2,358,271 B`, SHA-256 `B393EBAE92ABE595AAEF09A58AE8492D4602CD110FA7BAB8492C8D09C4762121`
-     - `GoogleWorkspaceForJAWS-1.4.0-Portable.zip`: `801,081 B`, SHA-256 `688FA2916BA4837A469C1F4A303F7681B9FA77FB159985346F007BE3B20C279F` (39 entries, 0 forbidden files)
-   - Isolated Inno Setup install/uninstall verified 10/10 byte-for-byte binary parity across JAWS 2026 & 2027, Leasey/unrelated sentinel preservation, Updater `1.4.0` comparisons, and 100% exact rollback.
-4. **Created `CHAT_TEST_MATRIX.csv`** (19 cases: 1 Pass [`CHAT-19`], 18 Not tested pending final `1.4.0` live run). Updated `CONTACTS_TEST_MATRIX.csv` (22 Pass, 3 Not tested: `CONT-03`, `CONT-11`, `CONT-16`), `TEST_MATRIX.csv` (258 Pass, 2 Not tested [`KEY-033`/`069`], 1 historical superseded Fail [`SRCH-03`]).
+1. **Gmail `1.4.0`**: `Insert+Q` (`Gmail standalone 1.4.0`), `Ctrl+Shift+F12`, `GFJ-BUG-COMPOSE-SUBJECT-DEPTH` (`Alt+4` `+121 ms`), `GFJ-BUG-CTRLK-DIALOG-ENTER` (`Enter` `+118 ms`), `GFJ-BUG-READER-REFRESH-RELOCK` (Refresh -> body arrow -> 1st-press `Escape` to `:c8`), `Discard draft` unnamed-group auto-recovery, native Help (`Insert+H` -> `h` -> `Escape`), In-App Launcher (`+114 ms`).
+2. **Google Chat & Spaces `1.4.0` (`CHAT_TEST_MATRIX.csv`: 14 Pass, 5 Not tested/Deferred, 0 Fail)**: `Insert+Q` (`Google Chat standalone 1.4.0`), `Ctrl+Shift+F12`, `Up`/`Down` list bounds, `Enter` into `JAWS Test Space` (`Message input`), `Alt+1`/`Alt+2` recent messages, `Alt+Shift+W`, `Alt+Shift+M` toggle, `Alt+Shift+H` & `Alt+Shift+V` + `Escape`, `Escape` to exact Conversation List row, `Ctrl+K` switcher, `Ctrl+N` menu (zero leaked window), `Shift+F10` options, `Alt+Shift+B` Browse Spaces (`Search spaces`) + `Escape`, native `Insert+H` & context-aware `Insert+F1` (list + compose) + `Escape`, `Ctrl+Alt+Shift+D` Flight Recorder snapshot.
+3. **Google Calendar `1.4.0`**: `Insert+Q` (`Google Calendar standalone 1.4.0`), `Ctrl+Shift+F12`, `Ctrl+N` immediately after tab switch -> `New event. Title edit.` (closing `GFJ-BUG-CAL-CTRLN-FOCUS`), `Tab`/`Shift+Tab`, untouched `Escape`, native Help (`Insert+H` -> `h` -> `Escape`).
+4. **Google Contacts `1.4.0`**: `Insert+Q` (`Google Contacts standalone 1.4.0`), `Ctrl+Shift+F12`, `Down` -> `Enter` (Contact Details) -> `Alt+1` -> `Escape`, `Ctrl+N` -> untouched `Escape`. Caught and fixed **`GFJ-BUG-CON-HELP-H`** (`GconActions.jss` legacy `"Section: "` check -> `GconIsHelpHeadingLine(GetLine())`), added regression test, rebuilt `1.4.0` packages, and live-verified `Insert+H` -> `h` (`Table of Contents heading level 2`) -> `Shift+H` -> `Escape`.
+5. **Rapid 4-app tab switching (`CHAT-16`)**: `Gmail -> Chat -> Calendar -> Contacts -> Gmail -> Chat -> Gmail` preserved exact focus and `1.4.0` app identity.
 
-## Installed Local `1.4.0` Binaries (Byte-for-Byte Match with Portable ZIP & Setup.exe)
+## Final Private `1.4.0` RC Packages & Installed Local Hashes
 
-- **JAWS 2027 `enu`**: `Gmail.jsb` (`54BE0A928C25...`), `calendar.google.com.jsb` (`11DC07871FD6...`), `contacts.google.com.jsb` (`D94CFA7A708E...`), `chat.google.com.jsb` (`9BDCCA7EBBBE...`), `myExtensions.jsb` (`B6E829A0DB28...`).
-- **JAWS 2026 `enu`**: `Gmail.jsb` (`3B326C7A41DB...`), `calendar.google.com.jsb` (`11DC07871FD6...`), `contacts.google.com.jsb` (`D94CFA7A708E...`), `chat.google.com.jsb` (`9BDCCA7EBBBE...`), `myExtensions.jsb` (`B6E829A0DB28...`).
-- JAWS 2027 restarted cleanly (`PID 8776`). Live post-restart `1.4.0` testing paused respectfully because NVDA (`PID 30852`) became active at 9:34 AM.
+- **Setup:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Setup.exe` (`2,358,241 B`, SHA-256 `B588069008CD62C456289F2FDE403B3D6CCE81D579B0F6BE2E55923BF2F79DB3`)
+- **Portable:** `jaws-only/dist/GoogleWorkspaceForJAWS-1.4.0-Portable.zip` (`800,765 B`, SHA-256 `788BA8F4B25BE4F5C3C857E6FFAAAB1C6C61D7DBEA6E6FA68FF487099E4AFDB2`, 39 entries, 0 forbidden files)
+- **Installed JAWS 2027 `enu` (exact match with final `1.4.0` packages):**
+  - `Gmail.jsb`: `54BE0A928C25...`, `calendar.google.com.jsb`: `11DC07871FD6...`, `contacts.google.com.jsb`: `466F4FD6DE24...`, `chat.google.com.jsb`: `9BDCCA7EBBBE...`, `myExtensions.jsb`: `B6E829A0DB28...`
+- **Automated validation:** Full 10-group `Test-Standalone.ps1` (incl. Launcher Win32 ListBox keyboard tests) + isolated Inno Setup install/uninstall exact rollback + `Update-GoogleWorkspace.ps1` Chat/Launcher component fix all **PASS**.
 
-## Exact Next Steps Before Final Go/No-Go
+## Matrix Totals
 
-1. When JAWS 2027 is the sole active screen reader, run final `1.4.0` live physical-key verification (`Insert+Q` announcing `1.4.0` across Gmail, Calendar, Contacts, and Chat; `CHAT-01`–`CHAT-18` including Browse Spaces and Help; plus authorized disposable send/delete/join tests if desired).
-2. Review with Cory for explicit final approval before merging `dev` -> `main`, tagging `v1.4.0`, or publishing GitHub Release assets.
+- `TEST_MATRIX.csv`: **258 Pass**, 2 Not tested (`KEY-033`/`069`), 1 historical superseded Fail (`SRCH-03`).
+- `CONTACTS_TEST_MATRIX.csv`: **22 Pass**, 3 Not tested (`CONT-03`, `CONT-11`, `CONT-16`), 0 Fail.
+- `CHAT_TEST_MATRIX.csv`: **14 Pass**, 5 Not tested/Deferred (`CHAT-05`, `11`, `13`, `14`, `15`), 0 Fail.
+
+## Next Step
+
+Await Cory's normal-use check of the installed `1.4.0` build and explicit final approval before merging `dev` -> `main`, tagging `v1.4.0`, or publishing GitHub Release assets.

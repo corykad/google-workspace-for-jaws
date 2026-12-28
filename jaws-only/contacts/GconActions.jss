@@ -512,7 +512,7 @@ if gbGconHelpViewerActive && UserBufferIsActive()
 			return
 		endIf
 		hSteps = hSteps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GconIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
@@ -557,7 +557,7 @@ if gbGconHelpViewerActive && UserBufferIsActive()
 			return
 		endIf
 		pSteps = pSteps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GconIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
