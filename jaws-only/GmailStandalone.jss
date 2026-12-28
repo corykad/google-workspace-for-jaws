@@ -1442,25 +1442,60 @@ if preferredRow > 0 && GfjRestoreSavedVirtualLine(preferredRow, targetText)
 	endWhile
 	return true
 endIf
+var int startTick = GetTickCount()
+; Search outward from preferredRow first so small line shifts resolve in 1-5 steps instead of scanning from row 1.
+if preferredRow > 0
+	var int delta = 1
+	while delta <= 25
+		if GetFocus() != ghGfjReaderBodyDocument || !IsVirtualDocumentViewRestricted() ||
+			(GetTickCount() - startTick) > 250
+			return false
+		endIf
+		var int upRow = preferredRow - delta
+		if upRow >= 1 && GotoLineNumber(upRow) &&
+			StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == targetText
+			var int uStep = 0
+			while uStep < blankOffset && NextLine()
+				uStep = uStep + 1
+			endWhile
+			return true
+		endIf
+		var int dnRow = preferredRow + delta
+		if GotoLineNumber(dnRow) &&
+			StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == targetText
+			var int dStep = 0
+			while dStep < blankOffset && NextLine()
+				dStep = dStep + 1
+			endWhile
+			return true
+		endIf
+		delta = delta + 1
+	endWhile
+endIf
 var int row = 1
 var int bestRow = 0
 var int bestDist = 999999
-while row <= 400 && GotoLineNumber(row)
-	if GetFocus() != ghGfjReaderBodyDocument || !IsVirtualDocumentViewRestricted()
+while row <= 150 && GotoLineNumber(row)
+	if GetFocus() != ghGfjReaderBodyDocument || !IsVirtualDocumentViewRestricted() ||
+		(GetTickCount() - startTick) > 250
 		return false
 	endIf
 	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == targetText
 		if preferredRow <= 0
 			bestRow = row
-			row = 401
+			row = 151
 		else
 			var int dist = row - preferredRow
 			if dist < 0 dist = preferredRow - row endIf
 			if dist < bestDist
 				bestDist = dist
 				bestRow = row
+				if dist == 0 row = 151 endIf
 			endIf
 		endIf
+	endIf
+	if preferredRow > 0 && bestRow > 0 && row > preferredRow + bestDist
+		row = 151
 	endIf
 	row = row + 1
 endWhile
