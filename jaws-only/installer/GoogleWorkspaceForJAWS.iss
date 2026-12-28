@@ -392,7 +392,7 @@ begin
   if FileExists(BakFile) or FileExists(FlagFile) then Exit;
   if FileExists(SrcPath) then
   begin
-    if not FileCopy(SrcPath, BakFile, False) then Result := False;
+    if not CopyFile(SrcPath, BakFile, False) then Result := False;
   end
   else
   begin
@@ -408,7 +408,7 @@ begin
   FlagFile := BakFile + '.absent';
   if FileExists(BakFile) then
   begin
-    if not FileCopy(BakFile, DstPath, False) then Ok := False
+    if not CopyFile(BakFile, DstPath, False) then Ok := False
     else DeleteFile(BakFile);
   end
   else if FileExists(FlagFile) then
@@ -440,7 +440,7 @@ begin
   begin
     if not EnsureLauncherBackup(DstPath, BackupDir, 'GfjRvShared.jss') then
       RaiseException('Could not back up ' + DstPath);
-    if not FileCopy(SrcPath, DstPath, False) then
+    if not CopyFile(SrcPath, DstPath, False) then
       RaiseException('Could not install ' + DstPath);
   end;
 
@@ -455,10 +455,10 @@ begin
       RaiseException('Could not record missing ' + MyExtJsb);
     SrcPath := AddBackslash(SrcDir) + 'myExtensions.jss';
     if FileExists(SrcPath) then
-      if not FileCopy(SrcPath, MyExtPath, False) then RaiseException('Could not install ' + MyExtPath);
+      if not CopyFile(SrcPath, MyExtPath, False) then RaiseException('Could not install ' + MyExtPath);
     SrcPath := AddBackslash(SrcDir) + 'myExtensions.jsb';
     if FileExists(SrcPath) then
-      if not FileCopy(SrcPath, MyExtJsb, False) then RaiseException('Could not install ' + MyExtJsb);
+      if not CopyFile(SrcPath, MyExtJsb, False) then RaiseException('Could not install ' + MyExtJsb);
   end
   else
   begin
@@ -754,7 +754,7 @@ begin
       begin
         if FileExists(DstFile) then
         begin
-          if not FileCopy(DstFile, BakFile, False) then
+          if not CopyFile(DstFile, BakFile, False) then
             RaiseException('Could not back up ' + DstFile);
         end
         else
@@ -762,7 +762,7 @@ begin
           SaveStringToFile(FlagFile, 'absent', False);
         end;
       end;
-      if not FileCopy(SrcFile, DstFile, False) then
+      if not CopyFile(SrcFile, DstFile, False) then
         RaiseException('Could not install ' + DstFile);
     end;
   end;
@@ -786,7 +786,7 @@ begin
     FlagFile := BakFile + '.absent';
     if FileExists(BakFile) then
     begin
-      if not FileCopy(BakFile, DstFile, False) then Ok := False
+      if not CopyFile(BakFile, DstFile, False) then Ok := False
       else DeleteFile(BakFile);
     end
     else if FileExists(FlagFile) then
