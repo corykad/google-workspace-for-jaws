@@ -23,12 +23,12 @@
   - `Gmail.jsb`: `65D6A36B37D6...`, `calendar.google.com.jsb`: `9F303DB47CFC...`, `contacts.google.com.jsb`: `846AA81BFB97...`, `chat.google.com.jsb`: `CA8650C6611D...`, `myExtensions.jsb`: `B6E829A0DB28...`
 - **Automated validation:** Full 10-group `Test-Standalone.ps1` (incl. Launcher Win32 ListBox keyboard tests) + isolated Inno Setup install/uninstall exact rollback + `Update-GoogleWorkspace.ps1` Chat/Launcher component fix all **PASS**.
 
-## Matrix Totals
+## Matrix Totals (295 Pass, 9 Not tested/Deferred, 1 historical superseded Fail, 0 active Fail)
 
 - `TEST_MATRIX.csv`: **258 Pass**, 2 Not tested (`KEY-033`/`069`), 1 historical superseded Fail (`SRCH-03`).
 - `CONTACTS_TEST_MATRIX.csv`: **22 Pass**, 3 Not tested (`CONT-03`, `CONT-11`, `CONT-16`), 0 Fail.
-- `CHAT_TEST_MATRIX.csv`: **14 Pass**, 5 Not tested/Deferred (`CHAT-05`, `11`, `13`, `14`, `15`), 0 Fail.
+- `CHAT_TEST_MATRIX.csv`: **15 Pass** (`CHAT-05` double-tap copy live-verified Dec 28), 4 Not tested/Deferred (`CHAT-11`, `13`, `14`, `15`), 0 Fail.
 
 ## Next Step
 
-Await Cory's normal-use check of the installed `1.4.0` build and explicit final approval before merging `dev` -> `main`, tagging `v1.4.0`, or publishing GitHub Release assets.
+All available `1.4.0` release gates are complete (including `RELEASE_NOTES_1.4.0.md`). Await Cory's explicit final approval before merging `dev` -> `main`, tagging `v1.4.0`, or publishing GitHub Release assets.
