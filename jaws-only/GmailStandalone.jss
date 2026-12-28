@@ -1431,7 +1431,10 @@ GfjSendTrace("app-anchor-saved")
 EndFunction
 
 int function GfjFindLineInRestrictedBuffer(string targetText, int preferredRow, int blankOffset)
-if StringIsBlank(targetText) || !IsVirtualDocumentViewRestricted() return false endIf
+if StringIsBlank(targetText) || !IsVirtualDocumentViewRestricted() ||
+	GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail()
+	return false
+endIf
 if preferredRow > 0 && GfjRestoreSavedVirtualLine(preferredRow, targetText)
 	var int bStep = 0
 	while bStep < blankOffset && NextLine()
@@ -1443,6 +1446,9 @@ var int row = 1
 var int bestRow = 0
 var int bestDist = 999999
 while row <= 400 && GotoLineNumber(row)
+	if GetFocus() != ghGfjReaderBodyDocument || !IsVirtualDocumentViewRestricted()
+		return false
+	endIf
 	if StringLeft(StringTrimLeadingAndTrailingBlanks(GetLine()), 160) == targetText
 		if preferredRow <= 0
 			bestRow = row
@@ -1651,7 +1657,7 @@ EndFunction
 
 int function GfjRelockNativeReaderBody(int snapToAnchor)
 if gbGfjSuspended || giGfjJob || !gbConversationMessageIsVirtualized ||
-	!IsVirtualPCCursor() || IsFormsModeActive() || GetFocus() != ghGfjReaderBodyDocument
+	!IsVirtualPCCursor() || IsFormsModeActive() || GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail()
 	return false
 endIf
 var string curAccount = GfjRvExtractAccountFromTitle(GetWindowName(GetAppMainWindow(GetFocus())))
@@ -1677,6 +1683,9 @@ if targetBodyID
 endIf
 if !GfjIsNativeRestrictionHolding() && gsGfjNativeReaderFingerprint
 	var object doc = GetFSXMLDomDocUnrestricted()
+	if GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail() || UserBufferIsActive() || UserBufferIsActiveResultsViewer()
+		return false
+	endIf
 	var object freshShell = GfjRvResolveVerifiedShell(doc, 0, gsGfjNativeReaderFingerprint)
 	if freshShell
 		freshBody = freshShell.selectSingleNode(gfjReadingBody)
@@ -1717,6 +1726,7 @@ if snapToAnchor
 		restored = true
 	endIf
 	if !restored
+		if GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail() return false endIf
 		GfjFrPush("FALLBACK", "ReaderRelock", "preserve-current-line", "fell-back-to-top-line-1", 0, true)
 		MoveToElementWithUniqueID(targetBodyID)
 	else
@@ -1953,6 +1963,7 @@ if !GfjIsNativeRestrictionHolding()
 				!(curLine && GfjFindLineInRestrictedBuffer(curLine, curRow, curBlankOffset)) &&
 				!(giGfjReaderAnchorRow > 0 && GfjRestoreSavedVirtualLine(giGfjReaderAnchorRow, gsGfjReaderAnchorText)) &&
 				!(gsGfjReaderAnchorText && GfjFindLineInRestrictedBuffer(gsGfjReaderAnchorText, giGfjReaderAnchorRow, 0))
+				if GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail() return endIf
 				GfjFrPush("FALLBACK", "BoundaryVerify", "preserve-current-line", "fell-back-to-top-line-1", 0, true)
 				MoveToElementWithUniqueID(giGfjReaderBodyID)
 			else
@@ -1970,12 +1981,13 @@ endIf
 EndFunction
 
 int function GfjRestoreKnownReaderBody()
-if GetFocus() != ghGfjReaderBodyDocument return false endIf
+if GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail() return false endIf
 var int targetBodyID = giGfjReaderBodyID
 var int targetShellID = giGfjReaderShellID
 var object freshBody = Null()
 if (!targetBodyID || !targetShellID || GetFocusedGMailThreadMessageID() != targetShellID) && gsGfjNativeReaderFingerprint
 	var object doc = GetFSXMLDomDocUnrestricted()
+	if GetFocus() != ghGfjReaderBodyDocument || !GfjInGmail() return false endIf
 	var object freshShell = GfjRvResolveVerifiedShell(doc, 0, gsGfjNativeReaderFingerprint)
 	if freshShell
 		freshBody = freshShell.selectSingleNode(gfjReadingBody)
@@ -4154,6 +4166,14 @@ GfjScheduleReturnRestore(4)
 EndFunction
 
 void function GfjOnAutoFinish()
+if giGfjNativeVerifyTimer
+	UnScheduleFunction(giGfjNativeVerifyTimer)
+	giGfjNativeVerifyTimer = 0
+endIf
+if giGfjVpcOffTimer
+	UnScheduleFunction(giGfjVpcOffTimer)
+	giGfjVpcOffTimer = 0
+endIf
 if giGfjFrPending > 0
 	GfjFrFlush(cscNull)
 endIf
