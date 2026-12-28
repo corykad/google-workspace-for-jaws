@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 2.0.2 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.4.0 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "2.0.2"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -30,19 +30,20 @@ ShowLanguageDialog=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] using 100% native JAWS scripts with zero PowerShell, browser extensions, or companion executables.%n%nIncludes:%n- Gmail for JAWS (Improved Native Reader, Outlook-style navigation, headers, reply, search, Safe Practice training)%n- Google Calendar for JAWS (Event Details reader, Outlook-style editor, schedule navigation, Safe Practice training)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search, views and labels)%n- Built-in Help Center (Alt+Shift+F1) with native Check for Updates%n%nExisting user JAWS scripts are backed up automatically for exact restoration on uninstall.
-FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, or Contacts anytime for the Help Center or to Check for Updates.
-FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, or Contacts anytime for the Help Center or to Check for Updates.
+WelcomeLabel2=This will install [name/ver] using 100% native JAWS scripts with zero PowerShell, browser extensions, or companion executables.%n%nIncludes:%n- Gmail for JAWS (Improved Native Reader, Outlook-style navigation, headers, reply, search, Safe Practice training)%n- Google Calendar for JAWS (Event Details reader, Outlook-style editor, schedule navigation, Safe Practice training)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search, views and labels)%n- Google Chat and Spaces for JAWS (MSN/AIM-style conversation list, Alt+1-0 recent messages, Browse and Join Spaces)%n- Built-in Help Center (Alt+Shift+F1) with native Check for Updates%n%nExisting user JAWS scripts are backed up automatically for exact restoration on uninstall.
+FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, Contacts, or Chat anytime for the Help Center or to Check for Updates.
+FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, Contacts, or Chat anytime for the Help Center or to Check for Updates.
 
 [Components]
 Name: "gmail"; Description: "Gmail for JAWS (mail.google.com)"; Types: full compact custom
 Name: "calendar"; Description: "Google Calendar for JAWS (calendar.google.com)"; Types: full compact custom
 Name: "contacts"; Description: "Google Contacts for JAWS (contacts.google.com)"; Types: full compact custom
+Name: "chat"; Description: "Google Chat and Spaces for JAWS (chat.google.com)"; Types: full compact custom
 Name: "launcher"; Description: "Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G from anywhere in Windows)"; Types: full custom
-Name: "webshortcuts"; Description: "Start Menu web shortcuts for Gmail, Google Calendar, and Google Contacts"; Types: full custom
+Name: "webshortcuts"; Description: "Start Menu web shortcuts for Gmail, Calendar, Contacts, and Chat"; Types: full custom
 
 [Tasks]
-Name: "desktopicon"; Description: "Create Desktop web shortcuts for Gmail, Calendar, and Contacts"; Components: webshortcuts; Flags: unchecked
+Name: "desktopicon"; Description: "Create Desktop web shortcuts for Gmail, Calendar, Contacts, and Chat"; Components: webshortcuts; Flags: unchecked
 
 [Files]
 Source: "Prebuilt\JAWS-2026\*"; DestDir: "{app}\Prebuilt\JAWS-2026"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
@@ -50,6 +51,7 @@ Source: "Prebuilt\JAWS-2027\*"; DestDir: "{app}\Prebuilt\JAWS-2027"; Flags: igno
 Source: "..\SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: gmail
 Source: "..\CALENDAR_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: calendar
 Source: "..\CONTACTS_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: contacts
+Source: "..\CHAT_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: chat
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\USER_GUIDE.html"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\QUICK_START.txt"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -61,12 +63,15 @@ Name: "{group}\Quick-Start Guide"; Filename: "{app}\docs\QUICK_START.txt"
 Name: "{group}\Gmail Shortcuts Guide"; Filename: "{app}\SHORTCUTS.txt"; Components: gmail
 Name: "{group}\Google Calendar Shortcuts Guide"; Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Components: calendar
 Name: "{group}\Google Contacts Shortcuts Guide"; Filename: "{app}\CONTACTS_SHORTCUTS.txt"; Components: contacts
+Name: "{group}\Google Chat Shortcuts Guide"; Filename: "{app}\CHAT_SHORTCUTS.txt"; Components: chat
 Name: "{group}\Open Gmail"; Filename: "https://mail.google.com"; Components: webshortcuts
 Name: "{group}\Open Google Calendar"; Filename: "https://calendar.google.com"; Components: webshortcuts
 Name: "{group}\Open Google Contacts"; Filename: "https://contacts.google.com"; Components: webshortcuts
+Name: "{group}\Open Google Chat"; Filename: "https://chat.google.com"; Components: webshortcuts
 Name: "{userdesktop}\Gmail"; Filename: "https://mail.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{userdesktop}\Google Calendar"; Filename: "https://calendar.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{userdesktop}\Google Contacts"; Filename: "https://contacts.google.com"; Components: webshortcuts; Tasks: desktopicon
+Name: "{userdesktop}\Google Chat"; Filename: "https://chat.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 
 [UninstallDelete]
@@ -77,6 +82,7 @@ Filename: "{app}\docs\USER_GUIDE.html"; Description: "Open Google Workspace for 
 Filename: "{app}\SHORTCUTS.txt"; Description: "View Gmail Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: gmail
 Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Description: "View Google Calendar Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: calendar
 Filename: "{app}\CONTACTS_SHORTCUTS.txt"; Description: "View Google Contacts Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: contacts
+Filename: "{app}\CHAT_SHORTCUTS.txt"; Description: "View Google Chat Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: chat
 
 [Code]
 var
@@ -160,7 +166,7 @@ end;
 
 function NeedsJawsScripts(): Boolean;
 begin
-  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts') or WizardIsComponentSelected('launcher');
+  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts') or WizardIsComponentSelected('chat') or WizardIsComponentSelected('launcher');
 end;
 
 function InitializeSetup(): Boolean;
@@ -247,6 +253,8 @@ begin
     S := S + Space + 'Google Calendar for JAWS (calendar.google.com)' + NewLine;
   if WizardIsComponentSelected('contacts') then
     S := S + Space + 'Google Contacts for JAWS (contacts.google.com)' + NewLine;
+  if WizardIsComponentSelected('chat') then
+    S := S + Space + 'Google Chat and Spaces for JAWS (chat.google.com)' + NewLine;
   if WizardIsComponentSelected('launcher') then
     S := S + Space + 'Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G)' + NewLine;
   if WizardIsComponentSelected('webshortcuts') then
@@ -711,6 +719,13 @@ begin
     Files[1] := 'contacts.google.com.jkm';
     Files[2] := 'contacts.google.com.jss';
   end
+  else if Component = 'Chat' then
+  begin
+    SetArrayLength(Files, 3);
+    Files[0] := 'chat.google.com.jsb';
+    Files[1] := 'chat.google.com.jkm';
+    Files[2] := 'chat.google.com.jss';
+  end
   else
     SetArrayLength(Files, 0);
 end;
@@ -874,6 +889,11 @@ begin
           InstallComponentPair('Contacts', DetectedVersions[I]);
           RememberPair(PreviousPairs, 'Contacts', DetectedVersions[I]);
         end;
+        if WizardIsComponentSelected('chat') then
+        begin
+          InstallComponentPair('Chat', DetectedVersions[I]);
+          RememberPair(PreviousPairs, 'Chat', DetectedVersions[I]);
+        end;
         if WizardIsComponentSelected('launcher') then
         begin
           InstallLauncherForVersion(DetectedVersions[I]);
@@ -909,6 +929,7 @@ begin
       RestorePairs('Gmail', Pairs, Failed);
       RestorePairs('Calendar', Pairs, Failed);
       RestorePairs('Contacts', Pairs, Failed);
+      RestorePairs('Chat', Pairs, Failed);
       if Failed = '' then DeleteFile(PairManifest())
       else SaveStringToFile(PairManifest(), Failed, False);
     end;

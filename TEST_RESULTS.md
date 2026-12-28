@@ -1,3 +1,24 @@
+## December 28, 2026 — 1.4.0 Release Stabilization, Packaging, Updater Fix & Live Gmail Defect Verification
+
+- **Flight Recorder audit (`%LOCALAPPDATA%\GmailForJAWS\flight-recorder.log`)**: Zero stalls, mismatches, fallbacks, or user bug snapshots since `45f9ee6` (Dec 27–28). Confirmed 100% privacy-clean (zero prose, URLs, or contact details) and verified idle `AutoFinishEvent` flush guard (`if giG*FrPending > 0`) across all 4 apps including Google Chat.
+- **Live JAWS 2027 Chrome verification on `45f9ee6` (before NVDA took focus at 9:34 AM)**:
+  - `Insert+Q`: `Gmail standalone 2.0.2 settings. chrome.exe`.
+  - **`GFJ-BUG-COMPOSE-SUBJECT-DEPTH` (Pass)**: `Ctrl+N` (`+268ms` -> `To recipients`) -> `Alt+4` (`+118ms` -> `Subject`) -> `Alt+5` (`+126ms` -> `Message Body`) -> `Alt+4` (`+121ms` -> `Subject`).
+  - **`GFJ-BUG-CTRLK-DIALOG-ENTER` (Pass)**: `Alt+5` -> `Ctrl+K` (`+120ms` -> `Anchor Text`) -> `Tab` (`+118ms` -> `Link`) -> `a` -> physical `Enter` (`+118ms` -> applied link and returned cleanly to `Message Body`).
+  - **Draft discard unnamed-group recovery (Pass)**: `Escape` (`+395ms`) -> `Discard draft` -> `gfjResumeList` automatically recovered unnamed Inbox `Group` back to exact row `:c8` (`Down` `+129ms` -> `:cl`, `Up` `+130ms` -> `:c8`).
+  - **Native JAWS-style Gmail Help (Pass)**: `Insert+H` (`heading level 1`) -> `h` (`Table of Contents heading level 2`, zero `"Section: "` prefix) -> 1st physical `Escape` returned directly to `:c8`.
+  - **`GFJ-BUG-READER-REFRESH-RELOCK` (Pass)**: `Enter` on `:c8` -> `Down` -> `Insert+Escape` (JAWS Refresh) -> `Down` stayed cleanly in body -> **1st physical `Escape`** returned directly to exact `:c8` (even as new mail changed `Inbox (11)` -> `Inbox (12)`).
+  - **In-App Workspace Launcher (Pass)**: `Ctrl+Alt+Shift+G` (`+114ms`, `1 of 9`) -> `Cancel` (`+137ms` back to `:c8`).
+- **4-app `1.4.0` packaging, version sync & updater bug fix**:
+  - Synchronized version `1.4.0` across all 4 domain scripts, `GfjRvShared.jss` (`gfjGlobalVersion = "1.4.0"`), `Manage-GmailStandalone.ps1`, `GoogleWorkspaceLauncher.ps1`, `GoogleWorkspaceForJAWS.iss`, `Build-Installer.ps1`, `Update-GoogleWorkspace.ps1`, `commands.json` (156 commands incl. 37 Chat commands), `CHAT_SHORTCUTS.txt`, `PORTABLE_INSTALL.txt`, `QUICK_START.txt`, `USER_GUIDE.html`, and `Test-Standalone.ps1`.
+  - **Fixed `Update-GoogleWorkspace.ps1` bug caught by isolated Setup testing**: `Get-SetupComponents` / `Install-RecordedJawsComponents` previously rejected `Chat202x` and `Launcher202x` in `InstalledJawsVersions.txt`. Fixed and verified `Get-SetupComponents` returns `gmail,calendar,contacts,chat,launcher` and properly compares `1.4.0` vs `v1.3.0` (no update) and `v1.4.1` (upgrade).
+  - **Full `jaws-only/Test-Standalone.ps1` (10 groups including Launcher Win32 ListBox keyboard tests)**: **PASSED (exit 0)** in 47 s (JAWS 2026 & 2027 native `scompile.exe`, isolated install/rollback, 0 unresolved JSL calls, synthetic 2027 vendor compile, systemic safety guardrails).
+  - **Private 1.4.0 RC packages built (`jaws-only/dist/`)**:
+    - `GoogleWorkspaceForJAWS-1.4.0-Setup.exe`: `2,358,271 B`, SHA-256 `B393EBAE92ABE595AAEF09A58AE8492D4602CD110FA7BAB8492C8D09C4762121`
+    - `GoogleWorkspaceForJAWS-1.4.0-Portable.zip`: `801,081 B`, SHA-256 `688FA2916BA4837A469C1F4A303F7681B9FA77FB159985346F007BE3B20C279F` (39 entries, 0 forbidden files)
+  - **Isolated Inno Setup install/uninstall/rollback (`CONT-24` / `CHAT-19` Pass)**: Verified 10/10 byte-for-byte binary parity across JAWS 2026 & 2027, Leasey/unrelated sentinel preservation, and silent uninstall 100% exact rollback.
+  - **Exact `1.4.0` binaries installed in local JAWS 2026 & 2027 `enu`** (JAWS 2027 restarted cleanly, PID `8776`); post-restart live 4-app check paused respectfully when NVDA (`PID 30852`) launched at 9:34:51 AM.
+
 ## 2.0.2 launcher hotkey
 
 CORYLONOVO Windows, JAWS 2027: Win32 RegisterHotKey for Ctrl+Alt+G failed with ERROR_HOTKEY_ALREADY_REGISTERED (1409); Ctrl+Alt+Shift+G succeeded and temporary probe registration was released. Updated launcher installed at its existing startup path and started. Physical Ctrl+Alt+Shift+G opened Google Workspace Launcher, verified by focus title. Escape closed the dialog. Speech announcement was not independently confirmed by that bridge capture. Running -Listen -RestartListener stopped the existing process and started a replacement. Full regression suite passed including Win32 ListBox, shortcuts, isolated install/restore, source compilation and update tests. Setup and portable built; portable includes the updated modifier and restart entry.

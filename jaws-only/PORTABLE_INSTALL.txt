@@ -1,4 +1,4 @@
-Google Workspace for JAWS 2.0.2 - Portable Installation Guide
+Google Workspace for JAWS 1.4.0 - Portable Installation Guide
 =============================================================
 
 100% Native JAWS Scripts Only — ZERO PowerShell, ZERO Executables,
@@ -17,21 +17,23 @@ HOW TO INSTALL (Works on Locked-Down Workplace Computers)
    - Gmail:           Gmail.jsb, Gmail.jkm, Gmail.jss, GfjRvShared.jss
    - Google Calendar: calendar.google.com.jsb, calendar.google.com.jkm, calendar.google.com.jss
    - Google Contacts: contacts.google.com.jsb, contacts.google.com.jkm, contacts.google.com.jss
+   - Google Chat:     chat.google.com.jsb, chat.google.com.jkm, chat.google.com.jss
 
    (Tip: If you already have custom files with those names, back them up first.)
 
 4. Restart JAWS.
-5. Open Gmail (mail.google.com), Google Calendar (calendar.google.com), or
-   Google Contacts (contacts.google.com) in Chrome or Microsoft Edge.
-6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 2.0.2 is loaded.
+5. Open Gmail (mail.google.com), Google Calendar (calendar.google.com),
+   Google Contacts (contacts.google.com), or Google Chat (chat.google.com)
+   in Chrome or Microsoft Edge.
+6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 1.4.0 is loaded.
 
 OPTIONAL GLOBAL WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G)
 -----------------------------------------------------
 The launcher is a pure-JAWS script. It uses no PowerShell, no
 companion apps, and no administrator rights.
 
-Inside Gmail, Google Calendar, or Google Contacts, Ctrl+Alt+Shift+G
-already works from the app keymap without any extra files.
+Inside Gmail, Google Calendar, Google Contacts, or Google Chat,
+Ctrl+Alt+Shift+G already works from the app keymap without any extra files.
 
 To open the launcher from anywhere in Windows:
 1. Copy these files from Prebuilt\JAWS-<version> into
@@ -52,14 +54,14 @@ To open the launcher from anywhere in Windows:
    Then recompile it with scompile.exe from your JAWS folder.
 4. Restart JAWS.
 5. Press Ctrl+Alt+Shift+G from any app to choose Mail, Calendar,
-   Contacts, Drive, Tasks, Check for Updates, or the User Guide.
+   Contacts, Drive, Tasks, Chat, Check for Updates, or the User Guide.
 
 To remove the global launcher, remove only the line you added from
 default.jkm and restart JAWS.
 
 HELP, SAFE PRACTICE TRAINING, AND CHECKING FOR UPDATES
 ------------------------------------------------------
-Inside Gmail, Google Calendar, or Google Contacts:
+Inside Gmail, Google Calendar, Google Contacts, or Google Chat:
 - JAWSKey+F1:   Context-sensitive help for your current screen.
 - JAWSKey+H:    Structured Keyboard Command Reference (H / Shift+H to jump sections).
 - Alt+Shift+F1: Full Help Center — includes "13. Check for Updates (GitHub)"
@@ -70,6 +72,6 @@ You can also open docs\USER_GUIDE.html in any browser for the full guide.
 
 HOW TO REMOVE
 -------------
-Delete the copied Gmail.*, calendar.google.com.*, and contacts.google.com.*
-files from %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\ (or
+Delete the copied Gmail.*, calendar.google.com.*, contacts.google.com.*,
+and chat.google.com.* files from %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\ (or
 restore your backup), then restart JAWS.

@@ -102,7 +102,7 @@ function Get-SetupComponents {
         $pairs = @((Get-Content -LiteralPath $manifest -Raw).Trim() -split ',' | Where-Object { $_ })
         if (!$pairs.Count) { throw 'The existing JAWS installation record is empty.' }
         foreach ($pair in $pairs) {
-            if ($pair -notmatch '^(Gmail|Calendar|Contacts)202[4-7]$') {
+            if ($pair -notmatch '^(Gmail|Calendar|Contacts|Chat|Launcher)202[4-7]$') {
                 throw 'The existing JAWS installation record does not contain exact component/version pairs. Use the normal installer to upgrade this older installation.'
             }
             $component = $Matches[1].ToLowerInvariant()
@@ -126,7 +126,8 @@ function Install-RecordedJawsComponents {
     $manager = Join-Path $InstallRoot 'Manage-GmailStandalone.ps1'
     $pairs = @((Get-Content -LiteralPath $manifest -Raw).Trim() -split ',' | Where-Object { $_ } | Select-Object -Unique)
     foreach ($pair in $pairs) {
-        if ($pair -notmatch '^(Gmail|Calendar|Contacts)(202[4-7])$') { throw "Invalid managed installation pair: $pair" }
+        if ($pair -match '^Launcher(202[4-7])$') { continue }
+        if ($pair -notmatch '^(Gmail|Calendar|Contacts|Chat)(202[4-7])$') { throw "Invalid managed installation pair: $pair" }
         & $manager -Mode Update -Component $Matches[1] -JawsVersion $Matches[2] -IncludeResultsViewer
     }
 }
