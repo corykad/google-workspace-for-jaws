@@ -1,0 +1,55 @@
+Google Chat and Spaces for JAWS 1.4.0 - Keyboard Shortcuts Reference
+====================================================================
+
+MSN/AIM-style keyboard navigation for Google Chat (chat.google.com) and
+embedded Gmail Chat (#chat) in Chrome and Microsoft Edge.
+
+CONVERSATION LIST (DIRECT MESSAGES & SPACES)
+--------------------------------------------
+Up / Down Arrow           Move between conversations (Direct Messages and Spaces)
+Home / End                Jump to the first or last conversation
+Enter                     Open the focused conversation and focus the message input
+Escape                    Return from an open conversation or preview to the exact list row
+Control+K / Alt+Shift+C   Open the Conversation Switcher (all chats and spaces)
+Alt+Shift+D               Open Direct Messages switcher
+Alt+Shift+S               Open Spaces switcher
+Control+Shift+U           Jump to the next unread conversation
+Control+N                 Start a new chat or space
+Control+E                 Search Google Chat
+
+READING & SENDING MESSAGES
+--------------------------
+Alt+1 through Alt+9       Read the 1st through 9th most recent message with sender attribution
+                          (double-tap any Alt+1..9 to copy that message to the clipboard)
+Alt+0                     Read the 10th most recent message (double-tap to copy)
+Alt+M                     Jump directly to the Message input box
+Alt+Shift+A               Attach a file to the current conversation
+Alt+Shift+M               Toggle automatic speech of incoming messages ON or OFF
+Alt+Shift+H               Open the Message History Viewer (virtualized transcript)
+Alt+Shift+V               Virtualize the last message for character/word inspection
+Alt+Shift+W               Speak conversation status (current chat, unread, auto-speak state)
+
+BROWSE, SEARCH & JOIN SPACES
+----------------------------
+Alt+Shift+B               Open Browse Spaces and focus Search spaces
+                          (press Down Arrow or Enter to browse results; Up from item 1 returns to Search)
+Enter (on a space)        Open space preview and JAWS Action Picker (Join / Preview / Back)
+Escape                    Close space preview (returns to exact space) or return to Conversation List
+
+CONVERSATION ACTIONS
+--------------------
+Applications / Shift+F10  Open the Options menu for the focused conversation
+Alt+Shift+O               Open the Options menu for the focused conversation
+Delete                    Confirm and Delete, Leave, or Hide the focused conversation
+
+HELP, LAUNCHER & DIAGNOSTICS
+----------------------------
+JAWSKey+F1                Context-sensitive Help for your current Chat view
+                          (double-tap for the full 8-chapter Google Chat Help Center)
+JAWSKey+H                 Structured Keyboard Command Reference (H / Shift+H for headings)
+Alt+Shift+F1              Open the Google Chat Help Center
+Ctrl+Alt+Shift+G          Open the Google Workspace Launcher (Mail, Calendar, Contacts, Chat, Updates)
+Alt+Control+N             Open a new browser window (keeps Ctrl+N for New Chat)
+Alt+Shift+L               Suspend or resume Google Chat scripts
+Control+Shift+F12         Speak live diagnostic status (version, route, focus, job state)
+Control+Alt+Shift+D       Save a privacy-safe Flight Recorder bug snapshot (double-tap toggles recording)

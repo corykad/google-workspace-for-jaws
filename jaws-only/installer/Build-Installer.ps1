@@ -27,7 +27,7 @@ if (!$iscc) {
 }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.3.0' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.4.0' }
 
 # Precompile clean JAWS 2026 & JAWS 2027 binaries in an isolated profile (zero PowerShell in end-user packages).
 $stageRoot = Join-Path ([IO.Path]::GetTempPath()) ('gfj-pkg-' + [Guid]::NewGuid().ToString('N'))
@@ -52,7 +52,8 @@ try {
         'Gmail.jsb', 'Gmail.jss', 'Gmail.jkm', 'GfjRvShared.jss',
         'myExtensions.jss', 'myExtensions.jsb',
         'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm',
-        'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm'
+        'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm',
+        'chat.google.com.jsb', 'chat.google.com.jss', 'chat.google.com.jkm'
     )
     foreach ($ver in @('2026', '2027')) {
         $compPath = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$ver\scompile.exe"
@@ -91,7 +92,7 @@ try {
 
     # Build zero-PowerShell Portable ZIP (prebuilt JAWS 2026 & 2027 binaries + docs only; zero .ps1 or .cmd scripts).
     Write-Output 'Building zero-PowerShell portable ZIP package...'
-    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'README.md')) {
+    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'CHAT_SHORTCUTS.txt', 'README.md')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
     }
     foreach ($df in @('USER_GUIDE.html', 'QUICK_START.txt', 'commands.json')) {

@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.3.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Gmail)
+; Google Workspace for JAWS 1.4.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Gmail)
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside Gmail.jsb (zero ResultsViewer.exe, myExtensions, or ResultsViewer.jkm required; guaranteed single-Escape dismissal).
 
 string function GfjFormatHelpForUserBuffer(string bodyHtml)
@@ -6,12 +6,12 @@ var string nl = cscBufferNewLine
 var string s = bodyHtml
 s = StringReplaceSubStrings(s, "<h1>", cscNull)
 s = StringReplaceSubStrings(s, "</h1>", nl + nl)
-s = StringReplaceSubStrings(s, "<h2>", nl + "Section: ")
-s = StringReplaceSubStrings(s, "<h2 ", nl + "Section: <h2 ")
+s = StringReplaceSubStrings(s, "<h2>", nl + "@@H2@@")
+s = StringReplaceSubStrings(s, "<h2 ", nl + "@@H2@@<h2 ")
 s = StringReplaceSubStrings(s, "</h2>", nl)
 s = StringReplaceSubStrings(s, "<p>", cscNull)
 s = StringReplaceSubStrings(s, "</p>", nl + nl)
-s = StringReplaceSubStrings(s, "<li>", "  * ")
+s = StringReplaceSubStrings(s, "<li>", "@@LI@@")
 s = StringReplaceSubStrings(s, "</li>", nl)
 s = StringReplaceSubStrings(s, "</ul>", nl)
 s = StringReplaceSubStrings(s, "</ol>", nl)
@@ -52,26 +52,70 @@ s = StringReplaceSubStrings(s, "&amp;", "&")
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
-; The reference lists sections in document order after its contents heading.
+int function GfjIsHelpHeadingLine(string lineText)
+var string clean = StringTrimLeadingAndTrailingBlanks(lineText)
+if !clean || giGfjHelpHeadingCount <= 0 return false endIf
+var int i = 1
+while i <= giGfjHelpHeadingCount
+	if clean == gaGfjHelpHeadings[i]
+		return true
+	endIf
+	i = i + 1
+endWhile
+return false
+EndFunction
+
+; Native JAWS Help link callbacks (matching Freedom Scientific UserBuffer link conventions).
 void function GfjJumpHelpSection(int target)
 if !gbGfjHelpViewerActive || !UserBufferIsActive() || target < 1 return endIf
+var int headingIdx = target + 1
+if headingIdx > giGfjHelpHeadingCount
+	Say("Section unavailable.", ot_screen_message)
+	return
+endIf
+var string wanted = gaGfjHelpHeadings[headingIdx]
 JAWSTopOfFile()
 var int steps = 0
 while steps < 500 && NextLine()
 	steps = steps + 1
-	if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
-		if target == 0
-			StopSpeech()
-			SayLine()
-			return
-		endIf
-		target = target - 1
+	if StringTrimLeadingAndTrailingBlanks(GetLine()) == wanted
+		StopSpeech()
+		SayLine()
+		return
 	endIf
 endWhile
 Say("Section unavailable.", ot_screen_message)
 EndFunction
 
+void function GfjHelpOpenCenterLink()
+GfjShowHelpCenter()
+EndFunction
+
+void function GfjHelpOpenLearnLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGfjHelpViewerActive = false
+PerformScript GfjLearningCenter()
+EndFunction
+
+void function GfjHelpCloseLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGfjHelpViewerActive = false
+if !gbGfjHelpPrevVpc && IsVirtualPCCursor()
+	SilentlyToggleVPC(0)
+endIf
+Say("Help closed.", ot_screen_message)
+EndFunction
+
 void function GfjShowHtmlHelp(string winTitle, string bodyHtml)
+if giGfjPendingHelpTimer
+	UnScheduleFunction(giGfjPendingHelpTimer)
+	giGfjPendingHelpTimer = 0
+endIf
+if giGfjVpcOffTimer
+	UnScheduleFunction(giGfjVpcOffTimer)
+	giGfjVpcOffTimer = 0
+endIf
+giGfjVpcOffPasses = 0
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()
 elif UserBufferIsActive()
@@ -80,54 +124,92 @@ endIf
 gbGfjHelpPrevVpc = IsVirtualPCCursor()
 gbGfjHelpFromList = (!gbGfjHelpPrevVpc && !GfjInEditor() && !GfjInInlineDraft() && !gbConversationMessageIsVirtualized && !IsVirtualDocumentViewRestricted() && !GfjSearchEditFocused())
 gbGfjHelpViewerActive = true
-var string rendered = GfjFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
+gaGfjHelpHeadings = new stringArray[40]
+giGfjHelpHeadingCount = 0
+var string rendered = GfjFormatHelpForUserBuffer(bodyHtml)
 UserBufferClear()
-; Give the Virtual Viewer actual heading control types. Keep the section
-; prefix for the existing H and Shift+H navigation scripts.
 var string nl = cscBufferNewLine
-var int role = WT_HTML_HEADING1
+var int isFirstLine = true
 var int inContents = false
 var int sectionIndex = 0
+var int role = 0
 while StringLength(rendered) > 0
 	var int stopAt = StringContains(rendered, nl)
 	var string part = rendered
 	if stopAt > 0
-		part = StringLeft(rendered, stopAt - 1 + StringLength(nl))
-		rendered = StringChopLeft(rendered, StringLength(part))
+		part = StringLeft(rendered, stopAt - 1)
+		rendered = StringChopLeft(rendered, stopAt - 1 + StringLength(nl))
 	else
 		rendered = cscNull
 	endIf
-	if StringStartsWith(part, "Section: ")
+	var string clean = StringTrimLeadingAndTrailingBlanks(part)
+	if !clean
+		; Never emit raw blank lines from HTML; spacing is added cleanly before headings only.
+	elif isFirstLine
+		isFirstLine = false
+		role = WT_HTML_HEADING1
+		UserBufferAddText(clean + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif StringStartsWith(clean, "@@H2@@")
+		var string hText = StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6))
 		role = WT_HTML_HEADING2
-		inContents = StringStartsWith(part, "Section: Table of Contents")
-	endIf
-	if role
-		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
-	elif inContents && StringStartsWith(part, "  * ")
+		inContents = (hText == "Table of Contents")
+		if hText && giGfjHelpHeadingCount < 38
+			giGfjHelpHeadingCount = giGfjHelpHeadingCount + 1
+			gaGfjHelpHeadings[giGfjHelpHeadingCount] = hText
+		endIf
+		UserBufferAddText("")
+		UserBufferAddText(hText + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif inContents && StringStartsWith(clean, "@@LI@@")
 		sectionIndex = sectionIndex + 1
-		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 4))
+		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6))
 		UserBufferAddText(label, "GfjJumpHelpSection(" + IntToString(sectionIndex) + ")", label)
+	elif StringStartsWith(clean, "@@LI@@")
+		UserBufferAddText(StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6)))
 	else
-		UserBufferAddText(part)
+		UserBufferAddText(clean)
 	endIf
 	role = 0
 endWhile
+UserBufferAddText("")
+if giGfjHelpHeadingCount < 38
+	giGfjHelpHeadingCount = giGfjHelpHeadingCount + 1
+	gaGfjHelpHeadings[giGfjHelpHeadingCount] = "More Help"
+endIf
+UserBufferAddText("More Help" + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, WT_HTML_HEADING2, 0)
+UserBufferAddText("Open Help Center (Browse all chapters)", "GfjHelpOpenCenterLink()", "Open Help Center")
+UserBufferAddText("Open Interactive Learning Center (Safe Practice)", "GfjHelpOpenLearnLink()", "Open Interactive Learning Center")
+UserBufferAddText("Close Help", "GfjHelpCloseLink()", "Close Help")
+UserBufferAddText("Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
 EndFunction
 
+void function GfjOpenPendingHtmlHelp()
+giGfjPendingHelpTimer = 0
+if InHJDialog()
+	giGfjPendingHelpTimer = ScheduleFunction("GfjOpenPendingHtmlHelp", 2)
+	return
+endIf
+var string title = gsGfjPendingHelpTitle
+var string body = gsGfjPendingHelpBody
+gsGfjPendingHelpTitle = cscNull
+gsGfjPendingHelpBody = cscNull
+if !body || gbGfjSuspended || !GfjInGmail() return endIf
+GfjShowHtmlHelp(title, body)
+EndFunction
+
 Script MoveToNextHeading ()
 if gbGfjHelpViewerActive && UserBufferIsActive()
 	var int steps = 0
-	while steps < 250
+	while steps < 300
 		var int prevRow = GetCursorRow()
 		if !NextLine() || GetCursorRow() == prevRow
 			Say("No more help sections.", ot_screen_message)
 			return
 		endIf
 		steps = steps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GfjIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
@@ -142,7 +224,7 @@ EndScript
 Script MoveToPriorHeading ()
 if gbGfjHelpViewerActive && UserBufferIsActive()
 	var int steps = 0
-	while steps < 250
+	while steps < 300
 		var int prevRow = GetCursorRow()
 		if !PriorLine() || GetCursorRow() == prevRow
 			JAWSTopOfFile()
@@ -151,7 +233,7 @@ if gbGfjHelpViewerActive && UserBufferIsActive()
 			return
 		endIf
 		steps = steps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GfjIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
@@ -167,144 +249,134 @@ EndScript
 
 string function GfjBuildHotKeyHelpHtml()
 var string h =
-	"<h1>Gmail Keyboard Command Reference - Google Workspace for JAWS 1.3.0</h1>" +
-	"<p>Google Workspace for JAWS is an independently developed collection of native JAWS script enhancements that brings fast, Microsoft Outlook-inspired desktop workflows to Gmail and Google Calendar. It is not affiliated with Google, Microsoft, or Freedom Scientific.</p>" +
-	"<p><strong>Navigating this help:</strong> Press <strong>H</strong> or <strong>Shift+H</strong> to move between headings, <strong>JAWS Key+F6</strong> for the Headings List, <strong>Up/Down Arrow</strong> or <strong>Say All (JAWS Key+Down)</strong> to read, <strong>Ctrl+F</strong> to search this help, and <strong>Escape</strong> to close and return to Gmail. Press <strong>Alt+Shift+F1</strong> anytime in Gmail to open the 12-chapter Help Center. Note: JAWS Key refers to Insert or Caps Lock depending on your keyboard layout.</p>" +
+	"<h1>Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.0</h1>" +
+	"<p>Gmail for JAWS is designed to feel like a familiar desktop email program. You start in a list of your emails, press Enter to read one, and press Escape when you are finished to go right back to the same email in your list.</p>" +
+	"<p>Use Down Arrow and Up Arrow to read this guide one line at a time. Press H to jump to the next section, Shift+H to go back a section, or Escape at any time to close help and return to Gmail.</p>" +
 	"<nav aria-label=\"Table of Contents\"><h2>Table of Contents</h2><ul>" +
-	"<li><a href=\"#everyday\">Everyday Commands at a Glance</a></li>" +
-	"<li><a href=\"#context\">Context-Dependent Shortcuts</a></li>" +
-	"<li><a href=\"#nav\">Navigating Your Mailbox</a></li>" +
-	"<li><a href=\"#reading\">Reading Email</a></li>" +
-	"<li><a href=\"#threads\">Conversations and Threads</a></li>" +
-	"<li><a href=\"#compose\">Writing and Sending Messages</a></li>" +
-	"<li><a href=\"#search\">Searching Gmail</a></li>" +
-	"<li><a href=\"#organize\">Organizing Email</a></li>" +
-	"<li><a href=\"#attachments\">Attachments</a></li>" +
-	"<li><a href=\"#settings\">Settings, Reader Mode, and Help</a></li>" +
-	"<li><a href=\"#troubleshoot\">Troubleshooting and Additional Help</a></li>" +
+	"<li><a href=\"#everyday\">The Basics to Get Started</a></li>" +
+	"<li><a href=\"#nav\">Moving Around Your Inbox and Folders</a></li>" +
+	"<li><a href=\"#reading\">Reading an Email</a></li>" +
+	"<li><a href=\"#threads\">Conversations with Multiple Replies</a></li>" +
+	"<li><a href=\"#compose\">Writing, Replying, and Sending</a></li>" +
+	"<li><a href=\"#search\">Searching for Emails</a></li>" +
+	"<li><a href=\"#organize\">Deleting, Archiving, and Organizing</a></li>" +
+	"<li><a href=\"#attachments\">Working with Attachments</a></li>" +
+	"<li><a href=\"#settings\">Help, Training, and Settings</a></li>" +
 	"</ul></nav>"
 
 h = h +
-	"<h2 id=\"everyday\">Everyday Commands at a Glance</h2><ul>" +
-	"<li><strong>Up / Down Arrow</strong> (Message list): Move one conversation with single-spoken summary.</li>" +
-	"<li><strong>Enter</strong> (Message list): Open the focused conversation in the Improved Native Message Reader at body line 1.</li>" +
-	"<li><strong>Escape</strong> (Anywhere): Close the open message, thread chooser, search, or dialog and return to your originating row.</li>" +
-	"<li><strong>Ctrl+N</strong> (Anywhere in Gmail): Compose a new message with focus in the To field.</li>" +
-	"<li><strong>Ctrl+R / Ctrl+Shift+R / Ctrl+F</strong> (Reader or list): Reply, Reply All, or Forward.</li>" +
-	"<li><strong>Ctrl+Enter</strong> (Compose or reply): Confirm and send with positive Gmail delivery verification.</li>" +
-	"<li><strong>Ctrl+E</strong> (Message list): Focus Gmail Search mail and select any previous query.</li>" +
-	"<li><strong>Alt+Shift+E</strong> (Search results): Open Gmail's native Sort menu (Most recent vs Most relevant).</li>" +
-	"<li><strong>Alt+Shift+T</strong> (Open conversation): Open the Thread Chooser to pick an individual message.</li>" +
-	"<li><strong>Alt+Shift+F1</strong> (Anywhere in Gmail): Open the interactive 12-chapter Help Center.</li>" +
-	"<li><strong>Alt+Shift+F2</strong> (Anywhere in Gmail): Open the 10-lesson Interactive Learning Center with Safe Practice Mode (press again during practice for Training Controls).</li>" +
+	"<h2 id=\"everyday\">The Basics to Get Started</h2>" +
+	"<p>If you are brand new to Gmail with JAWS, these few keys cover most of what you will do every day.</p><ul>" +
+	"<li>To move to the next email in your list, press Down Arrow.</li>" +
+	"<li>To move to the previous email in your list, press Up Arrow.</li>" +
+	"<li>To open the current email and start reading it, press Enter.</li>" +
+	"<li>To close the email and go back to your list, press Escape.</li>" +
+	"<li>To write a brand-new email, press Control+N.</li>" +
+	"<li>To reply to the person who sent the email, press Control+R.</li>" +
+	"<li>To send an email you are writing, press Control+Enter.</li>" +
+	"<li>To search your mailbox, press Control+E.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"context\">Context-Dependent Shortcuts</h2>" +
-	"<p>Several Alt+number shortcuts adapt to where you are in Gmail so related tasks stay easy to reach:</p><ul>" +
-	"<li><strong>Alt+1</strong>: Reads the <em>From</em> header in the Message Reader (double-tap copies), or jumps to the <em>To</em> field in Compose.</li>" +
-	"<li><strong>Alt+2</strong>: Opens the <em>Folders and Labels</em> picker in a Message List, reads the <em>Date and Time</em> header in the Message Reader (double-tap copies), or jumps to <em>CC</em> in Compose (auto-expanding CC if collapsed).</li>" +
-	"<li><strong>Alt+3</strong>: Reads the <em>To</em> header in the Message Reader (double-tap copies), or jumps to <em>BCC</em> in Compose (auto-expanding BCC if collapsed).</li>" +
-	"<li><strong>Alt+4</strong>: Reads the <em>CC</em> header in the Message Reader (double-tap copies), or jumps to <em>Subject</em> in standalone Compose.</li>" +
-	"<li><strong>Alt+5</strong>: Reads the <em>Subject</em> header in the Message Reader (double-tap copies), or jumps to <em>Message Body</em> in Compose or inline reply.</li>" +
+	"<h2 id=\"nav\">Moving Around Your Inbox and Folders</h2>" +
+	"<p>In your message list, you do not need to worry about turning Virtual PC Cursor off. JAWS handles that for you so the arrow keys move smoothly through your emails.</p><ul>" +
+	"<li>To jump to the first email on the page, press Home.</li>" +
+	"<li>To jump to the last email on the page, press End.</li>" +
+	"<li>To skip down ten emails at a time, press Page Down.</li>" +
+	"<li>To skip up ten emails at a time, press Page Up.</li>" +
+	"<li>To jump straight to the next unread email, press Control+Shift+U.</li>" +
+	"<li>To hear which folder you are in and how many emails are unread, press Alt+Shift+S.</li>" +
+	"<li>To switch to another folder or label such as Sent, Drafts, or Trash, press Alt+2.</li>" +
+	"<li>To jump straight back to your Inbox from anywhere in Gmail, press Control+Shift+I.</li>" +
+	"<li>To select or unselect the current email so you can act on several at once, press Control+Space.</li>" +
+	"<li>To select several emails in a row, hold Shift and press Down Arrow or Up Arrow.</li>" +
+	"<li>To move without losing your current selections, hold Control and press Down Arrow or Up Arrow.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"nav\">Navigating Your Mailbox</h2>" +
-	"<p>In message lists, Virtual PC Cursor stays off automatically for responsive Outlook-style list navigation. Gmail Keyboard Shortcuts must be enabled in Gmail Settings -> General.</p><ul>" +
-	"<li><strong>Up Arrow / Down Arrow (Move by Conversation)</strong>: Clears any multi-message selection and moves one row up or down, announcing the conversation summary once.</li>" +
-	"<li><strong>Home / End (First or Last Row)</strong>: Moves to the first or last conversation on the current page.</li>" +
-	"<li><strong>Page Up / Page Down (Jump 10 Rows)</strong>: Moves up or down by 10 conversations on the current page.</li>" +
-	"<li><strong>Ctrl+Shift+U (Next Unread)</strong>: Jumps directly to the next unread conversation on the page, wrapping to the top if needed.</li>" +
-	"<li><strong>Alt+Shift+S (Folder or Search Status)</strong>: Announces your current folder or search view, row position, unread count, selection count, and active search sort order.</li>" +
-	"<li><strong>Ctrl+Space (Toggle Selection)</strong>: Selects or unselects the focused conversation without moving focus.</li>" +
-	"<li><strong>Shift+Up Arrow / Shift+Down Arrow (Extend Selection)</strong>: Extends or shrinks a contiguous range of selected conversations.</li>" +
-	"<li><strong>Ctrl+Up Arrow / Ctrl+Down Arrow (Move Without Clearing Selection)</strong>: Moves focus to another row while preserving your existing selections so you can pick non-adjacent conversations with Ctrl+Space.</li>" +
-	"<li><strong>Ctrl+Shift+I (Go to Inbox)</strong>: Jumps directly to Inbox from any list or open message. Blocked safely while editing a draft so you do not lose unsaved text.</li>" +
-	"<li><strong>Alt+2 (Folders and Labels Picker)</strong>: In any message list, opens an accessible chooser for Inbox, Sent, Drafts, All Mail, Spam, Trash, and your custom labels. Press Escape to cancel and return to your row.</li>" +
+	"<h2 id=\"reading\">Reading an Email</h2>" +
+	"<p>When you press Enter on an email, JAWS opens it right at the start of the message text and keeps Gmail toolbars out of your way.</p><ul>" +
+	"<li>To read line by line, press Down Arrow or Up Arrow.</li>" +
+	"<li>To read the entire email continuously, press JAWS Key+Down Arrow.</li>" +
+	"<li>To hear who sent the email, press Alt+1. Press Alt+1 twice quickly to copy the sender.</li>" +
+	"<li>To hear the date and time it was sent, press Alt+2. Press twice quickly to copy it.</li>" +
+	"<li>To hear who the email was sent to, press Alt+3. Press twice quickly to copy it.</li>" +
+	"<li>To hear anyone copied on the email, press Alt+4. Press twice quickly to copy it.</li>" +
+	"<li>To hear the subject line, press Alt+5. Press twice quickly to copy it.</li>" +
+	"<li>To print the open email, press Control+P.</li>" +
+	"<li>To close the email and return to the exact row you came from, press Escape.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"reading\">Reading Email</h2>" +
-	"<p>The Improved Native Message Reader is the primary default. It restricts JAWS Virtual PC Cursor strictly to the open message body so Gmail sidebars and toolbars never interrupt your reading.</p><ul>" +
-	"<li><strong>Enter (Open Message)</strong>: Opens the focused conversation and places the reading cursor at body line 1. In the Drafts folder, Enter resumes editing the draft in Compose instead.</li>" +
-	"<li><strong>Up/Down Arrow, Say All (JAWS Key+Down), and Quick Navigation</strong>: All standard JAWS reading commands work natively inside the open message, including Headings (H, 1-6), Links (K, JAWS Key+F7), Tables (T, Ctrl+Alt+Arrows), Paragraphs (P), Lists (L), and Braille.</li>" +
-	"<li><strong>Alt+1 through Alt+5 (Cached Message Headers)</strong>: Instantly announces From, Date, To, CC, or Subject without moving your reading position. Press any header shortcut twice quickly to copy it to the clipboard.</li>" +
-	"<li><strong>Ctrl+P (Print Conversation)</strong>: Triggers Gmail's native print view for the open conversation.</li>" +
-	"<li><strong>Escape (Close Message)</strong>: Closes the open message and restores focus to your exact originating row in Inbox, a folder, or Search Results.</li>" +
+	"<h2 id=\"threads\">Conversations with Multiple Replies</h2>" +
+	"<p>Gmail groups an original email and all of its replies together as one conversation. You can easily pick any single reply to read.</p><ul>" +
+	"<li>From the message list, press Right Arrow on a multi-message email to choose which reply to open.</li>" +
+	"<li>Inside an open conversation, press Alt+Shift+T to open the list of messages in that thread.</li>" +
+	"<li>To step to the next message in the same conversation, press Alt+Down Arrow.</li>" +
+	"<li>To step to the previous message in the same conversation, press Alt+Up Arrow.</li>" +
+	"<li>To move to the next email conversation without going back to the list, press Control+Period.</li>" +
+	"<li>To move to the previous email conversation, press Control+Comma.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"threads\">Conversations and Threads</h2>" +
-	"<p>Gmail groups an original email and all of its replies into a single conversation. When a thread has multiple messages, the Thread Chooser lets you inspect and open any specific message without expanding every reply manually.</p><ul>" +
-	"<li><strong>Right Arrow (Open Thread Chooser from List)</strong>: On a multi-message conversation row, opens a dialog listing each message with its sender and date. On a single-message conversation, announces that there is only one message.</li>" +
-	"<li><strong>Alt+Shift+T (Thread Chooser from Open Conversation)</strong>: Lists every message in the active conversation. When opened from Search Results, each item also includes a short body preview snippet so you can spot an older matching message quickly. Press Enter to open a message, or Escape to return.</li>" +
-	"<li><strong>Alt+Up Arrow / Alt+Down Arrow (Previous or Next Message in Thread)</strong>: Steps directly to the earlier or later message within the open conversation.</li>" +
-	"<li><strong>Ctrl+Comma / Ctrl+Period (Previous or Next Conversation)</strong>: Moves to the adjacent conversation while staying in the reader.</li>" +
+	"<h2 id=\"compose\">Writing, Replying, and Sending</h2>" +
+	"<p>When you start a new email or reply, JAWS puts you right into the typing area so you can begin immediately.</p><ul>" +
+	"<li>To start a new email, press Control+N. Focus starts in the To field.</li>" +
+	"<li>To reply only to the sender, press Control+R.</li>" +
+	"<li>To reply to everyone on the email, press Control+Shift+R.</li>" +
+	"<li>To forward the email to someone else, press Control+F.</li>" +
+	"<li>To move forward through To, Subject, and Message Body, press Tab. Press Shift+Tab to move backward.</li>" +
+	"<li>To jump straight to the To field, press Alt+1.</li>" +
+	"<li>To jump straight to the CC field, press Alt+2.</li>" +
+	"<li>To jump straight to the BCC field, press Alt+3.</li>" +
+	"<li>To jump straight to the Subject field, press Alt+4.</li>" +
+	"<li>To jump straight to the Message Body, press Alt+5.</li>" +
+	"<li>To send your email, press Control+Enter.</li>" +
+	"<li>To turn the send confirmation prompt on or off, press Alt+Shift+C.</li>" +
+	"<li>To close a draft safely, press Escape. JAWS will ask whether you want to keep editing, save the draft, or discard it.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"compose\">Writing and Sending Messages</h2><ul>" +
-	"<li><strong>Ctrl+N (New Message)</strong>: Opens Compose and focuses the To recipients field in Forms Mode for immediate typing.</li>" +
-	"<li><strong>Ctrl+R (Reply)</strong>: Replies to the focused message. Works inside the Message Reader and directly from the message list. On multi-message search results, Reply is paused until you select the intended message via Alt+Shift+T.</li>" +
-	"<li><strong>Ctrl+Shift+R (Reply All)</strong>: Replies to all recipients of the verified message.</li>" +
-	"<li><strong>Ctrl+F (Forward)</strong>: Forwards the verified message and places focus in the To field.</li>" +
-	"<li><strong>Tab / Shift+Tab (Navigate Compose Fields)</strong>: Moves forward and backward through To, Subject, Message Body, and Send while keeping recipient autocomplete and address chips working naturally.</li>" +
-	"<li><strong>Alt+1 through Alt+5 (Direct Draft Field Jumps)</strong>: Jumps directly to To (Alt+1, automatically speaking existing recipient chips), CC (Alt+2), BCC (Alt+3), Subject (Alt+4 in standalone Compose), or Message Body (Alt+5).</li>" +
-	"<li><strong>Ctrl+Enter (Confirm and Send)</strong>: Prompts for confirmation (unless disabled with Alt+Shift+C) and waits for positive Gmail delivery evidence before announcing Message sent. Never announces success if Gmail rejects a send or shows an error dialog.</li>" +
-	"<li><strong>Alt+Shift+C (Toggle Send Confirmation)</strong>: Turns the pre-send confirmation prompt on or off persistently.</li>" +
-	"<li><strong>Escape (Close Draft Safely)</strong>: Opens a Keep editing / Save draft / Discard draft prompt so unsaved writing is never silently lost.</li>" +
+	"<h2 id=\"search\">Searching for Emails</h2>" +
+	"<p>Searching lets you find any email by sender, subject, or words inside the message.</p><ul>" +
+	"<li>To focus the Search box, press Control+E, type what you are looking for, and press Enter.</li>" +
+	"<li>To sort search results by newest first or most relevant, press Alt+Shift+E on the results page.</li>" +
+	"<li>To open Advanced Search with fields for From, To, Subject, and Date, press Alt+Shift+O.</li>" +
+	"<li>To leave Search Results and return to your Inbox, press Escape.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"search\">Searching Gmail</h2>" +
-	"<p>Gmail defaults to <strong>Most relevant</strong> sorting, which ranks conversations by relevance rather than date and can place older messages ahead of newer ones. Switching to <strong>Most recent</strong> orders matching conversations newest first.</p><ul>" +
-	"<li><strong>Ctrl+E (Quick Search)</strong>: Focuses Gmail's Search mail box and selects any existing query so you can type a new search and press Enter immediately, or press Right Arrow to edit the previous query. Press Escape to cancel and return to your originating row.</li>" +
-	"<li><strong>Alt+Shift+E (Search Sort Options)</strong>: On Search Results, opens Gmail's native Sort menu so you can select <strong>Most recent</strong> or <strong>Most relevant</strong> with the arrow keys and Enter. Gmail remembers Most recent across Inbox navigation and subsequent searches in that account.</li>" +
-	"<li><strong>Alt+Shift+O (Advanced Search Options)</strong>: Opens Gmail's native Advanced Search form on the From field. Tab through To, Subject, Has the words, Doesn't have, Size, Date within, Search scope, and Has attachment. Press Escape to close.</li>" +
-	"<li><strong>Native Search Operators</strong>: Type Gmail syntax directly in Ctrl+E, such as <code>\"exact phrase\"</code>, <code>-excluded</code>, <code>from:name</code>, <code>after:2026/12/01</code>, <code>has:attachment</code>, <code>filename:pdf</code>, <code>in:inbox</code>, or <code>is:unread</code>.</li>" +
-	"<li><strong>Escape from Search Results</strong>: Returns to your originating folder and exact starting row when available.</li>" +
+	"<h2 id=\"organize\">Deleting, Archiving, and Organizing</h2>" +
+	"<p>These commands act on the current email, or on all emails you have selected.</p><ul>" +
+	"<li>To move an email to Trash, press Delete or Control+D.</li>" +
+	"<li>To archive an email so it leaves your Inbox but stays in All Mail, press Control+Shift+A.</li>" +
+	"<li>To mark an email as read, press Control+Q.</li>" +
+	"<li>To mark an email as unread, press Control+U.</li>" +
+	"<li>To add or remove a star, press Control+Shift+S.</li>" +
+	"<li>To move an email to a folder, press Control+Shift+V.</li>" +
+	"<li>To add or change labels, press Control+Shift+L.</li>" +
+	"<li>To report an email as spam, press Control+Shift+J.</li>" +
+	"<li>To undo your last action while Gmail shows an Undo notice, press Alt+Shift+U.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"organize\">Organizing Email</h2>" +
-	"<p>Management commands apply to all selected conversations, or to the single focused or open conversation when none are selected.</p><ul>" +
-	"<li><strong>Delete or Ctrl+D (Delete)</strong>: Moves messages to Trash. In Trash, Spam, or Drafts, asks for confirmation before permanent deletion or discarding drafts.</li>" +
-	"<li><strong>Ctrl+Shift+A (Archive)</strong>: Removes messages from Inbox while keeping them in All Mail.</li>" +
-	"<li><strong>Ctrl+Q / Ctrl+U (Mark Read / Mark Unread)</strong>: Marks verified conversations as read or unread.</li>" +
-	"<li><strong>Ctrl+Shift+S (Star / Unstar)</strong>: Toggles the star on the focused conversation.</li>" +
-	"<li><strong>Ctrl+Shift+J (Report Spam)</strong>: Reports the focused or selected conversation as spam.</li>" +
-	"<li><strong>Ctrl+Shift+V (Move To)</strong>: Opens Gmail's Move To menu. Press Escape to cancel and restore your row.</li>" +
-	"<li><strong>Ctrl+Shift+L (Labels)</strong>: Opens Gmail's Labels menu. Press Escape to cancel and restore your row.</li>" +
-	"<li><strong>Alt+Shift+U (Undo)</strong>: Activates Gmail's Undo control when an Undo alert is visible.</li>" +
+	"<h2 id=\"attachments\">Working with Attachments</h2><ul>" +
+	"<li>In an open email, press Alt+Shift+H to see a list of attached files so you can preview or download them.</li>" +
+	"<li>While writing an email, press Alt+Shift+A to choose a file to attach.</li>" +
+	"<li>Press Alt+Shift+A twice quickly while writing an email to hear which files are already attached.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"attachments\">Attachments</h2><ul>" +
-	"<li><strong>Alt+Shift+H (List and Preview Attachments)</strong>: In an open conversation, lists all attachments across the thread so you can inspect filenames and open Gmail's preview or download controls.</li>" +
-	"<li><strong>Alt+Shift+A (Attach Files in Compose)</strong>: Opens the native file picker to attach a file to your draft. Press Alt+Shift+A twice quickly to hear the list of currently attached files.</li>" +
+	"<h2 id=\"settings\">Help, Training, and Settings</h2><ul>" +
+	"<li>To hear help for the exact place you are in right now, press JAWS Key+F1.</li>" +
+	"<li>To open the full 12-chapter Help Center, press Alt+Shift+F1, or press JAWS Key+F1 twice quickly.</li>" +
+	"<li>To practice Gmail commands safely without touching your real emails, press Alt+Shift+F2.</li>" +
+	"<li>To switch to Calendar, Contacts, Drive, Tasks, or Chat, press Control+Alt+Shift+G.</li>" +
+	"<li>To open a new browser window without starting an email, press Control+Alt+N.</li>" +
+	"<li>To temporarily pause or resume these Gmail scripts, press Alt+Shift+L.</li>" +
+	"<li>To switch between the default reader and Results Viewer, press Alt+Shift+R.</li>" +
+	"<li>To hear the script version and diagnostic status, press Control+Shift+F12.</li>" +
 	"</ul>"
-
-h = h +
-	"<h2 id=\"settings\">Settings, Reader Mode, and Help</h2><ul>" +
-	"<li><strong>Alt+Shift+R (Toggle Message Reader Mode)</strong>: Switches between the default Improved Native Message Reader (faster, live HTML) and the optional JAWS Results Viewer email reader (if installed).</li>" +
-	"<li><strong>Alt+Shift+L (Suspend or Resume Scripts)</strong>: Temporarily pauses all Google Workspace for JAWS enhancements to restore standard Gmail behavior. Press Alt+Shift+L again to re-enable.</li>" +
-	"<li><strong>Alt+Shift+F1 (Interactive Help Center)</strong>: Opens the 12-chapter Help Center directly from anywhere in Gmail.</li>" +
-	"<li><strong>JAWS Key+F1 (Context-Sensitive Help)</strong>: Opens focused help for your exact current location in Gmail.</li>" +
-	"<li><strong>JAWS Key+H (Keyboard Command Reference)</strong>: Opens this complete Gmail keyboard reference.</li>" +
-	"<li><strong>Ctrl+Alt+Shift+G (Workspace Launcher)</strong>: Opens the optional Google Workspace Launcher (Mail, Calendar, Drive, Contacts, Tasks).</li>" +
-	"<li><strong>Ctrl+Alt+N (New Browser Window)</strong>: Opens a new browser window while keeping Ctrl+N reserved for Compose.</li>" +
-	"<li><strong>Ctrl+Shift+F12 (Live Diagnostic Status)</strong>: Speaks the loaded script version, focus subtype, and cursor mode for troubleshooting.</li>" +
-	"</ul>"
-
-h = h +
-	"<h2 id=\"troubleshoot\">Troubleshooting and Additional Help</h2><ul>" +
-	"<li>If Enter does not open messages, confirm <strong>Keyboard shortcuts</strong> are turned <strong>On</strong> in Gmail Settings -> General.</li>" +
-	"<li>If you hear stock Gmail or Chrome announcements, restart JAWS and confirm Chrome and Gmail customizations are enabled in JAWS Manage Application Settings.</li>" +
-	"<li>For the full offline manual with 24 step-by-step tutorials and 22 FAQs, open <code>docs\\USER_GUIDE.html</code> from your Start Menu or portable folder.</li>" +
-	"<li><strong>Close this help:</strong> Press <strong>Escape</strong> to return to Gmail.</li>" +
-	"</ul>"
-
 return h
 EndFunction
 
@@ -405,7 +477,7 @@ return true
 EndFunction
 
 void function GfjCheckForUpdates()
-var string localVer = "1.3.0"
+var string localVer = "1.4.0"
 Say("Checking GitHub for updates...", ot_screen_message)
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
 if !http
@@ -458,15 +530,20 @@ endIf
 EndFunction
 
 Script GfjWorkspaceLauncher ()
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+var string frLabel = "Diagnostics - Enable Flight Recorder"
+if frOn frLabel = "Diagnostics - Disable Flight Recorder (Currently ON)" endIf
 var string items =
 	"Mail (Gmail)" + LIST_ITEM_SEPARATOR +
 	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
 	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
 	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
 	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
+	"Chat (Google Chat and Spaces)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
-	"Help - Open Full User Guide"
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.3.0 - Launcher", false, 1)
+	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
+	frLabel
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.0 - Launcher", false, 1)
 if choice == 1
 	GfjOpenUrlOrFile("https://mail.google.com")
 elif choice == 2
@@ -478,9 +555,19 @@ elif choice == 4
 elif choice == 5
 	GfjOpenUrlOrFile("https://tasks.google.com")
 elif choice == 6
-	GfjCheckForUpdates()
+	GfjOpenUrlOrFile("https://chat.google.com")
 elif choice == 7
+	GfjCheckForUpdates()
+elif choice == 8
 	GfjOpenUserGuide()
+elif choice == 9
+	if frOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		Say("Flight recorder disabled.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
+	endIf
 endIf
 EndScript
 
@@ -505,7 +592,7 @@ var string items =
 	"12. About and Version Information" + LIST_ITEM_SEPARATOR +
 	"13. Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
 	"14. Open Full User Guide in Browser"
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.3.0 - Help Center", false, 1)
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.0 - Help Center", false, 1)
 if choice < 1
 	if !gbGfjHelpPrevVpc && IsVirtualPCCursor()
 		SilentlyToggleVPC(0)
@@ -520,15 +607,15 @@ elif choice == 14
 	return
 endIf
 if choice == 6
-	GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.3.0", GfjBuildHotKeyHelpHtml())
+	GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.0", GfjBuildHotKeyHelpHtml())
 	return
 endIf
-var string title = "Google Workspace for JAWS 1.3.0 - Help Center"
+var string title = "Google Workspace for JAWS 1.4.0 - Help Center"
 var string body = ""
 if choice == 1
-	title = "Welcome - Google Workspace for JAWS 1.3.0"
+	title = "Welcome - Google Workspace for JAWS 1.4.0"
 	body =
-		"<h1>Welcome to Google Workspace for JAWS 1.3.0</h1>" +
+		"<h1>Welcome to Google Workspace for JAWS 1.4.0</h1>" +
 		"<h2>What Google Workspace for JAWS Does</h2>" +
 		"<p>Google Workspace for JAWS is an independently developed collection of native JAWS script enhancements for Gmail and Google Calendar in Google Chrome and Microsoft Edge. It turns the web interfaces into a fast, predictable, Microsoft Outlook-inspired desktop productivity experience.</p>" +
 		"<h2>Who Can Benefit</h2><ul>" +
@@ -546,11 +633,11 @@ if choice == 1
 		"<p><em>Note: Google Workspace for JAWS is an independent community project and is not affiliated with Google, Microsoft, or Freedom Scientific.</em></p>" +
 		"<h2>Next Steps</h2><p>Press <strong>Escape</strong> to return to Gmail, then press <strong>Alt+Shift+F1</strong> anytime to open another Help Center chapter or <strong>JAWS Key+H</strong> for the complete Keyboard Command Reference.</p>"
 elif choice == 2
-	title = "Getting Started - Google Workspace for JAWS 1.3.0"
+	title = "Getting Started - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Getting Started with Google Workspace for JAWS</h1>" +
 		"<h2>Step 1: Verify Your Scripts Are Active</h2>" +
-		"<p>Open Gmail in Chrome or Edge and press <strong>JAWS Key+Q</strong> (or <strong>Ctrl+Shift+F12</strong>). JAWS should announce <strong>Gmail standalone 1.3.0</strong>. In Google Calendar, JAWS should announce <strong>Google Calendar standalone 1.3.0</strong>.</p>" +
+		"<p>Open Gmail in Chrome or Edge and press <strong>JAWS Key+Q</strong> (or <strong>Ctrl+Shift+F12</strong>). JAWS should announce <strong>Gmail standalone 1.4.0</strong>. In Google Calendar, JAWS should announce <strong>Google Calendar standalone 1.4.0</strong>.</p>" +
 		"<h2>Step 2: Enable Native Keyboard Shortcuts Once</h2><ul>" +
 		"<li><strong>Gmail:</strong> Open Settings -> See all settings -> General -> Keyboard shortcuts -> select <strong>Keyboard shortcuts on</strong> -> Save Changes.</li>" +
 		"<li><strong>Google Calendar:</strong> Open Settings -> General -> Keyboard shortcuts -> check <strong>Enable keyboard shortcuts</strong>.</li>" +
@@ -562,7 +649,7 @@ elif choice == 2
 		"</ul>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this guide and return to Gmail.</p>"
 elif choice == 3
-	title = "Gmail User Guide - Google Workspace for JAWS 1.3.0"
+	title = "Gmail User Guide - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Gmail User Guide</h1>" +
 		"<h2>Reading Email and Conversations</h2>" +
@@ -575,7 +662,7 @@ elif choice == 3
 		"<p>Select multiple rows with <strong>Ctrl+Space</strong> or <strong>Shift+Up/Down</strong>, then Archive (<strong>Ctrl+Shift+A</strong>), Delete (<strong>Delete</strong> or <strong>Ctrl+D</strong>), Mark Read/Unread (<strong>Ctrl+Q</strong>/<strong>Ctrl+U</strong>), Move (<strong>Ctrl+Shift+V</strong>), Label (<strong>Ctrl+Shift+L</strong>), or Undo (<strong>Alt+Shift+U</strong>). Press <strong>Alt+2</strong> in any list for Folders and Labels.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter and return to Gmail.</p>"
 elif choice == 4
-	title = "Google Calendar User Guide - Google Workspace for JAWS 1.3.0"
+	title = "Google Calendar User Guide - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Google Calendar User Guide</h1>" +
 		"<h2>Views and Schedule Navigation</h2>" +
@@ -586,7 +673,7 @@ elif choice == 4
 		"<p>Press <strong>Ctrl+S</strong> or <strong>Ctrl+Enter</strong> to save with positive confirmation. Press <strong>Escape</strong> to close immediately if untouched, or choose Keep / Save / Discard if modified. Press <strong>Enter</strong> on any event to read details in a restricted Virtual Cursor reader, <strong>Alt+Shift+R</strong> to RSVP, <strong>Alt+Shift+J</strong> to join a meeting link, and <strong>Alt+Shift+Y</strong> to copy meeting details.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 5
-	title = "Workspace Launcher - Google Workspace for JAWS 1.3.0"
+	title = "Workspace Launcher - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Google Workspace Launcher (Optional)</h1>" +
 		"<h2>What the Launcher Provides</h2>" +
@@ -595,7 +682,7 @@ elif choice == 5
 		"<p>Ordinary production use of Gmail for JAWS and Google Calendar for JAWS does not require the Launcher. On restricted workplace computers, you can install only the JAWS scripts and open Gmail and Calendar normally in Chrome or Edge.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 7
-	title = "Step-by-Step Tutorials - Google Workspace for JAWS 1.3.0"
+	title = "Step-by-Step Tutorials - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Step-by-Step Tutorials</h1>" +
 		"<h2>Tutorial 1: Find an Older Matching Message in a Gmail Search</h2><ol>" +
@@ -620,7 +707,7 @@ elif choice == 7
 		"<p>For all 24 detailed tutorials (12 Gmail + 12 Calendar), open the offline manual <code>docs\\USER_GUIDE.html</code>.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 8
-	title = "Configuration and Preferences - Google Workspace for JAWS 1.3.0"
+	title = "Configuration and Preferences - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Configuration and Preferences</h1>" +
 		"<h2>Message Reader Mode (Alt+Shift+R)</h2>" +
@@ -633,11 +720,11 @@ elif choice == 8
 		"<p>Press <strong>Alt+Shift+L</strong> in Gmail or Google Calendar to pause all enhancements and use standard browser/JAWS behavior. Press <strong>Alt+Shift+L</strong> again to resume.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 9
-	title = "Troubleshooting and FAQs - Google Workspace for JAWS 1.3.0"
+	title = "Troubleshooting and FAQs - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Troubleshooting and Frequently Asked Questions</h1>" +
 		"<h2>How do I know the scripts are running?</h2>" +
-		"<p>Press <strong>JAWS Key+Q</strong> or <strong>Ctrl+Shift+F12</strong>. JAWS should announce <em>Gmail standalone 1.3.0</em> or <em>Google Calendar standalone 1.3.0</em>.</p>" +
+		"<p>Press <strong>JAWS Key+Q</strong> or <strong>Ctrl+Shift+F12</strong>. JAWS should announce <em>Gmail standalone 1.4.0</em> or <em>Google Calendar standalone 1.4.0</em>.</p>" +
 		"<h2>Why do I hear the stock Gmail or Chrome script name?</h2>" +
 		"<p>Restart JAWS after installation, then verify in JAWS Manage Application Settings that Chrome and Gmail customizations are enabled.</p>" +
 		"<h2>Why does Enter not open a message?</h2>" +
@@ -650,18 +737,18 @@ elif choice == 9
 		"<p>Press <strong>Ctrl+Shift+F12</strong> to hear the live version, focus class, domain, and cursor state.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 10
-	title = "Installation, Updating, and Removal - Google Workspace for JAWS 1.3.0"
+	title = "Installation, Updating, and Removal - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Installation, Updating, and Removal</h1>" +
 		"<h2>Setup Installer (Personal Computers)</h2>" +
-		"<p>Run <code>GoogleWorkspaceForJAWS-1.3.0-Setup.exe</code>. No administrator privileges are required. Existing JAWS scripts are backed up automatically and restored cleanly if you uninstall.</p>" +
+		"<p>Run <code>GoogleWorkspaceForJAWS-1.4.0-Setup.exe</code>. No administrator privileges are required. Existing JAWS scripts are backed up automatically and restored cleanly if you uninstall.</p>" +
 		"<h2>Portable Extraction (Restricted Workplace Computers)</h2>" +
-		"<p>Extract <code>GoogleWorkspaceForJAWS-1.3.0-Portable.zip</code> and copy the prebuilt files from <code>Prebuilt\\JAWS-2027</code> or <code>Prebuilt\\JAWS-2026</code> into <code>%APPDATA%\\Freedom Scientific\\JAWS\\&lt;ver&gt;\\Settings\\enu\\</code>, then restart JAWS. See <code>PORTABLE_INSTALL.txt</code> for exact steps.</p>" +
+		"<p>Extract <code>GoogleWorkspaceForJAWS-1.4.0-Portable.zip</code> and copy the prebuilt files from <code>Prebuilt\\JAWS-2027</code> or <code>Prebuilt\\JAWS-2026</code> into <code>%APPDATA%\\Freedom Scientific\\JAWS\\&lt;ver&gt;\\Settings\\enu\\</code>, then restart JAWS. See <code>PORTABLE_INSTALL.txt</code> for exact steps.</p>" +
 		"<h2>Uninstallation and Rollback</h2>" +
 		"<p>Use Windows Installed Apps (Setup installer) or <code>Uninstall-Portable.cmd</code> (Portable ZIP) to restore your original JAWS scripts cleanly, then restart JAWS.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 11
-	title = "Compatibility and Known Limitations - Google Workspace for JAWS 1.3.0"
+	title = "Compatibility and Known Limitations - Google Workspace for JAWS 1.4.0"
 	body =
 		"<h1>Compatibility and Known Limitations</h1>" +
 		"<h2>Verified Environments</h2><ul>" +
@@ -675,18 +762,23 @@ elif choice == 11
 		"</ul>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 else
-	title = "About - Google Workspace for JAWS 1.3.0"
+	title = "About - Google Workspace for JAWS 1.4.0"
 	body =
-		"<h1>About Google Workspace for JAWS 1.3.0</h1>" +
+		"<h1>About Google Workspace for JAWS 1.4.0</h1>" +
 		"<h2>Version and Privacy</h2><ul>" +
-		"<li><strong>Version:</strong> 1.3.0 (Gmail for JAWS, Google Calendar for JAWS, Integrated Semantic HTML Help Center, Optional Results Viewer Fallback, Optional Workspace Launcher).</li>" +
+		"<li><strong>Version:</strong> 1.4.0 (Gmail for JAWS, Google Calendar for JAWS, Integrated Semantic HTML Help Center, Optional Results Viewer Fallback, Optional Workspace Launcher).</li>" +
 		"<li><strong>Privacy:</strong> Zero readable email content, subjects, or search queries are ever written to <code>GmailForJAWS.ini</code>.</li>" +
 		"<li><strong>Offline Manual:</strong> Open <code>docs\\USER_GUIDE.html</code> or <code>docs\\QUICK_START.txt</code> from your installation or portable folder.</li>" +
 		"<li><strong>Independence:</strong> Independently developed assistive technology scripts; not affiliated with Google, Microsoft, or Freedom Scientific.</li>" +
 		"</ul>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this window and return to Gmail.</p>"
 endIf
-GfjShowHtmlHelp(title, body)
+gsGfjPendingHelpTitle = title
+gsGfjPendingHelpBody = body
+if giGfjPendingHelpTimer
+	UnScheduleFunction(giGfjPendingHelpTimer)
+endIf
+giGfjPendingHelpTimer = ScheduleFunction("GfjOpenPendingHtmlHelp", 4)
 EndFunction
 
 Script GfjHelpCenter ()
@@ -711,7 +803,7 @@ if IsSameScript()
 	GfjShowHelpCenter()
 	return true
 endIf
-GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.3.0", GfjBuildHotKeyHelpHtml())
+GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.0", GfjBuildHotKeyHelpHtml())
 return true
 EndFunction
 
@@ -887,7 +979,7 @@ var string doc =
 	"<li><strong>Alt+Shift+F2</strong>: Open the 10-lesson Interactive Learning Center (Safe Practice Mode).</li>" +
 	"<li><strong>Alt+Shift+L</strong>: Temporarily suspend or resume script enhancements.</li>" +
 	"</ul>"
-GfjShowHtmlHelp("Context Help: " + ctxName + " - Google Workspace for JAWS 1.3.0", doc)
+GfjShowHtmlHelp("Context Help: " + ctxName + " - Google Workspace for JAWS 1.4.0", doc)
 return true
 EndFunction
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Google Workspace for JAWS 1.3.0 â€” Complete User Guide</title>
+<title>Google Workspace for JAWS 1.4.0 — Complete User Guide</title>
 <style>
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6; max-width: 56rem; margin: 0 auto; padding: 1.5rem; color: #111; background: #fff; }
   a.skip-link { position: absolute; left: -9999px; top: 0; background: #003366; color: #fff; padding: 0.5rem 1rem; z-index: 100; }
@@ -28,8 +28,8 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
 <header>
-  <h1>Google Workspace for JAWS 1.3.0 â€” Complete User Guide</h1>
-  <p><strong>Outlook-inspired, script-only JAWS accessibility enhancements for Gmail and Google Calendar in Chrome and Edge.</strong></p>
+  <h1>Google Workspace for JAWS 1.4.0 — Complete User Guide</h1>
+  <p><strong>Outlook-inspired, script-only JAWS accessibility enhancements for Gmail, Google Calendar, Google Contacts, and Google Chat &amp; Spaces in Chrome and Edge.</strong></p>
   <p class="callout"><strong>Independence Notice:</strong> Google Workspace for JAWS is an independent community accessibility project. It is not affiliated with, endorsed by, or officially supported by Google, Microsoft, or Freedom Scientific.</p>
 </header>
 
@@ -55,13 +55,13 @@
 
 <section id="welcome">
   <h2>1. Welcome &amp; Product Overview</h2>
-  <p><strong>Google Workspace for JAWS</strong> enhances the standard Gmail (<code>mail.google.com</code>) and Google Calendar (<code>calendar.google.com</code>) web interfaces using native JAWS domain scripting. It is designed so blind and visually impaired professionals can work through an entire business day with fast, predictable, Microsoft Outlook-inspired keyboard workflows â€” without constantly fighting web-page chrome, Virtual PC Cursor toggles, or cluttered tab stops.</p>
+  <p><strong>Google Workspace for JAWS</strong> enhances the standard Gmail (<code>mail.google.com</code>) and Google Calendar (<code>calendar.google.com</code>) web interfaces using native JAWS domain scripting. It is designed so blind and visually impaired professionals can work through an entire business day with fast, predictable, Microsoft Outlook-inspired keyboard workflows — without constantly fighting web-page chrome, Virtual PC Cursor toggles, or cluttered tab stops.</p>
   <h3>Who Benefits &amp; How It Differs from Standard Web Interfaces</h3>
   <ul>
     <li><strong>Automatic cursor management:</strong> In message lists and calendar views, Virtual PC Cursor turns off automatically for crisp single-spoken arrow navigation. When you press <kbd>Enter</kbd> to open a message or appointment details, Virtual PC Cursor activates and restricts itself cleanly to the message body or event popup so surrounding Gmail or Calendar menus never interrupt your reading.</li>
-    <li><strong>Consistent Outlook-style shortcuts:</strong> <kbd>Enter</kbd> opens, <kbd>Escape</kbd> closes and restores your exact originating row or event, <kbd>Ctrl+N</kbd> creates a new email or appointment, <kbd>Ctrl+S</kbd> saves appointments, <kbd>Delete</kbd> removes items safely, and <kbd>Alt+1</kbd>â€“<kbd>Alt+9</kbd> jump directly to headers, views, or editor fields.</li>
+    <li><strong>Consistent Outlook-style shortcuts:</strong> <kbd>Enter</kbd> opens, <kbd>Escape</kbd> closes and restores your exact originating row or event, <kbd>Ctrl+N</kbd> creates a new email or appointment, <kbd>Ctrl+S</kbd> saves appointments, <kbd>Delete</kbd> removes items safely, and <kbd>Alt+1</kbd>–<kbd>Alt+9</kbd> jump directly to headers, views, or editor fields.</li>
     <li><strong>What it does and does not replace:</strong> It enhances the live Gmail and Google Calendar websites in Chrome or Edge. It does <em>not</em> replace Gmail or Google Calendar with a separate desktop email client, does not download your mail, and never requires OAuth tokens or cloud access.</li>
-    <li><strong>Strictly script-only deployment:</strong> Ordinary production use works simply by extracting compiled JAWS script files into your JAWS user settings folder â€” ideal for locked-down workplace computers. No browser extensions, WebView2 apps, companion executables, administrator privileges, Leasey dependency, or mandatory PowerShell execution are required.</li>
+    <li><strong>Strictly script-only deployment:</strong> Ordinary production use works simply by extracting compiled JAWS script files into your JAWS user settings folder — ideal for locked-down workplace computers. No browser extensions, WebView2 apps, companion executables, administrator privileges, Leasey dependency, or mandatory PowerShell execution are required.</li>
     <li><strong>Optional components:</strong> Two optional enhancements are available if you want them: (1) the <strong>Results Viewer reader fallback</strong> (<kbd>Alt+Shift+R</kbd>), and (2) the <strong>Google Workspace Launcher</strong> (<kbd>Ctrl+Alt+Shift+G</kbd>) to jump between open Gmail, Calendar, Drive, Contacts, and Tasks tabs.</li>
   </ul>
   <h3>How to Learn the Product Inside JAWS</h3>
@@ -77,10 +77,11 @@
   <ol>
     <li><strong>Restart JAWS</strong> after installing or updating so JAWS loads the compiled scripts.</li>
     <li><strong>Enable native keyboard shortcuts</strong> once in Gmail (<em>Settings &rarr; See all settings &rarr; General &rarr; Keyboard shortcuts &rarr; Keyboard shortcuts on &rarr; Save Changes</em>) and in Google Calendar (<em>Settings &rarr; General &rarr; Keyboard shortcuts &rarr; Enable</em>).</li>
-    <li><strong>Verify installation:</strong> Open Gmail and press <kbd>JAWS Key+Q</kbd>. You should hear <em>"Gmail standalone 1.3.0"</em>. Open Google Calendar and press <kbd>JAWS Key+Q</kbd> to hear <em>"Google Calendar standalone 1.3.0"</em>.</li>
-    <li><strong>Everyday Gmail:</strong> Arrow through messages (<kbd>Up</kbd>/<kbd>Down</kbd>), open with <kbd>Enter</kbd>, read headers (<kbd>Alt+1</kbd>â€“<kbd>Alt+5</kbd>), reply (<kbd>Ctrl+R</kbd>), compose (<kbd>Ctrl+N</kbd>), send (<kbd>Ctrl+Enter</kbd>), search (<kbd>Ctrl+E</kbd>), return (<kbd>Escape</kbd>).</li>
-    <li><strong>Everyday Calendar:</strong> Switch views (<kbd>Alt+1</kbd>â€“<kbd>Alt+5</kbd>), arrow through appointments (<kbd>Up</kbd>/<kbd>Down</kbd>), read details (<kbd>Enter</kbd>), create a new appointment (<kbd>Ctrl+N</kbd>), step through fields cleanly with <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd>, save (<kbd>Ctrl+S</kbd>), cancel (<kbd>Escape</kbd>).</li>
-    <li><strong>Everyday Google Contacts (Version 1.3.0):</strong> Browse contacts (<kbd>Up</kbd>/<kbd>Down</kbd>/<kbd>Home</kbd>/<kbd>End</kbd>), open the dedicated clutter-free Contact Details reader (<kbd>Enter</kbd>; <kbd>Up</kbd>/<kbd>Down</kbd> to read, <kbd>H</kbd>/<kbd>Shift+H</kbd> for sections, <kbd>Escape</kbd> returns to your exact row), read or copy direct fields (<kbd>Alt+1</kbd>â€“<kbd>Alt+9</kbd>, double-tap copies with multi-value chooser), create/edit with streamlined Outlook Tab order (<kbd>Ctrl+N</kbd>/<kbd>Ctrl+Shift+E</kbd>), save (<kbd>Ctrl+S</kbd>), search (<kbd>Ctrl+E</kbd>), switch views/labels (<kbd>Alt+Shift+V</kbd>), review duplicates (<kbd>Alt+Shift+M</kbd>), start a confirmed Gmail draft (<kbd>Alt+Shift+W</kbd>) or Calendar meeting draft (<kbd>Alt+Shift+K</kbd>), or practice safely (<kbd>Alt+Shift+F2</kbd>). When you switch browser tabs or applications, the dedicated reader closes. Return to your contact and press <kbd>Enter</kbd> to reopen it. If the account cannot be verified, choose its account index explicitly or copy the address and use the intended account manually.</li>
+    <li><strong>Verify installation:</strong> Open Gmail and press <kbd>JAWS Key+Q</kbd>. You should hear <em>"Gmail standalone 1.4.0"</em>. Open Google Calendar, Google Contacts, or Google Chat and press <kbd>JAWS Key+Q</kbd> to confirm version <em>1.4.0</em>.</li>
+    <li><strong>Everyday Gmail:</strong> Arrow through messages (<kbd>Up</kbd>/<kbd>Down</kbd>), open with <kbd>Enter</kbd>, read headers (<kbd>Alt+1</kbd>–<kbd>Alt+5</kbd>), reply (<kbd>Ctrl+R</kbd>), compose (<kbd>Ctrl+N</kbd>), send (<kbd>Ctrl+Enter</kbd>), search (<kbd>Ctrl+E</kbd>), return (<kbd>Escape</kbd>).</li>
+    <li><strong>Everyday Calendar:</strong> Switch views (<kbd>Alt+1</kbd>–<kbd>Alt+5</kbd>), arrow through appointments (<kbd>Up</kbd>/<kbd>Down</kbd>), read details (<kbd>Enter</kbd>), create a new appointment (<kbd>Ctrl+N</kbd>), step through fields cleanly with <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd>, save (<kbd>Ctrl+S</kbd>), cancel (<kbd>Escape</kbd>).</li>
+    <li><strong>Everyday Google Contacts:</strong> Browse contacts (<kbd>Up</kbd>/<kbd>Down</kbd>/<kbd>Home</kbd>/<kbd>End</kbd>), open the dedicated clutter-free Contact Details reader (<kbd>Enter</kbd>; <kbd>Up</kbd>/<kbd>Down</kbd> to read, <kbd>H</kbd>/<kbd>Shift+H</kbd> for sections, <kbd>Escape</kbd> returns to your exact row), read or copy direct fields (<kbd>Alt+1</kbd>–<kbd>Alt+9</kbd>, double-tap copies with multi-value chooser), create/edit with streamlined Outlook Tab order (<kbd>Ctrl+N</kbd>/<kbd>Ctrl+Shift+E</kbd>), save (<kbd>Ctrl+S</kbd>), search (<kbd>Ctrl+E</kbd>), switch views/labels (<kbd>Alt+Shift+V</kbd>), review duplicates (<kbd>Alt+Shift+M</kbd>), start a confirmed Gmail draft (<kbd>Alt+Shift+W</kbd>) or Calendar meeting draft (<kbd>Alt+Shift+K</kbd>), or practice safely (<kbd>Alt+Shift+F2</kbd>). When you switch browser tabs or applications, the dedicated reader closes. Return to your contact and press <kbd>Enter</kbd> to reopen it. If the account cannot be verified, choose its account index explicitly or copy the address and use the intended account manually.</li>
+    <li><strong>Everyday Google Chat &amp; Spaces (New in 1.4.0):</strong> Navigate Direct Messages and Spaces in a unified MSN/AIM-style list (<kbd>Up</kbd>/<kbd>Down</kbd>/<kbd>Home</kbd>/<kbd>End</kbd>), open a conversation directly into the message box (<kbd>Enter</kbd>) and return to your exact row (<kbd>Escape</kbd>), read the 10 most recent messages with sender attribution (<kbd>Alt+1</kbd>–<kbd>Alt+9</kbd>, <kbd>Alt+0</kbd>; double-tap copies), toggle auto-speak (<kbd>Alt+Shift+M</kbd>), view history (<kbd>Alt+Shift+H</kbd>), switch conversations (<kbd>Ctrl+K</kbd>, <kbd>Alt+Shift+D</kbd>/<kbd>S</kbd>), and search, preview, and join spaces (<kbd>Alt+Shift+B</kbd>).</li>
     <li><strong>Pause enhancements anytime:</strong> Press <kbd>Alt+Shift+L</kbd> in either Gmail or Calendar to temporarily restore standard website behavior; press <kbd>Alt+Shift+L</kbd> again to re-enable.</li>
   </ol>
 </section>
@@ -101,7 +102,7 @@
   <h3>Reading Email (Improved Native Reader)</h3>
   <p>Press <kbd>Enter</kbd> on any conversation row to open it in the <strong>Improved Native Gmail Reader</strong> (default, ~396 ms mean open). JAWS restricts the Virtual PC Cursor strictly to the message body so top navigation bars, sidebars, and other messages stay out of your way while preserving full native HTML reading:</p>
   <ul>
-    <li>Use standard JAWS reading keys: <kbd>Up</kbd>/<kbd>Down</kbd>, Say All (<kbd>JAWS Key+Down</kbd>), headings (<kbd>H</kbd>, <kbd>1</kbd>â€“<kbd>6</kbd>), paragraphs (<kbd>P</kbd>), links (<kbd>K</kbd>, <kbd>JAWS Key+F7</kbd>), tables (<kbd>T</kbd>, <kbd>Ctrl+Alt+Arrows</kbd>), lists (<kbd>L</kbd>), and Braille cursor routing.</li>
+    <li>Use standard JAWS reading keys: <kbd>Up</kbd>/<kbd>Down</kbd>, Say All (<kbd>JAWS Key+Down</kbd>), headings (<kbd>H</kbd>, <kbd>1</kbd>–<kbd>6</kbd>), paragraphs (<kbd>P</kbd>), links (<kbd>K</kbd>, <kbd>JAWS Key+F7</kbd>), tables (<kbd>T</kbd>, <kbd>Ctrl+Alt+Arrows</kbd>), lists (<kbd>L</kbd>), and Braille cursor routing.</li>
     <li><strong>Instant Cached Headers:</strong> Press <kbd>Alt+1</kbd> (From), <kbd>Alt+2</kbd> (Date/Time), <kbd>Alt+3</kbd> (To), <kbd>Alt+4</kbd> (CC), or <kbd>Alt+5</kbd> (Subject). Double-tap any header key to copy its value to the clipboard.</li>
     <li><strong>Attachments:</strong> Press <kbd>Alt+Shift+H</kbd> to list all attachments across the entire conversation (including older replies). Choose an attachment and press <kbd>Enter</kbd> to preview it, or <kbd>Escape</kbd> to cancel and return to reading.</li>
     <li><strong>Closing:</strong> Press <kbd>Escape</kbd> to return directly to your exact originating row in Inbox, a folder, or Search Results.</li>
@@ -113,16 +114,16 @@
     <li>Press <kbd>Right Arrow</kbd> on a list row (or <kbd>Alt+Shift+T</kbd> inside an open conversation) to open the <strong>Thread Chooser</strong>, which lists every message with its number, sender, and date. On search routes, each entry also includes a concise body preview snippet so you can spot the matching message immediately.</li>
     <li>Use <kbd>Alt+Up Arrow</kbd> and <kbd>Alt+Down Arrow</kbd> inside the reader to step to the previous or next message in the conversation.</li>
     <li>Use <kbd>Ctrl+Comma</kbd> and <kbd>Ctrl+Period</kbd> to move to the previous or next conversation without leaving the reader.</li>
-    <li><strong>Search-result conversation protection:</strong> When you open a multi-message conversation from Search Results, Gmail may have matched an older message rather than the newest reply. Google Workspace for JAWS announces <em>"Gmail found a conversation. Use Alt Shift T to choose a message."</em> and blocks <kbd>Ctrl+R</kbd>/<kbd>Ctrl+Shift+R</kbd>/<kbd>Ctrl+F</kbd> until you explicitly select the intended message â€” preventing accidental replies to the wrong message.</li>
+    <li><strong>Search-result conversation protection:</strong> When you open a multi-message conversation from Search Results, Gmail may have matched an older message rather than the newest reply. Google Workspace for JAWS announces <em>"Gmail found a conversation. Use Alt Shift T to choose a message."</em> and blocks <kbd>Ctrl+R</kbd>/<kbd>Ctrl+Shift+R</kbd>/<kbd>Ctrl+F</kbd> until you explicitly select the intended message — preventing accidental replies to the wrong message.</li>
   </ul>
 
   <h3>Writing Email, Composition &amp; Sending</h3>
   <ul>
     <li><kbd>Ctrl+N</kbd> opens a new Compose window and focuses <strong>To recipients</strong>. <kbd>Ctrl+R</kbd> replies, <kbd>Ctrl+Shift+R</kbd> replies all, and <kbd>Ctrl+F</kbd> forwards (all work both inside the reader and directly from the Inbox message list).</li>
     <li><strong>Streamlined navigation:</strong> Native <kbd>Tab</kbd> moves cleanly through <em>To &rarr; Subject &rarr; Message Body &rarr; Send</em>.</li>
-    <li><strong>Direct compose shortcuts:</strong> <kbd>Alt+1</kbd> (To), <kbd>Alt+2</kbd> (CC â€” auto-expands if collapsed), <kbd>Alt+3</kbd> (BCC â€” auto-expands), <kbd>Alt+4</kbd> (Subject), and <kbd>Alt+5</kbd> (Message Body). Focusing a recipient field automatically speaks any existing recipient chips; type to use Gmail's native autocomplete and press <kbd>Enter</kbd> to confirm a chip.</li>
+    <li><strong>Direct compose shortcuts:</strong> <kbd>Alt+1</kbd> (To), <kbd>Alt+2</kbd> (CC — auto-expands if collapsed), <kbd>Alt+3</kbd> (BCC — auto-expands), <kbd>Alt+4</kbd> (Subject), and <kbd>Alt+5</kbd> (Message Body). Focusing a recipient field automatically speaks any existing recipient chips; type to use Gmail's native autocomplete and press <kbd>Enter</kbd> to confirm a chip.</li>
     <li><strong>Attachments:</strong> Press <kbd>Alt+Shift+A</kbd> in Compose to open the file picker; double-tap <kbd>Alt+Shift+A</kbd> to hear currently attached filenames.</li>
-    <li><strong>Safe Positive-Evidence Sending (<kbd>Ctrl+Enter</kbd>):</strong> Opens a confirmation prompt (toggleable with <kbd>Alt+Shift+C</kbd> or the <em>Do not show again</em> checkbox). Google Workspace for JAWS never announces <em>"Message sent."</em> merely because Send was clicked â€” it waits for positive Gmail confirmation. If a recipient is missing or Gmail shows an error dialog, no false success is spoken. After sending a reply from the reader, focus returns automatically to the original message you were reading.</li>
+    <li><strong>Safe Positive-Evidence Sending (<kbd>Ctrl+Enter</kbd>):</strong> Opens a confirmation prompt (toggleable with <kbd>Alt+Shift+C</kbd> or the <em>Do not show again</em> checkbox). Google Workspace for JAWS never announces <em>"Message sent."</em> merely because Send was clicked — it waits for positive Gmail confirmation. If a recipient is missing or Gmail shows an error dialog, no false success is spoken. After sending a reply from the reader, focus returns automatically to the original message you were reading.</li>
     <li><strong>Closing a draft (<kbd>Escape</kbd>):</strong> Opens <em>"Close this Gmail draft?"</em> with <em>Keep editing</em>, <em>Save draft</em>, and <em>Discard draft</em> so unsaved text is never silently lost.</li>
   </ul>
 
@@ -152,7 +153,7 @@
   <ul>
     <li>When search results open, Google Workspace for JAWS announces the active sort order (for example, <em>"Showing most recent."</em> or <em>"Showing most relevant. Alt Shift E opens sort options."</em>).</li>
     <li><strong>How to switch to Most recent:</strong> Press <kbd>Alt+Shift+E</kbd> on any search result row to open Gmail's native <strong>Sort options</strong> menu, arrow to <strong>Most recent</strong>, and press <kbd>Enter</kbd>. Focus returns automatically to the top result and JAWS confirms <em>"Showing most recent."</em></li>
-    <li><strong>Persistence:</strong> Once you choose <strong>Most recent</strong> in an account, Gmail remembers that choice across Inbox navigation and subsequent searches in that session. (Note: automatic silent switching without opening Gmail's native menu is not supported due to Gmail/Chrome UIA menu constraints â€” <kbd>Alt+Shift+E</kbd> + arrow + <kbd>Enter</kbd> is the verified supported workflow.)</li>
+    <li><strong>Persistence:</strong> Once you choose <strong>Most recent</strong> in an account, Gmail remembers that choice across Inbox navigation and subsequent searches in that session. (Note: automatic silent switching without opening Gmail's native menu is not supported due to Gmail/Chrome UIA menu constraints — <kbd>Alt+Shift+E</kbd> + arrow + <kbd>Enter</kbd> is the verified supported workflow.)</li>
   </ul>
 
   <h3>Advanced Search &amp; Practical Operators</h3>
@@ -216,7 +217,7 @@
       Native menus, date/time pickers, and typed autocomplete lists are never intercepted. Press <kbd>Alt+Shift+T</kbd> anytime in the editor to toggle between <strong>Streamlined Outlook Tab order</strong> and <strong>Full Google Calendar Tab order</strong>.
     </li>
     <li><strong>Direct Field Shortcuts (inside Editor):</strong> <kbd>Alt+1</kbd> Title, <kbd>Alt+2</kbd> Start Date, <kbd>Alt+3</kbd> Start Time, <kbd>Alt+4</kbd> End Time, <kbd>Alt+5</kbd> Location, <kbd>Alt+6</kbd> Guests, <kbd>Alt+7</kbd> Description, <kbd>Alt+8</kbd> End Date, <kbd>Alt+9</kbd> All Day.</li>
-    <li><strong>Advanced Appointment Options (<kbd>Alt+0</kbd> or <kbd>Alt+Shift+O</kbd>):</strong> Opens an accessible chooser listing every advanced control in the editor â€” <em>Recurrence, Time zone, Google Meet video conferencing, Calendar, Event color, Notifications and reminders, Add notification, Availability (Show as), Visibility, Attachments, Guest permissions, and Find a time</em>. Select any option to jump directly to it.</li>
+    <li><strong>Advanced Appointment Options (<kbd>Alt+0</kbd> or <kbd>Alt+Shift+O</kbd>):</strong> Opens an accessible chooser listing every advanced control in the editor — <em>Recurrence, Time zone, Google Meet video conferencing, Calendar, Event color, Notifications and reminders, Add notification, Availability (Show as), Visibility, Attachments, Guest permissions, and Find a time</em>. Select any option to jump directly to it.</li>
     <li><strong>Positive-Evidence Save (<kbd>Ctrl+S</kbd> or <kbd>Ctrl+Enter</kbd>):</strong> Saves the appointment, waits for Google Calendar confirmation before speaking <em>"Event saved."</em>, surfaces validation errors, guest-invitation dialogs (<em>Send / Don't send</em>), or recurring-event choices without false success, and focuses the saved appointment on return.</li>
     <li><strong>Smart Cancel (<kbd>Escape</kbd>):</strong> If you made no changes, closes immediately without an unnecessary prompt and returns to your originating event. If you modified any field, opens <em>"Close this Calendar event?"</em> (<em>Keep editing / Save event / Discard event</em>) and suppresses duplicate confirmation dialogs.</li>
   </ul>
@@ -235,13 +236,13 @@
   <h2>6. Google Workspace Launcher (Optional)</h2>
   <p>The optional <strong>Google Workspace Launcher</strong> (<kbd>Ctrl+Alt+Shift+G</kbd>) provides a tiny accessible Win32 list box to launch or switch directly to your open browser tabs without creating duplicates:</p>
   <ul>
-    <li><kbd>M</kbd> â€” Gmail (Mail)</li>
-    <li><kbd>C</kbd> â€” Google Calendar</li>
-    <li><kbd>D</kbd> â€” Google Drive</li>
-    <li><kbd>O</kbd> â€” Google Contacts</li>
-    <li><kbd>T</kbd> â€” Google Tasks</li>
-    <li><kbd>P</kbd> â€” Choose preferred Chrome profile and tab-reuse setting</li>
-    <li><kbd>F1</kbd> â€” Launcher Help; <kbd>Escape</kbd> â€” Close Launcher</li>
+    <li><kbd>M</kbd> — Gmail (Mail)</li>
+    <li><kbd>C</kbd> — Google Calendar</li>
+    <li><kbd>D</kbd> — Google Drive</li>
+    <li><kbd>O</kbd> — Google Contacts</li>
+    <li><kbd>T</kbd> — Google Tasks</li>
+    <li><kbd>P</kbd> — Choose preferred Chrome profile and tab-reuse setting</li>
+    <li><kbd>F1</kbd> — Launcher Help; <kbd>Escape</kbd> — Close Launcher</li>
   </ul>
   <p>The Launcher is completely optional; Gmail and Calendar scripts work identically if you open Chrome or Edge bookmarks directly.</p>
 </section>
@@ -254,7 +255,7 @@
   <ol>
     <li>Press <kbd>Down Arrow</kbd> or <kbd>Up Arrow</kbd> to focus a message. JAWS announces sender, subject, and date once.</li>
     <li>Press <kbd>Enter</kbd>. Focus lands on body line 1 with Virtual PC Cursor restricted to the message.</li>
-    <li>Use <kbd>Down Arrow</kbd> or Say All (<kbd>JAWS Key+Down</kbd>) to read; press <kbd>Alt+1</kbd>â€“<kbd>Alt+5</kbd> for headers.</li>
+    <li>Use <kbd>Down Arrow</kbd> or Say All (<kbd>JAWS Key+Down</kbd>) to read; press <kbd>Alt+1</kbd>–<kbd>Alt+5</kbd> for headers.</li>
     <li>Press <kbd>Escape</kbd> to close the message and return to the exact same Inbox row.</li>
   </ol>
 
@@ -262,7 +263,7 @@
   <p><strong>Purpose:</strong> Send a reply and return to reading. <strong>Start:</strong> Open message in the reader (or focused Inbox row).</p>
   <ol>
     <li>Press <kbd>Ctrl+R</kbd>. Focus moves directly into <strong>Message Body</strong> in Forms Mode.</li>
-    <li>Type your reply. Press <kbd>Alt+1</kbd>â€“<kbd>Alt+3</kbd> if you want to inspect or add recipients.</li>
+    <li>Type your reply. Press <kbd>Alt+1</kbd>–<kbd>Alt+3</kbd> if you want to inspect or add recipients.</li>
     <li>Press <kbd>Ctrl+Enter</kbd> (confirm if prompted). JAWS speaks <em>"Message sent."</em> once and returns focus to the message you were reading.</li>
     <li><em>Cancel instead:</em> Press <kbd>Escape</kbd> and choose <em>Save draft</em> or <em>Discard draft</em>.</li>
   </ol>
@@ -291,7 +292,7 @@
   <ol>
     <li>Press <kbd>Enter</kbd> on a multi-message conversation. JAWS announces <em>"Gmail found a conversation. Use Alt Shift T to choose a message."</em></li>
     <li>Press <kbd>Alt+Shift+T</kbd> to open the Thread Chooser.</li>
-    <li>Arrow through the numbered messages â€” each announces sender, date, and a short body preview snippet.</li>
+    <li>Arrow through the numbered messages — each announces sender, date, and a short body preview snippet.</li>
     <li>Press <kbd>Enter</kbd> on the matching message to read it cleanly, or <kbd>Escape</kbd> to cancel back to Search Results.</li>
   </ol>
 
@@ -383,7 +384,7 @@
   <ol>
     <li>Press <kbd>Ctrl+N</kbd> and type the Title.</li>
     <li>Press <kbd>Alt+9</kbd> to jump to <strong>All day</strong> and press <kbd>Space</kbd> to check it.</li>
-    <li>Press <kbd>Shift+Tab</kbd> â€” notice JAWS skips End time and lands directly on <strong>End date</strong>, then <strong>Start date</strong>.</li>
+    <li>Press <kbd>Shift+Tab</kbd> — notice JAWS skips End time and lands directly on <strong>End date</strong>, then <strong>Start date</strong>.</li>
     <li>Press <kbd>Ctrl+S</kbd> to save.</li>
   </ol>
 
@@ -399,7 +400,7 @@
   <p><strong>Purpose:</strong> Modify a saved event safely. <strong>Start:</strong> Focused appointment on Calendar.</p>
   <ol>
     <li>Press <kbd>Ctrl+Shift+E</kbd>. Focus lands in <strong>Title</strong> with the existing title announced.</li>
-    <li>Use <kbd>Tab</kbd> or <kbd>Alt+1</kbd>â€“<kbd>Alt+9</kbd> to update any field.</li>
+    <li>Use <kbd>Tab</kbd> or <kbd>Alt+1</kbd>–<kbd>Alt+9</kbd> to update any field.</li>
     <li>Press <kbd>Ctrl+S</kbd> to save (or <kbd>Escape</kbd> to choose Keep editing, Save event, or Discard event without altering the original).</li>
   </ol>
 
@@ -451,11 +452,11 @@
 
 <section id="keyboard-ref">
   <h2>9. Complete Context-Aware Keyboard Reference</h2>
-  <p>Notice that certain shortcuts are intentionally <strong>context-dependent</strong> so the same intuitive keys work everywhere without conflicts (for example, <kbd>Alt+2</kbd> opens Folders in the Gmail list, reads Date/Time in the reader, and focuses CC in Compose; <kbd>Alt+1</kbd>â€“<kbd>Alt+5</kbd> switch Calendar views on the grid and jump to appointment fields in the editor).</p>
+  <p>Notice that certain shortcuts are intentionally <strong>context-dependent</strong> so the same intuitive keys work everywhere without conflicts (for example, <kbd>Alt+2</kbd> opens Folders in the Gmail list, reads Date/Time in the reader, and focuses CC in Compose; <kbd>Alt+1</kbd>–<kbd>Alt+5</kbd> switch Calendar views on the grid and jump to appointment fields in the editor).</p>
 
   <h3>Gmail Keyboard Shortcuts</h3>
   <table>
-    <caption>Gmail for JAWS 1.3.0 Keyboard Commands</caption>
+    <caption>Gmail for JAWS 1.4.0 Keyboard Commands</caption>
     <thead>
       <tr><th scope="col">Shortcut</th><th scope="col">Context</th><th scope="col">Action</th></tr>
     </thead>
@@ -489,13 +490,13 @@
 
   <h3>Google Calendar Keyboard Shortcuts</h3>
   <table>
-    <caption>Google Calendar for JAWS 1.3.0 Keyboard Commands</caption>
+    <caption>Google Calendar for JAWS 1.4.0 Keyboard Commands</caption>
     <thead>
       <tr><th scope="col">Shortcut</th><th scope="col">Context</th><th scope="col">Action</th></tr>
     </thead>
     <tbody>
-      <tr><td><kbd>Alt+1</kbd>â€“<kbd>Alt+5</kbd></td><td>Calendar views</td><td>Day, Week, Month, 4-Day, Schedule view</td></tr>
-      <tr><td><kbd>Alt+1</kbd>â€“<kbd>Alt+9</kbd></td><td>Event editor</td><td>Title, Start Date, Start Time, End Time, Location, Guests, Description, End Date, All Day</td></tr>
+      <tr><td><kbd>Alt+1</kbd>–<kbd>Alt+5</kbd></td><td>Calendar views</td><td>Day, Week, Month, 4-Day, Schedule view</td></tr>
+      <tr><td><kbd>Alt+1</kbd>–<kbd>Alt+9</kbd></td><td>Event editor</td><td>Title, Start Date, Start Time, End Time, Location, Guests, Description, End Date, All Day</td></tr>
       <tr><td><kbd>Alt+0</kbd> or <kbd>Alt+Shift+O</kbd></td><td>Event editor</td><td>Advanced appointment options chooser (11+ native controls)</td></tr>
       <tr><td><kbd>Tab</kbd> / <kbd>Shift+Tab</kbd></td><td>Event editor</td><td>Streamlined Outlook field order (skips times for All-Day)</td></tr>
       <tr><td><kbd>Alt+Shift+T</kbd></td><td>Event editor</td><td>Toggle Streamlined Outlook vs Full Google Calendar Tab order</td></tr>
@@ -518,10 +519,10 @@
 
 <section id="install-rollback">
   <h2>10. Installation, Updating &amp; Rollback</h2>
-  <p><strong>Development status:</strong> Version 2 acceptance is incomplete. Existing 1.3.0 packages predate the latest Contacts fixes and are not final release candidates.</p>
+  <p><strong>Development status:</strong> Version 2 acceptance is incomplete. Existing 1.4.0 packages predate the latest Contacts fixes and are not final release candidates.</p>
   <ul>
-    <li><strong>Accessible Installer (Recommended):</strong> Run <code>GoogleWorkspaceForJAWS-1.3.0-Setup.exe</code> (per-user, no administrator privileges required). Choose Gmail, Calendar, and/or the optional Launcher, select your installed JAWS version(s), and restart JAWS. Existing scripts are backed up automatically.</li>
-    <li><strong>Extraction-Only Portable Install (Restricted Workplace PCs):</strong> Extract <code>GoogleWorkspaceForJAWS-1.3.0-Portable.zip</code> and copy the prebuilt <code>Gmail.jsb</code>, <code>Gmail.jkm</code>, <code>calendar.google.com.jsb</code>, and <code>calendar.google.com.jkm</code> from a freshly built, verified matching <code>Prebuilt</code> folder into <code>%APPDATA%\Freedom Scientific\JAWS\&lt;ver&gt;\Settings\enu\</code>, then restart JAWS. Zero PowerShell or installer execution required.</li>
+    <li><strong>Accessible Installer (Recommended):</strong> Run <code>GoogleWorkspaceForJAWS-1.4.0-Setup.exe</code> (per-user, no administrator privileges required). Choose Gmail, Calendar, and/or the optional Launcher, select your installed JAWS version(s), and restart JAWS. Existing scripts are backed up automatically.</li>
+    <li><strong>Extraction-Only Portable Install (Restricted Workplace PCs):</strong> Extract <code>GoogleWorkspaceForJAWS-1.4.0-Portable.zip</code> and copy the prebuilt <code>Gmail.jsb</code>, <code>Gmail.jkm</code>, <code>calendar.google.com.jsb</code>, and <code>calendar.google.com.jkm</code> from a freshly built, verified matching <code>Prebuilt</code> folder into <code>%APPDATA%\Freedom Scientific\JAWS\&lt;ver&gt;\Settings\enu\</code>, then restart JAWS. Zero PowerShell or installer execution required.</li>
     <li><strong>Updating:</strong> In updater-enabled Setup releases, opt in to automatic updates in Setup or choose Enable Automatic Updates from the Google Workspace for JAWS Start menu group. Windows checks public GitHub Releases at sign-in and daily at 10 AM. Use Check for Updates, Install Available Update or Disable Automatic Updates from the same group at any time. The updater verifies the downloaded release and preserves your installed JAWS versions and components. Restart JAWS when convenient after an update. For portable installations, run the included Update-GoogleWorkspace.ps1 with -Mode Check or -Mode Download, then follow PORTABLE_INSTALL.txt.</li>
     <li><strong>Uninstallation &amp; Rollback:</strong> Uninstall from <em>Windows Settings &rarr; Apps &rarr; Installed Apps &rarr; Google Workspace for JAWS</em> (or run <code>Uninstall-Portable.cmd</code> / delete the copied files and restore your backup), then restart JAWS. All unrelated user scripts and third-party packages are preserved.</li>
   </ul>
@@ -531,7 +532,7 @@
   <h2>11. Troubleshooting &amp; Frequently Asked Questions</h2>
   <dl>
     <dt><strong>1. How do I know the scripts are running?</strong></dt>
-    <dd>Press <kbd>JAWS Key+Q</kbd> in Gmail (<em>"Gmail standalone 1.3.0"</em>) or Calendar (<em>"Google Calendar standalone 1.3.0"</em>), or press <kbd>Ctrl+Shift+F12</kbd> for live diagnostic status.</dd>
+    <dd>Press <kbd>JAWS Key+Q</kbd> in Gmail (<em>"Gmail standalone 1.4.0"</em>) or Calendar (<em>"Google Calendar standalone 1.4.0"</em>), or press <kbd>Ctrl+Shift+F12</kbd> for live diagnostic status.</dd>
     <dt><strong>2. Why do I hear the stock Gmail or Chrome script version?</strong></dt>
     <dd>Restart JAWS after installing. If it persists, open JAWS <em>Settings &rarr; Manage Application Settings</em> and ensure Chrome and Gmail customizations are enabled.</dd>
     <dt><strong>3. Why does Enter not open a message as expected?</strong></dt>
@@ -539,7 +540,7 @@
     <dt><strong>4. Why can I not find a recent email when searching?</strong></dt>
     <dd>Gmail defaults to <em>Most relevant</em> sorting. On search results, press <kbd>Alt+Shift+E</kbd>, choose <strong>Most recent</strong>, and press <kbd>Enter</kbd>. Gmail remembers this setting for subsequent searches.</dd>
     <dt><strong>5. Why did Gmail open a conversation instead of the matching message?</strong></dt>
-    <dd>Gmail groups replies into conversations. Press <kbd>Alt+Shift+T</kbd> to open the Thread Chooser â€” each message includes sender, date, and a short preview snippet so you can open the exact matching message.</dd>
+    <dd>Gmail groups replies into conversations. Press <kbd>Alt+Shift+T</kbd> to open the Thread Chooser — each message includes sender, date, and a short preview snippet so you can open the exact matching message.</dd>
     <dt><strong>6. How do I change search sorting?</strong></dt>
     <dd>Press <kbd>Alt+Shift+E</kbd> from any search result row, arrow to <strong>Most recent</strong> or <strong>Most relevant</strong>, and press <kbd>Enter</kbd>.</dd>
     <dt><strong>7. Why am I hearing unexpected web page content?</strong></dt>
@@ -549,7 +550,7 @@
     <dt><strong>9. How can I temporarily restore standard Gmail or Calendar behavior?</strong></dt>
     <dd>Press <kbd>Alt+Shift+L</kbd> to suspend the scripts; press <kbd>Alt+Shift+L</kbd> again to re-enable them.</dd>
     <dt><strong>10. Why does a shortcut behave differently in different contexts?</strong></dt>
-    <dd>Shortcuts are context-aware so familiar keys stay ergonomic (e.g., <kbd>Alt+2</kbd> is Folders in the Gmail list, Date in the reader, and CC in Compose; <kbd>Alt+1</kbd>â€“<kbd>Alt+5</kbd> are Views on the Calendar grid and fields inside the Event Editor). Press <kbd>JAWS Key+F1</kbd> anytime to hear what applies right where you are.</dd>
+    <dd>Shortcuts are context-aware so familiar keys stay ergonomic (e.g., <kbd>Alt+2</kbd> is Folders in the Gmail list, Date in the reader, and CC in Compose; <kbd>Alt+1</kbd>–<kbd>Alt+5</kbd> are Views on the Calendar grid and fields inside the Event Editor). Press <kbd>JAWS Key+F1</kbd> anytime to hear what applies right where you are.</dd>
     <dt><strong>11. Why am I unable to send a message?</strong></dt>
     <dd>Ensure at least one valid recipient is entered in <strong>To</strong> (<kbd>Alt+1</kbd>). On an ambiguous search conversation, choose a specific message with <kbd>Alt+Shift+T</kbd> before replying.</dd>
     <dt><strong>12. What happens if Gmail rejects a send?</strong></dt>
@@ -580,7 +581,7 @@
 <section id="compatibility">
   <h2>12. Supported Environments &amp; Known Limitations</h2>
   <table>
-    <caption>Honest Verification Status (Version 1.3.0)</caption>
+    <caption>Honest Verification Status (Version 1.4.0)</caption>
     <thead>
       <tr><th scope="col">Environment</th><th scope="col">Verification Status</th></tr>
     </thead>
@@ -602,7 +603,7 @@
 </main>
 
 <footer>
-  <p>Google Workspace for JAWS 1.3.0 â€” Offline User Guide. Independent accessibility project; not affiliated with Google, Microsoft, or Freedom Scientific.</p>
+  <p>Google Workspace for JAWS 1.4.0 — Offline User Guide. Independent accessibility project; not affiliated with Google, Microsoft, or Freedom Scientific.</p>
 </footer>
 </body>
 </html>

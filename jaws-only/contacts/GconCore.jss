@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.3.0 - Core navigation, contact identity, selection, and speech hygiene.
+; Google Contacts for JAWS 1.4.0 - Core navigation, contact identity, selection, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as contacts.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or local contact databases).
 
@@ -41,7 +41,7 @@ prototype void function GconLearnCheckContextGuard()
 prototype void function GconLearnCheckFirstRun()
 
 const
-	gconVersion = "1.3.0",
+	gconVersion = "1.4.0",
 	gconIniFile = "GmailForJAWS.ini",
 	gconJobNone = 0,
 	gconJobOpenDetails = 1,
@@ -138,6 +138,8 @@ globals
 	string gsGconInitWebsite,
 	string gsGconInitNotes,
 	int gbGconHelpViewerActive,
+	stringArray gaGconHelpHeadings,
+	int giGconHelpHeadingCount,
 	int gbGconHelpPrevVpc,
 	int gbGconRestoreDetailsAfterHelp,
 	int giGconDetailsHelpRow,
@@ -176,7 +178,44 @@ globals
 	int giGconFrPending,
 	string gsGconFrAct,
 	string gsGconFrExp,
-	int giGconFrStart
+	int giGconFrStart,
+	stringArray gaGconFrTrail,
+	intArray gaGconFrTrailAt,
+	int giGconFrTrailHead,
+	int giGconFrTrailCount
+
+void function GconFrBread(string cmd)
+if !giGconFrTrailHead
+	gaGconFrTrail = new stringArray[6]
+	gaGconFrTrailAt = new intArray[6]
+endIf
+giGconFrTrailHead = giGconFrTrailHead + 1
+if giGconFrTrailHead > 5 giGconFrTrailHead = 1 endIf
+gaGconFrTrail[giGconFrTrailHead] = cmd
+gaGconFrTrailAt[giGconFrTrailHead] = GetTickCount()
+if giGconFrTrailCount < 5 giGconFrTrailCount = giGconFrTrailCount + 1 endIf
+EndFunction
+
+string function GconFrTrailText()
+if giGconFrTrailCount <= 0 return "none" endIf
+var int nowTick = GetTickCount()
+var string out = cscNull
+var int i = 0
+while i < giGconFrTrailCount
+	var int slot = giGconFrTrailHead - i
+	while slot <= 0 slot = slot + 5 endWhile
+	var int age = nowTick - gaGconFrTrailAt[slot]
+	if age < 0 age = 0 endIf
+	var string ageStr = IntToString(age) + "ms"
+	if age >= 10000
+		ageStr = IntToString(age / 1000) + "s"
+	endIf
+	if out out = out + ">" endIf
+	out = out + gaGconFrTrail[slot] + "(-" + ageStr + ")"
+	i = i + 1
+endWhile
+return out
+EndFunction
 
 script ScriptFileName()
 ScriptAndAppNames("Google Contacts standalone " + gconVersion)
@@ -216,7 +255,8 @@ return "cls=" + GetWindowClass(GetFocus()) +
 	" rdr=" + IntToString(gbGconInDetailsReader) +
 	" job=" + IntToString(giGconJob) +
 	" att=" + IntToString(giGconAttempts) +
-	" tab=" + IntToString(GconCurrentTabIdentity())
+	" tab=" + IntToString(GconCurrentTabIdentity()) +
+	" trail=" + GconFrTrailText()
 EndFunction
 
 void function GconFrFlush(string reason)
@@ -260,15 +300,17 @@ endIf
 ts.Close()
 EndFunction
 
-void function GconFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush)
+void function GconFrPush(string tag, string action, string expected, string actual, int elapsedMs, int forceFlush, optional string frozenState)
 if !GconFrActive() && !forceFlush return endIf
 if !giGconFrHead
 	gaGconFrRing = new stringArray[21]
 endIf
 giGconFrHead = giGconFrHead + 1
 if giGconFrHead > 20 giGconFrHead = 1 endIf
+var string stateStr = frozenState
+if !stateStr stateStr = GconFrState() endIf
 gaGconFrRing[giGconFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [CONTACTS] [" + tag + "] action=" + action +
-	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + GconFrState()
+	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGconFrPending = giGconFrPending + 1
 if forceFlush || giGconFrPending >= 20
 	GconFrFlush(cscNull)
@@ -276,6 +318,7 @@ endIf
 EndFunction
 
 void function GconFrExpect(string action, string expected)
+GconFrBread(action)
 if !GconFrActive() return endIf
 gsGconFrAct = action
 gsGconFrExp = expected
@@ -317,8 +360,35 @@ if IsSameScript()
 	endIf
 	return
 endIf
-GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "user-reported-issue-here", 0, true)
-Say("Bug snapshot saved to flight recorder.", ot_screen_message)
+var string snapState = GconFrState()
+var string items =
+	"1. Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save snapshot with no note"
+var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+var string note = "no-note"
+if pick == 1
+	note = "lag-or-froze"
+elif pick == 2
+	note = "wrong-focus-or-lost-place"
+elif pick == 3
+	note = "key-did-nothing-or-wrong-action"
+elif pick == 4
+	note = "reader-or-vpc-bug"
+elif pick == 5
+	note = "speech-missing-or-duplicated"
+elif pick == 6
+	var string customNote = cscNull
+	if InputBox("Short note on what went wrong:", "Flight Recorder Note", customNote) && !StringIsBlank(customNote)
+		note = StringReplaceSubStrings(StringTrimLeadingAndTrailingBlanks(customNote), "|", "/")
+	endIf
+endIf
+GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", note, 0, true, snapState)
+Say("Bug snapshot saved: " + note + ".", ot_screen_message)
 EndScript
 
 object function GconDoc()
@@ -375,11 +445,11 @@ if InHJDialog() return false endIf
 if UserBufferIsActive()
 	return GconInDetailsVirtualReader()
 endIf
-if StringStartsWith(GetWindowClass(GetFocus()), "Chrome_WidgetWin") return false endIf
-if !IsOnWebPage() return false endIf
+if GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND" return false endIf
 if StringLower(GetDomainName()) == "contacts.google.com" return true endIf
 var string path = StringLower(GetDocumentPath())
 if StringContains(path, "contacts.google.com") return true endIf
+if !IsOnWebPage() return false endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
 if StringContainsCaseInsensitive(title, "Google Contacts") return true endIf
 return false
@@ -544,6 +614,7 @@ giGconAttempts = 0
 EndFunction
 
 void function GconStartJob(int job, optional int attempts, optional int delayTicks)
+GconFrBread("Job:" + IntToString(job))
 GconCancelJob()
 GconInvalidateListCache()
 if job != gconJobOpenDetails gbGconAwaitSavedDetails = false endIf
@@ -961,12 +1032,19 @@ GconLearnCheckFirstRun()
 EndFunction
 
 void function AutoFinishEvent()
-GconFrFlush("AUTO_FINISH")
+if giGconVpcOffTimer
+	UnScheduleFunction(giGconVpcOffTimer)
+	giGconVpcOffTimer = 0
+	giGconVpcOffPasses = 0
+endIf
+if giGconFrPending > 0
+	GconFrFlush(cscNull)
+endIf
 if !InHJDialog()
 	GconLearnStop(true)
+	GconCancelJob()
 	if gbGconInDetailsReader
 		GconInvalidateReader()
-		GconCancelJob()
 	endIf
 endIf
 AutoFinishEvent()

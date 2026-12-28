@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.3.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
+; Google Workspace for JAWS 1.4.0 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside calendar.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GcalEscapeHtml(string text)
@@ -16,12 +16,12 @@ var string nl = cscBufferNewLine
 var string s = bodyHtml
 s = StringReplaceSubStrings(s, "<h1>", cscNull)
 s = StringReplaceSubStrings(s, "</h1>", nl + nl)
-s = StringReplaceSubStrings(s, "<h2>", nl + "Section: ")
-s = StringReplaceSubStrings(s, "<h2 ", nl + "Section: <h2 ")
+s = StringReplaceSubStrings(s, "<h2>", nl + "@@H2@@")
+s = StringReplaceSubStrings(s, "<h2 ", nl + "@@H2@@<h2 ")
 s = StringReplaceSubStrings(s, "</h2>", nl)
 s = StringReplaceSubStrings(s, "<p>", cscNull)
 s = StringReplaceSubStrings(s, "</p>", nl + nl)
-s = StringReplaceSubStrings(s, "<li>", "  * ")
+s = StringReplaceSubStrings(s, "<li>", "@@LI@@")
 s = StringReplaceSubStrings(s, "</li>", nl)
 s = StringReplaceSubStrings(s, "</ul>", nl)
 s = StringReplaceSubStrings(s, "</ol>", nl)
@@ -62,26 +62,69 @@ s = StringReplaceSubStrings(s, "&amp;", "&")
 return StringTrimLeadingAndTrailingBlanks(s)
 EndFunction
 
-; The reference lists sections in document order after its contents heading.
+int function GcalIsHelpHeadingLine(string lineText)
+var string clean = StringTrimLeadingAndTrailingBlanks(lineText)
+if !clean || giGcalHelpHeadingCount <= 0 return false endIf
+var int i = 1
+while i <= giGcalHelpHeadingCount
+	if clean == gaGcalHelpHeadings[i]
+		return true
+	endIf
+	i = i + 1
+endWhile
+return false
+EndFunction
+
 void function GcalJumpHelpSection(int target)
 if !gbGcalHelpViewerActive || !UserBufferIsActive() || target < 1 return endIf
+var int headingIdx = target + 1
+if headingIdx > giGcalHelpHeadingCount
+	Say("Section unavailable.", ot_screen_message)
+	return
+endIf
+var string wanted = gaGcalHelpHeadings[headingIdx]
 JAWSTopOfFile()
 var int steps = 0
 while steps < 500 && NextLine()
 	steps = steps + 1
-	if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
-		if target == 0
-			StopSpeech()
-			SayLine()
-			return
-		endIf
-		target = target - 1
+	if StringTrimLeadingAndTrailingBlanks(GetLine()) == wanted
+		StopSpeech()
+		SayLine()
+		return
 	endIf
 endWhile
 Say("Section unavailable.", ot_screen_message)
 EndFunction
 
+void function GcalHelpOpenCenterLink()
+GcalShowHelpCenter()
+EndFunction
+
+void function GcalHelpOpenLearnLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGcalHelpViewerActive = false
+PerformScript GcalLearningCenter()
+EndFunction
+
+void function GcalHelpCloseLink()
+if UserBufferIsActive() UserBufferDeactivate() endIf
+gbGcalHelpViewerActive = false
+if !gbGcalHelpPrevVpc && IsVirtualPCCursor()
+	GcalSilentlyToggleVPC(0)
+endIf
+Say("Help closed.", ot_screen_message)
+EndFunction
+
 void function GcalShowHtmlHelp(string winTitle, string bodyHtml)
+if giGcalPendingHelpTimer
+	UnScheduleFunction(giGcalPendingHelpTimer)
+	giGcalPendingHelpTimer = 0
+endIf
+if giGcalVpcOffTimer
+	UnScheduleFunction(giGcalVpcOffTimer)
+	giGcalVpcOffTimer = 0
+endIf
+giGcalVpcOffPasses = 0
 if UserBufferIsActiveResultsViewer()
 	UserBufferDeactivateResultsViewer()
 elif UserBufferIsActive()
@@ -89,54 +132,92 @@ elif UserBufferIsActive()
 endIf
 gbGcalHelpPrevVpc = IsVirtualPCCursor()
 gbGcalHelpViewerActive = true
-var string rendered = GcalFormatHelpForUserBuffer(bodyHtml) + cscBufferNewLine + cscBufferNewLine + "Press Escape to close this help window."
+gaGcalHelpHeadings = new stringArray[40]
+giGcalHelpHeadingCount = 0
+var string rendered = GcalFormatHelpForUserBuffer(bodyHtml)
 UserBufferClear()
-; Give the Virtual Viewer actual heading control types. Keep the section
-; prefix for the existing H and Shift+H navigation scripts.
 var string nl = cscBufferNewLine
-var int role = WT_HTML_HEADING1
+var int isFirstLine = true
 var int inContents = false
 var int sectionIndex = 0
+var int role = 0
 while StringLength(rendered) > 0
 	var int stopAt = StringContains(rendered, nl)
 	var string part = rendered
 	if stopAt > 0
-		part = StringLeft(rendered, stopAt - 1 + StringLength(nl))
-		rendered = StringChopLeft(rendered, StringLength(part))
+		part = StringLeft(rendered, stopAt - 1)
+		rendered = StringChopLeft(rendered, stopAt - 1 + StringLength(nl))
 	else
 		rendered = cscNull
 	endIf
-	if StringStartsWith(part, "Section: ")
+	var string clean = StringTrimLeadingAndTrailingBlanks(part)
+	if !clean
+		; No stray blank lines inside sections.
+	elif isFirstLine
+		isFirstLine = false
+		role = WT_HTML_HEADING1
+		UserBufferAddText(clean + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif StringStartsWith(clean, "@@H2@@")
+		var string hText = StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6))
 		role = WT_HTML_HEADING2
-		inContents = StringStartsWith(part, "Section: Table of Contents")
-	endIf
-	if role
-		UserBufferAddText(part, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
-	elif inContents && StringStartsWith(part, "  * ")
+		inContents = (hText == "Table of Contents")
+		if hText && giGcalHelpHeadingCount < 38
+			giGcalHelpHeadingCount = giGcalHelpHeadingCount + 1
+			gaGcalHelpHeadings[giGcalHelpHeadingCount] = hText
+		endIf
+		UserBufferAddText("")
+		UserBufferAddText(hText + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, role, 0)
+	elif inContents && StringStartsWith(clean, "@@LI@@")
 		sectionIndex = sectionIndex + 1
-		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(part, 4))
+		var string label = StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6))
 		UserBufferAddText(label, "GcalJumpHelpSection(" + IntToString(sectionIndex) + ")", label)
+	elif StringStartsWith(clean, "@@LI@@")
+		UserBufferAddText(StringTrimLeadingAndTrailingBlanks(StringChopLeft(clean, 6)))
 	else
-		UserBufferAddText(part)
+		UserBufferAddText(clean)
 	endIf
 	role = 0
 endWhile
+UserBufferAddText("")
+if giGcalHelpHeadingCount < 38
+	giGcalHelpHeadingCount = giGcalHelpHeadingCount + 1
+	gaGcalHelpHeadings[giGcalHelpHeadingCount] = "More Help"
+endIf
+UserBufferAddText("More Help" + nl, cscNull, cscNull, "Arial", 12, 0, 0, 16777215, false, WT_HTML_HEADING2, 0)
+UserBufferAddText("Open Help Center (Browse all chapters)", "GcalHelpOpenCenterLink()", "Open Help Center")
+UserBufferAddText("Open Interactive Learning Center (Safe Practice)", "GcalHelpOpenLearnLink()", "Open Interactive Learning Center")
+UserBufferAddText("Close Help", "GcalHelpCloseLink()", "Close Help")
+UserBufferAddText("Press Escape to close this message.")
 UserBufferActivate()
 JAWSTopOfFile()
 SayLine()
 EndFunction
 
+void function GcalOpenPendingHtmlHelp()
+giGcalPendingHelpTimer = 0
+if InHJDialog()
+	giGcalPendingHelpTimer = ScheduleFunction("GcalOpenPendingHtmlHelp", 2)
+	return
+endIf
+var string title = gsGcalPendingHelpTitle
+var string body = gsGcalPendingHelpBody
+gsGcalPendingHelpTitle = cscNull
+gsGcalPendingHelpBody = cscNull
+if !body || gbGcalSuspended || !GcalInCalendar() return endIf
+GcalShowHtmlHelp(title, body)
+EndFunction
+
 Script MoveToNextHeading ()
 if gbGcalHelpViewerActive && UserBufferIsActive()
 	var int steps = 0
-	while steps < 250
+	while steps < 300
 		var int prevRow = GetCursorRow()
 		if !NextLine() || GetCursorRow() == prevRow
 			Say("No more help sections.", ot_screen_message)
 			return
 		endIf
 		steps = steps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GcalIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
@@ -151,7 +232,7 @@ EndScript
 Script MoveToPriorHeading ()
 if gbGcalHelpViewerActive && UserBufferIsActive()
 	var int steps = 0
-	while steps < 250
+	while steps < 300
 		var int prevRow = GetCursorRow()
 		if !PriorLine() || GetCursorRow() == prevRow
 			JAWSTopOfFile()
@@ -160,7 +241,7 @@ if gbGcalHelpViewerActive && UserBufferIsActive()
 			return
 		endIf
 		steps = steps + 1
-		if StringStartsWith(StringTrimLeadingAndTrailingBlanks(GetLine()), "Section: ")
+		if GcalIsHelpHeadingLine(GetLine())
 			StopSpeech()
 			SayLine()
 			return
@@ -177,111 +258,100 @@ EndScript
 string function GcalBuildHotKeyHelpHtml()
 var string h =
 	"<h1>Google Calendar Keyboard Command Reference - Google Workspace for JAWS " + gcalVersion + "</h1>" +
-	"<p>Google Workspace for JAWS is an independently developed collection of native JAWS script enhancements that brings a fast, Microsoft Outlook-inspired desktop calendar experience to Google Calendar. It is not affiliated with Google, Microsoft, or Freedom Scientific.</p>" +
-	"<p><strong>Navigating this help:</strong> Press <strong>H</strong> or <strong>Shift+H</strong> to move between headings, <strong>JAWS Key+F6</strong> for the Headings List, <strong>Up/Down Arrow</strong> or <strong>Say All (JAWS Key+Down)</strong> to read, <strong>Ctrl+F</strong> to search this help, and <strong>Escape</strong> to close and return to Google Calendar. Press <strong>Alt+Shift+F1</strong> anytime in Calendar to open the 12-chapter Help Center.</p>" +
+	"<p>Google Calendar for JAWS is designed to feel like a desktop calendar. You can arrow through your appointments, press Enter to read the details, and press Control+N whenever you want to add a new appointment.</p>" +
+	"<p>Use Down Arrow and Up Arrow to read this guide one line at a time. Press H to jump to the next section, Shift+H to go back a section, or Escape at any time to close help.</p>" +
 	"<nav aria-label=\"Table of Contents\"><h2>Table of Contents</h2><ul>" +
-	"<li><a href=\"#everyday\">Everyday Commands at a Glance</a></li>" +
-	"<li><a href=\"#context\">Context-Dependent Shortcuts</a></li>" +
-	"<li><a href=\"#views\">Calendar Views and Date Navigation</a></li>" +
-	"<li><a href=\"#events\">Navigating and Reading Appointments</a></li>" +
-	"<li><a href=\"#editor\">Creating, Editing, and Saving Appointments</a></li>" +
-	"<li><a href=\"#fields\">Direct Field Jumps and Advanced Options</a></li>" +
-	"<li><a href=\"#meetings\">Invitations, RSVP, and Online Meetings</a></li>" +
-	"<li><a href=\"#help\">Launcher, Help, and Diagnostics</a></li>" +
+	"<li><a href=\"#everyday\">The Basics to Get Started</a></li>" +
+	"<li><a href=\"#views\">Switching Views and Moving Between Dates</a></li>" +
+	"<li><a href=\"#events\">Finding and Reading Appointments</a></li>" +
+	"<li><a href=\"#editor\">Creating and Editing an Appointment</a></li>" +
+	"<li><a href=\"#fields\">Jumping Straight to Appointment Fields</a></li>" +
+	"<li><a href=\"#meetings\">Replying to Invitations and Joining Meetings</a></li>" +
+	"<li><a href=\"#help\">Help, Training, and Settings</a></li>" +
 	"</ul></nav>"
 
 h = h +
-	"<h2 id=\"everyday\">Everyday Commands at a Glance</h2><ul>" +
-	"<li><strong>Up / Down Arrow</strong> (Calendar grid): Move between visible appointments with single-spoken titles, times, and positions.</li>" +
-	"<li><strong>Enter</strong> (Calendar grid): Open Appointment Details in a fast native restricted Virtual Cursor reader.</li>" +
-	"<li><strong>Ctrl+N</strong> (Calendar grid): Create a new appointment with focus directly in the Title field.</li>" +
-	"<li><strong>Tab / Shift+Tab</strong> (Appointment editor): Move through streamlined Outlook field order (Alt+Shift+T toggles full native order).</li>" +
-	"<li><strong>Ctrl+S or Ctrl+Enter</strong> (Appointment editor): Save and close with positive Google Calendar confirmation.</li>" +
-	"<li><strong>Escape</strong> (Anywhere): Close Event Details, Search, Go to Date, or an untouched editor immediately; prompts Keep / Save / Discard if modified.</li>" +
-	"<li><strong>Alt+Shift+D</strong> (Calendar grid): Announce a Schedule Briefing (double-press opens a full list).</li>" +
-	"<li><strong>Alt+Shift+N / Alt+Shift+J</strong>: Jump to your next upcoming appointment, then join its online meeting link.</li>" +
-	"<li><strong>Alt+Shift+F1</strong>: Open the 12-chapter Google Workspace for JAWS Help Center.</li>" +
-	"<li><strong>Alt+Shift+F2</strong>: Open the 10-lesson Interactive Learning Center (Safe Practice Mode).</li>" +
+	"<h2 id=\"everyday\">The Basics to Get Started</h2>" +
+	"<p>These everyday commands cover reading your schedule and creating new appointments.</p><ul>" +
+	"<li>To move to the next appointment on screen, press Down Arrow.</li>" +
+	"<li>To move to the previous appointment, press Up Arrow.</li>" +
+	"<li>To read the full details of the current appointment, press Enter.</li>" +
+	"<li>To close the details and return to your calendar, press Escape.</li>" +
+	"<li>To create a new appointment, press Control+N.</li>" +
+	"<li>To save an appointment you are editing, press Control+S.</li>" +
+	"<li>To hear a quick summary of your visible schedule, press Alt+Shift+D.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"context\">Context-Dependent Shortcuts</h2>" +
-	"<p>Alt+1 through Alt+5 perform different actions on the Calendar grid versus inside the Appointment Editor:</p><ul>" +
-	"<li><strong>On the Calendar grid:</strong> Alt+1 (Day), Alt+2 (Week), Alt+3 (Month), Alt+4 (4-Day), and Alt+5 (Schedule) switch calendar views.</li>" +
-	"<li><strong>Inside the Appointment Editor:</strong> Alt+1 through Alt+9 jump directly to Title, Start Date, Start Time, End Time, Location, Guests, Description, End Date, and All Day.</li>" +
+	"<h2 id=\"views\">Switching Views and Moving Between Dates</h2><ul>" +
+	"<li>To switch to Day view, press Alt+1.</li>" +
+	"<li>To switch to Week view, press Alt+2.</li>" +
+	"<li>To switch to Month view, press Alt+3.</li>" +
+	"<li>To switch to 4-Day view, press Alt+4.</li>" +
+	"<li>To switch to Schedule view, press Alt+5.</li>" +
+	"<li>To move forward to the next day, week, or month, press Page Down or Control+Right Arrow.</li>" +
+	"<li>To move back to the previous day, week, or month, press Page Up or Control+Left Arrow.</li>" +
+	"<li>To jump back to Today, press Alt+Home or Control+Shift+T.</li>" +
+	"<li>To jump to a specific date, press Control+G, type the date, and press Enter.</li>" +
+	"<li>To search your calendar, press Control+E, type a keyword, and press Enter.</li>" +
+	"<li>To show or hide individual calendars, press Alt+Shift+C.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"views\">Calendar Views and Date Navigation</h2>" +
-	"<p>Virtual PC Cursor stays off automatically on the Calendar grid. Enable Keyboard Shortcuts once in Google Calendar Settings.</p><ul>" +
-	"<li><strong>Alt+1 / Alt+2 / Alt+3 / Alt+4 / Alt+5</strong>: Switch to Day, Week, Month, 4-Day, or Schedule (Agenda) view.</li>" +
-	"<li><strong>Page Up or Ctrl+Left Arrow</strong>: Move to the previous day, week, or month period.</li>" +
-	"<li><strong>Page Down or Ctrl+Right Arrow</strong>: Move to the next day, week, or month period.</li>" +
-	"<li><strong>Alt+Home or Ctrl+Shift+T</strong>: Jump directly to Today.</li>" +
-	"<li><strong>Ctrl+G (Go to Date)</strong>: Opens Go to Date; type a date and press Enter, or Escape to cancel.</li>" +
-	"<li><strong>Ctrl+E (Search Calendar)</strong>: Focuses Calendar search; type keywords and press Enter, or Escape to return to your calendar.</li>" +
-	"<li><strong>Alt+Shift+D (Schedule Briefing)</strong>: Speaks a summary of visible appointments (press twice quickly to read the complete list in Virtual Viewer).</li>" +
-	"<li><strong>Alt+Shift+N (Next Upcoming Appointment)</strong>: Jumps directly to your next upcoming event.</li>" +
-	"<li><strong>Alt+Shift+C (Show or Hide Calendars)</strong>: Opens the Google Calendars visibility picker; press Enter on any calendar to toggle Shown or Hidden.</li>" +
+	"<h2 id=\"events\">Finding and Reading Appointments</h2><ul>" +
+	"<li>To jump to the first appointment in the current view, press Home.</li>" +
+	"<li>To jump to the last appointment in the current view, press End.</li>" +
+	"<li>To pick from a full list of all visible appointments, press Right Arrow or Alt+Shift+E.</li>" +
+	"<li>To jump straight to your next upcoming appointment, press Alt+Shift+N.</li>" +
+	"<li>To hear a briefing of your schedule, press Alt+Shift+D. Press it twice quickly to read the full list in Virtual Viewer.</li>" +
+	"<li>To copy the meeting link or event details to your clipboard, press Alt+Shift+Y.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"events\">Navigating and Reading Appointments</h2><ul>" +
-	"<li><strong>Up Arrow / Down Arrow</strong>: Move to the previous or next visible appointment chronologically.</li>" +
-	"<li><strong>Home / End</strong>: Jump to the first or last visible appointment in the current view.</li>" +
-	"<li><strong>Right Arrow or Alt+Shift+E (Appointment Chooser)</strong>: Opens an accessible dialog listing all visible appointments so you can jump directly to any event.</li>" +
-	"<li><strong>Enter (Open Appointment Details)</strong>: Opens Event Details in a restricted Virtual PC Cursor reader so unrelated calendar chrome is excluded. Read with Up/Down Arrow or Say All.</li>" +
-	"<li><strong>Alt+Shift+Y (Copy Meeting Link or Details)</strong>: Copies the online meeting link or event details to the clipboard.</li>" +
-	"<li><strong>Escape (Close Details)</strong>: Closes Event Details and restores focus to your originating appointment on the grid.</li>" +
+	"<h2 id=\"editor\">Creating and Editing an Appointment</h2>" +
+	"<p>When you create or edit an appointment, Tab moves cleanly through only the fields you actually need, skipping extra web clutter.</p><ul>" +
+	"<li>To create a new appointment, press Control+N. Focus starts in the Title box so you can type right away.</li>" +
+	"<li>To edit the current appointment, press Control+Shift+E.</li>" +
+	"<li>To move to the next field, press Tab. Press Shift+Tab to move to the previous field.</li>" +
+	"<li>To switch between streamlined Tab order and Google Calendar's full Tab order, press Alt+Shift+T.</li>" +
+	"<li>To save your appointment, press Control+S or Control+Enter.</li>" +
+	"<li>To close the editor, press Escape. If you made changes, JAWS will ask whether to keep editing, save, or discard them.</li>" +
+	"<li>To delete the selected appointment, press Delete or Control+D.</li>" +
+	"<li>To undo your last calendar action, press Alt+Shift+U.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"editor\">Creating, Editing, and Saving Appointments</h2>" +
-	"<p>Google Calendar's web editor contains dozens of incidental controls. Streamlined Tab navigation moves cleanly through the essential Outlook appointment fields while preserving native autocomplete, pickers, and rich-text editing.</p><ul>" +
-	"<li><strong>Ctrl+N (New Appointment)</strong>: Opens a new appointment focused directly in the Title field so you can type immediately.</li>" +
-	"<li><strong>Ctrl+Shift+E (Edit Appointment)</strong>: Opens the selected or currently viewed appointment in the editor while preserving all existing values.</li>" +
-	"<li><strong>Tab / Shift+Tab (Streamlined Outlook Field Order)</strong>: Moves forward or backward through: <em>Title -> Start Date -> Start Time -> End Date -> End Time -> All Day -> Location -> Guests -> Description -> Save -> Title</em>. Start Time and End Time are skipped automatically when All Day is checked.</li>" +
-	"<li><strong>Alt+Shift+T (Toggle Full Native Tab Order)</strong>: Switches between Streamlined Outlook Tab Order and Google Calendar's full native Tab order so every native control remains reachable.</li>" +
-	"<li><strong>Ctrl+S or Ctrl+Enter (Save and Close)</strong>: Saves the appointment, waits for positive Google Calendar confirmation, preserves recurring-event or guest-invitation dialogs if shown, and returns focus to your calendar.</li>" +
-	"<li><strong>Escape (Smart Cancel)</strong>: Closes immediately with no prompt if you made no changes; prompts Keep Editing / Save / Discard if you modified any field.</li>" +
-	"<li><strong>Delete or Ctrl+D (Delete Appointment)</strong>: Deletes the selected appointment while preserving Google Calendar's recurring-event confirmation dialog.</li>" +
-	"<li><strong>Alt+Shift+U (Undo)</strong>: Activates Google Calendar's Undo button when available.</li>" +
+	"<h2 id=\"fields\">Jumping Straight to Appointment Fields</h2>" +
+	"<p>While inside an appointment editor, you can jump directly to any field without pressing Tab repeatedly.</p><ul>" +
+	"<li>To jump to the Title, press Alt+1.</li>" +
+	"<li>To jump to the Start Date, press Alt+2.</li>" +
+	"<li>To jump to the Start Time, press Alt+3.</li>" +
+	"<li>To jump to the End Time, press Alt+4.</li>" +
+	"<li>To jump to the Location, press Alt+5.</li>" +
+	"<li>To jump to Guests, press Alt+6.</li>" +
+	"<li>To jump to the Description, press Alt+7.</li>" +
+	"<li>To jump to the End Date, press Alt+8.</li>" +
+	"<li>To jump to the All Day checkbox, press Alt+9.</li>" +
+	"<li>To open Advanced Options such as Repeat, Notifications, or Google Meet, press Alt+0 or Alt+Shift+O.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"fields\">Direct Field Jumps and Advanced Options</h2>" +
-	"<p>Inside the Appointment Editor, jump directly to any field at any time without pressing Tab repeatedly:</p><ul>" +
-	"<li><strong>Alt+1</strong>: Event Title.</li>" +
-	"<li><strong>Alt+2</strong>: Start Date (type directly, for example Apr 15, 2026).</li>" +
-	"<li><strong>Alt+3</strong>: Start Time (type directly, for example 2:30pm, or press Down Arrow).</li>" +
-	"<li><strong>Alt+4</strong>: End Time.</li>" +
-	"<li><strong>Alt+5</strong>: Location.</li>" +
-	"<li><strong>Alt+6</strong>: Guests / Attendees.</li>" +
-	"<li><strong>Alt+7</strong>: Description.</li>" +
-	"<li><strong>Alt+8</strong>: End Date (for multiday appointments).</li>" +
-	"<li><strong>Alt+9</strong>: All Day checkbox (Space toggles All Day on or off).</li>" +
-	"<li><strong>Alt+0 or Alt+Shift+O (Advanced Options)</strong>: Opens an accessible chooser for Recurrence / Repeat, Google Meet conferencing, Calendar selection, Notifications, Availability (Busy/Free), Visibility, Time Zone, Attachments, Guest Permissions, and Event Color.</li>" +
+	"<h2 id=\"meetings\">Replying to Invitations and Joining Meetings</h2><ul>" +
+	"<li>To reply Yes, No, or Maybe to a meeting invitation, press Alt+Shift+R.</li>" +
+	"<li>To join the online meeting link for the current appointment, press Alt+Shift+J.</li>" +
+	"<li>To copy the online meeting link to your clipboard, press Alt+Shift+Y.</li>" +
 	"</ul>"
 
 h = h +
-	"<h2 id=\"meetings\">Invitations, RSVP, and Online Meetings</h2><ul>" +
-	"<li><strong>Alt+Shift+R (RSVP)</strong>: Opens a Yes / No / Maybe chooser for the selected or open meeting invitation.</li>" +
-	"<li><strong>Alt+Shift+J (Join Meeting)</strong>: Opens the online meeting link (Google Meet, Zoom, Microsoft Teams, etc.) for the selected or open appointment.</li>" +
-	"<li><strong>Alt+Shift+Y (Copy Meeting Link)</strong>: Copies the meeting link or event details to the clipboard.</li>" +
+	"<h2 id=\"help\">Help, Training, and Settings</h2><ul>" +
+	"<li>To hear help for where you are right now, press JAWS Key+F1.</li>" +
+	"<li>To open the full 12-chapter Help Center, press Alt+Shift+F1, or press JAWS Key+F1 twice quickly.</li>" +
+	"<li>To practice Calendar commands safely without changing your real schedule, press Alt+Shift+F2.</li>" +
+	"<li>To open the Google Workspace Launcher, press Control+Alt+Shift+G.</li>" +
+	"<li>To open a new browser window, press Control+Alt+N.</li>" +
+	"<li>To temporarily pause or resume these Calendar scripts, press Alt+Shift+L.</li>" +
+	"<li>To hear the script version and diagnostic status, press Control+Shift+F12.</li>" +
 	"</ul>"
-
-h = h +
-	"<h2 id=\"help\">Launcher, Help, and Diagnostics</h2><ul>" +
-	"<li><strong>Alt+Shift+F1 (Interactive Help Center)</strong>: Opens the 12-chapter Help Center directly.</li>" +
-	"<li><strong>JAWS Key+F1 (Context-Sensitive Help)</strong>: Opens focused help for your exact current Calendar view or appointment field.</li>" +
-	"<li><strong>JAWS Key+H (Keyboard Command Reference)</strong>: Opens this complete Calendar keyboard reference.</li>" +
-	"<li><strong>Ctrl+Alt+Shift+G (Workspace Launcher)</strong>: Opens the optional Google Workspace Launcher.</li>" +
-	"<li><strong>Ctrl+Alt+N (New Browser Window)</strong>: Opens a new browser window while keeping Ctrl+N for New Appointment.</li>" +
-	"<li><strong>Alt+Shift+L (Suspend or Resume Scripts)</strong>: Temporarily pauses or re-enables Google Calendar scripts.</li>" +
-	"<li><strong>Ctrl+Shift+F12 (Diagnostic Status)</strong>: Speaks the loaded version, domain, and cursor state.</li>" +
-	"</ul>" +
-	"<p><strong>Close this help:</strong> Press <strong>Escape</strong> to return to Google Calendar. For the full offline manual with 24 tutorials, open <code>docs\\USER_GUIDE.html</code>.</p>"
-
 return h
 EndFunction
 
@@ -431,14 +501,19 @@ endIf
 EndFunction
 
 Script GcalWorkspaceLauncher ()
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+var string frLabel = "Diagnostics - Enable Flight Recorder"
+if frOn frLabel = "Diagnostics - Disable Flight Recorder (Currently ON)" endIf
 var string items =
 	"Mail (Gmail)|" +
 	"Calendar (Google Calendar)|" +
 	"Contacts (Google Contacts)|" +
 	"Drive (Google Drive)|" +
 	"Tasks (Google Tasks)|" +
+	"Chat (Google Chat and Spaces)|" +
 	"Updates - Check for Updates (GitHub)|" +
-	"Help - Open Full User Guide"
+	"Help - Open Full User Guide|" +
+	frLabel
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gcalVersion + " - Launcher", false)
 if choice == 1
 	GcalOpenUrlOrFile("https://mail.google.com")
@@ -451,9 +526,19 @@ elif choice == 4
 elif choice == 5
 	GcalOpenUrlOrFile("https://tasks.google.com")
 elif choice == 6
-	GcalCheckForUpdates()
+	GcalOpenUrlOrFile("https://chat.google.com")
 elif choice == 7
+	GcalCheckForUpdates()
+elif choice == 8
 	GcalOpenUserGuide()
+elif choice == 9
+	if frOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		Say("Flight recorder disabled.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
+	endIf
 endIf
 EndScript
 
@@ -601,7 +686,12 @@ else
 		"<p>Version " + gcalVersion + " - Strictly script-only deployment with integrated semantic HTML Help Center, offline HTML manual (<code>docs\\USER_GUIDE.html</code>), and optional Workspace Launcher. Not affiliated with Google, Microsoft, or Freedom Scientific.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this window.</p>"
 endIf
-GcalShowHtmlHelp(title, body)
+gsGcalPendingHelpTitle = title
+gsGcalPendingHelpBody = body
+if giGcalPendingHelpTimer
+	UnScheduleFunction(giGcalPendingHelpTimer)
+endIf
+giGcalPendingHelpTimer = ScheduleFunction("GcalOpenPendingHtmlHelp", 4)
 EndFunction
 
 Script GcalHelpCenter ()

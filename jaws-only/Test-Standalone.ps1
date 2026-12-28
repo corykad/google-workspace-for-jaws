@@ -16,11 +16,11 @@ $scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'Gmai
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
 Assert-Equal ($source.Contains('int function GfjIsEmailPreviewPadding(string line)') -and $source.Contains('code == 847 || code == 173') -and $source.Contains('return paddingMarks >= 2')) $true 'Native email preview padding recognizes repeated invisible grapheme joiners and soft hyphens'
 Assert-Equal ($source.Contains('if !gbGfjReaderHasPreviewPadding || gbGfjSuspended') -and $source.Contains('GfjMovePastEmailPreviewPadding(-1)') -and $source.Contains('GfjMovePastEmailPreviewPadding(1)')) $true 'Both physical reader arrows use padding handling only for the verified native preheader body'
-$auditPath = Join-Path $PSScriptRoot 'Run-GmailAudit.ps1'; $audit = if (Test-Path -LiteralPath $auditPath -PathType Leaf) { Get-Content $auditPath -Raw } else { $null }
-if ($audit) { $null = [scriptblock]::Create($audit) }
-if ($audit) { Assert-Equal ($audit.Contains('31e_UIA_Cleanup_Discard')) $false 'Never discard an arbitrary visible draft' }
-if ($audit) { Assert-Equal ([regex]::Matches($audit, '-match \$auditSubject').Count) 3 'All draft row checks use the current audit subject' }
-if ($audit) { Assert-Equal ($audit.Contains('if (!$disc -or $afterDiscRep.ControlType')) $true 'Stop after an unsuccessful inline discard' }
+$audit = Get-Content (Join-Path $PSScriptRoot 'Run-GmailAudit.ps1') -Raw
+$null = [scriptblock]::Create($audit)
+Assert-Equal ($audit.Contains('31e_UIA_Cleanup_Discard')) $false 'Never discard an arbitrary visible draft'
+Assert-Equal ([regex]::Matches($audit, '-match \$auditSubject').Count) 3 'All draft row checks use the current audit subject'
+Assert-Equal ($audit.Contains('if (!$disc -or $afterDiscRep.ControlType')) $true 'Stop after an unsuccessful inline discard'
 Assert-Equal ($source -match '(?s)if !root && giGfjAttempts > 1\s+;[^\n]+\s+giGfjAttempts = giGfjAttempts - 1\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 4\)\s+return\s+endIf\s+GfjCancelJob\(\)\s+if !root \|\| GfjDraftKey\(root\) != gsGfjDraftControlID') $true 'Retry missing document before rechecking draft identity'
 Assert-Equal ($source -match '(?s)if bodyHint && StringContains\(line, bodyHint\)\s+done = true\s+elif StringContains\(line, "more message options"') $true 'Body text wins over header keywords'
 Assert-Equal ($source.Contains('stepsAfterHeader')) $false 'Do not advance past unmatched body text'
@@ -44,10 +44,26 @@ Assert-Equal ($source -match '(?s)int function GfjFastUiaArrow\(int step\)(?:(?!
 Assert-Equal ($source -match '(?s)int function GfjCheckConversationHeading\(\)\s+if GfjHandleInstantDeleteFocus\(\) return true endIf(?:(?!GfjInEditor).)*if subtype == wt_row return false endIf') $true 'GfjCheckConversationHeading runs instant-delete focus first and exits immediately on wt_row without UIA or disk checks'
 Assert-Equal ($source.Contains('var int onRow = (liveFocus && (liveFocus.ariaRole == "row" || liveFocus.controlType == UIA_DataItemControlTypeId))') -and $source.Contains('if !onRow') -and $source.Contains('GfjStartJob(gfjResumeList)')) $true 'Draft close checks live UIA row focus and recovers Inbox via gfjResumeList when Compose drops focus to Group/Document'
 Assert-Equal ($source.Contains('GetObjectSubtypeCode() == wt_groupBox && StringIsBlank(GetObjectName())')) $true 'Plain list navigation recovers focus from empty wrapper Group as well as wt_document'
-if ($audit) { Assert-Equal ([regex]::Matches($audit, '(?m)^\s+Confirm-AuditUndo \$target').Count) 3 'Archive and both delete bindings verify restoration' }
-if ($audit) { Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $true 'Permanent draft dialog identifies this run' }
-if ($audit) { }
-Assert-Equal ($source.Contains('Gmail standalone 1.3.0 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ([regex]::Matches($audit, '(?m)^\s+Confirm-AuditUndo \$target').Count) 3 'Archive and both delete bindings verify restoration'
+Assert-Equal ($audit.Contains('$rDelGo.After.Title.Contains($auditSubject)')) $true 'Permanent draft dialog identifies this run'
+# Exercise restoration checks with synthetic rows, without initializing UIA or JAWS.
+& {
+    $ast = [scriptblock]::Create($audit).Ast
+    $fn = $ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Confirm-AuditUndo'}, $true)
+    . ([scriptblock]::Create($fn.Extent.Text))
+    function Log($line) {}
+    function Get-AuditRows { 'first','restored' }
+    Confirm-AuditUndo 'restored'
+    $rejected = $false
+    try { Confirm-AuditUndo 'missing' } catch { $rejected = $true }
+    Assert-Equal $rejected $true 'Stop when Undo did not restore the target'
+}
+Assert-Equal ($source.Contains('if GetFocus() != ghGfjReaderBodyDocument || !IsVirtualDocumentViewRestricted()')) $true 'GfjFindLineInRestrictedBuffer aborts immediately if focus leaves Gmail for Electron/other apps'
+Assert-Equal ($source.Contains('if giGfjNativeVerifyTimer') -and $source.Contains('GfjCancelJob()')) $true 'GfjOnAutoFinish cancels pending timers and jobs on app switch'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?GcalCancelJob\(\)') $true 'Calendar AutoFinishEvent cancels pending timers and jobs on app switch'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGconVpcOffTimer.*?GconCancelJob\(\)') $true 'Contacts AutoFinishEvent cancels pending timers and jobs on app switch'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'chat\GchatCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGchatVpcTimer.*?GchatCancelJob\(\)') $true 'Chat AutoFinishEvent cancels pending timers and jobs on app switch'
+Assert-Equal ($source.Contains('Gmail standalone 1.4.0 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -89,6 +105,32 @@ Assert-Equal ($source -match '(?s)\(!gsGfjSearchReturningPath \|\| GetDocumentPa
 Assert-Equal ($source -match 'privatePath = "opaque:" \+ GfjRvOpaqueHash\(gsGfjComposeOriginPath\) endIf\s+IniWriteString\("NativeOrigin", "Path", privatePath,') $true 'Compose origin cannot write a Gmail search query to the INI through its document path'
 Assert-Equal ($source.Contains('int function GfjMoveByBtb(')) $true 'GmailList.jss syncs Gmail btb cursor via GfjMoveByBtb on Home/End/PageUp/PageDown so native Enter opens the exact focused row'
 Assert-Equal ($source.Contains('int function GfjFastExtendArrow(int step)') -and $source.Contains('int function GfjFastKeepArrow(int step)')) $true 'Shift+Up/Down and Ctrl+Up/Down use instant direct UIA selection without FSXMLDOM polling'
+# Retry guards prevent expensive confirmed-send and document searches on adjacent timer ticks.
+Assert-Equal ($source -match '(?s)if giGfjJob == gfjReadConversation \|\| giGfjJob == gfjVerifyMessage\s+var int readerDocAge = GetTickCount\(\) - giGfjLastReaderFullDocAt.*?readerDocAge < 400.*?ScheduleFunction\("GfjRunJob", 4\).*?return.*?giGfjLastReaderFullDocAt = GetTickCount\(\).*?GetFSXMLDomDocUnrestricted\(\)') $true 'Reader focus rescheduling cannot repeat full-document reads within 400 ms'
+$calendarActionSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
+$calendarEditorResult = [regex]::Match($calendarActionSource, '(?ms)^void function GcalHandleEditorAction\(.*?^EndFunction').Value
+Assert-Equal ($calendarEditorResult -ne '' -and $calendarEditorResult -notmatch 'GcalStartJob\(gcalJobConfirm(?:Save|Cancel)Done, \d+, 1\)') $true 'Calendar dialog results cannot schedule a full document read on the next tick'
+$draftContainerRunner = [regex]::Match($source, '(?ms)^object function GfjUiaDraftContainer\(\).*?^EndFunction').Value
+Assert-Equal ($draftContainerRunner -match 'while container && depth < 18' -and $draftContainerRunner -match 'if subjEl return container endIf' -and $draftContainerRunner -match 'fallbackBodyContainer = container' -and $draftContainerRunner -notmatch 'if subjEl \|\| \(bodyEl') $true 'Draft container continues searching for an outer Subject while preserving body fallback'
+$draftChoiceRunner = [regex]::Match($source, '(?ms)^void function GfjApplyDraftChoice\(\).*?^EndFunction').Value
+Assert-Equal ($draftChoiceRunner -match 'ScheduleFunction\("GfjRunJob", 4\)') $true 'Draft choice spaces unrestricted document retries'
+Assert-Equal ($source -match '(?s)if didFullDocumentRead \|\| giGfjJob == gfjDraftActivate \|\| giGfjJob == gfjDraftField\s+giGfjTimer = ScheduleFunction\("GfjRunJob", 4\)') $true 'Gmail jobs space full document, draft activation and field lookup retries'
+$sendRunner = [regex]::Match($source, '(?ms)^int function GfjRunConfirmedSend\(\).*?^EndFunction').Value
+Assert-Equal ($sendRunner -match '(?s)giGfjAttempts <= 28.*?giGfjAttempts % 5.*?GfjInvokeUiaDraftButton' -and $sendRunner -match 'giGfjAttempts % 5.*?!GfjUiaDraftContainer') $true 'Confirmed send spaces UIA searches and retains a bounded timeout'
+foreach ($retryComponent in @(@('calendar\GcalCore.jss','Gcal'), @('contacts\GconCore.jss','Gcon'))) {
+    $retrySource = Get-Content -LiteralPath (Join-Path $PSScriptRoot $retryComponent[0]) -Raw
+    $retryRunner = [regex]::Match($retrySource, '(?s)void function ' + $retryComponent[1] + 'RunJob\(\).*?EndFunction').Value
+    Assert-Equal ($retryRunner -ne '' -and $retryRunner -notmatch ('ScheduleFunction\("' + $retryComponent[1] + 'RunJob", [12]\)')) $true "$($retryComponent[1]) job spaces document retries"
+    if ($retryComponent[1] -eq 'Gcal') { Assert-Equal ($retryRunner -match '(?s)if giGcalJob == gcalJobDetailsPosition.*?return\s+endIf\s+var object doc = GcalDoc\(\)') $true 'Calendar detail positioning avoids an unrestricted document read' }
+    if ($retryComponent[1] -eq 'Gcon') { Assert-Equal ($retryRunner -notmatch 'GconStartJob\(gconJobReturnList, 25, 1\)') $true 'Discard return cannot schedule another full document read on the next tick' }
+}
+
+$calendarJobSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw
+$contactsJobSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconCore.jss') -Raw
+Assert-Equal ($calendarJobSource -match '(?s)gcalJobNewEvent\s+var object titleNode = Null\(\)\s+if doc titleNode = doc.selectSingleNode') $true 'Calendar never queries a missing accessibility document'
+Assert-Equal ($calendarJobSource -match 'giGcalAttempts = giGcalAttempts - 4' -and $calendarJobSource -notmatch '(?s)GcalActivateNodeByID\(GcalAttr\((?:cancelDiscardBtn|discardBtn), "fsID"\)\)\s+giGcalAttempts') $true 'Calendar discard retries spend the common budget and always reach timeout cleanup'
+Assert-Equal ($contactsJobSource -match 'void function GconRunJob\(\)\s+giGconTimer = 0\s+if !giGconJob return endIf' -and $contactsJobSource -match 'giGconAttempts = giGconAttempts - 2') $true 'Contacts stale jobs return before snapshot and retry budget retains original duration'
+Assert-Equal ($sendRunner -match 'if gbGfjSendStatusObserved' -and ([regex]::Matches($sendRunner,'GfjFinishDraftAction\(gfjPromptSend, 2\)').Count -eq 1)) $true 'A disappeared draft cannot independently produce a successful send receipt'
 $compatSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailCompat.jss') -Raw
 $managerSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
 Assert-Equal ($source.Contains('int function GfjRestoreReturnFocus()') -and $source.Contains('void function GfjOnAutoFinish()') -and $source.Contains('int function GfjGetVirtualLineNumber()') -and $source.Contains('int function GfjRestoreSavedVirtualLine(int targetLine, string targetText)') -and $source.Contains('GotoLineNumber(targetLine)') -and $source.Contains('int function GfjHasOpenDraft(object ByRef doc)') -and $source.Contains('int function GfjFocusOpenDraftBody(object ByRef doc)') -and $source.Contains('if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)') -and $compatSource.Contains('GfjOnAutoFinish()') -and $managerSource.Contains('GfjOnAutoFinish()')) $true 'Structural - application return, saved-line and draft helpers are present'
@@ -102,6 +144,9 @@ Assert-Equal ($managerSource.Contains('if GfjHandleInstantDeleteFocus() || GfjQu
 Assert-Equal ($source.Contains('void function GfjRefocusBtbZeroShift()') -and $source.Contains('object function GfjFindSurvivingUiaSibling(') -and $source.Contains('var int rapidDocDelete')) $true 'Delete pre-captures surviving UIA sibling, uses net-zero jk/kj btb refocus, and supports rapid delete during brief RootWebArea redraws'
 Assert-Equal ($source.Contains('int function GfjIsSendConfirmSkipped()') -and $source.Contains('int function GfjLaunchSendConfirmDialog(') -and $source.Contains('int function GfjConsumePendingSendConfirm()') -and $source.Contains('int function GfjRunConfirmedSend()') -and $source.Contains('int function GfjShowBuiltinSendPrompt()') -and $source.Contains('gbGfjConfirmPsBlocked') -and $source.Contains('void function GfjCheckSendConfirmResult()') -and ($source -match '(?im)^Script\s+GfjToggleConfirmSend\s*\(')) $true 'Confirm-send dialog supports persistent Do not show again preference, reload-safe result handoff, PowerShell-blocked built-in fallback, and Alt+Shift+C toggle'
 Assert-Equal ($source.Contains('void function GfjArmSendFeedback()') -and $source.Contains('gbGfjSendFeedbackQuiet') -and $source.Contains('giGfjJob == gfjSendConfirmed') -and $source.Contains('StringStartsWith(text, "sending")')) $true 'Structural - send feedback suppression hooks are present'
+$confirmPs1 = Join-Path $PSScriptRoot 'GmailConfirmSend.ps1'
+Assert-Equal (Test-Path -LiteralPath $confirmPs1 -PathType Leaf) $true 'GmailConfirmSend.ps1 exists'
+$null = [scriptblock]::Create((Get-Content -LiteralPath $confirmPs1 -Raw))
 $issText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
 Assert-Equal (!$issText.Contains('powershell.exe') -and !$issText.Contains('.ps1') -and $issText.Contains('InstalledVersion.txt')) $true 'Unified installer is 100% native zero-PowerShell and records InstalledVersion.txt'
 $gfjSharedGlobalSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjRvShared.jss') -Raw
@@ -141,6 +186,7 @@ Assert-Equal $issVer $mgrVer 'GoogleWorkspaceForJAWS.iss MyAppVersion matches Ma
 Assert-Equal ($source.Contains("Gmail standalone $mgrVer diagnostic.") -and $source.Contains("Google Workspace for JAWS $mgrVer")) $true 'Gmail scripts match Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw).Contains("gcalVersion = `"$mgrVer`"")) $true 'Calendar GcalCore.jss matches Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalHelp.jss') -Raw).Contains('Google Workspace for JAWS " + gcalVersion')) $true 'Calendar GcalHelp.jss references gcalVersion'
+Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1') -Raw).Contains("GOOGLE WORKSPACE FOR JAWS $mgrVer")) $true 'Launcher matches Manage-GmailStandalone.ps1 version'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHORTCUTS.txt') -Raw).Contains("Gmail for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CALENDAR_SHORTCUTS.txt') -Raw).Contains("Google Calendar for JAWS $mgrVer") -and (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PORTABLE_INSTALL.txt') -Raw).Contains("Google Workspace for JAWS $mgrVer")) $true 'Shortcut and portable docs match Manage-GmailStandalone.ps1 version'
 Assert-Equal ($source -match '(?s)int function GfjHandleEnter\(\).*!InHJDialog\(\) && !UserBufferIsActive\(\).*Script Enter \(\)\s+if GfjHandleEnter\(\) return endIf\s+if InHJDialog\(\) \|\| UserBufferIsActive\(\) \|\| IsVirtualPCCursor\(\)\s+PerformScript Enter\(\)\s+elif GetCurrentScriptKeyName\(\)\s+GfjObserveSearchSubmit\(\)\s+TypeCurrentScriptKey\(\)\s+else\s+TypeKey\("Enter"\)\s+endIf') $true 'Enter observes Gmail search before native submission and preserves the JAWS dialog and Chrome Profile dialog routes'
 Assert-Equal ($source -match '(?s)if gbGfjFolderOpenedFromList && ghGfjOriginDocument.*gbGfjWaitForBrowser = true\s+giGfjJob = gfjResumeList') $true 'Folder picker Cancel waits for browser focus before resuming list row'
@@ -591,7 +637,7 @@ Assert-Equal ($source.Contains('curFocus != ghGfjLearnFocus || curBrowser != ghG
 Assert-Equal ($source.Contains('IniReadString("Session", "LastWindowTitle"') -and $calSource.Contains('IniReadString("Session", "LastWindowTitle"')) $true 'Both First-Run guards silently skip existing upgraders'
 Write-Output 'PASS: Interactive Learning Center and Safe Simulation Isolation checks.'
 
-# Group 9: Google Contacts 1.3.0 structural, command drift, Help, and Safe Practice Isolation checks
+# Group 9: Google Contacts 1.4.0 structural, command drift, Help, and Safe Practice Isolation checks
 $conDir = Join-Path $PSScriptRoot 'contacts'
 $conScriptFiles = 'GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss'
 $conSource = ($conScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $conDir $_) -Raw }) -join "`r`n"
@@ -606,8 +652,9 @@ foreach ($helpFile in 'GmailHelp.jss','calendar\GcalHelp.jss','contacts\GconHelp
 }
 $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -match '=' }
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
-Assert-Equal ($conSource.Contains('gconVersion = "1.3.0"')) $true 'Google Contacts version is synchronized at 1.3.0'
+Assert-Equal ($conSource.Contains('gconVersion = "1.4.0"')) $true 'Google Contacts version is synchronized at 1.4.0'
 Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
+Assert-Equal ($conSource.Contains('"Section: "')) $false 'Google Contacts Help uses native JAWS headings instead of legacy Section: prefix'
 Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('GconFormatHelpForUserBuffer(bodyHtml)') -and $conSource.Contains('WT_HTML_HEADING1') -and $conSource.Contains('WT_HTML_HEADING2') -and $conSource.Contains('false, role, 0)') -and (-not $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
 $dropStaleFn = [regex]::Match($conSource, '(?ims)^void function GconDropStaleReaderContext\(\)(.*?)^EndFunction').Groups[1].Value
 Assert-Equal ($dropStaleFn.Contains('if InHJDialog() return endIf')) $true 'CONT-20: GconDropStaleReaderContext ignores modal JAWS dialogs so Details reader identity is preserved'
@@ -636,7 +683,6 @@ Assert-Equal ($emailFnMatch.IndexOf('CopyToClipboard') -gt $emailFnMatch.IndexOf
 # CSV structural integrity validation (prevents unquoted commas shifting columns)
 $repoRootPath = Split-Path -Parent $PSScriptRoot
 foreach ($csvRel in @('CONTACTS_TEST_MATRIX.csv', 'TEST_MATRIX.csv')) {
-    if (!(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) $csvRel) -PathType Leaf)) { continue }
     $csvFull = Join-Path $repoRootPath $csvRel
     if (Test-Path -LiteralPath $csvFull -PathType Leaf) {
         $csvLines = @(Get-Content -LiteralPath $csvFull | Where-Object { ![string]::IsNullOrWhiteSpace($_) })
@@ -658,7 +704,37 @@ foreach ($cmd in $cmdInv.contacts) {
         Assert-Equal ($conBoundScripts -contains $sc) $true "commands.json Contacts script $sc is bound in contacts.google.com.jkm"
     }
 }
-Write-Output "PASS: Google Contacts 1.3.0 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
+Write-Output "PASS: Google Contacts 1.4.0 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
+
+# Group 10: Google Chat & Spaces 1.4.0 structural, Help, Flight Recorder, packaging, and command drift checks
+$chatDir = Join-Path $PSScriptRoot 'chat'
+$chatScriptFiles = 'GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss'
+$chatSource = ($chatScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $chatDir $_) -Raw }) -join "`n"
+$chatKeymapPath = Join-Path $chatDir 'chat.google.com.jkm'
+Assert-Equal (Test-Path -LiteralPath $chatKeymapPath -PathType Leaf) $true 'chat.google.com.jkm exists'
+Assert-Equal ((Get-Content -LiteralPath $chatKeymapPath -Raw) -match '=(GchatEnter|GchatEscape|GchatMoveUp|GchatMoveDown|GchatMoveHome|GchatMoveEnd|GchatDeleteOrLeave)\b') $false 'chat.google.com.jkm never binds Enter/Escape/Arrows/Delete to custom Gchat* names (prevents Unknown script call in Chrome Address Bar)'
+Assert-Equal (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'CHAT_SHORTCUTS.txt') -PathType Leaf) $true 'CHAT_SHORTCUTS.txt exists'
+$chatBindings = Get-Content -LiteralPath $chatKeymapPath | Where-Object { $_ -match '=' }
+$chatBoundScripts = @($chatBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
+Assert-Equal ($chatSource.Contains('gchatVersion = "1.4.0"')) $true 'Google Chat version is synchronized at 1.4.0'
+$rvSharedSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjRvShared.jss') -Raw
+Assert-Equal ($rvSharedSrc.Contains('gfjGlobalVersion = "1.4.0"')) $true 'GfjRvShared global launcher version is synchronized at 1.4.0'
+Assert-Equal ($chatSource.IndexOf([char]0x2014) -lt 0) $true 'Google Chat JSL contains zero UTF-8 em-dashes'
+Assert-Equal ($chatSource.Contains('void function GchatShowHelpCenter') -and $chatSource.Contains('GchatFormatHelpForUserBuffer(bodyHtml)') -and $chatSource.Contains('WT_HTML_HEADING1') -and $chatSource.Contains('WT_HTML_HEADING2')) $true 'GchatHelp.jss implements structured native JAWS UserBuffer Help Center, TOC, and headings'
+Assert-Equal ($chatSource.Contains('Script GchatMarkBugSnapshot ()') -and $chatSource.Contains('flight-recorder.log') -and $chatSource.Contains('if giGchatFrPending > 0')) $true 'GchatCore.jss implements privacy-safe Flight Recorder with idle flush guard'
+$issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
+Assert-Equal ($issRaw.Contains('#define MyAppVersion "1.4.0"') -and $issRaw.Contains('Name: "chat";') -and $issRaw.Contains("Component = 'Chat'")) $true 'GoogleWorkspaceForJAWS.iss includes Chat component and version 1.4.0'
+$buildRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\Build-Installer.ps1') -Raw
+Assert-Equal ($buildRaw.Contains('chat.google.com.jsb') -and $buildRaw.Contains('CHAT_SHORTCUTS.txt')) $true 'Build-Installer.ps1 packages Chat binaries and CHAT_SHORTCUTS.txt'
+Assert-Equal ($cmdInv.chat.Count -ge 30) $true 'commands.json includes Google Chat command inventory'
+foreach ($cmd in $cmdInv.chat) {
+    $sc = [string]$cmd.script
+    if ($sc -and $sc -like 'Gchat*') {
+        Assert-Equal ($chatSource -match ('(?im)^Script\s+' + [regex]::Escape($sc) + '\s*\(')) $true "commands.json Chat script $sc exists in source"
+        Assert-Equal ($chatBoundScripts -contains $sc) $true "commands.json Chat script $sc is bound in chat.google.com.jkm"
+    }
+}
+Write-Output "PASS: Google Chat & Spaces 1.4.0 structural, Help, Flight Recorder, packaging, and command drift checks ($($cmdInv.chat.Count) Chat commands verified)."
 
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
@@ -689,6 +765,12 @@ try {
     New-Item -ItemType Directory -Path $pkgCon -Force | Out-Null
     foreach ($name in @('GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss', 'contacts.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $conDir $name) -Destination $pkgCon
+    }
+    $chatDir = Join-Path $PSScriptRoot 'chat'
+    $pkgChat = Join-Path $package 'chat'
+    New-Item -ItemType Directory -Path $pkgChat -Force | Out-Null
+    foreach ($name in @('GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss', 'chat.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $chatDir $name) -Destination $pkgChat
     }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
     $receiptName = if ($primaryJawsVer -eq '2027') { 'active.json' } else { "active-$primaryJawsVer-enu.json" }
@@ -809,10 +891,95 @@ try {
     }
     Write-Output 'PASS: native JAWS compilation (2026 + 2027), isolated install/update/InstallOrUpdate, edit protection, and exact rollback.'
 
+    # Google Workspace Launcher (signed powershell.exe + WinForms .ps1) syntax and keyboard/CLI functional verification.
+    $launcherScript = Join-Path $PSScriptRoot 'launcher\GoogleWorkspaceLauncher.ps1'
+    Assert-Equal (Test-Path -LiteralPath $launcherScript -PathType Leaf) $true 'GoogleWorkspaceLauncher.ps1 exists'
+    $null = [scriptblock]::Create((Get-Content -LiteralPath $launcherScript -Raw))
+    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $confirmLog = Join-Path $trial 'confirm-send-dryrun.ini'
+    $cp = Start-Process -FilePath $psExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$confirmPs1`" -ResultFile `"$confirmLog`" -DryRun" -Wait -PassThru
+    Assert-Equal $cp.ExitCode 0 'GmailConfirmSend.ps1 -DryRun exited cleanly'
+    $confirmIniText = Get-Content -LiteralPath $confirmLog -Raw
+    Assert-Equal ($confirmIniText.Contains('Send=0') -and $confirmIniText.Contains('DontShowAgain=0')) $true 'GmailConfirmSend.ps1 writes INI result cleanly'
+    foreach ($flag in @(@('-Mail', 'https://mail.google.com'), @('-Calendar', 'https://calendar.google.com'))) {
+        $flagLog = Join-Path $trial ('gwl-' + [Guid]::NewGuid().ToString('N') + '.txt')
+        $lp = Start-Process -FilePath $psExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" $($flag[0]) -DryRun -DryRunLog `"$flagLog`"" -Wait -PassThru
+        Assert-Equal $lp.ExitCode 0 "Launcher $($flag[0]) exited cleanly"
+        Assert-Equal ((Get-Content -LiteralPath $flagLog -Raw).Trim()) $flag[1] "Launcher $($flag[0]) target URL"
+    }
+    Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class GwlTestWinMsg {
+    public const uint WM_KEYDOWN = 0x0100;
+    public const uint WM_KEYUP = 0x0101;
+    public delegate bool EnumChildProc(IntPtr hwnd, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+    public static IntPtr FindListBox(IntPtr parent) {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(parent, (h, l) => {
+            var sb = new StringBuilder(128);
+            GetClassName(h, sb, sb.Capacity);
+            if (sb.ToString().IndexOf("LISTBOX", StringComparison.OrdinalIgnoreCase) >= 0) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+}
+"@ -ErrorAction SilentlyContinue
+    $launcherCases = @(
+        @{ Label = 'M hotkey'; Keys = @(0x4D); Expected = 'https://mail.google.com' },
+        @{ Label = 'C hotkey'; Keys = @(0x43); Expected = 'https://calendar.google.com' },
+        @{ Label = 'D hotkey (Drive)'; Keys = @(0x44); Expected = 'https://drive.google.com' },
+        @{ Label = 'O hotkey (Contacts)'; Keys = @(0x4F); Expected = 'https://contacts.google.com' },
+        @{ Label = 'T hotkey (Tasks)'; Keys = @(0x54); Expected = 'https://tasks.google.com' },
+        @{ Label = 'Down + Enter'; Keys = @(0x28, 0x0D); Expected = 'https://calendar.google.com' },
+        @{ Label = 'Escape cancel'; Keys = @(0x1B); Expected = '' }
+    )
+    if ($SkipLauncherKeyboard) {
+        Write-Output 'PASS: Google Workspace Launcher CLI dry runs. SKIPPED interactive Launcher keyboard checks; full suite remains required for release.'
+    } else {
+        foreach ($tc in $launcherCases) {
+            $kLog = Join-Path $trial ('gwl-k-' + [Guid]::NewGuid().ToString('N') + '.txt')
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $psExe
+            $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$launcherScript`" -DryRun -DryRunLog `"$kLog`""
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $kp = [System.Diagnostics.Process]::Start($psi)
+            try {
+                $deadline = [DateTime]::UtcNow.AddSeconds(5)
+                while ($kp.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 50; $kp.Refresh() }
+                Assert-Equal ($kp.MainWindowHandle -ne [IntPtr]::Zero) $true "Launcher window opened for $($tc.Label)"
+                Assert-Equal $kp.MainWindowTitle 'Google Workspace Launcher' "Launcher title for $($tc.Label)"
+                Start-Sleep -Milliseconds 120
+                $lbHwnd = [GwlTestWinMsg]::FindListBox($kp.MainWindowHandle)
+                Assert-Equal ($lbHwnd -ne [IntPtr]::Zero) $true "Launcher exposes native Win32 ListBox for $($tc.Label)"
+                foreach ($vk in $tc.Keys) {
+                    [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYDOWN, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
+                    [GwlTestWinMsg]::PostMessage($lbHwnd, [GwlTestWinMsg]::WM_KEYUP, [IntPtr]$vk, [IntPtr]::Zero) | Out-Null
+                    Start-Sleep -Milliseconds 70
+                }
+                Assert-Equal ($kp.WaitForExit(3500)) $true "Launcher exited after $($tc.Label)"
+                $got = if (Test-Path -LiteralPath $kLog) { (Get-Content -LiteralPath $kLog -Raw).Trim() } else { '' }
+                Assert-Equal $got $tc.Expected "Launcher $($tc.Label)"
+            } finally {
+                if (-not $kp.HasExited) { $kp.Kill() }
+            }
+        }
+        Write-Output 'PASS: Google Workspace Launcher (.ps1 via signed powershell.exe) Win32 ListBox, M/C/Down+Enter/Escape, and CLI flags.'
+    }
+    $launcherRaw = Get-Content -LiteralPath $launcherScript -Raw
+    Assert-Equal ($launcherRaw.Contains('MOD_CONTROL | GwlNative.MOD_ALT | GwlNative.MOD_SHIFT | GwlNative.MOD_NOREPEAT') -and $launcherRaw.Contains('Ctrl+Alt+Shift+G')) $true 'Launcher uses Ctrl+Alt+Shift+G and does not collide with Drive desktop search'
     Assert-Equal ($issText.Contains("RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GoogleWorkspaceForJAWSLauncher')")) $true 'Setup cleans up any legacy PowerShell launcher autostart entry'
+    Assert-Equal ($launcherRaw.Contains('RegisterHotKey') -and $launcherRaw.Contains('Show-LauncherHelp') -and $launcherRaw.Contains('Show-UpdateDialog') -and $launcherRaw.Contains('Check for Updates - U') -and $launcherRaw.Contains('Help topics') -and $launcherRaw.Contains('Open Full &User Guide') -and $launcherRaw.Contains('CONTACTS_SHORTCUTS.txt') -and $launcherRaw.Contains('Show-ProfileOptionsDialog') -and $launcherRaw.Contains('Try-FocusExistingBrowserTab') -and $launcherRaw.Contains('$Listen') -and $launcherRaw.Contains('$StopListener')) $true 'Launcher includes Win32 RegisterHotKey listener, StopListener, Check for Updates dialog, topic-based F1 Help, Profile picker, and existing-tab focus switching'
 
     # Verify 64-bit and 32-bit PowerShell JAWS detection + Inno Setup 64-bit path hygiene.
-    foreach ($issName in @('installer\GoogleWorkspaceForJAWS.iss')) {
+    foreach ($issName in @('installer\GoogleWorkspaceForJAWS.iss', 'installer\GmailForJAWS.iss')) {
         $issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot $issName) -Raw
         Assert-Equal ($issRaw.Contains('ArchitecturesInstallIn64BitMode=x64compatible') -and $issRaw.Contains('{commonpf64}') -and $issRaw.Contains('HKLM64') -and !$issRaw.Contains('{autopf64}')) $true "$issName runs in 64-bit mode and locates JAWS via HKLM64 + commonpf64 (never per-user autopf64)"
     }
@@ -837,6 +1004,15 @@ try {
     $calActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalActions.jss') -Raw
     $calEnter = [regex]::Match($calActionsRaw, '(?ims)^Script Enter\s*\(\)\s*(.*?)^EndScript').Groups[1].Value
     Assert-Equal ($calEnter.Contains('TypeCurrentScriptKey()') -and $calEnter.Contains('IsVirtualPCCursor()') -and !$calEnter.Contains('EnterKey()')) $true 'Calendar Script Enter passes physical Enter through TypeCurrentScriptKey when VPC is off'
+    $gmailActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw
+    $conActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconActions.jss') -Raw
+    $invokeBtnFn = [regex]::Match($gmailActionsRaw, '(?ims)^int function GfjInvokeUiaDraftButton\(.*?^EndFunction').Value
+    Assert-Equal ($invokeBtnFn.Contains('while container && depth < 18')) $true 'GfjInvokeUiaDraftButton matches GfjUiaDraftContainer 18-level ancestor bound'
+    $draftPromptFn = [regex]::Match($gmailActionsRaw, '(?ims)^int function GfjDraftPrompt\(.*?^EndFunction').Value
+    Assert-Equal ($draftPromptFn.Contains('if mode == gfjPromptSend && !existingDoc && GfjUiaDraftContainer()')) $true 'GfjDraftPrompt uses fast zero-XML UIA container check first on Ctrl+Enter send'
+    Assert-Equal ($gmailStandaloneRaw.Contains('GfjHasDialogAncestorFast() && GfjInEditor()') -and $gmailStandaloneRaw.Contains('GfjInEditor() || GfjInInlineDraft() || GfjHasDialogAncestorFast()')) $true 'Gmail web dialogs (such as Ctrl+K Insert Link) keep VPC off and pass Enter directly through in dialog edit fields'
+    Assert-Equal ($gmailStandaloneRaw.Contains('(GetFocus() == ghGfjReaderBodyDocument && !StringIsBlank(gsGfjNativeReaderFingerprint))')) $true 'Gmail Escape recognizes verified restricted reader even after Refresh or shell ID reassignment'
+    Assert-Equal ($calActionsRaw.Contains('Google Calendar tab is settling.') -and $calActionsRaw.Contains('Already in an event editor.') -and $conActionsRaw.Contains('Google Contacts tab is settling.') -and $gmailStandaloneRaw.Contains('Close the current draft or dialog before replying.')) $true 'Ctrl+N and Ctrl+R never leak New Window or Reload Tab while settling or inside editors'
 
     # Static JSL call-graph & prototype audit against the oldest installed JAWS baseline (prevents dangling prototypes from hiding runtime "unknown function call" errors).
     $baselineVer = @('2024', '2025', '2026', '2027') | Where-Object {
@@ -910,6 +1086,9 @@ try {
 
         $conSrcPaths = @('contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $conSrcPaths @() 'Google Contacts'
+
+        $chatSrcPaths = @('chat\GchatCore.jss', 'chat\GchatActions.jss', 'chat\GchatHelp.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        & $assertResolvedCalls $chatSrcPaths @() 'Google Chat'
 
         # Also validate every prototype injected by Manage-GmailStandalone.ps1.
         $mgrRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Manage-GmailStandalone.ps1') -Raw
@@ -1038,5 +1217,40 @@ EndScript
         }
     }
 }
+
+# Systemic safety guardrails: strict Chrome_RenderWidgetHostHWND whitelist, post-DOM focus re-check,
+# deferred Help Center activation, VPC-off guard UserBuffer bailouts, and zero-blank-line Help rendering.
+foreach ($appGuard in @(
+    @('GmailStandalone.jss', 'int function GfjInGmail()'),
+    @('calendar\GcalCore.jss', 'int function GcalInCalendar()'),
+    @('contacts\GconCore.jss', 'int function GconInContacts()'),
+    @('chat\GchatCore.jss', 'int function GchatInChat()')
+)) {
+    $rawGuard = Get-Content -LiteralPath (Join-Path $PSScriptRoot $appGuard[0]) -Raw
+    $fnBody = [regex]::Match($rawGuard, '(?ims)^' + [regex]::Escape($appGuard[1]) + '(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($fnBody.Contains('GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND"')) $true "$($appGuard[0]) enforces strict Chrome_RenderWidgetHostHWND whitelist"
+}
+foreach ($vpcGuard in @(
+    @('GmailStandalone.jss', 'void function GfjRunVpcOffGuard()', 'gbGfjHelpViewerActive'),
+    @('calendar\GcalCore.jss', 'void function GcalRunVpcOffGuard()', 'gbGcalHelpViewerActive'),
+    @('contacts\GconCore.jss', 'void function GconRunVpcOffGuard()', 'GconShouldKeepVirtualCursor()'),
+    @('chat\GchatCore.jss', 'void function GchatRunVpcOffGuard()', 'gbGchatHelpViewerActive')
+)) {
+    $rawVpc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $vpcGuard[0]) -Raw
+    $fnBody = [regex]::Match($rawVpc, '(?ims)^' + [regex]::Escape($vpcGuard[1]) + '(.*?)^EndFunction').Groups[1].Value
+    Assert-Equal ($fnBody.Contains($vpcGuard[2])) $true "$($vpcGuard[0]) $($vpcGuard[1]) bails out while Help/UserBuffer is active"
+}
+foreach ($helpGuard in @(
+    @('GmailHelp.jss', 'void function GfjOpenPendingHtmlHelp()', 'ScheduleFunction("GfjOpenPendingHtmlHelp", 4)'),
+    @('calendar\GcalHelp.jss', 'void function GcalOpenPendingHtmlHelp()', 'ScheduleFunction("GcalOpenPendingHtmlHelp", 4)'),
+    @('contacts\GconHelp.jss', 'void function GconOpenPendingHtmlHelp()', 'ScheduleFunction("GconOpenPendingHtmlHelp", 4)'),
+    @('chat\GchatHelp.jss', 'void function GchatOpenPendingHtmlHelp()', 'ScheduleFunction("GchatOpenPendingHtmlHelp", 4)')
+)) {
+    $rawHelp = Get-Content -LiteralPath (Join-Path $PSScriptRoot $helpGuard[0]) -Raw
+    Assert-Equal ($rawHelp.Contains($helpGuard[1]) -and $rawHelp.Contains($helpGuard[2]) -and $rawHelp.Contains('StringTrimLeadingAndTrailingBlanks(part)') -and $rawHelp.Contains('UserBufferAddText(clean + nl,') -and $rawHelp.Contains('UserBufferAddText(hText + nl,')) $true "$($helpGuard[0]) defers Help Center activation and enforces clean heading/line formatting"
+}
+$gmailBoundaryFn = [regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailStandalone.jss') -Raw), '(?ims)^void function GfjVerifyNativeReaderBoundary\(\)(.*?)^EndFunction').Groups[1].Value
+Assert-Equal ($gmailBoundaryFn -match '(?s)GetFSXMLDomDocUnrestricted\(\).*?GetFocus\(\)\s*!=\s*ghGfjReaderBodyDocument') $true 'GfjVerifyNativeReaderBoundary re-verifies focus after GetFSXMLDomDocUnrestricted()'
+Write-Output 'PASS: Systemic safety guardrails (Chrome_RenderWidgetHostHWND whitelist, post-DOM focus re-check, deferred Help Center, VPC-off UserBuffer bailouts, clean Help line breaks).'
 
 Write-Output 'LIVE SEND-02 NOT RUN by this offline suite. See tests/POST_SEND_OBSERVATION.md and tests/Test-Send02Reader.ps1.'

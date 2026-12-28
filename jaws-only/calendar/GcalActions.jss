@@ -438,7 +438,7 @@ if gbGcalSuspended
 endIf
 if !GcalInCalendar()
 	if GetObjectSubtypeCode() != wt_edit &&
-		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")
+		GcalTitleIsCalendar(GetWindowName(GetAppMainWindow(GetFocus())))
 		GcalFrPush("MISMATCH", "CtrlNNewEvent", "open-event-editor", "blocked-tab-settling", 0, true)
 		Say("Google Calendar tab is settling. Press Control+N again in a moment, or Control+Alt+N for a new browser window.", ot_screen_message)
 		return
@@ -493,7 +493,7 @@ if gbGcalSuspended
 endIf
 if !GcalInCalendar()
 	if GetObjectSubtypeCode() != wt_edit &&
-		StringContainsCaseInsensitive(GetWindowName(GetAppMainWindow(GetFocus())), "Google Calendar")
+		GcalTitleIsCalendar(GetWindowName(GetAppMainWindow(GetFocus())))
 		Say("Open or create an event before saving.", ot_screen_message)
 		return
 	endIf

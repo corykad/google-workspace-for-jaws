@@ -299,21 +299,26 @@ if expectedWin && GetAppMainWindow(GetFocus()) != expectedWin return endIf
 	else
 		Say(result, ot_screen_message)
 	endIf
+	GfjFrActual("DeleteOrArchive", "fallback-row-focused", false)
 	GfjScheduleFocusVerify(3, 3)
 	return
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
+if !GfjInGmail() || (expectedWin && GetAppMainWindow(GetFocus()) != expectedWin) return endIf
 if doc && !GfjThreadList(doc)
 	if !doc.selectSingleNode(gfjRows)
+		GfjFrActual("DeleteOrArchive", "fallback-empty-list", false)
 		StopSpeech()
 		Say(result + " No messages left in this list.", ot_screen_message)
 	else
 		var object btbRow = doc.selectSingleNode("(//MainRegion//Grid//Row[contains(concat(' ',@class,' '),' btb ') and not(@display='none')])[1]")
 		if !btbRow btbRow = doc.selectSingleNode("(" + gfjRows + ")[1]") endIf
 		if btbRow
+			GfjFrActual("DeleteOrArchive", "fallback-xml-focused", false)
 			GfjFocusListRow(btbRow, result)
 			return
 		endIf
+		GfjFrActual("DeleteOrArchive", "fallback-no-row", false)
 		StopSpeech()
 		Say(result, ot_screen_message)
 		GfjScheduleFocusVerify(2, 2)
@@ -351,6 +356,7 @@ if gsGfjInstantResult
 			else
 				Say(preResult, ot_screen_message)
 			endIf
+			GfjFrActual("DeleteOrArchive", "instant-uia-sibling", false)
 			GfjScheduleFocusVerify(3, 3)
 			return true
 		endIf
@@ -378,6 +384,7 @@ if gsGfjInstantResult
 	else
 		Say(result, ot_screen_message)
 	endIf
+	GfjFrActual("DeleteOrArchive", "instant-row-focused", false)
 	; Guard against Gmail dropping focus onto RootWebArea later when updating the Inbox unread count.
 	GfjScheduleFocusVerify(3, 4)
 	return true
@@ -1833,7 +1840,8 @@ if action == gfjActionDelete || action == gfjActionArchive
 		gbGfjVerifySetFocusTried = 0
 		ghGfjInstantBrowser = GetAppMainWindow(GetFocus())
 		gsGfjInstantResult = multiMsg
-		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
+		GfjFrExpect("DeleteOrArchive", "instant-row-removed")
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 3)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
 			TypeString("#")
@@ -1873,7 +1881,8 @@ if action == gfjActionDelete || action == gfjActionArchive
 		else
 			gsGfjInstantResult = "Message archived."
 		endIf
-		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
+		GfjFrExpect("DeleteOrArchive", "instant-row-removed")
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 3)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
 			TypeString("x#")
@@ -1966,7 +1975,8 @@ if GfjIsUiaRowChecked(cb, uiaRow)
 		else
 			gsGfjInstantResult = "Message archived."
 		endIf
-		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
+		GfjFrExpect("DeleteOrArchive", "instant-row-removed")
+		giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 3)
 		GfjArmDeleteFeedback(true)
 		if action == gfjActionDelete
 			TypeString("#")
@@ -2021,7 +2031,8 @@ if !gbGfjFastDispatched
 			else
 				gsGfjInstantResult = "Message archived."
 			endIf
-			giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 6)
+			GfjFrExpect("DeleteOrArchive", "instant-row-removed")
+			giGfjInstantTimer = ScheduleFunction("GfjInstantDeleteFallback", 3)
 			GfjArmDeleteFeedback(true)
 			if fastAct == gfjActionDelete
 				TypeString("#")
@@ -2042,8 +2053,8 @@ if !gbGfjFastDispatched
 		return false
 	endIf
 	giGfjFastTogglePolls = giGfjFastTogglePolls + 1
-	if giGfjFastTogglePolls >= 3
-		; Fall back cleanly to the XML path if Gmail ignored the UIA checkbox invoke.
+	if giGfjFastTogglePolls >= 1
+		; Fall back immediately to the XML path if Gmail ignored the UIA checkbox invoke.
 		var int fallbackAction = giGfjFastAction
 		var string fallbackKey = "Delete"
 		if fallbackAction == gfjActionArchive fallbackKey = "Control+Shift+A"
