@@ -843,7 +843,7 @@ endWhile
 return false
 EndFunction
 
-Script GchatMoveUp ()
+Script SayPriorLine ()
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || !GchatInChat()
 	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 		PerformScript SayPriorLine()
@@ -865,7 +865,7 @@ GchatFrBread("ListUp")
 GchatMoveConvList(0 - 1)
 EndScript
 
-Script GchatMoveDown ()
+Script SayNextLine ()
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || !GchatInChat()
 	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 		PerformScript SayNextLine()
@@ -894,7 +894,7 @@ GchatFrBread("ListDown")
 GchatMoveConvList(1)
 EndScript
 
-Script GchatMoveHome ()
+Script JAWSHome ()
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || GchatInPopupOrForeignList() || !GchatInChat()
 	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 		PerformScript JAWSHome()
@@ -912,7 +912,7 @@ GchatFrBread("ListHome")
 GchatFocusConvAt(1)
 EndScript
 
-Script GchatMoveEnd ()
+Script JAWSEnd ()
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || GchatInPopupOrForeignList() || !GchatInChat()
 	if InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor()
 		PerformScript JAWSEnd()
@@ -960,7 +960,7 @@ endWhile
 return false
 EndFunction
 
-Script GchatEnter ()
+Script Enter ()
 if !gbGchatSuspended && !InHJDialog() && !UserBufferIsActive() && !IsVirtualPCCursor() && !GchatInMenu() && GchatInChat()
 	if GchatInBrowseSearchEdit()
 		GchatFrBread("BrowseSearchEnter")
@@ -1030,7 +1030,7 @@ endWhile
 return false
 EndFunction
 
-Script GchatEscape ()
+Script UpALevel ()
 GchatFrBread("Escape")
 if UserBufferIsActive()
 	if gbGchatHelpViewerActive
@@ -1160,7 +1160,7 @@ endIf
 Say("Move to a conversation in the list and press Applications for options.", ot_screen_message)
 EndScript
 
-Script GchatDeleteOrLeave ()
+Script JAWSDelete ()
 if gbGchatSuspended || InHJDialog() || UserBufferIsActive() || IsVirtualPCCursor() || GchatInAnyEdit() || GchatInMenu() || !GchatInChat()
 	PerformScript JAWSDelete()
 	return

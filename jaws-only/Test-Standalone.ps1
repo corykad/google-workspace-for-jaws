@@ -712,6 +712,7 @@ $chatScriptFiles = 'GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss'
 $chatSource = ($chatScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $chatDir $_) -Raw }) -join "`n"
 $chatKeymapPath = Join-Path $chatDir 'chat.google.com.jkm'
 Assert-Equal (Test-Path -LiteralPath $chatKeymapPath -PathType Leaf) $true 'chat.google.com.jkm exists'
+Assert-Equal ((Get-Content -LiteralPath $chatKeymapPath -Raw) -match '=(GchatEnter|GchatEscape|GchatMoveUp|GchatMoveDown|GchatMoveHome|GchatMoveEnd|GchatDeleteOrLeave)\b') $false 'chat.google.com.jkm never binds Enter/Escape/Arrows/Delete to custom Gchat* names (prevents Unknown script call in Chrome Address Bar)'
 Assert-Equal (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'CHAT_SHORTCUTS.txt') -PathType Leaf) $true 'CHAT_SHORTCUTS.txt exists'
 $chatBindings = Get-Content -LiteralPath $chatKeymapPath | Where-Object { $_ -match '=' }
 $chatBoundScripts = @($chatBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
