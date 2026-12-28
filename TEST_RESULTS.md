@@ -1,3 +1,15 @@
+## December 28, 2026 (Part 3) — 140-Step 4-App Live Torture Test & Final `1.4.0` RC Polish
+
+- **Full 4-app physical-key torture test on JAWS 2027 Chrome (freshly restarted `PID 4804`, 0 unknown script calls across all 4 apps, 0 freezes):**
+  - **Google Chat & Spaces (40+7 steps):** Verified `Insert+Q` (`1.4.0`), `Ctrl+N` → New Direct Message → `Down`/`Down`/`Down`/`Up`/`Up` through `Create a space` / `Browse spaces` / `Find apps` → `Escape` (0 unknown script calls), `Ctrl+K`, `Alt+Shift+D`, `Alt+Shift+S`, `Ctrl+Shift+U`, `Alt+Shift+F1` Help Center, and `Alt+Shift+L` suspend/resume. Caught & fixed two Chat bugs (`Ctrl+E` now focuses `ComboBox 'Search chat'` via pure UIA instead of clicking the search icon; `GchatClickFocusedObject()` now clicks 25% from left edge away from hover `Options` button) — both live-verified PASS (`Ctrl+E` → `ComboBox 'Search chat'`, `Escape` → `Conversation list`, `Enter` → `Chat: JAWS Test Space. Message input.`).
+  - **Google Calendar (32/32 PASS, 0 unknown script calls):** `Insert+Q`, `Alt+1/2/3/5`, `Ctrl+Right`/`Ctrl+Left`, `Alt+Shift+D` (`31 events`), `Alt+Shift+C` (`1 of 5`), `Ctrl+N` → streamlined `Tab` walk (`Title` → `Start date` → `Start time` → `End date` → `End time` → `All day`) → `Alt+0` (`1 of 11`) → `Alt+Shift+T` toggle → untouched `Escape`, `Insert+F1`, and `Alt+Shift+F1` Help Center.
+  - **Google Contacts (29/29 PASS, 0 unknown script calls):** `Insert+Q`, `Down`, `Ctrl+Space` + `Alt+Shift+S`, `Enter` (Contact Details) → `Alt+1/2/3` → `Insert+H` (`H`/`Shift+H`/`Escape`) → `h` (`Name and Employment`) → `Escape`, `Alt+Shift+V` (`1 of 8`), `Alt+Shift+I` (`1 of 3`), `Ctrl+N` → `Tab` (`Last name` → `Company`) → `Alt+0` (`1 of 7`) → untouched `Escape`.
+  - **Gmail (32/32 PASS, 0 unknown script calls):** `Insert+Q`, `Ctrl+Shift+F12`, `Down`/`Up`, `Alt+Shift+S`, `Ctrl+Space`, `Alt+2`, `Insert+H` (`H`/`Shift+H`/`Escape`), `Alt+Shift+F1` Help Center, `Ctrl+N` → `Alt+4`/`Alt+5` → `Ctrl+K` link dialog (`Enter` applied cleanly) → `Escape` → `Discard draft` recovery, `Alt+Shift+F2` Learning Center, and Gmail ↔ Antigravity Alt-Tab (0 freezes, 0 `vscode-app` log entries).
+- **Full 10-group `Test-Standalone.ps1` (including Launcher Win32 ListBox keyboard tests):** **PASS (exit 0)**.
+- **Final private `1.4.0` RC packages (`jaws-only/dist/`):**
+  - `GoogleWorkspaceForJAWS-1.4.0-Setup.exe`: `2,359,556 B`, SHA-256 `D78335446AA4CDAED5C01FCFD2B3E1724A8A348DDFF3EC30ABFEEF8FC1A1FD7F`
+  - `GoogleWorkspaceForJAWS-1.4.0-Portable.zip`: `804,221 B`, SHA-256 `6249779509B50AB4BC1550D9B79E8DB338E8C779ABFEA0876A233EFB76CDB641` (39 entries, 0 forbidden files)
+
 ## December 28, 2026 (Part 2) — Final 1.4.0 Live 4-App Verification & Contacts Help H-Key Fix
 
 - **Live JAWS 2027 Chrome physical-key verification on exact packaged `1.4.0` build (all 4 apps in one Chrome window)**:

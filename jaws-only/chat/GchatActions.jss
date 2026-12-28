@@ -58,7 +58,8 @@ int function GchatClickFocusedObject()
 var int iLeft, int iRight, int iTop, int iBottom
 if !GetObjectRect(iLeft, iRight, iTop, iBottom) return false endIf
 if iRight <= iLeft || iBottom <= iTop return false endIf
-var int cx = (iLeft + iRight) / 2
+var int cx = iLeft + ((iRight - iLeft) / 4)
+if cx <= iLeft cx = (iLeft + iRight) / 2 endIf
 var int cy = (iTop + iBottom) / 2
 SaveCursor()
 JAWSCursor()
@@ -335,6 +336,24 @@ if gbGchatSuspended || !GchatInChat()
 endIf
 if GchatFocusBrowseSearch(true)
 	return
+endIf
+var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
+if uia
+	var handle rootWin = GetAppMainWindow(GetFocus())
+	if rootWin
+		var object rootEl = uia.GetElementFromHandle(rootWin)
+		if rootEl
+			var object cType = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ComboBoxControlTypeId)
+			var object cName = uia.CreateStringPropertyCondition(UIA_NamePropertyId, "Search chat")
+			var object cBoth = uia.CreateAndCondition(cType, cName)
+			var object sbUia = rootEl.FindFirst(TreeScope_Descendants, cBoth)
+			if sbUia
+				sbUia.SetFocus()
+				Say("Search chat.", ot_screen_message)
+				return
+			endIf
+		endIf
+	endIf
 endIf
 var object doc = GchatDoc()
 if doc
