@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 (December 28, 2026)
+
+- **Gmail Empty-Folder Post-Send Recovery (`gfjResumeList`)**: Sending or deleting the last draft/message in a folder (e.g. `#drafts`) now detects an empty list after 3 quick polls and announces `"No messages in this folder."` instead of timing out with `"JAWS could not restore the original conversation row."`.
+- **Chrome Profile Switcher (`Ctrl+Shift+M`) During Gmail Compose**: Added `GfjChromeProfileSwitcher` to invoke Chrome's `AvatarToolbarButton` via UIA so `Ctrl+Shift+M` opens the Chrome Profile Switcher even inside Gmail Compose (with native passthrough in Edge or outside Gmail), and updated `GfjThreadChooser` (`Alt+Shift+T`) to pass through when inside editors.
+
 ## 1.4.1 (December 28, 2026)
 
 - **Gmail Reader Buffer-Scan Freeze Fix (`GfjFindLineInRestrictedBuffer`)**: Replaced the synchronous 400-line top-down scan with an outward search from `preferredRow` (`±1..25`), early exit on exact match, a `150`-line fallback cap, and a hard 250 ms `GetTickCount()` budget so reader boundary recovery cannot stall JAWS during thread/DOM transitions.
