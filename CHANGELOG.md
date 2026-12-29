@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3 (December 28, 2026)
+
+- **Instant, Stable Left-Arrow Labels Sidebar Navigation (`GfjMoveList`)**: Added a zero-XML instant passthrough for non-row controls in `GfjMoveList()` (eliminating full-DOM lag when arrowing `Up`/`Down` in Gmail's left Labels sidebar) and guarded unnamed group wrappers inside `NavigationRegion`/`Tree`/`TreeItem`/`ComplementaryRegion` so arrowing through labels never yanks focus back to the message list.
+
 ## 1.4.2 (December 28, 2026)
 
 - **Gmail Empty-Folder Post-Send Recovery (`gfjResumeList`)**: Sending or deleting the last draft/message in a folder (e.g. `#drafts`) now detects an empty list after 3 quick polls and announces `"No messages in this folder."` instead of timing out with `"JAWS could not restore the original conversation row."`.
