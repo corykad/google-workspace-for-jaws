@@ -400,6 +400,81 @@ endIf
 return false
 EndFunction
 
+int function GfjInNavigationOrComplementaryAncestor()
+var int i, int depth = GetAncestorCount()
+for i = 0 to depth
+	var int sub = GetObjectSubtypeCode(SOURCE_CACHED_DATA, i)
+	if sub == wt_Main_Region || GetObjectRole(i) == ROLE_SYSTEM_TABLE
+		return false
+	endIf
+	if sub == wt_Navigation_Region || sub == wt_TreeView || sub == wt_TreeViewItem || sub == wt_Complementary_Region
+		return true
+	endIf
+	var string xmlRole = GetObjectIA2Attribute("xml-roles", i)
+	if StringContains(xmlRole, "navigation") || StringContains(xmlRole, "tree") || StringContains(xmlRole, "complementary")
+		return true
+	endIf
+endFor
+var object navNode = GetFSXMLElementNode()
+if navNode && navNode.selectSingleNode("ancestor-or-self::NavigationRegion | ancestor-or-self::Tree | ancestor-or-self::TreeItem | ancestor-or-self::ComplementaryRegion")
+	return true
+endIf
+return false
+EndFunction
+
+int function GfjTryUiaFocusActiveBtbRow()
+var object cur = FSUIAGetFocusedElement()
+if !cur return false endIf
+var object page = cur
+var int depth = 0
+while page && page.controlType != UIA_DocumentControlTypeId && depth < 16
+	if page.controlType == UIA_WindowControlTypeId return false endIf
+	page = FSUIAGetParentOfElement(page)
+	depth = depth + 1
+endWhile
+if !page || page.controlType != UIA_DocumentControlTypeId return false endIf
+; Do not rescue onto a list row if a compose draft or modal dialog is open on the page.
+var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+if btnCond
+	var object discardCond = FSUIACreateStringPropertyCondition(UIA_NamePropertyId, "Discard draft")
+	if discardCond
+		var object openDraftCond = FSUIACreateAndCondition(btnCond, discardCond)
+		if openDraftCond && page.FindFirst(TreeScope_Descendants, openDraftCond)
+			return false
+		endIf
+	endIf
+endIf
+var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
+if !gridCond return false endIf
+var object grid = page.FindFirst(TreeScope_Descendants, gridCond)
+if !grid || grid.isOffscreen return false endIf
+var object rowCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataItemControlTypeId)
+if !rowCond return false endIf
+var object rows = grid.FindAll(TreeScope_Descendants, rowCond)
+if !rows || rows.count <= 0 return false endIf
+var int i
+var object firstVisible = Null()
+for i = 0 to rows.count - 1
+	var object r = rows(i)
+	if r && !r.isOffscreen
+		if !firstVisible firstVisible = r endIf
+		if StringContains(" " + r.className + " ", " btb ")
+			GfjArmQuietList(3)
+			r.SetFocus()
+			gbGfjGmailCursorSynced = true
+			return true
+		endIf
+	endIf
+endFor
+if firstVisible
+	GfjArmQuietList(3)
+	firstVisible.SetFocus()
+	gbGfjGmailCursorSynced = false
+	return true
+endIf
+return false
+EndFunction
+
 void function GfjVerifyListFocus()
 var handle expectedWin = ghGfjFocusVerifyWindow
 var int remaining = giGfjFocusVerifyPasses - 1
@@ -425,6 +500,10 @@ if sub != wt_document && !(sub == wt_groupBox && StringIsBlank(GetObjectName()))
 	endIf
 	return
 endIf
+if sub == wt_groupBox && GfjInNavigationOrComplementaryAncestor()
+	GfjClearFocusVerify()
+	return
+endIf
 ; Step 1: Fast zero-XML net-zero btb nudge (jk/kj) when recovering a post-delete RootWebArea drop.
 GfjFrPush("FALLBACK", "VerifyListFocus", "row-focused", "rescuing-dropped-focus-sub-" + IntToString(sub), 0, false)
 if (goGfjInstantLastUia || giGfjInstantNextRowID) && gbGfjVerifySetFocusTried < 1
@@ -435,6 +514,17 @@ if (goGfjInstantLastUia || giGfjInstantNextRowID) && gbGfjVerifySetFocusTried < 
 		giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 2)
 	endIf
 	return
+endIf
+; Step 1b: Fast zero-XML UIA row re-attach on pure list routes without dumping the 250-row FSXMLDOM.
+if gbGfjVerifySetFocusTried < 2 && GfjIsPureListRoute() && !StringContains(StringLower(GetDocumentPath()), "compose=")
+	if GfjTryUiaFocusActiveBtbRow()
+		gbGfjVerifySetFocusTried = 2
+		if remaining > 0
+			giGfjFocusVerifyPasses = remaining
+			giGfjFocusVerifyTimer = ScheduleFunction("GfjVerifyListFocus", 2)
+		endIf
+		return
+	endIf
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if !doc || GfjThreadList(doc) || GfjHasOpenDraft(doc)
@@ -825,8 +915,7 @@ if moveSub != wt_row && moveSub != wt_document &&
 	return false
 endIf
 if moveSub != wt_row
-	var object navNode = GetFSXMLElementNode()
-	if navNode && navNode.selectSingleNode("ancestor-or-self::NavigationRegion | ancestor-or-self::Tree | ancestor-or-self::TreeItem | ancestor-or-self::ComplementaryRegion")
+	if GfjInNavigationOrComplementaryAncestor()
 		return false
 	endIf
 endIf

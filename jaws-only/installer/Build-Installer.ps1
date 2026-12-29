@@ -18,7 +18,8 @@ $isccCandidates = @(
     (Join-Path $env:ProgramFiles 'Inno Setup 7\ISCC.exe'),
     (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
     (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Antigravity IDE\resources\app\node_modules\innosetup\bin\ISCC.exe')
 )
 $iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
 if (!$iscc) {
@@ -30,7 +31,7 @@ if (!$iscc) {
 }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.4.3' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.4.4' }
 
 # Precompile clean JAWS 2026 & JAWS 2027 binaries in an isolated profile (zero PowerShell in end-user packages).
 $stageRoot = Join-Path ([IO.Path]::GetTempPath()) ('gfj-pkg-' + [Guid]::NewGuid().ToString('N'))
