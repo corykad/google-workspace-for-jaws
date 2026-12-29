@@ -2833,6 +2833,21 @@ else
 				GfjCancelJob()
 				GfjForgetConversation()
 				return
+			elif doc && !doc.selectSingleNode(gfjExpandAll) && !GfjThreadList(doc) && !GfjDraftRoot(doc)
+				var object emptyCheckRows = doc.selectNodes(gfjRows)
+				if !emptyCheckRows || !emptyCheckRows.length
+					giGfjReturnListPolls = giGfjReturnListPolls + 1
+					if giGfjReturnListPolls >= 3
+						if gsGfjReturnPrefix
+							Say(gsGfjReturnPrefix, ot_screen_message)
+						else
+							Say("No messages in this folder.", ot_screen_message)
+						endIf
+						GfjCancelJob()
+						GfjForgetConversation()
+						return
+					endIf
+				endIf
 			endIf
 		elif giGfjJob == gfjReturn
 			if GfjRestoreRow(doc)
@@ -3066,12 +3081,43 @@ if GfjLearnIsActive()
 	GfjLearnHandleAction("thread_open")
 	return
 endIf
-if !GfjCanNavigate() return endIf
+if !GfjCanNavigate()
+	TypeCurrentScriptKey()
+	return
+endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if GfjThreadList(doc)
 	gbGfjThreadFromList = false
 	GfjStartJob(gfjThread)
 endIf
+EndScript
+
+Script GfjChromeProfileSwitcher ()
+if !GfjInGmail()
+	TypeCurrentScriptKey()
+	return
+endIf
+var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
+if uia
+	var handle hTop = GetAppMainWindow(GetFocus())
+	if hTop
+		var object topEl = uia.GetElementFromHandle(hTop)
+		if topEl
+			var object cond = uia.CreateStringPropertyCondition(UIA_ClassNamePropertyId, "AvatarToolbarButton")
+			if cond
+				var object btn = topEl.FindFirst(TreeScope_Descendants, cond)
+				if btn
+					var object inv = btn.GetInvokePattern()
+					if inv
+						inv.Invoke()
+						return
+					endIf
+				endIf
+			endIf
+		endIf
+	endIf
+endIf
+TypeCurrentScriptKey()
 EndScript
 
 Script GfjBack ()
