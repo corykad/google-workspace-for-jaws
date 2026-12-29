@@ -818,6 +818,18 @@ EndFunction
 
 int function GfjMoveList(int step, int mode)
 if gbGfjSuspended || GfjInConversationReader() || !GfjCanNavigate() return false endIf
+; Fast zero-XML passthrough when focus is on a non-row control (such as the left Labels/Navigation sidebar).
+var int moveSub = GetObjectSubtypeCode()
+if moveSub != wt_row && moveSub != wt_document &&
+	!(moveSub == wt_groupBox && StringIsBlank(GetObjectName()))
+	return false
+endIf
+if moveSub != wt_row
+	var object navNode = GetFSXMLElementNode()
+	if navNode && navNode.selectSingleNode("ancestor-or-self::NavigationRegion | ancestor-or-self::Tree | ancestor-or-self::TreeItem | ancestor-or-self::ComplementaryRegion")
+		return false
+	endIf
+endIf
 gbGfjGmailCursorSynced = false
 if giGfjJob == gfjListFocus && mode == gfjListExtend
 	GfjArmQuietList()
