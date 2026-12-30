@@ -1,4 +1,4 @@
-; Google Chat & Spaces for JAWS 1.4.7 - Structured In-Process Help Center, Keyboard Reference, Context Help, and Launcher.
+; Google Chat & Spaces for JAWS 1.4.8 - Structured In-Process Help Center, Keyboard Reference, Context Help, and Launcher.
 ; Modeled on native Freedom Scientific JAWS Help (clean headings, clickable topic/action links, double-tap JAWSKey+F1).
 
 string function GchatFormatHelpForUserBuffer(string bodyHtml)

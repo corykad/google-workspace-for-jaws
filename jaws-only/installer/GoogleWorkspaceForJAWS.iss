@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.4.7 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.4.8 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.4.7"
+#define MyAppVersion "1.4.8"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -929,7 +929,7 @@ begin
   if (CurStep = ssDone) and InstallCompleted and (not WizardSilent()) then
   begin
     MsgBox(
-      'What''s New in 1.4.7: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
+      'What''s New in 1.4.8: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
       '1. Privacy-Safe Bug Reporting (Control+Alt+Shift+D):' + #13#10 +
       '   - Press Control+Alt+Shift+D in Gmail, Calendar, Contacts, or Chat and choose "8. Send Bug Report to Developer" (or press Control+Alt+Shift+G from anywhere).' + #13#10 +
       '   - Optional: Double-tap Control+Alt+Shift+D to toggle continuous Flight Recorder logging ON or OFF (OFF by default).' + #13#10 +

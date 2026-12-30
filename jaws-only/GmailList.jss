@@ -1851,17 +1851,16 @@ var int curSub = GetObjectSubtypeCode()
 if IsVirtualPCCursor() || !GfjInGmail()
 	return false
 endIf
-var int rapidDocDelete = ((action == gfjActionDelete || action == gfjActionArchive) &&
-	(curSub == wt_document || (curSub == wt_groupBox && StringIsBlank(GetObjectName()))) &&
-	(giGfjInstantNextRowID || goGfjInstantLastUia) && !giGfjInstantTimer && (giGfjFocusVerifyTimer || GfjInDeleteFeedback()))
-if curSub != wt_row && !rapidDocDelete
-	return false
-endIf
 if (action == gfjActionDelete || action == gfjActionArchive) &&
-	giGfjInstantTimer && giGfjInstantOldRowID &&
-	(curSub != wt_row || GetObjectIA2UniqueID(0) == giGfjInstantOldRowID)
-	; Current row is already mid-delete; ignore duplicate keypress until Chrome moves focus to the next row.
+	(giGfjInstantTimer || giGfjFocusVerifyTimer ||
+	(curSub == wt_row && giGfjInstantOldRowID && GetObjectIA2UniqueID(0) == giGfjInstantOldRowID))
+	; Previous delete/archive is still settling or focus is still on the just-deleted row:
+	; ignore premature rapid keypress so we never delete the wrong message.
 	return true
+endIf
+var int rapidDocDelete = false
+if curSub != wt_row
+	return false
 endIf
 if !gbGfjGmailCursorSynced && !rapidDocDelete && GfjHasDialogAncestorFast()
 	return false
@@ -2375,30 +2374,37 @@ endIf
 var handle originalDocument = GetFocus()
 var handle originalBrowser = GetAppMainWindow(originalDocument)
 if gbGfjPermanent
-	var int total = StringSegmentCount(gsGfjTargetSelection, LIST_ITEM_SEPARATOR)
-	var string prompt = "Permanently delete " + IntToString(total) + " selected conversations?"
-	var string options = "Cancel" + LIST_ITEM_SEPARATOR + "Delete forever"
-	if gbGfjDiscardDraft
-		prompt = "Permanently discard " + IntToString(total) + " selected drafts?"
-		options = "Keep drafts" + LIST_ITEM_SEPARATOR + "Permanently discard drafts"
-	endIf
-	if total == 1
-		var object onlyRow = row
-		if !onlyRow || GetGMailNodeAttribute(onlyRow, "fsID") != gsGfjTargetSelection
-			if !rows rows = grid.selectNodes(gfjGridRows) endIf
-			onlyRow = GfjFindListRow(rows, gsGfjTargetSelection)
-		endIf
-		if !onlyRow return false endIf
+	if !gbGfjDiscardDraft && IniReadInteger("Confirmations", "SkipPermanentDeleteConfirm", 0, gfjConfirmIni) != 0
+		gbGfjPermanentApproved = true
+	else
+		var int total = StringSegmentCount(gsGfjTargetSelection, LIST_ITEM_SEPARATOR)
+		var string prompt = "Permanently delete " + IntToString(total) + " selected conversations?"
+		var string options = "Cancel" + LIST_ITEM_SEPARATOR + "Delete forever" + LIST_ITEM_SEPARATOR + "Delete forever and remember my choice"
 		if gbGfjDiscardDraft
-			prompt = "Discard this Gmail draft? " + GfjListSummary(onlyRow)
-			options = "Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft"
-		else
-			prompt = "Permanently delete this conversation? " + GfjListSummary(onlyRow)
+			prompt = "Permanently discard " + IntToString(total) + " selected drafts?"
+			options = "Keep drafts" + LIST_ITEM_SEPARATOR + "Permanently discard drafts"
 		endIf
+		if total == 1
+			var object onlyRow = row
+			if !onlyRow || GetGMailNodeAttribute(onlyRow, "fsID") != gsGfjTargetSelection
+				if !rows rows = grid.selectNodes(gfjGridRows) endIf
+				onlyRow = GfjFindListRow(rows, gsGfjTargetSelection)
+			endIf
+			if !onlyRow return false endIf
+			if gbGfjDiscardDraft
+				prompt = "Discard this Gmail draft? " + GfjListSummary(onlyRow)
+				options = "Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft"
+			else
+				prompt = "Permanently delete this conversation? " + GfjListSummary(onlyRow)
+			endIf
+		endIf
+		var int choice = DlgSelectItemInList(options, prompt, false, 1)
+		if choice < 2 return true endIf
+		if !gbGfjDiscardDraft && choice == 3
+			IniWriteInteger("Confirmations", "SkipPermanentDeleteConfirm", 1, gfjConfirmIni, true)
+		endIf
+		gbGfjPermanentApproved = true
 	endIf
-	var int choice = DlgSelectItemInList(options, prompt, false, 1)
-	if choice != 2 return true endIf
-	gbGfjPermanentApproved = true
 endIf
 GfjResetRange()
 GfjStartJob(gfjManage)
