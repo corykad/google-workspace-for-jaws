@@ -123,7 +123,7 @@ var string jawsVer = IntToString(GetJFWVersion())
 var string jawsLang = GfjBugExtractLang(GetJAWSSettingsDirectory())
 var string domSkel = GfjBugCollectDomSkeleton()
 var string jsbMeta = GfjBugCollectJsbMeta()
-var string logTail = GfjBugReadLogTail(6000)
+var string logTail = GfjBugReadLogTail(24000)
 
 var string userNote = StringTrimLeadingAndTrailingBlanks(prefilledNote)
 if StringIsBlank(userNote)

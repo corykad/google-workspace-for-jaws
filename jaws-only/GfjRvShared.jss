@@ -711,7 +711,7 @@ var string jawsVer = IntToString(GetJFWVersion())
 var string jawsLang = GfjBugExtractLang(GetJAWSSettingsDirectory())
 var string domSkel = GfjBugCollectDomSkeleton()
 var string jsbMeta = GfjBugCollectJsbMeta()
-var string logTail = GfjBugReadLogTail(6000)
+var string logTail = GfjBugReadLogTail(24000)
 
 var string userNote = cscNull
 if !InputBox("Briefly describe what you pressed and what happened (optional; no private email or chat text is collected):", "Send Bug Report to Developer", userNote)
