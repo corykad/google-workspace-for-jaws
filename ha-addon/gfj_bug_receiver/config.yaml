@@ -1,5 +1,5 @@
 name: GFJ Bug Reports
-version: "1.1.0"
+version: "1.1.1"
 slug: gfj_bug_receiver
 description: Privacy-safe diagnostic log receiver for Google Workspace for JAWS with built-in isolated Tailscale Funnel, Pushover notifications, and an accessible Ingress viewer.
 arch:

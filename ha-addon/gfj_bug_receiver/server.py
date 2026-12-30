@@ -51,17 +51,9 @@ def load_options() -> dict:
 
 
 def is_private_client(client_ip: str, headers) -> bool:
-    # Requests proxied through HA Ingress always come from 172.30.32.2 with X-Ingress-Path
-    if headers.get("X-Ingress-Path"):
-        return True
-    # If Tailscale Funnel forwarded an external client, X-Forwarded-For will contain a public IP
-    xff = (headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-    check_ip = xff or client_ip
-    try:
-        ip = ipaddress.ip_address(check_ip)
-        return ip.is_private or ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")
-    except ValueError:
-        return False
+    # Restrict the HTML report viewer strictly to authenticated Home Assistant Ingress (172.30.32.2).
+    # Tailscale Funnel proxies from 127.0.0.1 without X-Ingress-Path, so Funnel callers always get 404.
+    return bool(headers.get("X-Ingress-Path")) and client_ip == "172.30.32.2"
 
 
 def effective_client_ip(client_ip: str, headers) -> str:
