@@ -52,29 +52,22 @@ return out
 EndFunction
 
 string function GfjBugCollectDomSkeleton()
-var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
-if !uia return "uia-unavailable" endIf
-var object el = uia.GetFocusedElement()
+var object el = FSUIAGetFocusedElement()
 if !el return "no-focused-element" endIf
-var object walker = uia.ControlViewWalker
 var string out = cscNull
 var int depth = 0
 while el && depth < 8
-	var string cls = el.ClassName
-	var string aid = el.AutomationId
-	var int ct = el.ControlType
-	var int en = el.IsEnabled
+	var string cls = el.className
+	var string aid = el.automationId
+	var int ct = el.controlType
+	var int en = el.isEnabled
 	var string line = "L" + IntToString(depth) + ": ct=" + IntToString(ct) + " cls=" + cls + " aid=" + aid + " en=" + IntToString(en)
 	if out
 		out = out + "\n" + line
 	else
 		out = line
 	endIf
-	if walker
-		el = walker.GetParentElement(el)
-	else
-		el = Null()
-	endIf
+	el = FSUIAGetParentOfElement(el)
 	depth = depth + 1
 endWhile
 return out
@@ -199,7 +192,6 @@ if !http
 	Say("Could not send bug report on this computer. The sanitized report was copied to your clipboard.", ot_screen_message)
 	return
 endIf
-http.SetTimeouts(5000, 5000, 8000, 10000)
 http.Open("POST", url, false)
 http.SetRequestHeader("Content-Type", "application/json; charset=utf-8")
 http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS/" + appVer)

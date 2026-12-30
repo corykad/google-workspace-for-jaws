@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.4.6 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
+; Google Workspace for JAWS 1.4.7 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Google Calendar)
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside calendar.google.com.jsb (zero ResultsViewer.exe dependency; single-Escape dismissal).
 
 string function GcalEscapeHtml(string text)
