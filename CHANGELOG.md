@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.7 (December 30, 2026)
+
+- **Fixed Bug Report Upload Abort (`GfjBugCollectDomSkeleton`)**: Replaced `uia.ControlViewWalker` / `GetParentElement()` with JAWS's native `FSUIAGetFocusedElement()` + `FSUIAGetParentOfElement()` calls and removed `http.SetTimeouts()` so `Ctrl+Alt+Shift+D` -> `8. Send Bug Report to Developer` reliably collects the 8-level sanitized DOM skeleton, uploads over HTTPS, speaks the 4-character Report Code, and triggers Pushover notifications.
+
 ## 1.4.6 (December 30, 2026)
 
 - **Self-Contained Bug Reporting & Portable Updater (`GfjBugReport.jss`)**: Inlined `GfjSendBugReportDialog()` and `GfjPortableScriptUpdate()` directly into all four domain apps (`Gmail`, `Calendar`, `Contacts`, `Chat`) so `Ctrl+Alt+Shift+D` -> `8. Send Bug Report to Developer` and `Alt+Shift+F1` -> Portable script-only update work reliably even without `myExtensions.jsb` (Portable, Leasey, and standalone installs).

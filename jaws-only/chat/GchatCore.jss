@@ -1,4 +1,4 @@
-; Google Chat & Spaces for JAWS 1.4.6 - Classic MSN Messenger / AIM experience.
+; Google Chat & Spaces for JAWS 1.4.7 - Classic MSN Messenger / AIM experience.
 ; Compiled standalone for JAWS 2024-2027 as chat.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or PowerShell).
 
@@ -27,7 +27,7 @@ prototype int function GchatFocusBrowseAt(int targetIdx, optional string prefixS
 prototype void function GchatPromptBrowseAction()
 
 const
-	gchatVersion = "1.4.6",
+	gchatVersion = "1.4.7",
 	gchatIniFile = "GmailForJAWS.ini",
 	gchatJobNone = 0,
 	gchatJobFocusCompose = 1,
