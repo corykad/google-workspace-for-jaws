@@ -1,4 +1,4 @@
-Google Chat and Spaces for JAWS 1.4.4 - Keyboard Shortcuts Reference
+Google Chat and Spaces for JAWS 1.4.5 - Keyboard Shortcuts Reference
 ====================================================================
 
 MSN/AIM-style keyboard navigation for Google Chat (chat.google.com) and
