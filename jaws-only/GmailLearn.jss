@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.4.9 - First-Run Onboarding & Interactive Learning Center (Gmail)
+; Google Workspace for JAWS 1.4.10 - First-Run Onboarding & Interactive Learning Center (Gmail)
 ; 100% native JAWS script-only Safe Simulated Practice Mode with strict ownership isolation.
 ; Never modifies real Gmail messages, never sends real mail, and stores zero email content in INI.
 
@@ -515,7 +515,7 @@ EndFunction
 
 void function GfjLearnShowQuickIntro()
 var string body =
-	"<h1>Quick Introduction for Experienced Users - Google Workspace for JAWS 1.4.9</h1>" +
+	"<h1>Quick Introduction for Experienced Users - Google Workspace for JAWS 1.4.10</h1>" +
 	"<h2>How Google Workspace for JAWS Works</h2>" +
 	"<p>Google Workspace for JAWS brings Microsoft Outlook-style desktop productivity to Gmail and Google Calendar using pure native JAWS scripts. No browser extensions, companion apps, or separate email clients are required.</p>" +
 	"<h2>Key Habits to Know Immediately</h2><ul>" +
@@ -524,7 +524,7 @@ var string body =
 	"<li><strong>Fast Calendar Essentials</strong>: Alt+1..5 switch views, Up/Down browse events, Enter reads event details, Ctrl+N creates an appointment with streamlined Outlook Tab order (Title -> Start Date -> Start Time -> End Date -> End Time -> All Day -> Location -> Guests -> Description -> Save), Alt+0 opens Advanced Options, and Ctrl+S saves with confirmation.</li>" +
 	"<li><strong>Help and Interactive Practice</strong>: Press <strong>Alt+Shift+F2</strong> anytime for the 10-lesson Safe Practice Learning Center, <strong>Alt+Shift+F1</strong> for the 12-chapter Help Center, <strong>JAWS Key+H</strong> for full keyboard commands, or <strong>JAWS Key+F1</strong> for context help.</li>" +
 	"</ul><h2>Closing</h2><p>Press <strong>Escape</strong> to close this introduction and start using Gmail.</p>"
-GfjShowHtmlHelp("Quick Introduction - Google Workspace for JAWS 1.4.9", body)
+GfjShowHtmlHelp("Quick Introduction - Google Workspace for JAWS 1.4.10", body)
 EndFunction
 
 void function GfjLearnShowLessonChooser()
@@ -549,7 +549,7 @@ endWhile
 items = items + "|11. Quick Introduction for Experienced Users"
 items = items + "|12. Open 12-Chapter Help Center"
 items = items + "|13. Reset All Training Progress (" + IntToString(doneCount) + " of 10 completed)"
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.9 - Interactive Learning Center (" + IntToString(doneCount) + "/10 complete)", false)
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.10 - Interactive Learning Center (" + IntToString(doneCount) + "/10 complete)", false)
 if choice <= 0
 	return
 endIf
@@ -642,7 +642,7 @@ var string items =
 	"2. Quick Introduction for Experienced Users|" +
 	"3. Explore Individual Lessons (Lessons 1 to 10)|" +
 	"4. Skip Training and Start Using Gmail"
-var int choice = DlgSelectItemInList(items, "Welcome to Google Workspace for JAWS 1.4.9 - Outlook-Style Gmail & Calendar", false)
+var int choice = DlgSelectItemInList(items, "Welcome to Google Workspace for JAWS 1.4.10 - Outlook-Style Gmail & Calendar", false)
 if choice == 1
 	GfjLearnStartLesson(1, 1, originFocus, originBrowser)
 elif choice == 2
@@ -687,7 +687,7 @@ var string body =
 	"<h2>2. Privacy-Safe Bug Reporting &amp; Flight Recorder (Control+Alt+Shift+D)</h2>" +
 	"<p>Send diagnostic bug reports directly to the developer whenever something freezes, lags, or behaves unexpectedly on your computer.</p>" +
 	"<ul>" +
-	"<li><strong>Send a Bug Report anytime:</strong> Press <strong>Control+Alt+Shift+D</strong> in Gmail, Calendar, Contacts, or Chat and choose <strong>8. Send Bug Report to Developer</strong> (or press <strong>Control+Alt+Shift+G</strong> from anywhere and choose <strong>Diagnostics - Send Bug Report to Developer</strong>).</li>" +
+	"<li><strong>Send a Bug Report anytime:</strong> Press <strong>Control+Alt+Shift+D</strong> in Gmail, Calendar, Contacts, or Chat and pick any issue (or type a short note) to send a privacy-safe report right away (or press <strong>Control+Alt+Shift+G</strong> from anywhere and choose <strong>Diagnostics - Send Bug Report to Developer</strong>).</li>" +
 	"<li><strong>Optional Flight Recorder:</strong> Double-tap <strong>Control+Alt+Shift+D</strong> to turn continuous Flight Recorder logging ON or OFF. It is OFF by default and only records timings and JAWS state changes to help catch intermittent bugs.</li>" +
 	"<li><strong>Preview before sending:</strong> Add an optional 1-sentence note and preview the entire sanitized report in the JAWS Virtual Viewer (or copy it to your clipboard) before anything is uploaded.</li>" +
 	"<li><strong>Get a short Report Code:</strong> After sending, JAWS announces a 4-character code (such as A7F3) and copies it to your clipboard so you can share that code with the developer.</li>" +
@@ -742,7 +742,7 @@ elif choice == 3
 	giGfjFrMode = 1
 	Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug or send a privacy-safe report. Double-tap Control+Alt+Shift+D to turn it off.", ot_screen_message)
 elif choice == 4
-	GfjSendBugReportDialog("Gmail", "1.4.9", GfjFrSafeRoute(),
+	GfjSendBugReportDialog("Gmail", "1.4.10", GfjFrSafeRoute(),
 		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
 		" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
 		" fr=" + IntToString(GfjFrActive()),

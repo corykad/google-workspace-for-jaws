@@ -82,11 +82,16 @@ var object f = fso.GetFile(logPath)
 if !f || f.Size <= 0 return "(empty flight-recorder.log)" endIf
 var object ts = fso.OpenTextFile(logPath, 1, false)
 if !ts return "(could not open flight-recorder.log)" endIf
+if f.Size > maxChars
+	ts.Skip(f.Size - maxChars)
+endIf
 var string all = ts.ReadAll()
 ts.Close()
 var int totalLen = StringLength(all)
 if totalLen > maxChars
 	all = StringRight(all, maxChars)
+endIf
+if f.Size > maxChars
 	var int nl = StringContains(all, "\010")
 	if nl > 0 && nl < 400
 		all = StringRight(all, StringLength(all) - nl)
@@ -110,7 +115,7 @@ if q2 <= 1 return cscNull endIf
 return StringLeft(tail, q2 - 1)
 EndFunction
 
-void function GfjSendBugReportDialog(string appName, string appVer, string routeName, string settingsSummary, string cursorState)
+void function GfjSendBugReportWithNote(string appName, string appVer, string routeName, string settingsSummary, string cursorState, string prefilledNote)
 ; Freeze live metadata BEFORE opening any JAWS dialog so focus/DOM reflect the real browser state.
 var string browserName = GetAppFileName()
 var string winClass = GetWindowClass(GetFocus())
@@ -120,13 +125,15 @@ var string domSkel = GfjBugCollectDomSkeleton()
 var string jsbMeta = GfjBugCollectJsbMeta()
 var string logTail = GfjBugReadLogTail(6000)
 
-var string userNote = cscNull
-if !InputBox("Briefly describe what you pressed and what happened (optional; no private email or chat text is collected):", "Send Bug Report to Developer", userNote)
-	Say("Bug report canceled.", ot_screen_message)
-	return
+var string userNote = StringTrimLeadingAndTrailingBlanks(prefilledNote)
+if StringIsBlank(userNote)
+	if !InputBox("Briefly describe what you pressed and what happened (optional; no private email or chat text is collected):", "Send Bug Report to Developer", userNote)
+		Say("Bug report canceled.", ot_screen_message)
+		return
+	endIf
+	userNote = StringTrimLeadingAndTrailingBlanks(userNote)
+	if StringIsBlank(userNote) userNote = "(no note)" endIf
 endIf
-userNote = StringTrimLeadingAndTrailingBlanks(userNote)
-if StringIsBlank(userNote) userNote = "(no note)" endIf
 
 var string preview =
 	"Google Workspace for JAWS - Sanitized Bug Report Preview\013\010" +
@@ -211,6 +218,10 @@ else
 	CopyToClipboard(preview)
 	Say("Bug report upload returned status " + IntToString(http.Status) + ". The sanitized report was copied to your clipboard instead.", ot_screen_message)
 endIf
+EndFunction
+
+void function GfjSendBugReportDialog(string appName, string appVer, string routeName, string settingsSummary, string cursorState)
+GfjSendBugReportWithNote(appName, appVer, routeName, settingsSummary, cursorState, cscNull)
 EndFunction
 
 int function GfjPortableScriptUpdate(string remoteVer)
