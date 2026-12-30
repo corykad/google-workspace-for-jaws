@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.4.8 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Gmail)
+; Google Workspace for JAWS 1.4.9 - Structured In-Process Help Center, Keyboard Reference, and Context Help (Gmail)
 ; Uses native JAWS Virtual Viewer UserBuffer APIs inside Gmail.jsb (zero ResultsViewer.exe, myExtensions, or ResultsViewer.jkm required; guaranteed single-Escape dismissal).
 
 string function GfjFormatHelpForUserBuffer(string bodyHtml)
@@ -249,7 +249,7 @@ EndScript
 
 string function GfjBuildHotKeyHelpHtml()
 var string h =
-	"<h1>Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.8</h1>" +
+	"<h1>Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.9</h1>" +
 	"<p>Gmail for JAWS is designed to feel like a familiar desktop email program. You start in a list of your emails, press Enter to read one, and press Escape when you are finished to go right back to the same email in your list.</p>" +
 	"<p>Use Down Arrow and Up Arrow to read this guide one line at a time. Press H to jump to the next section, Shift+H to go back a section, or Escape at any time to close help and return to Gmail.</p>" +
 	"<nav aria-label=\"Table of Contents\"><h2>Table of Contents</h2><ul>" +
@@ -400,15 +400,25 @@ return tag
 EndFunction
 
 int function GfjIsVersionNewer(string remoteVer, string localVer)
-var int r1 = StringToInt(StringSegment(remoteVer, ".", 1))
-var int r2 = StringToInt(StringSegment(remoteVer, ".", 2))
-var int r3 = StringToInt(StringSegment(remoteVer, ".", 3))
-var int l1 = StringToInt(StringSegment(localVer, ".", 1))
-var int l2 = StringToInt(StringSegment(localVer, ".", 2))
-var int l3 = StringToInt(StringSegment(localVer, ".", 3))
+var string rBase = StringSegment(remoteVer, "-", 1)
+var string lBase = StringSegment(localVer, "-", 1)
+var string rPre = StringSegment(remoteVer, "-", 2)
+var string lPre = StringSegment(localVer, "-", 2)
+var int r1 = StringToInt(StringSegment(rBase, ".", 1))
+var int r2 = StringToInt(StringSegment(rBase, ".", 2))
+var int r3 = StringToInt(StringSegment(rBase, ".", 3))
+var int l1 = StringToInt(StringSegment(lBase, ".", 1))
+var int l2 = StringToInt(StringSegment(lBase, ".", 2))
+var int l3 = StringToInt(StringSegment(lBase, ".", 3))
 if r1 != l1 return r1 > l1 endIf
 if r2 != l2 return r2 > l2 endIf
-return r3 > l3
+if r3 != l3 return r3 > l3 endIf
+if StringIsBlank(rPre) && !StringIsBlank(lPre) return true endIf
+if !StringIsBlank(rPre) && StringIsBlank(lPre) return false endIf
+if !StringIsBlank(rPre) && !StringIsBlank(lPre)
+	return StringToInt(StringSegment(rPre, ".", 2)) > StringToInt(StringSegment(lPre, ".", 2))
+endIf
+return false
 EndFunction
 
 void function GfjOpenUrlOrFile(string target)
@@ -477,8 +487,18 @@ return true
 EndFunction
 
 void function GfjCheckForUpdates()
-var string localVer = "1.4.8"
-Say("Checking GitHub for updates...", ot_screen_message)
+var string localVer = "1.4.9"
+var string chan = StringLower(IniReadString("Updater", "Channel", "stable", gfjConfirmIni))
+var int isDev = (chan == "dev")
+var string chanLabel = "Stable (main)"
+var string apiUrl = "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases/latest"
+var string switchLabel = "Switch update channel to Dev Snapshots (dev branch)"
+if isDev
+	chanLabel = "Dev Snapshots (dev)"
+	apiUrl = "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases?per_page=10"
+	switchLabel = "Switch update channel to Stable (main branch)"
+endIf
+Say("Checking GitHub " + chanLabel + " channel for updates...", ot_screen_message)
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
 if !http
 	http = CreateObject("MSXML2.XMLHTTP.6.0")
@@ -487,7 +507,7 @@ if !http
 	Say("Could not check for updates on this computer. Visit github.com/corykad/google-workspace-for-jaws/releases.", ot_screen_message)
 	return
 endIf
-http.Open("GET", "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases/latest", false)
+http.Open("GET", apiUrl, false)
 http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
 http.SetRequestHeader("Accept", "application/vnd.github+json")
 http.Send()
@@ -500,15 +520,25 @@ if !remoteVer
 	Say("Could not read the latest release version from GitHub.", ot_screen_message)
 	return
 endIf
-if GfjIsVersionNewer(remoteVer, localVer)
+var int newer = GfjIsVersionNewer(remoteVer, localVer)
+var int canSwitchInstall = (!newer && remoteVer != localVer)
+if newer || canSwitchInstall
+	var string installLabel = "Install update automatically (Setup.exe)"
+	var string portLabel = "Portable script-only update (No .exe - best for locked-down work PCs)"
+	var string titleStr = "Google Workspace for JAWS " + remoteVer + " is available on " + chanLabel + " (installed: " + localVer + ")"
+	if !newer
+		installLabel = "Switch to " + chanLabel + " " + remoteVer + " automatically (Setup.exe)"
+		portLabel = "Switch to " + chanLabel + " " + remoteVer + " via Portable script-only update (No .exe)"
+		titleStr = "Switch to " + chanLabel + " " + remoteVer + "? (installed: " + localVer + ")"
+	endIf
 	var string opts =
-		"Install update automatically (Setup.exe)" + LIST_ITEM_SEPARATOR +
-		"Portable script-only update (No .exe - best for locked-down work PCs)" + LIST_ITEM_SEPARATOR +
+		installLabel + LIST_ITEM_SEPARATOR +
+		portLabel + LIST_ITEM_SEPARATOR +
 		"Download and open Setup wizard" + LIST_ITEM_SEPARATOR +
+		switchLabel + LIST_ITEM_SEPARATOR +
 		"Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR +
 		"Not now"
-	var int pick = DlgSelectItemInList(opts,
-		"Google Workspace for JAWS " + remoteVer + " is available (installed: " + localVer + ")", false, 1)
+	var int pick = DlgSelectItemInList(opts, titleStr, false, 1)
 	if pick == 1
 		GfjDownloadAndInstallUpdate(remoteVer, true)
 	elif pick == 2
@@ -516,10 +546,36 @@ if GfjIsVersionNewer(remoteVer, localVer)
 	elif pick == 3
 		GfjDownloadAndInstallUpdate(remoteVer, false)
 	elif pick == 4
-		GfjOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+		if isDev
+			IniWriteString("Updater", "Channel", "stable", gfjConfirmIni, true)
+			Say("Update channel switched to Stable (main branch). Checking now...", ot_screen_message)
+		else
+			IniWriteString("Updater", "Channel", "dev", gfjConfirmIni, true)
+			Say("Update channel switched to Dev Snapshots (dev branch). Checking now...", ot_screen_message)
+		endIf
+		GfjCheckForUpdates()
+	elif pick == 5
+		GfjOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases")
 	endIf
 else
-	Say("Google Workspace for JAWS " + localVer + " is up to date.", ot_screen_message)
+	var string upOpts =
+		"OK - stay on " + chanLabel + " (" + localVer + ")" + LIST_ITEM_SEPARATOR +
+		switchLabel + LIST_ITEM_SEPARATOR +
+		"Open GitHub Releases page in browser"
+	var int upPick = DlgSelectItemInList(upOpts,
+		"Google Workspace for JAWS " + localVer + " is up to date on " + chanLabel, false, 1)
+	if upPick == 2
+		if isDev
+			IniWriteString("Updater", "Channel", "stable", gfjConfirmIni, true)
+			Say("Update channel switched to Stable (main branch). Checking now...", ot_screen_message)
+		else
+			IniWriteString("Updater", "Channel", "dev", gfjConfirmIni, true)
+			Say("Update channel switched to Dev Snapshots (dev branch). Checking now...", ot_screen_message)
+		endIf
+		GfjCheckForUpdates()
+	elif upPick == 3
+		GfjOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases")
+	endIf
 endIf
 EndFunction
 
@@ -546,7 +602,7 @@ var string items =
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
 	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
 	frLabel
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.8 - Launcher", false, 1)
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.9 - Launcher", false, 1)
 if choice == 1
 	GfjOpenUrlOrFile("https://mail.google.com")
 elif choice == 2
@@ -594,8 +650,9 @@ var string items =
 	"11. Compatibility and Known Limitations" + LIST_ITEM_SEPARATOR +
 	"12. About and Version Information" + LIST_ITEM_SEPARATOR +
 	"13. Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
-	"14. Open Full User Guide in Browser"
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.8 - Help Center", false, 1)
+	"14. Open Full User Guide in Browser" + LIST_ITEM_SEPARATOR +
+	"15. What's New"
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.9 - Help Center", false, 1)
 if choice < 1
 	if !gbGfjHelpPrevVpc && IsVirtualPCCursor()
 		SilentlyToggleVPC(0)
@@ -608,17 +665,20 @@ if choice == 13
 elif choice == 14
 	GfjOpenUserGuide()
 	return
-endIf
-if choice == 6
-	GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.8", GfjBuildHotKeyHelpHtml())
+elif choice == 15
+	GfjShowWhatsNewBugReportGuide()
 	return
 endIf
-var string title = "Google Workspace for JAWS 1.4.8 - Help Center"
+if choice == 6
+	GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.9", GfjBuildHotKeyHelpHtml())
+	return
+endIf
+var string title = "Google Workspace for JAWS 1.4.9 - Help Center"
 var string body = ""
 if choice == 1
-	title = "Welcome - Google Workspace for JAWS 1.4.8"
+	title = "Welcome - Google Workspace for JAWS 1.4.9"
 	body =
-		"<h1>Welcome to Google Workspace for JAWS 1.4.8</h1>" +
+		"<h1>Welcome to Google Workspace for JAWS 1.4.9</h1>" +
 		"<h2>What Google Workspace for JAWS Does</h2>" +
 		"<p>Google Workspace for JAWS is an independently developed collection of native JAWS script enhancements for Gmail and Google Calendar in Google Chrome and Microsoft Edge. It turns the web interfaces into a fast, predictable, Microsoft Outlook-inspired desktop productivity experience.</p>" +
 		"<h2>Who Can Benefit</h2><ul>" +
@@ -636,11 +696,11 @@ if choice == 1
 		"<p><em>Note: Google Workspace for JAWS is an independent community project and is not affiliated with Google, Microsoft, or Freedom Scientific.</em></p>" +
 		"<h2>Next Steps</h2><p>Press <strong>Escape</strong> to return to Gmail, then press <strong>Alt+Shift+F1</strong> anytime to open another Help Center chapter or <strong>JAWS Key+H</strong> for the complete Keyboard Command Reference.</p>"
 elif choice == 2
-	title = "Getting Started - Google Workspace for JAWS 1.4.8"
+	title = "Getting Started - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Getting Started with Google Workspace for JAWS</h1>" +
 		"<h2>Step 1: Verify Your Scripts Are Active</h2>" +
-		"<p>Open Gmail in Chrome or Edge and press <strong>JAWS Key+Q</strong> (or <strong>Ctrl+Shift+F12</strong>). JAWS should announce <strong>Gmail standalone 1.4.8</strong>. In Google Calendar, JAWS should announce <strong>Google Calendar standalone 1.4.8</strong>.</p>" +
+		"<p>Open Gmail in Chrome or Edge and press <strong>JAWS Key+Q</strong> (or <strong>Ctrl+Shift+F12</strong>). JAWS should announce <strong>Gmail standalone 1.4.9</strong>. In Google Calendar, JAWS should announce <strong>Google Calendar standalone 1.4.9</strong>.</p>" +
 		"<h2>Step 2: Enable Native Keyboard Shortcuts Once</h2><ul>" +
 		"<li><strong>Gmail:</strong> Open Settings -> See all settings -> General -> Keyboard shortcuts -> select <strong>Keyboard shortcuts on</strong> -> Save Changes.</li>" +
 		"<li><strong>Google Calendar:</strong> Open Settings -> General -> Keyboard shortcuts -> check <strong>Enable keyboard shortcuts</strong>.</li>" +
@@ -652,7 +712,7 @@ elif choice == 2
 		"</ul>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this guide and return to Gmail.</p>"
 elif choice == 3
-	title = "Gmail User Guide - Google Workspace for JAWS 1.4.8"
+	title = "Gmail User Guide - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Gmail User Guide</h1>" +
 		"<h2>Reading Email and Conversations</h2>" +
@@ -665,7 +725,7 @@ elif choice == 3
 		"<p>Select multiple rows with <strong>Ctrl+Space</strong> or <strong>Shift+Up/Down</strong>, then Archive (<strong>Ctrl+Shift+A</strong>), Delete (<strong>Delete</strong> or <strong>Ctrl+D</strong>), Mark Read/Unread (<strong>Ctrl+Q</strong>/<strong>Ctrl+U</strong>), Move (<strong>Ctrl+Shift+V</strong>), Label (<strong>Ctrl+Shift+L</strong>), or Undo (<strong>Alt+Shift+U</strong>). Press <strong>Alt+2</strong> in any list for Folders and Labels.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter and return to Gmail.</p>"
 elif choice == 4
-	title = "Google Calendar User Guide - Google Workspace for JAWS 1.4.8"
+	title = "Google Calendar User Guide - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Google Calendar User Guide</h1>" +
 		"<h2>Views and Schedule Navigation</h2>" +
@@ -676,7 +736,7 @@ elif choice == 4
 		"<p>Press <strong>Ctrl+S</strong> or <strong>Ctrl+Enter</strong> to save with positive confirmation. Press <strong>Escape</strong> to close immediately if untouched, or choose Keep / Save / Discard if modified. Press <strong>Enter</strong> on any event to read details in a restricted Virtual Cursor reader, <strong>Alt+Shift+R</strong> to RSVP, <strong>Alt+Shift+J</strong> to join a meeting link, and <strong>Alt+Shift+Y</strong> to copy meeting details.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 5
-	title = "Workspace Launcher - Google Workspace for JAWS 1.4.8"
+	title = "Workspace Launcher - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Google Workspace Launcher (Optional)</h1>" +
 		"<h2>What the Launcher Provides</h2>" +
@@ -685,7 +745,7 @@ elif choice == 5
 		"<p>Ordinary production use of Gmail for JAWS and Google Calendar for JAWS does not require the Launcher. On restricted workplace computers, you can install only the JAWS scripts and open Gmail and Calendar normally in Chrome or Edge.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 7
-	title = "Step-by-Step Tutorials - Google Workspace for JAWS 1.4.8"
+	title = "Step-by-Step Tutorials - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Step-by-Step Tutorials</h1>" +
 		"<h2>Tutorial 1: Find an Older Matching Message in a Gmail Search</h2><ol>" +
@@ -710,7 +770,7 @@ elif choice == 7
 		"<p>For all 24 detailed tutorials (12 Gmail + 12 Calendar), open the offline manual <code>docs\\USER_GUIDE.html</code>.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 8
-	title = "Configuration and Preferences - Google Workspace for JAWS 1.4.8"
+	title = "Configuration and Preferences - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Configuration and Preferences</h1>" +
 		"<h2>Message Reader Mode (Alt+Shift+R)</h2>" +
@@ -723,11 +783,11 @@ elif choice == 8
 		"<p>Press <strong>Alt+Shift+L</strong> in Gmail or Google Calendar to pause all enhancements and use standard browser/JAWS behavior. Press <strong>Alt+Shift+L</strong> again to resume.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 9
-	title = "Troubleshooting and FAQs - Google Workspace for JAWS 1.4.8"
+	title = "Troubleshooting and FAQs - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Troubleshooting and Frequently Asked Questions</h1>" +
 		"<h2>How do I know the scripts are running?</h2>" +
-		"<p>Press <strong>JAWS Key+Q</strong> or <strong>Ctrl+Shift+F12</strong>. JAWS should announce <em>Gmail standalone 1.4.8</em> or <em>Google Calendar standalone 1.4.8</em>.</p>" +
+		"<p>Press <strong>JAWS Key+Q</strong> or <strong>Ctrl+Shift+F12</strong>. JAWS should announce <em>Gmail standalone 1.4.9</em> or <em>Google Calendar standalone 1.4.9</em>.</p>" +
 		"<h2>Why do I hear the stock Gmail or Chrome script name?</h2>" +
 		"<p>Restart JAWS after installation, then verify in JAWS Manage Application Settings that Chrome and Gmail customizations are enabled.</p>" +
 		"<h2>Why does Enter not open a message?</h2>" +
@@ -740,18 +800,18 @@ elif choice == 9
 		"<p>Press <strong>Ctrl+Shift+F12</strong> to hear the live version, focus class, domain, and cursor state.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 10
-	title = "Installation, Updating, and Removal - Google Workspace for JAWS 1.4.8"
+	title = "Installation, Updating, and Removal - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Installation, Updating, and Removal</h1>" +
 		"<h2>Setup Installer (Personal Computers)</h2>" +
-		"<p>Run <code>GoogleWorkspaceForJAWS-1.4.8-Setup.exe</code>. No administrator privileges are required. Existing JAWS scripts are backed up automatically and restored cleanly if you uninstall.</p>" +
+		"<p>Run <code>GoogleWorkspaceForJAWS-1.4.9-Setup.exe</code>. No administrator privileges are required. Existing JAWS scripts are backed up automatically and restored cleanly if you uninstall.</p>" +
 		"<h2>Portable Extraction (Restricted Workplace Computers)</h2>" +
-		"<p>Extract <code>GoogleWorkspaceForJAWS-1.4.8-Portable.zip</code> and copy the prebuilt files from <code>Prebuilt\\JAWS-2027</code> or <code>Prebuilt\\JAWS-2026</code> into <code>%APPDATA%\\Freedom Scientific\\JAWS\\&lt;ver&gt;\\Settings\\enu\\</code>, then restart JAWS. See <code>PORTABLE_INSTALL.txt</code> for exact steps.</p>" +
+		"<p>Extract <code>GoogleWorkspaceForJAWS-1.4.9-Portable.zip</code> and copy the prebuilt files from <code>Prebuilt\\JAWS-2027</code> or <code>Prebuilt\\JAWS-2026</code> into <code>%APPDATA%\\Freedom Scientific\\JAWS\\&lt;ver&gt;\\Settings\\enu\\</code>, then restart JAWS. See <code>PORTABLE_INSTALL.txt</code> for exact steps.</p>" +
 		"<h2>Uninstallation and Rollback</h2>" +
 		"<p>Use Windows Installed Apps (Setup installer) or <code>Uninstall-Portable.cmd</code> (Portable ZIP) to restore your original JAWS scripts cleanly, then restart JAWS.</p>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 elif choice == 11
-	title = "Compatibility and Known Limitations - Google Workspace for JAWS 1.4.8"
+	title = "Compatibility and Known Limitations - Google Workspace for JAWS 1.4.9"
 	body =
 		"<h1>Compatibility and Known Limitations</h1>" +
 		"<h2>Verified Environments</h2><ul>" +
@@ -765,11 +825,11 @@ elif choice == 11
 		"</ul>" +
 		"<h2>Closing Help</h2><p>Press <strong>Escape</strong> to close this chapter.</p>"
 else
-	title = "About - Google Workspace for JAWS 1.4.8"
+	title = "About - Google Workspace for JAWS 1.4.9"
 	body =
-		"<h1>About Google Workspace for JAWS 1.4.8</h1>" +
+		"<h1>About Google Workspace for JAWS 1.4.9</h1>" +
 		"<h2>Version and Privacy</h2><ul>" +
-		"<li><strong>Version:</strong> 1.4.8 (Gmail for JAWS, Google Calendar for JAWS, Integrated Semantic HTML Help Center, Optional Results Viewer Fallback, Optional Workspace Launcher).</li>" +
+		"<li><strong>Version:</strong> 1.4.9 (Gmail for JAWS, Google Calendar for JAWS, Integrated Semantic HTML Help Center, Optional Results Viewer Fallback, Optional Workspace Launcher).</li>" +
 		"<li><strong>Privacy:</strong> Zero readable email content, subjects, or search queries are ever written to <code>GmailForJAWS.ini</code>.</li>" +
 		"<li><strong>Offline Manual:</strong> Open <code>docs\\USER_GUIDE.html</code> or <code>docs\\QUICK_START.txt</code> from your installation or portable folder.</li>" +
 		"<li><strong>Independence:</strong> Independently developed assistive technology scripts; not affiliated with Google, Microsoft, or Freedom Scientific.</li>" +
@@ -806,7 +866,7 @@ if IsSameScript()
 	GfjShowHelpCenter()
 	return true
 endIf
-GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.8", GfjBuildHotKeyHelpHtml())
+GfjShowHtmlHelp("Gmail Keyboard Command Reference - Google Workspace for JAWS 1.4.9", GfjBuildHotKeyHelpHtml())
 return true
 EndFunction
 
@@ -982,7 +1042,7 @@ var string doc =
 	"<li><strong>Alt+Shift+F2</strong>: Open the 10-lesson Interactive Learning Center (Safe Practice Mode).</li>" +
 	"<li><strong>Alt+Shift+L</strong>: Temporarily suspend or resume script enhancements.</li>" +
 	"</ul>"
-GfjShowHtmlHelp("Context Help: " + ctxName + " - Google Workspace for JAWS 1.4.8", doc)
+GfjShowHtmlHelp("Context Help: " + ctxName + " - Google Workspace for JAWS 1.4.9", doc)
 return true
 EndFunction
 
