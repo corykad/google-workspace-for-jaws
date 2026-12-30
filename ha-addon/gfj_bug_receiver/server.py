@@ -331,13 +331,33 @@ class BugReceiverHandler(BaseHTTPRequestHandler):
             return
 
         raw = self.rfile.read(length)
-        try:
-            payload = json.loads(raw.decode("utf-8", errors="replace"))
-            if not isinstance(payload, dict):
-                raise ValueError("JSON root must be an object")
-        except Exception as exc:
-            self.send_json(400, {"error": "invalid_json", "detail": str(exc)})
-            return
+        raw_text = raw.decode("utf-8", errors="replace")
+        payload = None
+        ct = (self.headers.get("Content-Type") or "").lower()
+        if "application/json" in ct or raw_text.lstrip().startswith("{"):
+            try:
+                parsed_json = json.loads(raw_text, strict=False)
+                if isinstance(parsed_json, dict):
+                    payload = parsed_json
+            except Exception as exc:
+                print(f"[WARN] JSON parse fallback to raw text ({exc})", flush=True)
+        if payload is None:
+            # Plain-text or lenient fallback: extract simple Key: Value headers cleanly so no client report is ever lost.
+            payload = {"app": "Workspace", "version": "unknown", "jaws_version": "unknown", "browser": "unknown", "route": "unknown", "user_note": "(see report)", "log_tail": raw_text}
+            for line in raw_text.splitlines()[:25]:
+                if line.startswith("App:"):
+                    parts = line[4:].strip().split(" ", 1)
+                    payload["app"] = parts[0] if parts else "Workspace"
+                    if len(parts) > 1:
+                        payload["version"] = parts[1].strip()
+                elif line.startswith("JAWS:"):
+                    payload["jaws_version"] = line[5:].strip()
+                elif line.startswith("Browser:"):
+                    payload["browser"] = line[8:].strip()
+                elif line.startswith("Route:"):
+                    payload["route"] = line[6:].strip()
+                elif line.startswith("User Note:"):
+                    payload["user_note"] = line[10:].strip()
 
         REPORTS_DIR.mkdir(parents=True, exist_ok=True)
         now = datetime.datetime.now(datetime.timezone.utc)

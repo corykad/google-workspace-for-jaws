@@ -617,9 +617,9 @@ const
 string function GfjBugJsonEscape(string s)
 var string r = StringReplaceSubStrings(s, "\\", "\\\\")
 r = StringReplaceSubStrings(r, "\"", "\\\"")
-r = StringReplaceSubStrings(r, "\r", "")
-r = StringReplaceSubStrings(r, "\n", "\\n")
-r = StringReplaceSubStrings(r, "\t", " ")
+r = StringReplaceSubStrings(r, "\013", "")
+r = StringReplaceSubStrings(r, "\010", "\\n")
+r = StringReplaceSubStrings(r, "\009", " ")
 return r
 EndFunction
 
@@ -645,11 +645,11 @@ while i <= count
 	if fso.FileExists(full)
 		var object f = fso.GetFile(full)
 		if f
-			if out out = out + "\n" endIf
+			if out out = out + "\010" endIf
 			out = out + fn + ": " + IntToString(f.Size) + "B"
 		endIf
 	else
-		if out out = out + "\n" endIf
+		if out out = out + "\010" endIf
 		out = out + fn + ": missing"
 	endIf
 	i = i + 1
@@ -675,7 +675,7 @@ ts.Close()
 var int totalLen = StringLength(all)
 if totalLen > maxChars
 	all = StringRight(all, maxChars)
-	var int nl = StringContains(all, "\n")
+	var int nl = StringContains(all, "\010")
 	if nl > 0 && nl < 400
 		all = StringRight(all, StringLength(all) - nl)
 	endIf
@@ -706,7 +706,7 @@ var string jawsVer = IntToString(GetJFWVersion())
 var string jawsLang = GfjBugExtractLang(GetJAWSSettingsDirectory())
 var string domSkel = GfjBugCollectDomSkeleton()
 var string jsbMeta = GfjBugCollectJsbMeta()
-var string logTail = GfjBugReadLogTail(12000)
+var string logTail = GfjBugReadLogTail(6000)
 
 var string userNote = cscNull
 if !InputBox("Briefly describe what you pressed and what happened (optional; no private email or chat text is collected):", "Send Bug Report to Developer", userNote)
@@ -717,16 +717,16 @@ userNote = StringTrimLeadingAndTrailingBlanks(userNote)
 if StringIsBlank(userNote) userNote = "(no note)" endIf
 
 var string preview =
-	"Google Workspace for JAWS - Sanitized Bug Report Preview\r\n" +
-	"App: " + appName + " " + appVer + "\r\n" +
-	"JAWS: " + jawsVer + " (" + jawsLang + ")\r\n" +
-	"Browser: " + browserName + " | Class: " + winClass + "\r\n" +
-	"Route: " + routeName + " | Cursor: " + cursorState + "\r\n" +
-	"Settings: " + settingsSummary + "\r\n" +
-	"User Note: " + userNote + "\r\n\r\n" +
-	"--- Installed JSB Metadata ---\r\n" + jsbMeta + "\r\n\r\n" +
-	"--- Sanitized DOM Skeleton (No Names/Prose) ---\r\n" + domSkel + "\r\n\r\n" +
-	"--- Flight Recorder Log Tail ---\r\n" + logTail
+	"Google Workspace for JAWS - Sanitized Bug Report Preview\013\010" +
+	"App: " + appName + " " + appVer + "\013\010" +
+	"JAWS: " + jawsVer + " (" + jawsLang + ")\013\010" +
+	"Browser: " + browserName + " | Class: " + winClass + "\013\010" +
+	"Route: " + routeName + " | Cursor: " + cursorState + "\013\010" +
+	"Settings: " + settingsSummary + "\013\010" +
+	"User Note: " + userNote + "\013\010\013\010" +
+	"--- Installed JSB Metadata ---\013\010" + jsbMeta + "\013\010\013\010" +
+	"--- Sanitized DOM Skeleton (No Names/Prose) ---\013\010" + domSkel + "\013\010\013\010" +
+	"--- Flight Recorder Log Tail ---\013\010" + logTail
 
 var int done = false
 while !done
