@@ -334,8 +334,19 @@ var string items =
 	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
 	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
 	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save snapshot with no note"
+	"7. Save snapshot with no note" + LIST_ITEM_SEPARATOR +
+	"8. Send Bug Report to Developer (uploads sanitized diagnostics)"
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+if pick == 8
+	GcalFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
+	IniWriteString("BugReport", "PendingApp", "Calendar", "GmailForJAWS.ini", false)
+	IniWriteString("BugReport", "PendingVer", gcalVersion, "GmailForJAWS.ini", false)
+	IniWriteString("BugReport", "PendingRoute", "calendar", "GmailForJAWS.ini", false)
+	IniWriteString("BugReport", "PendingSettings", "fr=" + IntToString(GcalFrActive()), "GmailForJAWS.ini", false)
+	IniWriteString("BugReport", "PendingState", snapState, "GmailForJAWS.ini", true)
+	PerformScriptByName("GfjSendBugReport")
+	return
+endIf
 var string note = "no-note"
 if pick == 1
 	note = "lag-or-froze"

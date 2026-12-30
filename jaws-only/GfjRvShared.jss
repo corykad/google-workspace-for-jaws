@@ -610,7 +610,235 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.4"
+	gfjGlobalVersion = "1.4.4",
+	gfjDefaultBugReportUrl = "http://100.98.109.89:8787/submit"
+
+string function GfjBugJsonEscape(string s)
+var string r = StringReplaceSubStrings(s, "\\", "\\\\")
+r = StringReplaceSubStrings(r, "\"", "\\\"")
+r = StringReplaceSubStrings(r, "\r", "")
+r = StringReplaceSubStrings(r, "\n", "\\n")
+r = StringReplaceSubStrings(r, "\t", " ")
+return r
+EndFunction
+
+string function GfjBugExtractLang(string settingsDir)
+var int segs = StringSegmentCount(settingsDir, "\\")
+if segs > 0
+	return StringSegment(settingsDir, "\\", segs)
+endIf
+return "unknown"
+EndFunction
+
+string function GfjBugCollectJsbMeta()
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return "unavailable" endIf
+var string dir = GetJAWSSettingsDirectory()
+var string names = "Gmail.jsb|calendar.google.com.jsb|contacts.google.com.jsb|chat.google.com.jsb|myExtensions.jsb"
+var string out = cscNull
+var int count = StringSegmentCount(names, "|")
+var int i = 1
+while i <= count
+	var string fn = StringSegment(names, "|", i)
+	var string full = dir + "\\" + fn
+	if fso.FileExists(full)
+		var object f = fso.GetFile(full)
+		if f
+			if out out = out + "\n" endIf
+			out = out + fn + ": " + IntToString(f.Size) + "B"
+		endIf
+	else
+		if out out = out + "\n" endIf
+		out = out + fn + ": missing"
+	endIf
+	i = i + 1
+endWhile
+return out
+EndFunction
+
+string function GfjBugCollectDomSkeleton()
+var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
+if !uia return "uia-unavailable" endIf
+var object el = uia.GetFocusedElement()
+if !el return "no-focused-element" endIf
+var object walker = uia.ControlViewWalker
+var string out = cscNull
+var int depth = 0
+while el && depth < 8
+	var string cls = el.ClassName
+	var string aid = el.AutomationId
+	var int ct = el.ControlType
+	var int en = el.IsEnabled
+	var string line = "L" + IntToString(depth) + ": ct=" + IntToString(ct) + " cls=" + cls + " aid=" + aid + " en=" + IntToString(en)
+	if out
+		out = out + "\n" + line
+	else
+		out = line
+	endIf
+	if walker
+		el = walker.GetParentElement(el)
+	else
+		el = Null()
+	endIf
+	depth = depth + 1
+endWhile
+return out
+EndFunction
+
+string function GfjBugReadLogTail(int maxChars)
+var object fso = CreateObject("Scripting.FileSystemObject")
+if !fso return "fso-unavailable" endIf
+var string logPath = GetEnvironmentVariable("LOCALAPPDATA") + "\\GmailForJAWS\\flight-recorder.log"
+if !fso.FileExists(logPath) return "(no flight-recorder.log yet)" endIf
+var object f = fso.GetFile(logPath)
+if !f || f.Size <= 0 return "(empty flight-recorder.log)" endIf
+var object ts = fso.OpenTextFile(logPath, 1, false)
+if !ts return "(could not open flight-recorder.log)" endIf
+var string all = ts.ReadAll()
+ts.Close()
+var int totalLen = StringLength(all)
+if totalLen > maxChars
+	all = StringRight(all, maxChars)
+	var int nl = StringContains(all, "\n")
+	if nl > 0 && nl < 400
+		all = StringRight(all, StringLength(all) - nl)
+	endIf
+endIf
+return all
+EndFunction
+
+string function GfjBugParseCode(string json)
+var int pos = StringContains(json, "\"code\"")
+if pos <= 0 return cscNull endIf
+var string tail = StringRight(json, StringLength(json) - pos - 5)
+var int colon = StringContains(tail, ":")
+if colon <= 0 return cscNull endIf
+tail = StringRight(tail, StringLength(tail) - colon)
+var int q1 = StringContains(tail, "\"")
+if q1 <= 0 return cscNull endIf
+tail = StringRight(tail, StringLength(tail) - q1)
+var int q2 = StringContains(tail, "\"")
+if q2 <= 1 return cscNull endIf
+return StringLeft(tail, q2 - 1)
+EndFunction
+
+void function GfjSendBugReportDialog(string appName, string appVer, string routeName, string settingsSummary, string cursorState)
+; Freeze live metadata BEFORE opening any JAWS dialog so focus/DOM reflect the real browser state.
+var string browserName = GetAppFileName()
+var string winClass = GetWindowClass(GetFocus())
+var string jawsVer = IntToString(GetJFWVersion())
+var string jawsLang = GfjBugExtractLang(GetJAWSSettingsDirectory())
+var string domSkel = GfjBugCollectDomSkeleton()
+var string jsbMeta = GfjBugCollectJsbMeta()
+var string logTail = GfjBugReadLogTail(12000)
+
+var string userNote = cscNull
+if !InputBox("Briefly describe what you pressed and what happened (optional; no private email or chat text is collected):", "Send Bug Report to Developer", userNote)
+	Say("Bug report canceled.", ot_screen_message)
+	return
+endIf
+userNote = StringTrimLeadingAndTrailingBlanks(userNote)
+if StringIsBlank(userNote) userNote = "(no note)" endIf
+
+var string preview =
+	"Google Workspace for JAWS - Sanitized Bug Report Preview\r\n" +
+	"App: " + appName + " " + appVer + "\r\n" +
+	"JAWS: " + jawsVer + " (" + jawsLang + ")\r\n" +
+	"Browser: " + browserName + " | Class: " + winClass + "\r\n" +
+	"Route: " + routeName + " | Cursor: " + cursorState + "\r\n" +
+	"Settings: " + settingsSummary + "\r\n" +
+	"User Note: " + userNote + "\r\n\r\n" +
+	"--- Installed JSB Metadata ---\r\n" + jsbMeta + "\r\n\r\n" +
+	"--- Sanitized DOM Skeleton (No Names/Prose) ---\r\n" + domSkel + "\r\n\r\n" +
+	"--- Flight Recorder Log Tail ---\r\n" + logTail
+
+var int done = false
+while !done
+	var string menu =
+		"1. Send privacy-safe bug report now" + LIST_ITEM_SEPARATOR +
+		"2. Preview full sanitized report before sending" + LIST_ITEM_SEPARATOR +
+		"3. Copy sanitized report to clipboard" + LIST_ITEM_SEPARATOR +
+		"4. Cancel"
+	var int pick = DlgSelectItemInList(menu, "Send Bug Report (" + appName + " " + appVer + ")", false, 1)
+	if pick == 2
+		UserBufferClear()
+		UserBufferAddText(preview)
+		UserBufferActivate()
+		Say("Showing sanitized bug report preview. Press Escape when done reading, then press Control+Alt+Shift+D to send.", ot_screen_message)
+		return
+	elif pick == 3
+		CopyToClipboard(preview)
+		Say("Sanitized bug report copied to clipboard.", ot_screen_message)
+		return
+	elif pick == 1
+		done = true
+	else
+		Say("Bug report canceled.", ot_screen_message)
+		return
+	endIf
+endWhile
+
+var string url = IniReadString("BugReport", "Url", gfjDefaultBugReportUrl, "GmailForJAWS.ini")
+var string token = IniReadString("BugReport", "Token", cscNull, "GmailForJAWS.ini")
+if StringIsBlank(url)
+	CopyToClipboard(preview)
+	Say("No bug report server URL is configured. The sanitized report was copied to your clipboard.", ot_screen_message)
+	return
+endIf
+
+var string payload =
+	"{\"app\":\"" + GfjBugJsonEscape(appName) + "\"" +
+	",\"version\":\"" + GfjBugJsonEscape(appVer) + "\"" +
+	",\"jaws_version\":\"" + GfjBugJsonEscape(jawsVer) + "\"" +
+	",\"jaws_lang\":\"" + GfjBugJsonEscape(jawsLang) + "\"" +
+	",\"keyboard_layout\":\"unknown\"" +
+	",\"browser\":\"" + GfjBugJsonEscape(browserName) + "\"" +
+	",\"window_class\":\"" + GfjBugJsonEscape(winClass) + "\"" +
+	",\"route\":\"" + GfjBugJsonEscape(routeName) + "\"" +
+	",\"cursor_state\":\"" + GfjBugJsonEscape(cursorState) + "\"" +
+	",\"settings\":\"" + GfjBugJsonEscape(settingsSummary) + "\"" +
+	",\"jsb_meta\":\"" + GfjBugJsonEscape(jsbMeta) + "\"" +
+	",\"dom_skeleton\":\"" + GfjBugJsonEscape(domSkel) + "\"" +
+	",\"user_note\":\"" + GfjBugJsonEscape(userNote) + "\"" +
+	",\"log_tail\":\"" + GfjBugJsonEscape(logTail) + "\"}"
+
+Say("Sending privacy-safe bug report...", ot_screen_message)
+var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
+if !http
+	CopyToClipboard(preview)
+	Say("Could not send bug report on this computer. The sanitized report was copied to your clipboard.", ot_screen_message)
+	return
+endIf
+http.SetTimeouts(5000, 5000, 8000, 10000)
+http.Open("POST", url, false)
+http.SetRequestHeader("Content-Type", "application/json; charset=utf-8")
+http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS/" + appVer)
+if !StringIsBlank(token)
+	http.SetRequestHeader("X-GFJ-Token", token)
+endIf
+http.Send(payload)
+if http.Status == 200
+	var string code = GfjBugParseCode(http.ResponseText)
+	if !StringIsBlank(code)
+		CopyToClipboard(code)
+		Say("Bug report sent. Your report code is " + code + ". It has been copied to your clipboard.", ot_screen_message)
+	else
+		Say("Bug report sent.", ot_screen_message)
+	endIf
+else
+	CopyToClipboard(preview)
+	Say("Bug report upload returned status " + IntToString(http.Status) + ". The sanitized report was copied to your clipboard instead.", ot_screen_message)
+endIf
+EndFunction
+
+Script GfjSendBugReport ()
+var string appName = IniReadString("BugReport", "PendingApp", "Workspace", "GmailForJAWS.ini")
+var string appVer = IniReadString("BugReport", "PendingVer", gfjGlobalVersion, "GmailForJAWS.ini")
+var string routeName = IniReadString("BugReport", "PendingRoute", "unknown", "GmailForJAWS.ini")
+var string settingsSummary = IniReadString("BugReport", "PendingSettings", "none", "GmailForJAWS.ini")
+var string cursorState = IniReadString("BugReport", "PendingState", "vpc=" + IntToString(IsVirtualPCCursor()), "GmailForJAWS.ini")
+GfjSendBugReportDialog(appName, appVer, routeName, settingsSummary, cursorState)
+EndScript
 
 void function GfjGlobalOpenTarget(string target)
 var object sh = CreateObject("Shell.Application")
@@ -764,7 +992,8 @@ var string items =
 	"Chat (Google Chat and Spaces)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
 	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
-	frLabel
+	frLabel + LIST_ITEM_SEPARATOR +
+	"Diagnostics - Send Bug Report to Developer"
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gfjGlobalVersion + " - Launcher", false, 1)
 if choice == 1
 	GfjGlobalOpenTarget("https://mail.google.com")
@@ -795,5 +1024,7 @@ elif choice == 9
 		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
 		Say("Flight recorder enabled. Logs save to LocalAppData GmailForJAWS flight-recorder.log. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
 	endIf
+elif choice == 10
+	GfjSendBugReportDialog("WorkspaceLauncher", gfjGlobalVersion, "launcher", "fr=" + IntToString(frOn), "vpc=" + IntToString(IsVirtualPCCursor()))
 endIf
 EndScript

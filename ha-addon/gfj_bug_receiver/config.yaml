@@ -1,0 +1,40 @@
+name: GFJ Bug Reports
+version: "1.0.0"
+slug: gfj_bug_receiver
+description: Privacy-safe diagnostic log receiver for Google Workspace for JAWS with Pushover notifications and an accessible Ingress viewer.
+arch:
+  - aarch64
+  - amd64
+startup: services
+boot: auto
+init: false
+ingress: true
+ingress_port: 8787
+watchdog: "http://[HOST]:[PORT:8787]/health"
+panel_icon: mdi:bug-check
+panel_title: GFJ Bug Reports
+homeassistant_api: true
+ports:
+  8787/tcp: 8787
+ports_description:
+  8787/tcp: GFJ Bug Report receiver HTTP port (expose via Tailscale Funnel or reverse proxy)
+map:
+  - share:rw
+options:
+  upload_token: ""
+  pushover_user_key: ""
+  pushover_api_token: ""
+  pushover_priority: 0
+  max_reports: 200
+  max_body_bytes: 65536
+  rate_limit_per_hour: 10
+  ha_persistent_notification: true
+schema:
+  upload_token: password?
+  pushover_user_key: password?
+  pushover_api_token: password?
+  pushover_priority: int(-2,1)
+  max_reports: int(10,1000)
+  max_body_bytes: int(4096,262144)
+  rate_limit_per_hour: int(1,120)
+  ha_persistent_notification: bool

@@ -384,7 +384,7 @@ giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
 var string stateStr = frozenState
 if !stateStr stateStr = GfjFrState() endIf
-gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + tag + "] action=" + action +
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.4] [" + tag + "] action=" + action +
 	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
@@ -444,8 +444,22 @@ var string items =
 	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
 	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
 	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save snapshot with no note"
+	"7. Save snapshot with no note" + LIST_ITEM_SEPARATOR +
+	"8. Send Bug Report to Developer (uploads sanitized diagnostics)"
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+if pick == 8
+	GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
+	IniWriteString("BugReport", "PendingApp", "Gmail", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingVer", "1.4.4", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingRoute", GfjFrSafeRoute(), gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingSettings",
+		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
+		" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
+		" fr=" + IntToString(GfjFrActive()), gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingState", snapState, gfjConfirmIni, true)
+	PerformScriptByName("GfjSendBugReport")
+	return
+endIf
 var string note = "no-note"
 if pick == 1
 	note = "lag-or-froze"
