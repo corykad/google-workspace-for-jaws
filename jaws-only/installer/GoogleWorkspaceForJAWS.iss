@@ -910,6 +910,17 @@ begin
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GoogleWorkspaceForJAWSLauncher');
     RecordCompletedVersion();
   end;
+  if (CurStep = ssDone) and InstallCompleted and (not WizardSilent()) then
+  begin
+    MsgBox(
+      'What''s New: Privacy-Safe Bug Reporting & Flight Recorder' + #13#10 + #13#10 +
+      'If something ever freezes, lags, or behaves unexpectedly on your computer, you can now send a privacy-safe diagnostic report straight to the developer:' + #13#10 + #13#10 +
+      '1. Press Control+Alt+Shift+D in Gmail, Calendar, Contacts, or Chat and choose "8. Send Bug Report to Developer" (or press Control+Alt+Shift+G from anywhere).' + #13#10 +
+      '2. Optional: Double-tap Control+Alt+Shift+D to turn continuous Flight Recorder logging ON or OFF (it is OFF by default).' + #13#10 +
+      '3. Preview before sending: Reports never include email text, subjects, senders, chat messages, contacts, or account addresses—only JAWS/browser version, settings, timings, and a sanitized UI skeleton.' + #13#10 + #13#10 +
+      'After sending, JAWS announces a 4-character Report Code and copies it to your clipboard so you can share it with the developer.',
+      mbInformation, MB_OK);
+  end;
   if (CurStep = ssDone) and InstallCompleted and HasCmdLineSwitch('/GFJAUTOUPDATE') then
     RestartJawsAfterAutoUpdate();
 end;

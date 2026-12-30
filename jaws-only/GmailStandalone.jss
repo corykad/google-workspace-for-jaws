@@ -4419,6 +4419,7 @@ if !gbGfjSuspended && (gbGfjReturnPending || (giGfjReaderBodyID && giGfjReaderSh
 endIf
 GfjScheduleVpcOff()
 GfjLearnCheckFirstRun()
+GfjCheckWhatsNewBugReportNotice()
 EndFunction
 
 void function AutoStartEvent()

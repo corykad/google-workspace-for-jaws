@@ -24,6 +24,7 @@ globals
 	string gsGfjLearnUndoAction,
 	int gbGfjLearnEscWarned,
 	int gbGfjLearnWelcomeScheduled,
+	int gbGfjWhatsNewScheduled,
 	int gbGfjLearnPrevVpc,
 	int gbGfjLearnVpcOverride
 
@@ -670,4 +671,74 @@ if IniReadString("Session", "LastWindowTitle", cscNull, gfjConfirmIni) != cscNul
 endIf
 gbGfjLearnWelcomeScheduled = true
 ScheduleFunction("GfjLearnShowWelcome", 14)
+EndFunction
+
+void function GfjShowWhatsNewBugReportGuide()
+var string body =
+	"<h1>What's New: Privacy-Safe Bug Reporting &amp; Flight Recorder</h1>" +
+	"<p>Google Workspace for JAWS now includes an optional, privacy-safe way to send diagnostic bug reports directly to the developer when something freezes, lags, or behaves unexpectedly on your computer.</p>" +
+	"<h2>How to Use It</h2>" +
+	"<ul>" +
+	"<li><strong>Send a Bug Report anytime:</strong> Press <strong>Control+Alt+Shift+D</strong> in Gmail, Calendar, Contacts, or Chat and choose <strong>8. Send Bug Report to Developer</strong> (or press <strong>Control+Alt+Shift+G</strong> from anywhere and choose <strong>Diagnostics - Send Bug Report to Developer</strong>).</li>" +
+	"<li><strong>Optional Flight Recorder:</strong> Double-tap <strong>Control+Alt+Shift+D</strong> to turn continuous Flight Recorder logging ON or OFF. It is OFF by default and only records timings and JAWS state changes to help catch intermittent bugs.</li>" +
+	"<li><strong>Preview before sending:</strong> You can type a short 1-sentence note and preview the entire sanitized report in the JAWS Virtual Viewer (or copy it to your clipboard) before anything is uploaded.</li>" +
+	"<li><strong>Get a short Report Code:</strong> After sending, JAWS announces a 4-character code (such as A7F3) and copies it to your clipboard so you can share that code with the developer.</li>" +
+	"</ul>" +
+	"<h2>Your Privacy Is Protected</h2>" +
+	"<ul>" +
+	"<li><strong>Strictly opt-in:</strong> Nothing is ever uploaded automatically in the background.</li>" +
+	"<li><strong>Zero private content:</strong> Reports never include email subjects, message bodies, senders, recipients, chat messages, contact names, calendar titles, or account email addresses.</li>" +
+	"<li><strong>What IS included:</strong> Your JAWS version and language, browser name, installed script sizes, Gmail/app settings flags, an 8-level structural UI skeleton (roles and CSS classes only, no text), and recent Flight Recorder timing lines.</li>" +
+	"</ul>" +
+	"<p>Press <strong>Escape</strong> to close this guide and return to Gmail.</p>"
+GfjShowHtmlHelp("What's New: Privacy-Safe Bug Reporting", body)
+EndFunction
+
+void function GfjShowWhatsNewBugReportNotice()
+if gbGfjSuspended || !GfjInGmail() || InHJDialog() || UserBufferIsActive() || GfjInEditor() || GfjInInlineDraft()
+	return
+endIf
+if IniReadInteger("WhatsNew", "BugReportNotice144", 0, gfjConfirmIni) != 0
+	return
+endIf
+IniWriteInteger("WhatsNew", "BugReportNotice144", 1, gfjConfirmIni, true)
+var string items =
+	"1. Read how the new Bug Reporting and Flight Recorder works|" +
+	"2. Turn ON Flight Recorder now (optional; off by default)|" +
+	"3. Open Send Bug Report menu now|" +
+	"4. Got it - close (do not show again)"
+var int choice = DlgSelectItemInList(items, "What's New: Privacy-Safe Bug Reporting (Control+Alt+Shift+D)", false, 1)
+if choice == 1
+	GfjShowWhatsNewBugReportGuide()
+elif choice == 2
+	IniWriteInteger("Diagnostics", "FlightRecorder", 1, gfjConfirmIni, true)
+	giGfjFrMode = 1
+	Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug or send a privacy-safe report. Double-tap Control+Alt+Shift+D to turn it off.", ot_screen_message)
+elif choice == 3
+	IniWriteString("BugReport", "PendingApp", "Gmail", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingVer", "1.4.4", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingRoute", GfjFrSafeRoute(), gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingSettings",
+		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
+		" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
+		" fr=" + IntToString(GfjFrActive()), gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingState", GfjFrState(), gfjConfirmIni, true)
+	PerformScriptByName("GfjSendBugReport")
+else
+	Say("Tip: Press Control+Alt+Shift+D anytime to mark a bug or send a privacy-safe report to the developer.", ot_screen_message)
+endIf
+EndFunction
+
+void function GfjCheckWhatsNewBugReportNotice()
+if gbGfjSuspended || gbGfjWhatsNewScheduled return endIf
+if IniReadInteger("WhatsNew", "BugReportNotice144", 0, gfjConfirmIni) != 0
+	gbGfjWhatsNewScheduled = true
+	return
+endIf
+if IniReadInteger(gfjLearnIniSection, "OnboardingDone", 0, gfjConfirmIni) == 0
+	; Let brand-new users see the Welcome onboarding dialog first without stacking popups.
+	return
+endIf
+gbGfjWhatsNewScheduled = true
+ScheduleFunction("GfjShowWhatsNewBugReportNotice", 16)
 EndFunction
