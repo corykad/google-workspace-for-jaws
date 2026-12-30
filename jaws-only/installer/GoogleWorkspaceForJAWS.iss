@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.4.4 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.4.5 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.4.4"
+#define MyAppVersion "1.4.5"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -841,13 +841,29 @@ end;
 procedure RestartJawsAfterAutoUpdate();
 var
   JawsApi: Variant;
+  Ok: Boolean;
+  I, ErrCode: Integer;
+  JfwExe: String;
 begin
+  Ok := False;
   try
     JawsApi := CreateOleObject('FreedomSci.JawsApi');
     JawsApi.SayString('Google Workspace for JAWS {#MyAppVersion} installation complete. Restarting JAWS now.', True);
     Sleep(2400);
-    JawsApi.RunScript('RestartWithoutDump');
+    Ok := JawsApi.RunScript('RestartWithoutDump');
   except
+  end;
+  if not Ok then
+  begin
+    for I := DetectedCount - 1 downto 0 do
+    begin
+      JfwExe := ExpandConstant('{commonpf64}\Freedom Scientific\JAWS\') + DetectedVersions[I] + '\jfw.exe';
+      if FileExists(JfwExe) then
+      begin
+        ShellExec('', JfwExe, '/Restart', '', SW_SHOWNORMAL, ewNoWait, ErrCode);
+        Exit;
+      end;
+    end;
   end;
 end;
 
@@ -913,7 +929,7 @@ begin
   if (CurStep = ssDone) and InstallCompleted and (not WizardSilent()) then
   begin
     MsgBox(
-      'What''s New in 1.4.4: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
+      'What''s New in 1.4.5: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
       '1. Privacy-Safe Bug Reporting (Control+Alt+Shift+D):' + #13#10 +
       '   - Press Control+Alt+Shift+D in Gmail, Calendar, Contacts, or Chat and choose "8. Send Bug Report to Developer" (or press Control+Alt+Shift+G from anywhere).' + #13#10 +
       '   - Optional: Double-tap Control+Alt+Shift+D to toggle continuous Flight Recorder logging ON or OFF (OFF by default).' + #13#10 +

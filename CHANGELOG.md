@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.5 (December 30, 2026)
+
+- **Fixed "What's New" Guide Activation**: Deferred `GfjShowWhatsNewBugReportGuide()` through `GfjOpenPendingHtmlHelp` so choosing Option 1 in the one-time What's New dialog opens the HTML guide cleanly after modal dialog teardown.
+- **Fixed Automatic JAWS Restart After Updates**: Added automatic `RestartWithoutDump` to the Zero-EXE Portable script-only updater and a `jfw.exe /Restart` fallback to `Setup.exe` auto-updates (`/GFJAUTOUPDATE`).
+
 ## 1.4.4 (December 30, 2026)
 
 - **Privacy-Safe Bug Reporting & Flight Recorder (`Ctrl+Alt+Shift+D` / `Ctrl+Alt+Shift+G`)**: Added opt-in diagnostic report collection and upload across all four apps (Gmail, Calendar, Contacts, Chat) and the Global Launcher. Collects zero private email/chat/contact prose—only JAWS version/language, browser, installed `.jsb` sizes, app settings, an 8-level sanitized UIA DOM skeleton, and recent Flight Recorder lines (now version-stamped `[v1.4.4]`)—with Virtual Viewer preview before sending and a spoken 4-character Report Code.

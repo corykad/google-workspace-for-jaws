@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.4",
+	gfjGlobalVersion = "1.4.5",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -1038,7 +1038,9 @@ endWhile
 if fso.FileExists(zipPath) fso.DeleteFile(zipPath, true) endIf
 if fso.FolderExists(extractDir) fso.DeleteFolder(extractDir, true) endIf
 if copied > 0
-	Say("Portable script-only update to " + remoteVer + " complete (" + IntToString(copied) + " files updated). Please restart JAWS to load the new scripts.", ot_screen_message)
+	Say("Portable script-only update to " + remoteVer + " complete (" + IntToString(copied) + " files updated). Restarting JAWS now.", ot_screen_message)
+	Delay(20)
+	PerformScriptByName("RestartWithoutDump")
 	return true
 endIf
 Say("No script files were copied. Opening GitHub releases page.", ot_screen_message)

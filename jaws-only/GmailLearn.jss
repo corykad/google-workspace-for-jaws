@@ -1,4 +1,4 @@
-; Google Workspace for JAWS 1.4.4 - First-Run Onboarding & Interactive Learning Center (Gmail)
+; Google Workspace for JAWS 1.4.5 - First-Run Onboarding & Interactive Learning Center (Gmail)
 ; 100% native JAWS script-only Safe Simulated Practice Mode with strict ownership isolation.
 ; Never modifies real Gmail messages, never sends real mail, and stores zero email content in INI.
 
@@ -515,7 +515,7 @@ EndFunction
 
 void function GfjLearnShowQuickIntro()
 var string body =
-	"<h1>Quick Introduction for Experienced Users - Google Workspace for JAWS 1.4.4</h1>" +
+	"<h1>Quick Introduction for Experienced Users - Google Workspace for JAWS 1.4.5</h1>" +
 	"<h2>How Google Workspace for JAWS Works</h2>" +
 	"<p>Google Workspace for JAWS brings Microsoft Outlook-style desktop productivity to Gmail and Google Calendar using pure native JAWS scripts. No browser extensions, companion apps, or separate email clients are required.</p>" +
 	"<h2>Key Habits to Know Immediately</h2><ul>" +
@@ -524,7 +524,7 @@ var string body =
 	"<li><strong>Fast Calendar Essentials</strong>: Alt+1..5 switch views, Up/Down browse events, Enter reads event details, Ctrl+N creates an appointment with streamlined Outlook Tab order (Title -> Start Date -> Start Time -> End Date -> End Time -> All Day -> Location -> Guests -> Description -> Save), Alt+0 opens Advanced Options, and Ctrl+S saves with confirmation.</li>" +
 	"<li><strong>Help and Interactive Practice</strong>: Press <strong>Alt+Shift+F2</strong> anytime for the 10-lesson Safe Practice Learning Center, <strong>Alt+Shift+F1</strong> for the 12-chapter Help Center, <strong>JAWS Key+H</strong> for full keyboard commands, or <strong>JAWS Key+F1</strong> for context help.</li>" +
 	"</ul><h2>Closing</h2><p>Press <strong>Escape</strong> to close this introduction and start using Gmail.</p>"
-GfjShowHtmlHelp("Quick Introduction - Google Workspace for JAWS 1.4.4", body)
+GfjShowHtmlHelp("Quick Introduction - Google Workspace for JAWS 1.4.5", body)
 EndFunction
 
 void function GfjLearnShowLessonChooser()
@@ -549,7 +549,7 @@ endWhile
 items = items + "|11. Quick Introduction for Experienced Users"
 items = items + "|12. Open 12-Chapter Help Center"
 items = items + "|13. Reset All Training Progress (" + IntToString(doneCount) + " of 10 completed)"
-var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.4 - Interactive Learning Center (" + IntToString(doneCount) + "/10 complete)", false)
+var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS 1.4.5 - Interactive Learning Center (" + IntToString(doneCount) + "/10 complete)", false)
 if choice <= 0
 	return
 endIf
@@ -642,7 +642,7 @@ var string items =
 	"2. Quick Introduction for Experienced Users|" +
 	"3. Explore Individual Lessons (Lessons 1 to 10)|" +
 	"4. Skip Training and Start Using Gmail"
-var int choice = DlgSelectItemInList(items, "Welcome to Google Workspace for JAWS 1.4.4 - Outlook-Style Gmail & Calendar", false)
+var int choice = DlgSelectItemInList(items, "Welcome to Google Workspace for JAWS 1.4.5 - Outlook-Style Gmail & Calendar", false)
 if choice == 1
 	GfjLearnStartLesson(1, 1, originFocus, originBrowser)
 elif choice == 2
@@ -675,7 +675,7 @@ EndFunction
 
 void function GfjShowWhatsNewBugReportGuide()
 var string body =
-	"<h1>What's New in 1.4.4: Privacy-Safe Bug Reporting &amp; Zero-EXE Portable Updater</h1>" +
+	"<h1>What's New in 1.4.5: Privacy-Safe Bug Reporting &amp; Zero-EXE Portable Updater</h1>" +
 	"<h2>1. Privacy-Safe Bug Reporting &amp; Flight Recorder (Control+Alt+Shift+D)</h2>" +
 	"<p>Google Workspace for JAWS now includes an optional, privacy-safe way to send diagnostic bug reports directly to the developer when something freezes, lags, or behaves unexpectedly on your computer.</p>" +
 	"<ul>" +
@@ -692,23 +692,28 @@ var string body =
 	"<li>Never overwrites <code>myExtensions.jss</code> or <code>default.jkm</code>, keeping Leasey and your personal scripts safe.</li>" +
 	"</ul>" +
 	"<p>Press <strong>Escape</strong> to close this guide and return to Gmail.</p>"
-GfjShowHtmlHelp("What's New in 1.4.4: Bug Reporting & Portable Updater", body)
+gsGfjPendingHelpTitle = "What's New in 1.4.5: Bug Reporting & Portable Updater"
+gsGfjPendingHelpBody = body
+if giGfjPendingHelpTimer
+	UnScheduleFunction(giGfjPendingHelpTimer)
+endIf
+giGfjPendingHelpTimer = ScheduleFunction("GfjOpenPendingHtmlHelp", 4)
 EndFunction
 
 void function GfjShowWhatsNewBugReportNotice()
 if gbGfjSuspended || !GfjInGmail() || InHJDialog() || UserBufferIsActive() || GfjInEditor() || GfjInInlineDraft()
 	return
 endIf
-if IniReadInteger("WhatsNew", "BugReportNotice144", 0, gfjConfirmIni) != 0
+if IniReadInteger("WhatsNew", "BugReportNotice145", 0, gfjConfirmIni) != 0
 	return
 endIf
-IniWriteInteger("WhatsNew", "BugReportNotice144", 1, gfjConfirmIni, true)
+IniWriteInteger("WhatsNew", "BugReportNotice145", 1, gfjConfirmIni, true)
 var string items =
 	"1. Read What's New: Bug Reporting & Zero-EXE Portable Updater|" +
 	"2. Turn ON Flight Recorder now (optional; off by default)|" +
 	"3. Open Send Bug Report menu now|" +
 	"4. Got it - close (do not show again)"
-var int choice = DlgSelectItemInList(items, "What's New in 1.4.4: Bug Reporting & Portable Updater", false, 1)
+var int choice = DlgSelectItemInList(items, "What's New in 1.4.5: Bug Reporting & Portable Updater", false, 1)
 if choice == 1
 	GfjShowWhatsNewBugReportGuide()
 elif choice == 2
@@ -717,7 +722,7 @@ elif choice == 2
 	Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug or send a privacy-safe report. Double-tap Control+Alt+Shift+D to turn it off.", ot_screen_message)
 elif choice == 3
 	IniWriteString("BugReport", "PendingApp", "Gmail", gfjConfirmIni, false)
-	IniWriteString("BugReport", "PendingVer", "1.4.4", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingVer", "1.4.5", gfjConfirmIni, false)
 	IniWriteString("BugReport", "PendingRoute", GfjFrSafeRoute(), gfjConfirmIni, false)
 	IniWriteString("BugReport", "PendingSettings",
 		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
@@ -732,7 +737,7 @@ EndFunction
 
 void function GfjCheckWhatsNewBugReportNotice()
 if gbGfjSuspended || gbGfjWhatsNewScheduled return endIf
-if IniReadInteger("WhatsNew", "BugReportNotice144", 0, gfjConfirmIni) != 0
+if IniReadInteger("WhatsNew", "BugReportNotice145", 0, gfjConfirmIni) != 0
 	gbGfjWhatsNewScheduled = true
 	return
 endIf
