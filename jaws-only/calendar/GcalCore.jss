@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.4.5 - Core navigation, view switching, and speech hygiene.
+; Google Calendar for JAWS 1.4.6 - Core navigation, view switching, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as calendar.google.com.jsb.
 
 include "hjConst.jsh"
@@ -38,7 +38,7 @@ prototype void function GcalLearnCheckContextGuard()
 prototype void function GcalLearnCheckFirstRun()
 
 const
-	gcalVersion = "1.4.5",
+	gcalVersion = "1.4.6",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
@@ -339,12 +339,7 @@ var string items =
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
 if pick == 8
 	GcalFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
-	IniWriteString("BugReport", "PendingApp", "Calendar", "GmailForJAWS.ini", false)
-	IniWriteString("BugReport", "PendingVer", gcalVersion, "GmailForJAWS.ini", false)
-	IniWriteString("BugReport", "PendingRoute", "calendar", "GmailForJAWS.ini", false)
-	IniWriteString("BugReport", "PendingSettings", "fr=" + IntToString(GcalFrActive()), "GmailForJAWS.ini", false)
-	IniWriteString("BugReport", "PendingState", snapState, "GmailForJAWS.ini", true)
-	PerformScriptByName("GfjSendBugReport")
+	GfjSendBugReportDialog("Calendar", gcalVersion, "calendar", "fr=" + IntToString(GcalFrActive()), snapState)
 	return
 endIf
 var string note = "no-note"

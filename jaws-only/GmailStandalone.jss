@@ -384,7 +384,7 @@ giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
 var string stateStr = frozenState
 if !stateStr stateStr = GfjFrState() endIf
-gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.5] [" + tag + "] action=" + action +
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.6] [" + tag + "] action=" + action +
 	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
@@ -449,15 +449,11 @@ var string items =
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
 if pick == 8
 	GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
-	IniWriteString("BugReport", "PendingApp", "Gmail", gfjConfirmIni, false)
-	IniWriteString("BugReport", "PendingVer", "1.4.5", gfjConfirmIni, false)
-	IniWriteString("BugReport", "PendingRoute", GfjFrSafeRoute(), gfjConfirmIni, false)
-	IniWriteString("BugReport", "PendingSettings",
+	GfjSendBugReportDialog("Gmail", "1.4.6", GfjFrSafeRoute(),
 		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
 		" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
-		" fr=" + IntToString(GfjFrActive()), gfjConfirmIni, false)
-	IniWriteString("BugReport", "PendingState", snapState, gfjConfirmIni, true)
-	PerformScriptByName("GfjSendBugReport")
+		" fr=" + IntToString(GfjFrActive()),
+		snapState)
 	return
 endIf
 var string note = "no-note"

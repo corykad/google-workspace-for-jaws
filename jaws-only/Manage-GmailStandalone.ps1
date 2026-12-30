@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.4.5'
+$scriptVersion = '1.4.6'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
@@ -248,7 +248,8 @@ function Build-MergedSource([string] $VendorSourcePath, [string] $Version, [stri
         (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailList.jss') -Raw) + "`n" +
         (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailReaderRv.jss') -Raw) + "`n" +
         (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailHelp.jss') -Raw) + "`n" +
-        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailLearn.jss') -Raw)).Replace("`r`n", "`n")
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailLearn.jss') -Raw) + "`n" +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjBugReport.jss') -Raw)).Replace("`r`n", "`n")
 
     if ($VendorSourcePath) {
         $vendor = [IO.File]::ReadAllText($VendorSourcePath)
@@ -631,7 +632,7 @@ function Invoke-InstallOrBuildTarget([string] $TargetMode, [string] $Version, [s
         }
     }
 
-    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GmailStandalone.jkm'
+    $scriptingFiles = 'GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjBugReport.jss', 'GmailStandalone.jkm'
     foreach ($file in @($scriptingFiles | ForEach-Object { Join-Path $PSScriptRoot $_ })) {
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required build file missing: $file" }
     }
@@ -804,7 +805,8 @@ function Build-ContactsSource([string] $Version, [string] $Lang) {
     if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
         $shims += "`nstring function GetObjectIA2Attribute(string attributeName, optional int level)`nreturn cscNull`nEndFunction`n"
     }
-    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart())
+    $bugReport = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjBugReport.jss') -Raw).Replace("`r`n", "`n")
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart().TrimEnd() + "`r`n`r`n" + $bugReport.TrimStart())
 }
 
 function Invoke-ContactsInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
@@ -950,7 +952,8 @@ return cscNull
 EndFunction
 "@
     }
-    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart())
+    $bugReport = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjBugReport.jss') -Raw).Replace("`r`n", "`n")
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart().TrimEnd() + "`r`n`r`n" + $bugReport.TrimStart())
 }
 
 function Invoke-CalendarInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
@@ -1086,7 +1089,8 @@ function Build-ContactsSource([string] $Version, [string] $Lang) {
     if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
         $shims += "`nstring function GetObjectIA2Attribute(string attributeName, optional int level)`nreturn cscNull`nEndFunction`n"
     }
-    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart())
+    $bugReport = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjBugReport.jss') -Raw).Replace("`r`n", "`n")
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $learn.TrimStart().TrimEnd() + "`r`n`r`n" + $bugReport.TrimStart())
 }
 
 function Invoke-ContactsInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {
@@ -1220,7 +1224,8 @@ function Build-ChatSource([string] $Version, [string] $Lang) {
     if (!(Test-JawsDefaultJsdHas $Version $Lang 'GetObjectIA2Attribute')) {
         $shims += "`nstring function GetObjectIA2Attribute(string attributeName, optional int level)`nreturn cscNull`nEndFunction`n"
     }
-    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart())
+    $bugReport = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjBugReport.jss') -Raw).Replace("`r`n", "`n")
+    return ($core.TrimEnd() + $shims + "`r`n`r`n" + $actions.TrimStart().TrimEnd() + "`r`n`r`n" + $help.TrimStart().TrimEnd() + "`r`n`r`n" + $bugReport.TrimStart())
 }
 
 function Invoke-ChatInstallOrBuildTarget([string] $TargetMode, [string] $Version, [string] $Lang) {

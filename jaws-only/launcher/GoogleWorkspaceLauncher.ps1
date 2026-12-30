@@ -471,7 +471,7 @@ function Show-UpdateDialog([System.Windows.Forms.IWin32Window] $Owner) {
         $autoState = if (Test-AutomaticUpdatesEnabled) { 'Enabled (checks at logon and daily at 10:00 AM)' } else { 'Disabled' }
         $btnToggleAuto.Text = if (Test-AutomaticUpdatesEnabled) { 'Disable &Auto Updates' } else { 'Enable &Auto Updates' }
         $statusBox.Text = @(
-            'Google Workspace for JAWS 1.4.5'
+            'Google Workspace for JAWS 1.4.6'
             "Automatic updates: $autoState"
             ''
             $Message
@@ -549,7 +549,7 @@ function Show-UpdateDialog([System.Windows.Forms.IWin32Window] $Owner) {
 
 function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
     $helpForm = New-Object System.Windows.Forms.Form
-    $helpForm.Text = 'Google Workspace for JAWS 1.4.5 - Help'
+    $helpForm.Text = 'Google Workspace for JAWS 1.4.6 - Help'
     $helpForm.AccessibleName = 'Google Workspace for JAWS Help'
     $helpForm.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
     $helpForm.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
@@ -564,7 +564,7 @@ function Show-LauncherHelp([System.Windows.Forms.IWin32Window] $Owner) {
         [pscustomobject]@{
             Title = '1. Welcome and Getting Started'
             Body  = @"
-GOOGLE WORKSPACE FOR JAWS 1.4.5 - WELCOME
+GOOGLE WORKSPACE FOR JAWS 1.4.6 - WELCOME
 
 Google Workspace for JAWS brings a familiar, Outlook-style desktop experience to Gmail, Google Calendar, and Google Contacts in Chrome and Microsoft Edge.
 
@@ -759,7 +759,7 @@ Gmail Keyboard Shortcuts:
 For the smoothest experience in Gmail, open Gmail Settings -> See all settings -> General -> set Keyboard shortcuts to ON, then save changes.
 
 Chrome and Microsoft Edge:
-Both Google Chrome and Microsoft Edge are supported out of the box. If a shortcut does not respond in Edge or Chrome, press JAWSKey+Q to confirm that Gmail, Google Calendar, Google Contacts, or Google Chat standalone 1.4.5 settings are loaded.
+Both Google Chrome and Microsoft Edge are supported out of the box. If a shortcut does not respond in Edge or Chrome, press JAWSKey+Q to confirm that Gmail, Google Calendar, Google Contacts, or Google Chat standalone 1.4.6 settings are loaded.
 
 Restarting JAWS after an update:
 After installing an update, restart JAWS (JAWSKey+F4, then start JAWS again) so the newly compiled scripts load cleanly.
