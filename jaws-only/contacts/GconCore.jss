@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.4.5 - Core navigation, contact identity, selection, and speech hygiene.
+; Google Contacts for JAWS 1.4.6 - Core navigation, contact identity, selection, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as contacts.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or local contact databases).
 
@@ -41,7 +41,7 @@ prototype void function GconLearnCheckContextGuard()
 prototype void function GconLearnCheckFirstRun()
 
 const
-	gconVersion = "1.4.5",
+	gconVersion = "1.4.6",
 	gconIniFile = "GmailForJAWS.ini",
 	gconJobNone = 0,
 	gconJobOpenDetails = 1,
@@ -373,12 +373,7 @@ var string items =
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
 if pick == 8
 	GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
-	IniWriteString("BugReport", "PendingApp", "Contacts", gconIniFile, false)
-	IniWriteString("BugReport", "PendingVer", gconVersion, gconIniFile, false)
-	IniWriteString("BugReport", "PendingRoute", "contacts", gconIniFile, false)
-	IniWriteString("BugReport", "PendingSettings", "fr=" + IntToString(GconFrActive()), gconIniFile, false)
-	IniWriteString("BugReport", "PendingState", snapState, gconIniFile, true)
-	PerformScriptByName("GfjSendBugReport")
+	GfjSendBugReportDialog("Contacts", gconVersion, "contacts", "fr=" + IntToString(GconFrActive()), snapState)
 	return
 endIf
 var string note = "no-note"

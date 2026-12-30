@@ -12,7 +12,7 @@ function Get-Selector([string] $Name) {
     return $match.Groups[1].Value
 }
 
-$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss'
+$scriptFiles = 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjBugReport.jss'
 $source = ($scriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw }) -join "`n"
 Assert-Equal ($source.Contains('int function GfjIsEmailPreviewPadding(string line)') -and $source.Contains('code == 847 || code == 173') -and $source.Contains('return paddingMarks >= 2')) $true 'Native email preview padding recognizes repeated invisible grapheme joiners and soft hyphens'
 Assert-Equal ($source.Contains('if !gbGfjReaderHasPreviewPadding || gbGfjSuspended') -and $source.Contains('GfjMovePastEmailPreviewPadding(-1)') -and $source.Contains('GfjMovePastEmailPreviewPadding(1)')) $true 'Both physical reader arrows use padding handling only for the verified native preheader body'
@@ -63,7 +63,7 @@ Assert-Equal ($source.Contains('if giGfjNativeVerifyTimer') -and $source.Contain
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?GcalCancelJob\(\)') $true 'Calendar AutoFinishEvent cancels pending timers and jobs on app switch'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGconVpcOffTimer.*?GconCancelJob\(\)') $true 'Contacts AutoFinishEvent cancels pending timers and jobs on app switch'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'chat\GchatCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGchatVpcTimer.*?GchatCancelJob\(\)') $true 'Chat AutoFinishEvent cancels pending timers and jobs on app switch'
-Assert-Equal ($source.Contains('Gmail standalone 1.4.5 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.4.6 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -637,7 +637,7 @@ Assert-Equal ($source.Contains('curFocus != ghGfjLearnFocus || curBrowser != ghG
 Assert-Equal ($source.Contains('IniReadString("Session", "LastWindowTitle"') -and $calSource.Contains('IniReadString("Session", "LastWindowTitle"')) $true 'Both First-Run guards silently skip existing upgraders'
 Write-Output 'PASS: Interactive Learning Center and Safe Simulation Isolation checks.'
 
-# Group 9: Google Contacts 1.4.5 structural, command drift, Help, and Safe Practice Isolation checks
+# Group 9: Google Contacts 1.4.6 structural, command drift, Help, and Safe Practice Isolation checks
 $conDir = Join-Path $PSScriptRoot 'contacts'
 $conScriptFiles = 'GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss'
 $conSource = ($conScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $conDir $_) -Raw }) -join "`r`n"
@@ -652,7 +652,7 @@ foreach ($helpFile in 'GmailHelp.jss','calendar\GcalHelp.jss','contacts\GconHelp
 }
 $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -match '=' }
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
-Assert-Equal ($conSource.Contains('gconVersion = "1.4.5"')) $true 'Google Contacts version is synchronized at 1.4.5'
+Assert-Equal ($conSource.Contains('gconVersion = "1.4.6"')) $true 'Google Contacts version is synchronized at 1.4.6'
 Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
 Assert-Equal ($conSource.Contains('"Section: "')) $false 'Google Contacts Help uses native JAWS headings instead of legacy Section: prefix'
 Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('GconFormatHelpForUserBuffer(bodyHtml)') -and $conSource.Contains('WT_HTML_HEADING1') -and $conSource.Contains('WT_HTML_HEADING2') -and $conSource.Contains('false, role, 0)') -and (-not $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
@@ -704,9 +704,9 @@ foreach ($cmd in $cmdInv.contacts) {
         Assert-Equal ($conBoundScripts -contains $sc) $true "commands.json Contacts script $sc is bound in contacts.google.com.jkm"
     }
 }
-Write-Output "PASS: Google Contacts 1.4.5 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
+Write-Output "PASS: Google Contacts 1.4.6 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
 
-# Group 10: Google Chat & Spaces 1.4.5 structural, Help, Flight Recorder, packaging, and command drift checks
+# Group 10: Google Chat & Spaces 1.4.6 structural, Help, Flight Recorder, packaging, and command drift checks
 $chatDir = Join-Path $PSScriptRoot 'chat'
 $chatScriptFiles = 'GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss'
 $chatSource = ($chatScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $chatDir $_) -Raw }) -join "`n"
@@ -716,14 +716,14 @@ Assert-Equal ((Get-Content -LiteralPath $chatKeymapPath -Raw) -match '=(GchatEnt
 Assert-Equal (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'CHAT_SHORTCUTS.txt') -PathType Leaf) $true 'CHAT_SHORTCUTS.txt exists'
 $chatBindings = Get-Content -LiteralPath $chatKeymapPath | Where-Object { $_ -match '=' }
 $chatBoundScripts = @($chatBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
-Assert-Equal ($chatSource.Contains('gchatVersion = "1.4.5"')) $true 'Google Chat version is synchronized at 1.4.5'
+Assert-Equal ($chatSource.Contains('gchatVersion = "1.4.6"')) $true 'Google Chat version is synchronized at 1.4.6'
 $rvSharedSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjRvShared.jss') -Raw
-Assert-Equal ($rvSharedSrc.Contains('gfjGlobalVersion = "1.4.5"')) $true 'GfjRvShared global launcher version is synchronized at 1.4.5'
+Assert-Equal ($rvSharedSrc.Contains('gfjGlobalVersion = "1.4.6"')) $true 'GfjRvShared global launcher version is synchronized at 1.4.6'
 Assert-Equal ($chatSource.IndexOf([char]0x2014) -lt 0) $true 'Google Chat JSL contains zero UTF-8 em-dashes'
 Assert-Equal ($chatSource.Contains('void function GchatShowHelpCenter') -and $chatSource.Contains('GchatFormatHelpForUserBuffer(bodyHtml)') -and $chatSource.Contains('WT_HTML_HEADING1') -and $chatSource.Contains('WT_HTML_HEADING2')) $true 'GchatHelp.jss implements structured native JAWS UserBuffer Help Center, TOC, and headings'
 Assert-Equal ($chatSource.Contains('Script GchatMarkBugSnapshot ()') -and $chatSource.Contains('flight-recorder.log') -and $chatSource.Contains('if giGchatFrPending > 0')) $true 'GchatCore.jss implements privacy-safe Flight Recorder with idle flush guard'
 $issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
-Assert-Equal ($issRaw.Contains('#define MyAppVersion "1.4.5"') -and $issRaw.Contains('Name: "chat";') -and $issRaw.Contains("Component = 'Chat'")) $true 'GoogleWorkspaceForJAWS.iss includes Chat component and version 1.4.5'
+Assert-Equal ($issRaw.Contains('#define MyAppVersion "1.4.6"') -and $issRaw.Contains('Name: "chat";') -and $issRaw.Contains("Component = 'Chat'")) $true 'GoogleWorkspaceForJAWS.iss includes Chat component and version 1.4.6'
 $buildRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\Build-Installer.ps1') -Raw
 Assert-Equal ($buildRaw.Contains('chat.google.com.jsb') -and $buildRaw.Contains('CHAT_SHORTCUTS.txt')) $true 'Build-Installer.ps1 packages Chat binaries and CHAT_SHORTCUTS.txt'
 Assert-Equal ($cmdInv.chat.Count -ge 30) $true 'commands.json includes Google Chat command inventory'
@@ -734,7 +734,7 @@ foreach ($cmd in $cmdInv.chat) {
         Assert-Equal ($chatBoundScripts -contains $sc) $true "commands.json Chat script $sc is bound in chat.google.com.jkm"
     }
 }
-Write-Output "PASS: Google Chat & Spaces 1.4.5 structural, Help, Flight Recorder, packaging, and command drift checks ($($cmdInv.chat.Count) Chat commands verified)."
+Write-Output "PASS: Google Chat & Spaces 1.4.6 structural, Help, Flight Recorder, packaging, and command drift checks ($($cmdInv.chat.Count) Chat commands verified)."
 
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
@@ -990,7 +990,7 @@ public static class GwlTestWinMsg {
     }
 
     # Regression guard: never rely on vendor-update-only GetXMLDomDocItemText in Gmail, Calendar, or Manager prototypes.
-    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss', 'contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss')) {
+    foreach ($srcFile in @('GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjBugReport.jss', 'GmailCompat.jss', 'Manage-GmailStandalone.ps1', 'calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss', 'contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss')) {
         $rawSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $srcFile) -Raw
         Assert-Equal ($rawSrc.IndexOf('GetXMLDomDocItemText', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) $true "$srcFile does not depend on JAWS-2027-update-only GetXMLDomDocItemText"
     }
@@ -1078,16 +1078,16 @@ public static class GwlTestWinMsg {
         }
 
         $baseVendorGmail = Join-Path $env:ProgramData "Freedom Scientific\JAWS\$baselineVer\Scripts\Gmail.jss"
-        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $gmailSrcPaths = @('GmailCompat.jss', 'GmailStandalone.jss', 'GmailActions.jss', 'GmailList.jss', 'GmailReaderRv.jss', 'GmailHelp.jss', 'GmailLearn.jss', 'GfjBugReport.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $gmailSrcPaths @($baseVendorGmail) 'Gmail'
 
-        $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $calSrcPaths = @('calendar\GcalCore.jss', 'calendar\GcalActions.jss', 'calendar\GcalHelp.jss', 'calendar\GcalLearn.jss', 'GfjBugReport.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $calSrcPaths @() 'Google Calendar'
 
-        $conSrcPaths = @('contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $conSrcPaths = @('contacts\GconCore.jss', 'contacts\GconActions.jss', 'contacts\GconHelp.jss', 'contacts\GconLearn.jss', 'GfjBugReport.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $conSrcPaths @() 'Google Contacts'
 
-        $chatSrcPaths = @('chat\GchatCore.jss', 'chat\GchatActions.jss', 'chat\GchatHelp.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+        $chatSrcPaths = @('chat\GchatCore.jss', 'chat\GchatActions.jss', 'chat\GchatHelp.jss', 'GfjBugReport.jss') | ForEach-Object { Join-Path $PSScriptRoot $_ }
         & $assertResolvedCalls $chatSrcPaths @() 'Google Chat'
 
         # Also validate every prototype injected by Manage-GmailStandalone.ps1.

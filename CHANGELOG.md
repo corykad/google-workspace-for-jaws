@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.6 (December 30, 2026)
+
+- **Self-Contained Bug Reporting & Portable Updater (`GfjBugReport.jss`)**: Inlined `GfjSendBugReportDialog()` and `GfjPortableScriptUpdate()` directly into all four domain apps (`Gmail`, `Calendar`, `Contacts`, `Chat`) so `Ctrl+Alt+Shift+D` -> `8. Send Bug Report to Developer` and `Alt+Shift+F1` -> Portable script-only update work reliably even without `myExtensions.jsb` (Portable, Leasey, and standalone installs).
+
 ## 1.4.5 (December 30, 2026)
 
 - **Fixed "What's New" Guide Activation**: Deferred `GfjShowWhatsNewBugReportGuide()` through `GfjOpenPendingHtmlHelp` so choosing Option 1 in the one-time What's New dialog opens the HTML guide cleanly after modal dialog teardown.
