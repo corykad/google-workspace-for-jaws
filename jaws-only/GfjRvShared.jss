@@ -842,15 +842,25 @@ return tag
 EndFunction
 
 int function GfjGlobalIsVersionNewer(string remoteVer, string localVer)
-var int r1 = StringToInt(StringSegment(remoteVer, ".", 1))
-var int r2 = StringToInt(StringSegment(remoteVer, ".", 2))
-var int r3 = StringToInt(StringSegment(remoteVer, ".", 3))
-var int l1 = StringToInt(StringSegment(localVer, ".", 1))
-var int l2 = StringToInt(StringSegment(localVer, ".", 2))
-var int l3 = StringToInt(StringSegment(localVer, ".", 3))
+var string rBase = StringSegment(remoteVer, "-", 1)
+var string lBase = StringSegment(localVer, "-", 1)
+var string rPre = StringSegment(remoteVer, "-", 2)
+var string lPre = StringSegment(localVer, "-", 2)
+var int r1 = StringToInt(StringSegment(rBase, ".", 1))
+var int r2 = StringToInt(StringSegment(rBase, ".", 2))
+var int r3 = StringToInt(StringSegment(rBase, ".", 3))
+var int l1 = StringToInt(StringSegment(lBase, ".", 1))
+var int l2 = StringToInt(StringSegment(lBase, ".", 2))
+var int l3 = StringToInt(StringSegment(lBase, ".", 3))
 if r1 != l1 return r1 > l1 endIf
 if r2 != l2 return r2 > l2 endIf
-return r3 > l3
+if r3 != l3 return r3 > l3 endIf
+if StringIsBlank(rPre) && !StringIsBlank(lPre) return true endIf
+if !StringIsBlank(rPre) && StringIsBlank(lPre) return false endIf
+if !StringIsBlank(rPre) && !StringIsBlank(lPre)
+	return StringToInt(StringSegment(rPre, ".", 2)) > StringToInt(StringSegment(lPre, ".", 2))
+endIf
+return false
 EndFunction
 
 int function GfjGlobalDownloadAndInstall(string remoteVer, int silent)
@@ -1030,7 +1040,17 @@ endIf
 EndScript
 
 void function GfjGlobalCheckForUpdates()
-Say("Checking GitHub for updates...", ot_screen_message)
+var string chan = StringLower(IniReadString("Updater", "Channel", "stable", "GmailForJAWS.ini"))
+var int isDev = (chan == "dev")
+var string chanLabel = "Stable (main)"
+var string apiUrl = "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases/latest"
+var string switchLabel = "Switch update channel to Dev Snapshots (dev branch)"
+if isDev
+	chanLabel = "Dev Snapshots (dev)"
+	apiUrl = "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases?per_page=10"
+	switchLabel = "Switch update channel to Stable (main branch)"
+endIf
+Say("Checking GitHub " + chanLabel + " channel for updates...", ot_screen_message)
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
 if !http
 	http = CreateObject("MSXML2.XMLHTTP.6.0")
@@ -1039,7 +1059,7 @@ if !http
 	Say("Could not check for updates on this computer. Visit github.com/corykad/google-workspace-for-jaws/releases.", ot_screen_message)
 	return
 endIf
-http.Open("GET", "https://api.github.com/repos/corykad/google-workspace-for-jaws/releases/latest", false)
+http.Open("GET", apiUrl, false)
 http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
 http.SetRequestHeader("Accept", "application/vnd.github+json")
 http.Send()
@@ -1052,15 +1072,25 @@ if !remoteVer
 	Say("Could not read the latest release version from GitHub.", ot_screen_message)
 	return
 endIf
-if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
+var int newer = GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
+var int canSwitchInstall = (!newer && remoteVer != gfjGlobalVersion)
+if newer || canSwitchInstall
+	var string installLabel = "Install update automatically (Setup.exe)"
+	var string portLabel = "Portable script-only update (No .exe - best for locked-down work PCs)"
+	var string titleStr = "Google Workspace for JAWS " + remoteVer + " is available on " + chanLabel + " (installed: " + gfjGlobalVersion + ")"
+	if !newer
+		installLabel = "Switch to " + chanLabel + " " + remoteVer + " automatically (Setup.exe)"
+		portLabel = "Switch to " + chanLabel + " " + remoteVer + " via Portable script-only update (No .exe)"
+		titleStr = "Switch to " + chanLabel + " " + remoteVer + "? (installed: " + gfjGlobalVersion + ")"
+	endIf
 	var string opts =
-		"Install update automatically (Setup.exe)" + LIST_ITEM_SEPARATOR +
-		"Portable script-only update (No .exe - best for locked-down work PCs)" + LIST_ITEM_SEPARATOR +
+		installLabel + LIST_ITEM_SEPARATOR +
+		portLabel + LIST_ITEM_SEPARATOR +
 		"Download and open Setup wizard" + LIST_ITEM_SEPARATOR +
+		switchLabel + LIST_ITEM_SEPARATOR +
 		"Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR +
 		"Not now"
-	var int pick = DlgSelectItemInList(opts,
-		"Google Workspace for JAWS " + remoteVer + " is available (installed: " + gfjGlobalVersion + ")", false, 1)
+	var int pick = DlgSelectItemInList(opts, titleStr, false, 1)
 	if pick == 1
 		GfjGlobalDownloadAndInstall(remoteVer, true)
 	elif pick == 2
@@ -1068,10 +1098,36 @@ if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
 	elif pick == 3
 		GfjGlobalDownloadAndInstall(remoteVer, false)
 	elif pick == 4
-		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+		if isDev
+			IniWriteString("Updater", "Channel", "stable", "GmailForJAWS.ini", true)
+			Say("Update channel switched to Stable (main branch). Checking now...", ot_screen_message)
+		else
+			IniWriteString("Updater", "Channel", "dev", "GmailForJAWS.ini", true)
+			Say("Update channel switched to Dev Snapshots (dev branch). Checking now...", ot_screen_message)
+		endIf
+		GfjGlobalCheckForUpdates()
+	elif pick == 5
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases")
 	endIf
 else
-	Say("Google Workspace for JAWS " + gfjGlobalVersion + " is up to date.", ot_screen_message)
+	var string upOpts =
+		"OK - stay on " + chanLabel + " (" + gfjGlobalVersion + ")" + LIST_ITEM_SEPARATOR +
+		switchLabel + LIST_ITEM_SEPARATOR +
+		"Open GitHub Releases page in browser"
+	var int upPick = DlgSelectItemInList(upOpts,
+		"Google Workspace for JAWS " + gfjGlobalVersion + " is up to date on " + chanLabel, false, 1)
+	if upPick == 2
+		if isDev
+			IniWriteString("Updater", "Channel", "stable", "GmailForJAWS.ini", true)
+			Say("Update channel switched to Stable (main branch). Checking now...", ot_screen_message)
+		else
+			IniWriteString("Updater", "Channel", "dev", "GmailForJAWS.ini", true)
+			Say("Update channel switched to Dev Snapshots (dev branch). Checking now...", ot_screen_message)
+		endIf
+		GfjGlobalCheckForUpdates()
+	elif upPick == 3
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases")
+	endIf
 endIf
 EndFunction
 

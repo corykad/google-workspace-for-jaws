@@ -675,24 +675,41 @@ EndFunction
 
 void function GfjShowWhatsNewBugReportGuide()
 var string body =
-	"<h1>What's New in 1.4.8: Privacy-Safe Bug Reporting &amp; Zero-EXE Portable Updater</h1>" +
-	"<h2>1. Privacy-Safe Bug Reporting &amp; Flight Recorder (Control+Alt+Shift+D)</h2>" +
-	"<p>Google Workspace for JAWS now includes an optional, privacy-safe way to send diagnostic bug reports directly to the developer when something freezes, lags, or behaves unexpectedly on your computer.</p>" +
+	"<h1>What's New in Google Workspace for JAWS</h1>" +
+	"<h2>1. Update Channels: Stable (main) vs. Dev Snapshots (dev)</h2>" +
+	"<p>You can now choose whether to stay on tested <strong>Stable</strong> releases or opt into early <strong>Dev Snapshots</strong> directly from JAWS.</p>" +
+	"<ul>" +
+	"<li><strong>Switch anytime:</strong> Press <strong>Control+Alt+Shift+G</strong> (Workspace Launcher) or <strong>Alt+Shift+F1</strong> (Help Center), open <strong>Check for Updates</strong>, and choose <strong>Switch update channel</strong>.</li>" +
+	"<li><strong>Stable (main branch, default):</strong> Recommended for daily use; installs official tested releases only.</li>" +
+	"<li><strong>Dev Snapshots (dev branch):</strong> Receives early prerelease snapshots with the latest fixes and improvements before they reach Stable.</li>" +
+	"<li><strong>Switch back anytime:</strong> Switching from Dev Snapshots back to Stable lets you return to the latest Stable release cleanly, using either Setup.exe or the Zero-EXE Portable updater.</li>" +
+	"</ul>" +
+	"<h2>2. Privacy-Safe Bug Reporting &amp; Flight Recorder (Control+Alt+Shift+D)</h2>" +
+	"<p>Send diagnostic bug reports directly to the developer whenever something freezes, lags, or behaves unexpectedly on your computer.</p>" +
 	"<ul>" +
 	"<li><strong>Send a Bug Report anytime:</strong> Press <strong>Control+Alt+Shift+D</strong> in Gmail, Calendar, Contacts, or Chat and choose <strong>8. Send Bug Report to Developer</strong> (or press <strong>Control+Alt+Shift+G</strong> from anywhere and choose <strong>Diagnostics - Send Bug Report to Developer</strong>).</li>" +
 	"<li><strong>Optional Flight Recorder:</strong> Double-tap <strong>Control+Alt+Shift+D</strong> to turn continuous Flight Recorder logging ON or OFF. It is OFF by default and only records timings and JAWS state changes to help catch intermittent bugs.</li>" +
-	"<li><strong>Preview before sending:</strong> You can type a short 1-sentence note and preview the entire sanitized report in the JAWS Virtual Viewer (or copy it to your clipboard) before anything is uploaded.</li>" +
+	"<li><strong>Preview before sending:</strong> Add an optional 1-sentence note and preview the entire sanitized report in the JAWS Virtual Viewer (or copy it to your clipboard) before anything is uploaded.</li>" +
 	"<li><strong>Get a short Report Code:</strong> After sending, JAWS announces a 4-character code (such as A7F3) and copies it to your clipboard so you can share that code with the developer.</li>" +
 	"<li><strong>Zero private content:</strong> Reports never upload automatically and never include email subjects, message bodies, senders, recipients, chat messages, contact names, calendar titles, or account email addresses—only JAWS/browser version, settings, timings, and a sanitized UI skeleton.</li>" +
 	"</ul>" +
-	"<h2>2. Zero-EXE Portable Script-Only Auto-Updater (For Locked-Down Work PCs)</h2>" +
-	"<p>When you run <strong>Check for Updates</strong> from the Workspace Launcher (<strong>Control+Alt+Shift+G</strong>) or Help Center (<strong>Alt+Shift+F1</strong>), you now have a new <strong>Portable script-only update (No .exe)</strong> option alongside the standard Setup.exe updater.</p>" +
+	"<h2>3. Zero-EXE Portable Script-Only Auto-Updater (For Locked-Down Work PCs)</h2>" +
+	"<p>Inside <strong>Check for Updates</strong> (<strong>Control+Alt+Shift+G</strong> or <strong>Alt+Shift+F1</strong>), choose <strong>Portable script-only update (No .exe)</strong> alongside the standard Setup.exe updater.</p>" +
 	"<ul>" +
 	"<li>Downloads <code>Portable.zip</code> directly and extracts updated JAWS scripts straight into your JAWS user settings folder using built-in Windows tools—<strong>zero .exe files, zero PowerShell, zero administrator rights</strong>.</li>" +
+	"<li>Automatically restarts JAWS so the new scripts take effect right away.</li>" +
 	"<li>Never overwrites <code>myExtensions.jss</code> or <code>default.jkm</code>, keeping Leasey and your personal scripts safe.</li>" +
 	"</ul>" +
-	"<p>Press <strong>Escape</strong> to close this guide and return to Gmail.</p>"
-gsGfjPendingHelpTitle = "What's New in 1.4.8: Bug Reporting & Portable Updater"
+	"<h2>4. Recent Gmail, Calendar, Contacts &amp; Chat Fixes</h2>" +
+	"<ul>" +
+	"<li><strong>Rapid back-to-back Delete protection:</strong> Prevents focus jumps or accidentally deleting the wrong email when deleting multiple messages quickly in Gmail.</li>" +
+	"<li><strong>Instant Escape on empty Compose:</strong> Pressing <strong>Escape</strong> on an accidental blank new message closes it immediately without a confirmation dialog.</li>" +
+	"<li><strong>Spam &amp; Trash permanent delete preference:</strong> Adds a <strong>Delete forever and remember my choice</strong> option so you are not prompted every time.</li>" +
+	"<li><strong>Labels sidebar &amp; Chrome Profile Switcher:</strong> Pressing <strong>Left Arrow</strong> from the message list smoothly opens the Labels sidebar without lag or dropping back to the list, and <strong>Control+Shift+M</strong> opens the Chrome Profile Switcher even while composing.</li>" +
+	"<li><strong>Google Chat &amp; Spaces:</strong> Full native keyboard support across <code>chat.google.com</code> and embedded Gmail Chat, including <strong>Alt+1</strong> through <strong>Alt+0</strong> recent messages (double-tap to copy) and <strong>Alt+Shift+B</strong> Browse Spaces.</li>" +
+	"</ul>" +
+	"<p>Press <strong>Escape</strong> to close this guide and return to Gmail. You can re-read this anytime from <strong>Alt+Shift+F1</strong> (Help Center -&gt; What's New).</p>"
+gsGfjPendingHelpTitle = "What's New in Google Workspace for JAWS"
 gsGfjPendingHelpBody = body
 if giGfjPendingHelpTimer
 	UnScheduleFunction(giGfjPendingHelpTimer)
@@ -704,36 +721,40 @@ void function GfjShowWhatsNewBugReportNotice()
 if gbGfjSuspended || !GfjInGmail() || InHJDialog() || UserBufferIsActive() || GfjInEditor() || GfjInInlineDraft()
 	return
 endIf
-if IniReadInteger("WhatsNew", "BugReportNotice145", 0, gfjConfirmIni) != 0
+if IniReadInteger("WhatsNew", "WhatsNewNotice149", 0, gfjConfirmIni) != 0
 	return
 endIf
+IniWriteInteger("WhatsNew", "WhatsNewNotice149", 1, gfjConfirmIni, true)
 IniWriteInteger("WhatsNew", "BugReportNotice145", 1, gfjConfirmIni, true)
 var string items =
-	"1. Read What's New: Bug Reporting & Zero-EXE Portable Updater|" +
-	"2. Turn ON Flight Recorder now (optional; off by default)|" +
-	"3. Open Send Bug Report menu now|" +
-	"4. Got it - close (do not show again)"
-var int choice = DlgSelectItemInList(items, "What's New in 1.4.8: Bug Reporting & Portable Updater", false, 1)
+	"1. Read What's New (Update Channels, Bug Reporting, Portable Updater & Fixes)|" +
+	"2. Check for Updates / Switch Update Channel (Stable vs Dev)|" +
+	"3. Turn ON Flight Recorder now (optional; off by default)|" +
+	"4. Open Send Bug Report menu now|" +
+	"5. Got it - close (do not show again)"
+var int choice = DlgSelectItemInList(items, "What's New in Google Workspace for JAWS", false, 1)
 if choice == 1
 	GfjShowWhatsNewBugReportGuide()
 elif choice == 2
+	GfjCheckForUpdates()
+elif choice == 3
 	IniWriteInteger("Diagnostics", "FlightRecorder", 1, gfjConfirmIni, true)
 	giGfjFrMode = 1
 	Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug or send a privacy-safe report. Double-tap Control+Alt+Shift+D to turn it off.", ot_screen_message)
-elif choice == 3
+elif choice == 4
 	GfjSendBugReportDialog("Gmail", "1.4.8", GfjFrSafeRoute(),
 		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
 		" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
 		" fr=" + IntToString(GfjFrActive()),
 		GfjFrState())
 else
-	Say("Tip: Press Control+Alt+Shift+D anytime to mark a bug or send a privacy-safe report to the developer.", ot_screen_message)
+	Say("Tip: Press Alt+Shift+F1 anytime to read What's New, switch update channels, or press Control+Alt+Shift+D to send a bug report.", ot_screen_message)
 endIf
 EndFunction
 
 void function GfjCheckWhatsNewBugReportNotice()
 if gbGfjSuspended || gbGfjWhatsNewScheduled return endIf
-if IniReadInteger("WhatsNew", "BugReportNotice145", 0, gfjConfirmIni) != 0
+if IniReadInteger("WhatsNew", "WhatsNewNotice149", 0, gfjConfirmIni) != 0
 	gbGfjWhatsNewScheduled = true
 	return
 endIf
