@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4 (December 30, 2026)
+
+- **Privacy-Safe Bug Reporting & Flight Recorder (`Ctrl+Alt+Shift+D` / `Ctrl+Alt+Shift+G`)**: Added opt-in diagnostic report collection and upload across all four apps (Gmail, Calendar, Contacts, Chat) and the Global Launcher. Collects zero private email/chat/contact prose—only JAWS version/language, browser, installed `.jsb` sizes, app settings, an 8-level sanitized UIA DOM skeleton, and recent Flight Recorder lines (now version-stamped `[v1.4.4]`)—with Virtual Viewer preview before sending and a spoken 4-character Report Code.
+- **Zero-EXE Portable Script-Only Auto-Updater**: Added a `Portable script-only update (No .exe - best for locked-down work PCs)` option in Check for Updates (`Ctrl+Alt+Shift+G` and `Alt+Shift+F1`) that downloads `Portable.zip` and updates scripts straight into the user's JAWS settings folder using built-in Windows COM without running any `.exe` or PowerShell, while preserving `myExtensions.jss` and `default.jkm` (Leasey-safe).
+- **One-Time What's New Notice**: Interactive `Setup.exe` installs and first-load Gmail sessions after silent/portable updates show a one-time accessible explanation of the new Bug Reporting system and Zero-EXE Portable Updater.
+
 ## 1.4.3 (December 28, 2026)
 
 - **Instant, Stable Left-Arrow Labels Sidebar Navigation (`GfjMoveList`)**: Added a zero-XML instant passthrough for non-row controls in `GfjMoveList()` (eliminating full-DOM lag when arrowing `Up`/`Down` in Gmail's left Labels sidebar) and guarded unnamed group wrappers inside `NavigationRegion`/`Tree`/`TreeItem`/`ComplementaryRegion` so arrowing through labels never yanks focus back to the message list.

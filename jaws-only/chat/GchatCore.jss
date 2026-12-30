@@ -1,4 +1,4 @@
-; Google Chat & Spaces for JAWS 1.4.3 - Classic MSN Messenger / AIM experience.
+; Google Chat & Spaces for JAWS 1.4.4 - Classic MSN Messenger / AIM experience.
 ; Compiled standalone for JAWS 2024-2027 as chat.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or PowerShell).
 
@@ -27,7 +27,7 @@ prototype int function GchatFocusBrowseAt(int targetIdx, optional string prefixS
 prototype void function GchatPromptBrowseAction()
 
 const
-	gchatVersion = "1.4.3",
+	gchatVersion = "1.4.4",
 	gchatIniFile = "GmailForJAWS.ini",
 	gchatJobNone = 0,
 	gchatJobFocusCompose = 1,
@@ -290,8 +290,19 @@ var string items =
 	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
 	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
 	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save snapshot with no note"
+	"7. Save snapshot with no note" + LIST_ITEM_SEPARATOR +
+	"8. Send Bug Report to Developer (uploads sanitized diagnostics)"
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+if pick == 8
+	GchatFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
+	IniWriteString("BugReport", "PendingApp", "Chat", gchatIniFile, false)
+	IniWriteString("BugReport", "PendingVer", gchatVersion, gchatIniFile, false)
+	IniWriteString("BugReport", "PendingRoute", "chat", gchatIniFile, false)
+	IniWriteString("BugReport", "PendingSettings", "autoSpeak=" + IntToString(IniReadInteger("Chat", "AutoSpeak", 1, gchatIniFile)) + " fr=" + IntToString(GchatFrActive()), gchatIniFile, false)
+	IniWriteString("BugReport", "PendingState", snapState, gchatIniFile, true)
+	PerformScriptByName("GfjSendBugReport")
+	return
+endIf
 var string note = "no-note"
 if pick == 1
 	note = "lag-or-froze"

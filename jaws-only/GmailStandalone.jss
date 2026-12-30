@@ -160,6 +160,7 @@ globals
 	handle ghGfjBrowser,
 	handle ghGfjOriginDocument,
 	handle ghGfjQuietBackWindow,
+	int giGfjOriginRowID,
 	string gsGfjOriginKey,
 	string gsGfjOriginSubject,
 	string gsGfjOriginRow,
@@ -383,7 +384,7 @@ giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
 var string stateStr = frozenState
 if !stateStr stateStr = GfjFrState() endIf
-gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [" + tag + "] action=" + action +
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.4] [" + tag + "] action=" + action +
 	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
@@ -443,8 +444,22 @@ var string items =
 	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
 	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
 	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save snapshot with no note"
+	"7. Save snapshot with no note" + LIST_ITEM_SEPARATOR +
+	"8. Send Bug Report to Developer (uploads sanitized diagnostics)"
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+if pick == 8
+	GfjFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
+	IniWriteString("BugReport", "PendingApp", "Gmail", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingVer", "1.4.4", gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingRoute", GfjFrSafeRoute(), gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingSettings",
+		"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
+		" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
+		" fr=" + IntToString(GfjFrActive()), gfjConfirmIni, false)
+	IniWriteString("BugReport", "PendingState", snapState, gfjConfirmIni, true)
+	PerformScriptByName("GfjSendBugReport")
+	return
+endIf
 var string note = "no-note"
 if pick == 1
 	note = "lag-or-froze"
@@ -812,6 +827,7 @@ gbGfjFolderOpenedFromList = false
 giGfjReturnListPolls = 0
 gsGfjReturnPrefix = cscNull
 gsGfjCurrentMessage = cscNull
+giGfjOriginRowID = 0
 gsGfjOriginKey = cscNull
 gsGfjOriginSubject = cscNull
 gsGfjOriginRow = cscNull
@@ -892,6 +908,7 @@ if GetObjectSubtypeCode() != wt_row return false endIf
 var string cachedName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
 if !cachedName return false endIf
 GfjForgetConversation()
+giGfjOriginRowID = GetObjectIA2UniqueID(0)
 var string raw = cachedName
 var string low = StringLower(raw)
 if StringStartsWith(low, "selected, ")
@@ -900,6 +917,22 @@ if StringStartsWith(low, "selected, ")
 endIf
 if StringStartsWith(low, "unread, ")
 	raw = StringTrimLeadingBlanks(StringRight(raw, StringLength(raw) - 8))
+	low = StringLower(raw)
+endIf
+if StringStartsWith(low, "starred, ")
+	raw = StringTrimLeadingBlanks(StringRight(raw, StringLength(raw) - 9))
+	low = StringLower(raw)
+endIf
+if StringStartsWith(low, "important, ")
+	raw = StringTrimLeadingBlanks(StringRight(raw, StringLength(raw) - 11))
+	low = StringLower(raw)
+endIf
+if StringStartsWith(low, "not starred, ")
+	raw = StringTrimLeadingBlanks(StringRight(raw, StringLength(raw) - 13))
+	low = StringLower(raw)
+endIf
+if StringStartsWith(low, "not important, ")
+	raw = StringTrimLeadingBlanks(StringRight(raw, StringLength(raw) - 15))
 endIf
 var int segs = StringSegmentCount(raw, ", ")
 if segs >= 3
@@ -928,6 +961,8 @@ if !grid return Null() endIf
 var object row = GfjFocusedGridRow(doc)
 if !row return Null() endIf
 GfjForgetConversation()
+var string rowFsID = GetGMailNodeAttribute(row, "fsID")
+if rowFsID giGfjOriginRowID = hexToDec(rowFsID) endIf
 gsGfjOriginKey = GfjRowKey(row)
 gsGfjOriginSubject = GfjRowSubject(row)
 gsGfjOriginRow = GfjListRowIdentity(row)
@@ -2367,13 +2402,31 @@ if gsGfjSearchReturningPath && GetDocumentPath() != gsGfjSearchReturningPath
 endIf
 var string cachedName = StringTrimLeadingAndTrailingBlanks(GetObjectName(SOURCE_CACHED_DATA))
 if !cachedName return false endIf
-var int hasOrigin = (!StringIsBlank(gsGfjOriginKey) || !StringIsBlank(gsGfjOriginSubject)) && ghGfjOriginDocument == GetFocus()
+var string rowClass = " " + GetObjectIA2Attribute("class") + " "
+var int hasBtb = StringContains(rowClass, " btb ")
+var int curRowID = GetObjectIA2UniqueID(0)
+var int hasOrigin = (giGfjOriginRowID != 0 || !StringIsBlank(gsGfjOriginKey) || !StringIsBlank(gsGfjOriginSubject)) && ghGfjOriginDocument == GetFocus()
 if hasOrigin
-	if StringIsBlank(gsGfjOriginSubject) || !StringContainsCaseInsensitive(cachedName, gsGfjOriginSubject)
+	var int rowMatched = false
+	if giGfjOriginRowID != 0 && curRowID == giGfjOriginRowID
+		rowMatched = true
+	elif !StringIsBlank(gsGfjOriginSubject)
+		if StringContainsCaseInsensitive(cachedName, gsGfjOriginSubject)
+			rowMatched = true
+		elif StringLength(gsGfjOriginSubject) >= 24 && StringContainsCaseInsensitive(cachedName, StringLeft(gsGfjOriginSubject, 24))
+			rowMatched = true
+		endIf
+	endIf
+	; When Gmail's native 'u' shortcut returns directly onto its active btb row on the originating list route,
+	; accept that row even if Gmail truncated or reformatted a comma-bearing subject in the row summary.
+	if !rowMatched && hasBtb && !gsGfjSearchReturningPath && (GfjIsPureListRoute() || GfjOnSearchRoute())
+		rowMatched = true
+	endIf
+	if !rowMatched
 		return false
 	endIf
 endIf
-gbGfjGmailCursorSynced = StringContains(" " + GetObjectIA2Attribute("class") + " ", " btb ")
+gbGfjGmailCursorSynced = hasBtb
 GfjClearFocusVerify()
 GfjArmQuietList()
 if gbConversationMessageIsVirtualized || IsVirtualDocumentViewRestricted()
@@ -4063,12 +4116,21 @@ var string p = StringLower(GfjNormalizeConversationPath(GetDocumentPath()))
 var int hashPos = StringContains(p, "#")
 if hashPos <= 0 return false endIf
 var string frag = StringChopLeft(p, hashPos)
-; Bare list routes have no "/" segment at all (e.g. inbox, sent, drafts, starred,
-; snoozed, scheduled, imp, spam, trash, all). Thread URLs always append "/<threadId>".
-if StringContains(frag, "/") return false endIf
-return frag == "inbox" || frag == "sent" || frag == "drafts" || frag == "starred" ||
+if frag == "inbox" || frag == "sent" || frag == "drafts" || frag == "starred" ||
 	frag == "snoozed" || frag == "scheduled" || frag == "imp" || frag == "spam" ||
 	frag == "trash" || frag == "all"
+	return true
+endIf
+; Category tabs (#category/promotions), custom labels (#label/Work), and search result lists (#search/<query>)
+; use one "/" segment, whereas open thread URLs append a second "/<threadId>" segment.
+if StringStartsWith(frag, "category/") || StringStartsWith(frag, "label/") || StringStartsWith(frag, "search/")
+	var int firstSlash = StringContains(frag, "/")
+	var string tail = StringChopLeft(frag, firstSlash)
+	if !StringIsBlank(tail) && !StringContains(tail, "/")
+		return true
+	endIf
+endIf
+return false
 EndFunction
 
 int function GfjShouldKeepVirtualCursor()
@@ -4357,6 +4419,7 @@ if !gbGfjSuspended && (gbGfjReturnPending || (giGfjReaderBodyID && giGfjReaderSh
 endIf
 GfjScheduleVpcOff()
 GfjLearnCheckFirstRun()
+GfjCheckWhatsNewBugReportNotice()
 EndFunction
 
 void function AutoStartEvent()

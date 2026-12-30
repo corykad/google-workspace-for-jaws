@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.4.3 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.4.4 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.4.3"
+#define MyAppVersion "1.4.4"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -909,6 +909,18 @@ begin
     { Clean up any legacy HKCU PowerShell launcher autostart entry from older installs. }
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GoogleWorkspaceForJAWSLauncher');
     RecordCompletedVersion();
+  end;
+  if (CurStep = ssDone) and InstallCompleted and (not WizardSilent()) then
+  begin
+    MsgBox(
+      'What''s New in 1.4.4: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
+      '1. Privacy-Safe Bug Reporting (Control+Alt+Shift+D):' + #13#10 +
+      '   - Press Control+Alt+Shift+D in Gmail, Calendar, Contacts, or Chat and choose "8. Send Bug Report to Developer" (or press Control+Alt+Shift+G from anywhere).' + #13#10 +
+      '   - Optional: Double-tap Control+Alt+Shift+D to toggle continuous Flight Recorder logging ON or OFF (OFF by default).' + #13#10 +
+      '   - Preview before sending: Never collects email text, subjects, senders, chat messages, contacts, or account addresses—only JAWS/browser version, settings, timings, and a sanitized UI skeleton. JAWS announces a 4-character Report Code after sending.' + #13#10 + #13#10 +
+      '2. Zero-EXE Portable Script-Only Updater (Locked-Down Work PCs):' + #13#10 +
+      '   - Check for Updates (Control+Alt+Shift+G or Alt+Shift+F1) now includes a "Portable script-only update (No .exe)" option that downloads Portable.zip and updates your JAWS scripts directly without running any .exe or PowerShell, while preserving Leasey and personal scripts.',
+      mbInformation, MB_OK);
   end;
   if (CurStep = ssDone) and InstallCompleted and HasCmdLineSwitch('/GFJAUTOUPDATE') then
     RestartJawsAfterAutoUpdate();

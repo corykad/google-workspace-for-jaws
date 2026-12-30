@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.4.3 - Core navigation, contact identity, selection, and speech hygiene.
+; Google Contacts for JAWS 1.4.4 - Core navigation, contact identity, selection, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as contacts.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or local contact databases).
 
@@ -41,7 +41,7 @@ prototype void function GconLearnCheckContextGuard()
 prototype void function GconLearnCheckFirstRun()
 
 const
-	gconVersion = "1.4.3",
+	gconVersion = "1.4.4",
 	gconIniFile = "GmailForJAWS.ini",
 	gconJobNone = 0,
 	gconJobOpenDetails = 1,
@@ -368,8 +368,19 @@ var string items =
 	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
 	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
 	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save snapshot with no note"
+	"7. Save snapshot with no note" + LIST_ITEM_SEPARATOR +
+	"8. Send Bug Report to Developer (uploads sanitized diagnostics)"
 var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
+if pick == 8
+	GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
+	IniWriteString("BugReport", "PendingApp", "Contacts", gconIniFile, false)
+	IniWriteString("BugReport", "PendingVer", gconVersion, gconIniFile, false)
+	IniWriteString("BugReport", "PendingRoute", "contacts", gconIniFile, false)
+	IniWriteString("BugReport", "PendingSettings", "fr=" + IntToString(GconFrActive()), gconIniFile, false)
+	IniWriteString("BugReport", "PendingState", snapState, gconIniFile, true)
+	PerformScriptByName("GfjSendBugReport")
+	return
+endIf
 var string note = "no-note"
 if pick == 1
 	note = "lag-or-froze"
