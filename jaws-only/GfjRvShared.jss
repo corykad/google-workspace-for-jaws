@@ -611,7 +611,8 @@ EndScript
 
 const
 	gfjGlobalVersion = "1.4.4",
-	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit"
+	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
+	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
 string function GfjBugJsonEscape(string s)
 var string r = StringReplaceSubStrings(s, "\\", "\\\\")
@@ -779,7 +780,7 @@ while !done
 endWhile
 
 var string url = IniReadString("BugReport", "Url", gfjDefaultBugReportUrl, "GmailForJAWS.ini")
-var string token = IniReadString("BugReport", "Token", cscNull, "GmailForJAWS.ini")
+var string token = IniReadString("BugReport", "Token", gfjDefaultBugReportToken, "GmailForJAWS.ini")
 if StringIsBlank(url)
 	CopyToClipboard(preview)
 	Say("No bug report server URL is configured. The sanitized report was copied to your clipboard.", ot_screen_message)
@@ -936,6 +937,122 @@ endIf
 return true
 EndFunction
 
+int function GfjGlobalPortableUpdate(string remoteVer)
+Say("Downloading portable script-only update " + remoteVer + ". No installer executable will be run. Please wait.", ot_screen_message)
+Delay(2)
+var string url = "https://github.com/corykad/google-workspace-for-jaws/releases/download/v" +
+	remoteVer + "/GoogleWorkspaceForJAWS-" + remoteVer + "-Portable.zip"
+var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
+if !http
+	http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+endIf
+if !http
+	Say("Could not download the portable update on this computer. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+http.Open("GET", url, false)
+http.SetRequestHeader("User-Agent", "GoogleWorkspaceForJAWS")
+http.Send()
+if http.Status != 200
+	Say("Portable download failed with status " + IntToString(http.Status) + ". Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var object fso = CreateObject("Scripting.FileSystemObject")
+var object stream = CreateObject("ADODB.Stream")
+var object sh = CreateObject("Shell.Application")
+if !fso || !stream || !sh
+	Say("Could not unpack the portable update on this computer. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+var string tempDir = GetEnvironmentVariable("TEMP")
+if !tempDir tempDir = GetEnvironmentVariable("LOCALAPPDATA") endIf
+var string zipPath = tempDir + "\\GoogleWorkspaceForJAWS-" + remoteVer + "-Portable.zip"
+var string extractDir = tempDir + "\\gfj-portable-upd-" + remoteVer
+if fso.FileExists(zipPath) fso.DeleteFile(zipPath, true) endIf
+if fso.FolderExists(extractDir) fso.DeleteFolder(extractDir, true) endIf
+fso.CreateFolder(extractDir)
+stream.Type = 1
+stream.Open()
+stream.Write(http.ResponseBody)
+stream.SaveToFile(zipPath, 2)
+stream.Close()
+if !fso.FileExists(zipPath)
+	Say("Could not verify the downloaded portable archive. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+Say("Download complete. Extracting scripts...", ot_screen_message)
+var object zipNs = sh.NameSpace(zipPath)
+var object dstNs = sh.NameSpace(extractDir)
+if !zipNs || !dstNs
+	Say("Could not open the downloaded ZIP archive. Opening GitHub releases page.", ot_screen_message)
+	GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+	return false
+endIf
+dstNs.CopyHere(zipNs.Items(), 20)
+var string jawsDir = GetJAWSSettingsDirectory()
+var string prebuiltSub = "JAWS-2026"
+if StringContains(jawsDir, "\\2027\\")
+	prebuiltSub = "JAWS-2027"
+endIf
+var string srcDir = extractDir + "\\Prebuilt\\" + prebuiltSub
+var string marker = srcDir + "\\Gmail.jsb"
+var int tries = 0
+while tries < 45 && !fso.FileExists(marker)
+	Delay(2)
+	tries = tries + 1
+endWhile
+if !fso.FileExists(marker)
+	; Check if archive extracted into a nested root folder
+	var string nestedSrc = extractDir + "\\GoogleWorkspaceForJAWS-" + remoteVer + "-Portable\\Prebuilt\\" + prebuiltSub
+	if fso.FileExists(nestedSrc + "\\Gmail.jsb")
+		srcDir = nestedSrc
+	else
+		Say("Extraction did not finish in time. Opening GitHub releases page.", ot_screen_message)
+		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+		return false
+	endIf
+endIf
+; Copy updated script and keymap files into the user's JAWS settings folder.
+; Never overwrite myExtensions.jss or default.jkm so Leasey and personal scripts stay untouched.
+var string fileList =
+	"GfjRvShared.jss|Gmail.jsb|Gmail.jkm|Gmail.jss|" +
+	"calendar.google.com.jsb|calendar.google.com.jkm|calendar.google.com.jss|" +
+	"contacts.google.com.jsb|contacts.google.com.jkm|contacts.google.com.jss|" +
+	"chat.google.com.jsb|chat.google.com.jkm|chat.google.com.jss"
+var int count = StringSegmentCount(fileList, "|")
+var int copied = 0
+var int i = 1
+while i <= count
+	var string fn = StringSegment(fileList, "|", i)
+	var string sf = srcDir + "\\" + fn
+	if fso.FileExists(sf)
+		fso.CopyFile(sf, jawsDir + "\\" + fn, true)
+		copied = copied + 1
+	endIf
+	i = i + 1
+endWhile
+if fso.FileExists(zipPath) fso.DeleteFile(zipPath, true) endIf
+if fso.FolderExists(extractDir) fso.DeleteFolder(extractDir, true) endIf
+if copied > 0
+	Say("Portable script-only update to " + remoteVer + " complete (" + IntToString(copied) + " files updated). Please restart JAWS to load the new scripts.", ot_screen_message)
+	return true
+endIf
+Say("No script files were copied. Opening GitHub releases page.", ot_screen_message)
+GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
+return false
+EndFunction
+
+Script GfjPortableUpdateFromIni ()
+var string ver = IniReadString("Updater", "PendingPortableVer", cscNull, "GmailForJAWS.ini")
+if !StringIsBlank(ver)
+	GfjGlobalPortableUpdate(ver)
+endIf
+EndScript
+
 void function GfjGlobalCheckForUpdates()
 Say("Checking GitHub for updates...", ot_screen_message)
 var object http = CreateObject("WinHttp.WinHttpRequest.5.1")
@@ -961,7 +1078,8 @@ if !remoteVer
 endIf
 if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
 	var string opts =
-		"Install update automatically" + LIST_ITEM_SEPARATOR +
+		"Install update automatically (Setup.exe)" + LIST_ITEM_SEPARATOR +
+		"Portable script-only update (No .exe - best for locked-down work PCs)" + LIST_ITEM_SEPARATOR +
 		"Download and open Setup wizard" + LIST_ITEM_SEPARATOR +
 		"Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR +
 		"Not now"
@@ -970,8 +1088,10 @@ if GfjGlobalIsVersionNewer(remoteVer, gfjGlobalVersion)
 	if pick == 1
 		GfjGlobalDownloadAndInstall(remoteVer, true)
 	elif pick == 2
-		GfjGlobalDownloadAndInstall(remoteVer, false)
+		GfjGlobalPortableUpdate(remoteVer)
 	elif pick == 3
+		GfjGlobalDownloadAndInstall(remoteVer, false)
+	elif pick == 4
 		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
 	endIf
 else

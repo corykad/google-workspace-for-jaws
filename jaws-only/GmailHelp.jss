@@ -502,7 +502,8 @@ if !remoteVer
 endIf
 if GfjIsVersionNewer(remoteVer, localVer)
 	var string opts =
-		"Install update automatically" + LIST_ITEM_SEPARATOR +
+		"Install update automatically (Setup.exe)" + LIST_ITEM_SEPARATOR +
+		"Portable script-only update (No .exe - best for locked-down work PCs)" + LIST_ITEM_SEPARATOR +
 		"Download and open Setup wizard" + LIST_ITEM_SEPARATOR +
 		"Open GitHub Releases page in browser" + LIST_ITEM_SEPARATOR +
 		"Not now"
@@ -511,8 +512,11 @@ if GfjIsVersionNewer(remoteVer, localVer)
 	if pick == 1
 		GfjDownloadAndInstallUpdate(remoteVer, true)
 	elif pick == 2
-		GfjDownloadAndInstallUpdate(remoteVer, false)
+		IniWriteString("Updater", "PendingPortableVer", remoteVer, gfjConfirmIni, true)
+		PerformScriptByName("GfjPortableUpdateFromIni")
 	elif pick == 3
+		GfjDownloadAndInstallUpdate(remoteVer, false)
+	elif pick == 4
 		GfjOpenUrlOrFile("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
 	endIf
 else

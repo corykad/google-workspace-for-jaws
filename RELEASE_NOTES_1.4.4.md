@@ -1,20 +1,27 @@
 # Google Workspace for JAWS 1.4.4 — Release Notes
 
-**Release Date:** December 29, 2026
+**Release Date:** December 30, 2026
 
-## What's Fixed in 1.4.4
+## What's New in 1.4.4
 
-- **Zero-XML `Escape` Return from Comma-Bearing & Starred/Important Conversations (`GfjRememberRowFast` / `GfjTryFastReturnRow`):**
-  - Flight Recorder telemetry identified 500–1,280 ms full-Inbox XML DOM fallbacks (`GfjRunJob:2` / `EscapeReturnList`) when pressing `Escape` from emails whose Inbox row prefix included `Starred, ` or `Important, `, or whose sender/subject contained commas (shifting `StringSegment(..., ", ", 2)`).
-  - `GfjRememberRowFast()` and `GfjRememberRow()` now capture the exact IA2 row ID (`giGfjOriginRowID`) and strip `starred`/`important` prefixes, while `GfjTryFastReturnRow()` matches by IA2 row ID, subject prefix, or Gmail's active `btb` cursor row on the originating list route with 0 ms / zero XML.
-- **Zero-XML List Focus Recovery & Expanded Pure-List Route Guard (`GfjIsPureListRoute` / `GfjVerifyListFocus`):**
-  - Eliminated 250–530 ms `VpcOffGuard` / `GfjVerifyListFocus` full-DOM stalls by teaching `GfjIsPureListRoute()` to recognize single-segment `#category/...`, `#label/...`, and `#search/...` list routes (while keeping multi-segment thread routes excluded).
-  - Added `GfjTryUiaFocusActiveBtbRow()` to rescue dropped `RootWebArea`/unnamed-group list focus via direct UIA `DataGrid`/`btb` lookup before any `GetFSXMLDomDocUnrestricted()` fallback, and added a zero-XML cached IA2 ancestor check (`GfjInNavigationOrComplementaryAncestor()`) so left Labels/Navigation and right Complementary sidebars are never pulled back into the message list.
-- **Calendar Application Settings & Packaging Hardening:**
-  - Cleared residual `AppSettingsEnabled=0` in `calendar.google.com.JCF` (backed up to `%LOCALAPPDATA%\GmailForJAWS\Backups\CAL-JCF-20261229`), added bundled Inno Setup compiler discovery in `Build-Installer.ps1`, and widened cold-start Launcher Win32 ListBox test startup deadlines in `Test-Standalone.ps1`.
+### 1. Privacy-Safe Bug Reporting & Flight Recorder (`Ctrl+Alt+Shift+D`)
+Easily send diagnostic bug reports straight to the developer whenever something freezes, lags, or behaves unexpectedly on your computer:
+- **Send from any app:** Press **`Ctrl+Alt+Shift+D`** in Gmail, Calendar, Contacts, or Chat and choose **`8. Send Bug Report to Developer`** (or press **`Ctrl+Alt+Shift+G`** from anywhere in Windows and choose **`Diagnostics - Send Bug Report to Developer`**).
+- **Optional Flight Recorder:** Double-tap **`Ctrl+Alt+Shift+D`** to turn continuous Flight Recorder logging ON or OFF (OFF by default; now includes `[v1.4.4]` version stamps on log entries).
+- **Preview before sending:** Type an optional 1-sentence note and preview the complete sanitized report in the JAWS Virtual Viewer (or copy it to your clipboard) before anything is uploaded.
+- **Short Report Code:** After sending, JAWS announces a 4-character report code (such as `4JW6`) and copies it to your clipboard so you can share it with the developer.
+- **Zero private content:** Strictly opt-in; never uploads automatically; never collects email subjects, message bodies, senders, recipients, chat messages, contact names, calendar titles, or account email addresses. Only collects your JAWS version & language, browser name, installed `.jsb` file sizes, Gmail/app settings flags, an 8-level structural UI skeleton (roles and CSS classes only, no text), and recent Flight Recorder timing lines.
+
+### 2. Zero-EXE Portable Script-Only Auto-Updater (For Locked-Down Work PCs)
+- **Check for Updates** (`Ctrl+Alt+Shift+G` or `Alt+Shift+F1`) now includes **`Portable script-only update (No .exe - best for locked-down work PCs)`** alongside the standard `Setup.exe` updater.
+- Downloads `Portable.zip` and extracts updated scripts directly into your JAWS user settings folder using built-in Windows COM (`WinHttp` + `ADODB.Stream` + `Shell.Application` ZIP extraction) — **zero `.exe` files, zero PowerShell, zero administrator privileges**.
+- Never overwrites `myExtensions.jss` or `default.jkm`, keeping Leasey and your personal scripts untouched.
+
+### 3. One-Time "What's New" Notice for Updaters
+- Both interactive `Setup.exe` installs and silent/portable updates display a one-time accessible "What's New" dialog explaining how to use the new Bug Reporting & Flight Recorder system and the Zero-EXE Portable Updater.
 
 ---
 
 ## Checksums (SHA-256)
-- `GoogleWorkspaceForJAWS-1.4.4-Setup.exe` (`2,089,287` bytes): `9884FFBD9AE41F642F2056AC57DFFF797BC986A729E0113E260EDF48B36389EC`
-- `GoogleWorkspaceForJAWS-1.4.4-Portable.zip` (`433,812` bytes): `CEF043F2220F4FC2EBF8DF531C95ACB64EAF7E5E4723C21B89B0A3F8150B0B9B`
+- `GoogleWorkspaceForJAWS-1.4.4-Setup.exe` (`2,368,619` bytes): `4E788C7FDEBC767610687F26A256A1843ECFF55D48A45CE6CE3636BC61E871D8`
+- `GoogleWorkspaceForJAWS-1.4.4-Portable.zip` (`832,990` bytes): `E3036FECC9AB53AB117120C6126AB213BA7D59653632A26C2E7E6E098EE2F5CB`
