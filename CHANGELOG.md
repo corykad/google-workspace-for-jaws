@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.8 (December 30, 2026)
+
+- **Rapid Back-to-Back Delete Safety (`GmailList.jss`)**: Disabled blind deletion when focus is not on a verified `wt_row` and blocked premature repeat `Delete`/`Archive` presses while a prior delete or focus recovery is still settling (or while focus is still on the just-deleted row ID), preventing wrong-message deletions during rapid deleting.
+- **Instant `Escape` on Empty Accidental Compose (`GmailActions.jss`)**: Pressing `Escape` in an untouched blank Compose dialog (no recipients, blank Subject, blank Body) now discards it immediately without prompting.
+- **Spam/Trash Permanent Delete Remember Choice (`GmailList.jss`)**: Added `"Delete forever and remember my choice"` (`SkipPermanentDeleteConfirm=1`) to the Spam/Trash permanent-delete dialog while keeping `Cancel` as the safe default.
+
 ## 1.4.7 (December 30, 2026)
 
 - **Fixed Bug Report Upload Abort (`GfjBugCollectDomSkeleton`)**: Replaced `uia.ControlViewWalker` / `GetParentElement()` with JAWS's native `FSUIAGetFocusedElement()` + `FSUIAGetParentOfElement()` calls and removed `http.SetTimeouts()` so `Ctrl+Alt+Shift+D` -> `8. Send Bug Report to Developer` reliably collects the 8-level sanitized DOM skeleton, uploads over HTTPS, speaks the 4-character Report Code, and triggers Pushover notifications.

@@ -385,6 +385,28 @@ else
 endIf
 EndFunction
 
+int function GfjDraftIsEmpty(object ByRef root)
+if !root return false endIf
+; Only auto-close untouched standalone Compose dialogs (never replies inside a conversation thread).
+if GetFocusedGMailThreadMessageID() return false endIf
+var object toField = root.selectSingleNode(".//*[(self::Edit or self::ComboBox or @role='combobox') and (contains(@aria-label,'To') or contains(@name,'to'))]")
+if toField && !StringIsBlank(GfjXmlText(toField)) return false endIf
+var object chips = root.selectNodes(".//*[@data-hovercard-id or @email or contains(concat(' ',@class,' '),' vN ')]")
+if chips && chips.length > 0 return false endIf
+var object subjField = root.selectSingleNode(".//*[(self::Edit or @role='textbox') and (@name='subjectbox' or @aria-label='Subject' or @placeholder='Subject')]")
+if subjField
+	var string subjVal = GetGMailNodeAttribute(subjField, "fsValue")
+	if StringIsBlank(subjVal) subjVal = GfjXmlText(subjField) endIf
+	if !StringIsBlank(subjVal) return false endIf
+endIf
+var object bodyField = root.selectSingleNode(".//*[@role='textbox' and contains(@aria-label,'Message Body')]")
+if bodyField
+	var string bodyVal = StringTrimLeadingAndTrailingBlanks(GfjXmlText(bodyField))
+	if !StringIsBlank(bodyVal) return false endIf
+endIf
+return true
+EndFunction
+
 int function GfjDraftPrompt(int mode, optional object existingDoc)
 if IsFocusOnMenu() || GetObjectSubtypeCode() == wt_row return false endIf
 var object focused = FSUIAGetFocusedElement()
@@ -425,6 +447,9 @@ if mode == gfjPromptSend
 	endIf
 elif mode == gfjPromptDiscard
 	choice = DlgSelectItemInList("Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft", "Discard this Gmail draft?", false, 1)
+elif root && GfjDraftIsEmpty(root)
+	; Untouched accidental Compose window: discard cleanly without nagging.
+	choice = 3
 else
 	choice = DlgSelectItemInList("Keep editing" + LIST_ITEM_SEPARATOR + "Save draft" + LIST_ITEM_SEPARATOR +
 		"Discard draft", "Close this Gmail draft?", false, 1)
@@ -1623,7 +1648,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.4.7 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.4.8 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
