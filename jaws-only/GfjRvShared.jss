@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.9",
+	gfjGlobalVersion = "1.4.10",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -670,11 +670,16 @@ var object f = fso.GetFile(logPath)
 if !f || f.Size <= 0 return "(empty flight-recorder.log)" endIf
 var object ts = fso.OpenTextFile(logPath, 1, false)
 if !ts return "(could not open flight-recorder.log)" endIf
+if f.Size > maxChars
+	ts.Skip(f.Size - maxChars)
+endIf
 var string all = ts.ReadAll()
 ts.Close()
 var int totalLen = StringLength(all)
 if totalLen > maxChars
 	all = StringRight(all, maxChars)
+endIf
+if f.Size > maxChars
 	var int nl = StringContains(all, "\010")
 	if nl > 0 && nl < 400
 		all = StringRight(all, StringLength(all) - nl)
@@ -706,7 +711,7 @@ var string jawsVer = IntToString(GetJFWVersion())
 var string jawsLang = GfjBugExtractLang(GetJAWSSettingsDirectory())
 var string domSkel = GfjBugCollectDomSkeleton()
 var string jsbMeta = GfjBugCollectJsbMeta()
-var string logTail = GfjBugReadLogTail(6000)
+var string logTail = GfjBugReadLogTail(24000)
 
 var string userNote = cscNull
 if !InputBox("Briefly describe what you pressed and what happened (optional; no private email or chat text is collected):", "Send Bug Report to Developer", userNote)

@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.4.9 - Core navigation, contact identity, selection, and speech hygiene.
+; Google Contacts for JAWS 1.4.10 - Core navigation, contact identity, selection, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as contacts.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or local contact databases).
 
@@ -41,7 +41,7 @@ prototype void function GconLearnCheckContextGuard()
 prototype void function GconLearnCheckFirstRun()
 
 const
-	gconVersion = "1.4.9",
+	gconVersion = "1.4.10",
 	gconIniFile = "GmailForJAWS.ini",
 	gconJobNone = 0,
 	gconJobOpenDetails = 1,
@@ -362,18 +362,15 @@ if IsSameScript()
 endIf
 var string snapState = GconFrState()
 var string items =
-	"1. Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
-	"2. Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
-	"3. Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
-	"4. Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
-	"5. Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
-	"6. Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save snapshot with no note" + LIST_ITEM_SEPARATOR +
-	"8. Send Bug Report to Developer (uploads sanitized diagnostics)"
-var int pick = DlgSelectItemInList(items, "Flight Recorder Bug Snapshot", false, 1)
-if pick == 8
-	GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", "sent-bug-report", 0, true, snapState)
-	GfjSendBugReportDialog("Contacts", gconVersion, "contacts", "fr=" + IntToString(GconFrActive()), snapState)
+	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save local snapshot only (do not upload)"
+var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
+if pick < 1
 	return
 endIf
 var string note = "no-note"
@@ -389,12 +386,21 @@ elif pick == 5
 	note = "speech-missing-or-duplicated"
 elif pick == 6
 	var string customNote = cscNull
-	if InputBox("Short note on what went wrong:", "Flight Recorder Note", customNote) && !StringIsBlank(customNote)
-		note = StringReplaceSubStrings(StringTrimLeadingAndTrailingBlanks(customNote), "|", "/")
+	if !InputBox("Briefly describe what you pressed and what happened (no private contact text is collected):", "Send Bug Report Note", customNote)
+		Say("Bug report canceled.", ot_screen_message)
+		return
+	endIf
+	customNote = StringTrimLeadingAndTrailingBlanks(customNote)
+	if !StringIsBlank(customNote)
+		note = StringReplaceSubStrings(customNote, "|", "/")
 	endIf
 endIf
 GconFrPush("USER_BUG_SNAPSHOT", "ManualMark", "working-state", note, 0, true, snapState)
-Say("Bug snapshot saved: " + note + ".", ot_screen_message)
+if pick == 7
+	Say("Local bug snapshot saved.", ot_screen_message)
+	return
+endIf
+GfjSendBugReportWithNote("Contacts", gconVersion, "contacts", "fr=" + IntToString(GconFrActive()), snapState, note)
 EndScript
 
 object function GconDoc()
