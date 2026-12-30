@@ -611,7 +611,7 @@ EndScript
 
 const
 	gfjGlobalVersion = "1.4.4",
-	gfjDefaultBugReportUrl = "http://100.98.109.89:8787/submit"
+	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit"
 
 string function GfjBugJsonEscape(string s)
 var string r = StringReplaceSubStrings(s, "\\", "\\\\")

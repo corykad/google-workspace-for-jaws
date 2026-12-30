@@ -1,7 +1,7 @@
 name: GFJ Bug Reports
-version: "1.0.0"
+version: "1.1.0"
 slug: gfj_bug_receiver
-description: Privacy-safe diagnostic log receiver for Google Workspace for JAWS with Pushover notifications and an accessible Ingress viewer.
+description: Privacy-safe diagnostic log receiver for Google Workspace for JAWS with built-in isolated Tailscale Funnel, Pushover notifications, and an accessible Ingress viewer.
 arch:
   - aarch64
   - amd64
@@ -17,11 +17,13 @@ homeassistant_api: true
 ports:
   8787/tcp: 8787
 ports_description:
-  8787/tcp: GFJ Bug Report receiver HTTP port (expose via Tailscale Funnel or reverse proxy)
+  8787/tcp: GFJ Bug Report receiver HTTP port
 map:
   - share:rw
 options:
   upload_token: ""
+  tailscale_authkey: ""
+  tailscale_hostname: "gfj-bugs"
   pushover_user_key: ""
   pushover_api_token: ""
   pushover_priority: 0
@@ -31,6 +33,8 @@ options:
   ha_persistent_notification: true
 schema:
   upload_token: password?
+  tailscale_authkey: password?
+  tailscale_hostname: str?
   pushover_user_key: password?
   pushover_api_token: password?
   pushover_priority: int(-2,1)
