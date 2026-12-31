@@ -1,4 +1,4 @@
-; Google Chat & Spaces for JAWS 1.4.11-dev.6 - Classic MSN Messenger / AIM experience.
+; Google Chat & Spaces for JAWS 1.4.11-dev.7 - Classic MSN Messenger / AIM experience.
 ; Compiled standalone for JAWS 2024-2027 as chat.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or PowerShell).
 
@@ -27,7 +27,7 @@ prototype int function GchatFocusBrowseAt(int targetIdx, optional string prefixS
 prototype void function GchatPromptBrowseAction()
 
 const
-	gchatVersion = "1.4.11-dev.6",
+	gchatVersion = "1.4.11-dev.7",
 	gchatIniFile = "GmailForJAWS.ini",
 	gchatJobNone = 0,
 	gchatJobFocusCompose = 1,
@@ -99,6 +99,8 @@ globals
 	string gsGchatPendingHelpBody,
 	int gbGchatHelpPrevVpc,
 	int giGchatFrMode,
+	int giGchatBugDlgTimer,
+	string gsGchatBugSnapState,
 	stringArray gaGchatFrRing,
 	int giGchatFrHead,
 	int giGchatFrPending,
@@ -268,10 +270,29 @@ endIf
 GchatFrPush(tag, action, exp, actual, elapsed, flushNow)
 EndFunction
 
-Script GchatMarkBugSnapshot ()
-if IsSameScript()
-	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile) != 0)
-	if curOn
+void function GchatOpenBugSnapshotDialog()
+giGchatBugDlgTimer = 0
+if InHJDialog() || UserBufferIsActive() return endIf
+var string snapState = gsGchatBugSnapState
+if StringIsBlank(snapState) snapState = GchatFrState() endIf
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile) != 0)
+var string frToggleLabel = "8. Turn ON Flight Recorder (currently OFF)"
+if frOn frToggleLabel = "8. Turn OFF Flight Recorder (currently ON)" endIf
+var string items =
+	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save local snapshot only (do not upload)" + LIST_ITEM_SEPARATOR +
+	frToggleLabel
+var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
+if pick < 1
+	return
+endIf
+if pick == 8
+	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile, true)
 		giGchatFrMode = 2
 		Say("Flight recorder off.", ot_screen_message)
@@ -280,19 +301,6 @@ if IsSameScript()
 		giGchatFrMode = 1
 		Say("Flight recorder on.", ot_screen_message)
 	endIf
-	return
-endIf
-var string snapState = GchatFrState()
-var string items =
-	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
-	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
-	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
-	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
-	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
-	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save local snapshot only (do not upload)"
-var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
-if pick < 1
 	return
 endIf
 var string note = "no-note"
@@ -323,6 +331,28 @@ if pick == 7
 	return
 endIf
 GfjSendBugReportWithNote("Chat", gchatVersion, "chat", "autoSpeak=" + IntToString(IniReadInteger("Chat", "AutoSpeak", 1, gchatIniFile)) + " fr=" + IntToString(GchatFrActive()), snapState, note)
+EndFunction
+
+Script GchatMarkBugSnapshot ()
+if giGchatBugDlgTimer || IsSameScript()
+	if giGchatBugDlgTimer
+		UnScheduleFunction(giGchatBugDlgTimer)
+		giGchatBugDlgTimer = 0
+	endIf
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gchatIniFile, true)
+		giGchatFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gchatIniFile, true)
+		giGchatFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+gsGchatBugSnapState = GchatFrState()
+giGchatBugDlgTimer = ScheduleFunction("GchatOpenBugSnapshotDialog", 4)
 EndScript
 
 int function GchatInChat()

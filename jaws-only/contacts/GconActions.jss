@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.4.11-dev.6 - Contact details reader, streamlined Outlook editor,
+; Google Contacts for JAWS 1.4.11-dev.7 - Contact details reader, streamlined Outlook editor,
 ; direct field shortcuts, search, labels/views, duplicates, import/export, and Gmail/Calendar integration.
 
 string function GconEditorFieldValue(object ByRef node)
