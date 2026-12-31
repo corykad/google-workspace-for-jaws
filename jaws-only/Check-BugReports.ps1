@@ -14,7 +14,7 @@ if (!$files) {
 Write-Host "=== Latest Google Workspace for JAWS Bug Reports ($($files.Count)) ==="
 foreach ($f in $files) {
     $name = Split-Path -Leaf $f
-    $summaryCmd = "grep -E '^(App:|Script Version:|JAWS Version:|Browser:|Route:|User Note:)' $f; echo STALLS=\$(grep -c '\[STALL\]' $f); echo FALLBACKS=\$(grep -c '\[FALLBACK\]' $f)"
+    $summaryCmd = "grep -E '^(App:|Script Version:|JAWS Version:|Browser:|Route:|User Note:)' $f; printf 'STALLS='; grep -c '\[STALL\]' $f; printf 'FALLBACKS='; grep -c '\[FALLBACK\]' $f"
     $lines = & ssh -o BatchMode=yes -o ConnectTimeout=5 $SshHost $summaryCmd
     $map = @{}
     foreach ($l in $lines) {
