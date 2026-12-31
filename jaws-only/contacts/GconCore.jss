@@ -1,4 +1,4 @@
-; Google Contacts for JAWS 1.4.10 - Core navigation, contact identity, selection, and speech hygiene.
+; Google Contacts for JAWS 1.4.11 - Core navigation, contact identity, selection, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as contacts.google.com.jsb.
 ; 100% native JAWS script-only deployment (zero companion apps, extensions, or local contact databases).
 
@@ -41,7 +41,7 @@ prototype void function GconLearnCheckContextGuard()
 prototype void function GconLearnCheckFirstRun()
 
 const
-	gconVersion = "1.4.10",
+	gconVersion = "1.4.11",
 	gconIniFile = "GmailForJAWS.ini",
 	gconJobNone = 0,
 	gconJobOpenDetails = 1,
@@ -173,6 +173,8 @@ globals
 	string gsGconCachePath,
 	int giGconCacheStamp,
 	int giGconFrMode,
+	int giGconBugDlgTimer,
+	string gsGconBugSnapState,
 	stringArray gaGconFrRing,
 	int giGconFrHead,
 	int giGconFrPending,
@@ -346,10 +348,29 @@ endIf
 GconFrPush(tag, action, exp, actual, elapsed, flushNow)
 EndFunction
 
-Script GconMarkBugSnapshot ()
-if IsSameScript()
-	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gconIniFile) != 0)
-	if curOn
+void function GconOpenBugSnapshotDialog()
+giGconBugDlgTimer = 0
+if InHJDialog() || UserBufferIsActive() return endIf
+var string snapState = gsGconBugSnapState
+if StringIsBlank(snapState) snapState = GconFrState() endIf
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gconIniFile) != 0)
+var string frToggleLabel = "8. Turn ON Flight Recorder (currently OFF)"
+if frOn frToggleLabel = "8. Turn OFF Flight Recorder (currently ON)" endIf
+var string items =
+	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save local snapshot only (do not upload)" + LIST_ITEM_SEPARATOR +
+	frToggleLabel
+var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
+if pick < 1
+	return
+endIf
+if pick == 8
+	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gconIniFile, true)
 		giGconFrMode = 2
 		Say("Flight recorder off.", ot_screen_message)
@@ -358,19 +379,6 @@ if IsSameScript()
 		giGconFrMode = 1
 		Say("Flight recorder on.", ot_screen_message)
 	endIf
-	return
-endIf
-var string snapState = GconFrState()
-var string items =
-	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
-	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
-	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
-	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
-	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
-	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save local snapshot only (do not upload)"
-var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
-if pick < 1
 	return
 endIf
 var string note = "no-note"
@@ -401,6 +409,28 @@ if pick == 7
 	return
 endIf
 GfjSendBugReportWithNote("Contacts", gconVersion, "contacts", "fr=" + IntToString(GconFrActive()), snapState, note)
+EndFunction
+
+Script GconMarkBugSnapshot ()
+if giGconBugDlgTimer || IsSameScript()
+	if giGconBugDlgTimer
+		UnScheduleFunction(giGconBugDlgTimer)
+		giGconBugDlgTimer = 0
+	endIf
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gconIniFile) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gconIniFile, true)
+		giGconFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gconIniFile, true)
+		giGconFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+gsGconBugSnapState = GconFrState()
+giGconBugDlgTimer = ScheduleFunction("GconOpenBugSnapshotDialog", 4)
 EndScript
 
 object function GconDoc()

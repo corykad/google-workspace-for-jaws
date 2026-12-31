@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.10",
+	gfjGlobalVersion = "1.4.11",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -1137,6 +1137,7 @@ endIf
 EndFunction
 
 Script GfjWorkspaceLauncher ()
+var handle origWin = GetAppMainWindow(GetFocus())
 var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
 var string frLabel = "Diagnostics - Enable Flight Recorder"
 if frOn frLabel = "Diagnostics - Disable Flight Recorder (Currently ON)" endIf
@@ -1152,6 +1153,18 @@ var string items =
 	frLabel + LIST_ITEM_SEPARATOR +
 	"Diagnostics - Send Bug Report to Developer"
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gfjGlobalVersion + " - Launcher", false, 1)
+if choice < 1
+	Delay(2)
+	var handle newWin = GetAppMainWindow(GetFocus())
+	if newWin && newWin != origWin
+		var string newTitle = GetWindowName(newWin)
+		if !StringIsBlank(newTitle)
+			Say(newTitle, ot_screen_message)
+		endIf
+		SayObjectTypeAndText()
+	endIf
+	return
+endIf
 if choice == 1
 	GfjGlobalOpenTarget("https://mail.google.com")
 elif choice == 2

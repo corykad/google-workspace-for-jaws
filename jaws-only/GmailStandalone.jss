@@ -172,6 +172,7 @@ globals
 	string gsGfjThreadAnchorHeading,
 	string gsGfjAttachmentAnchor,
 	int giGfjAttachmentID,
+	int gbGfjAttachmentPreviewOpen,
 	int giGfjVpcOffTimer,
 	int giGfjVpcOffPasses,
 	handle ghGfjLastAutoOffDoc,
@@ -242,6 +243,8 @@ globals
 	int gbGfjHelpPrevVpc,
 	int gbGfjHelpFromList,
 	int giGfjFrMode,
+	int giGfjBugDlgTimer,
+	string gsGfjBugSnapState,
 	stringArray gaGfjFrRing,
 	int giGfjFrHead,
 	int giGfjFrPending,
@@ -384,7 +387,7 @@ giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
 var string stateStr = frozenState
 if !stateStr stateStr = GfjFrState() endIf
-gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.10] [" + tag + "] action=" + action +
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.11] [" + tag + "] action=" + action +
 	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
@@ -421,10 +424,29 @@ endIf
 GfjFrPush(tag, action, exp, actual, elapsed, flushNow)
 EndFunction
 
-Script GfjMarkBugSnapshot ()
-if IsSameScript()
-	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0)
-	if curOn
+void function GfjOpenBugSnapshotDialog()
+giGfjBugDlgTimer = 0
+if InHJDialog() || UserBufferIsActive() return endIf
+var string snapState = gsGfjBugSnapState
+if StringIsBlank(snapState) snapState = GfjFrState() endIf
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0)
+var string frToggleLabel = "8. Turn ON Flight Recorder (currently OFF)"
+if frOn frToggleLabel = "8. Turn OFF Flight Recorder (currently ON)" endIf
+var string items =
+	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save local snapshot only (do not upload)" + LIST_ITEM_SEPARATOR +
+	frToggleLabel
+var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
+if pick < 1
+	return
+endIf
+if pick == 8
+	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni, true)
 		giGfjFrMode = 2
 		Say("Flight recorder off.", ot_screen_message)
@@ -433,20 +455,6 @@ if IsSameScript()
 		giGfjFrMode = 1
 		Say("Flight recorder on.", ot_screen_message)
 	endIf
-	return
-endIf
-; Freeze exact live state BEFORE opening any dialog so focus/VPC/job fields stay accurate.
-var string snapState = GfjFrState()
-var string items =
-	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
-	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
-	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
-	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
-	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
-	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save local snapshot only (do not upload)"
-var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
-if pick < 1
 	return
 endIf
 var string note = "no-note"
@@ -476,11 +484,34 @@ if pick == 7
 	Say("Local bug snapshot saved.", ot_screen_message)
 	return
 endIf
-GfjSendBugReportWithNote("Gmail", "1.4.10", GfjFrSafeRoute(),
+GfjSendBugReportWithNote("Gmail", "1.4.11", GfjFrSafeRoute(),
 	"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
 	" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
 	" fr=" + IntToString(GfjFrActive()),
 	snapState, note)
+EndFunction
+
+Script GfjMarkBugSnapshot ()
+if giGfjBugDlgTimer || IsSameScript()
+	if giGfjBugDlgTimer
+		UnScheduleFunction(giGfjBugDlgTimer)
+		giGfjBugDlgTimer = 0
+	endIf
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni) != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, gfjConfirmIni, true)
+		giGfjFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, gfjConfirmIni, true)
+		giGfjFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+; Freeze exact live state BEFORE deferring the dialog so double-tap never collides with an open JAWS dialog.
+gsGfjBugSnapState = GfjFrState()
+giGfjBugDlgTimer = ScheduleFunction("GfjOpenBugSnapshotDialog", 4)
 EndScript
 
 void function GfjSendTrace(string eventName)
@@ -797,6 +828,7 @@ gsGfjHdrCacheSubject = cscNull
 EndFunction
 
 void function GfjForgetConversation()
+gbGfjAttachmentPreviewOpen = false
 GfjClearReaderSettling()
 GfjClearHeaderCache()
 GfjClearPersistedComposeOrigin()
@@ -1177,6 +1209,13 @@ EndFunction
 
 int function GfjCheckConversationHeading()
 if GfjHandleInstantDeleteFocus() return true endIf
+if giGfjJob == gfjReturn && gbGfjBackRequested && GetObjectSubtypeCode() == wt_row &&
+	!gbGfjSuspended && GfjInGmail() && GfjTryFastReturnRow()
+	GfjFrActual("EscapeReturnList", "row-restored-instant", false)
+	GfjCancelJob()
+	GfjForgetConversation()
+	return true
+endIf
 var int subtype = GetObjectSubtypeCode()
 if giGfjJob == gfjSendConfirmWait || subtype != wt_row
 	if GfjConsumePendingSendConfirm() return false endIf
@@ -2442,6 +2481,7 @@ if gbGfjSingleMessage
 elif gsGfjReturnPrefix
 	spoken = gsGfjReturnPrefix + " " + cachedName
 endIf
+StopSpeech()
 Say(spoken, ot_selected_item)
 return true
 EndFunction
@@ -3238,7 +3278,16 @@ if !inRestrictedReader && !gbGfjSuspended && GfjInGmail() && !IsFocusOnMenu()
 	if GfjDraftPrompt(gfjPromptClose, doc) return endIf
 endIf
 if !GfjCanNavigate()
+	var int returningFromAttachmentPreview = (gbGfjAttachmentPreviewOpen && !gbGfjSuspended && GfjInGmail() && !InHJDialog() && !UserBufferIsActive())
+	gbGfjAttachmentPreviewOpen = false
 	PerformScript UpALevel()
+	if returningFromAttachmentPreview
+		GfjLoadSavedSessionForReturn()
+		gbGfjAutoRead = false
+		gsGfjReaderDiag = "return"
+		GfjStartJob(gfjReadConversation)
+		giGfjAttempts = 30
+	endIf
 	return
 endIf
 if giGfjJob
@@ -4188,9 +4237,20 @@ if gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() && Is
 endIf
 ; Fast zero-XML exit on pure list routes (e.g. #inbox, #sent, #drafts) with no open
 ; compose query and no focused thread shell: avoids repeated full-Inbox DOM dumps on load.
-if !GetFocusedGMailThreadMessageID() && GfjIsPureListRoute() &&
-	!StringContains(StringLower(GetDocumentPath()), "compose=")
+var int focusedThreadID = GetFocusedGMailThreadMessageID()
+var int hasComposeQuery = StringContains(StringLower(GetDocumentPath()), "compose=")
+if !focusedThreadID && GfjIsPureListRoute() && !hasComposeQuery
 	return false
+endIf
+; Fast zero-XML path when already focused on a thread message with no compose query:
+; avoid a synchronous full-DOM XML dump right before gfjReadConversation does its own targeted pass.
+if focusedThreadID && !hasComposeQuery
+	GfjLoadSavedSessionForReturn()
+	gbGfjAutoRead = false
+	gsGfjReaderDiag = "return"
+	GfjStartJob(gfjReadConversation)
+	giGfjAttempts = 30
+	return true
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc && GfjHasOpenDraft(doc)
@@ -4202,7 +4262,7 @@ if doc && GfjHasOpenDraft(doc)
 	endIf
 	return true
 endIf
-if GetFocusedGMailThreadMessageID() || (doc && GfjThreadList(doc))
+if focusedThreadID || (doc && GfjThreadList(doc))
 	GfjLoadSavedSessionForReturn()
 	gbGfjAutoRead = false
 	gsGfjReaderDiag = "return"

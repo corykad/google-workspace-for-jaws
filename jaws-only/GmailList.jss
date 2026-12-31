@@ -1736,27 +1736,38 @@ return previous
 EndFunction
 
 int function GfjConversationAction(int action, string fallback)
-var object doc = GetFSXMLDomDocUnrestricted()
-if !doc || (!GetFocusedGMailThreadMessageID() && !GfjThreadList(doc))
-	if fallback == "Delete"
-		PerformScript JAWSDelete()
-	elif !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !IsFocusOnMenu()
-		Say("Focus a message first.", ot_screen_message)
-	else
-		TypeKey(fallback)
+var int focusedMsgID = GetFocusedGMailThreadMessageID()
+var object doc = Null()
+if !focusedMsgID
+	doc = GetFSXMLDomDocUnrestricted()
+	if !doc || !GfjThreadList(doc)
+		if fallback == "Delete"
+			PerformScript JAWSDelete()
+		elif !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !IsFocusOnMenu()
+			Say("Focus a message first.", ot_screen_message)
+		else
+			TypeKey(fallback)
+		endIf
+		return false
 	endIf
-	return false
 endIf
 if action == gfjActionRead
 	Say("Conversation is already open.", ot_screen_message)
 	return true
 endIf
 var string title = StringLower(GetWindowName(GetAppMainWindow(GetFocus())))
-if action == gfjActionDelete &&
-	(GfjTitleMatchesFolder(title, "spam") || GfjTitleMatchesFolder(title, "trash") || GfjTitleMatchesFolder(title, "bin") ||
-		(!GfjTitleMatchesFolder(title, "inbox") && doc.selectSingleNode(gfjPermanentControl + gfjToolbarOnly)))
-	Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
-	return true
+if action == gfjActionDelete
+	if GfjTitleMatchesFolder(title, "spam") || GfjTitleMatchesFolder(title, "trash") || GfjTitleMatchesFolder(title, "bin")
+		Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
+		return true
+	endIf
+	if !GfjTitleMatchesFolder(title, "inbox")
+		if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+		if doc && doc.selectSingleNode(gfjPermanentControl + gfjToolbarOnly)
+			Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
+			return true
+		endIf
+	endIf
 endIf
 giGfjListAction = action
 gbGfjPermanent = false
@@ -1765,11 +1776,14 @@ gbGfjPermanentApproved = false
 GfjArmDeleteFeedback()
 var int dispatched
 if action == gfjActionMove
-	var object controls = GfjToolbarActions(doc)
-	if controls.length == 1
-		var string id = GetGMailNodeAttribute(controls.item(0), "fsID")
-		if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
-			dispatched = true
+	if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+	if doc
+		var object controls = GfjToolbarActions(doc)
+		if controls.length == 1
+			var string id = GetGMailNodeAttribute(controls.item(0), "fsID")
+			if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
+				dispatched = true
+			endIf
 		endIf
 	endIf
 endIf
@@ -1799,13 +1813,14 @@ var string result = "Message deleted."
 if action == gfjActionArchive result = "Message archived."
 elif action == gfjActionUnread result = "Marked as unread." endIf
 if action == gfjActionDelete || action == gfjActionArchive
+	giGfjOriginRowID = 0
 	gsGfjOriginKey = cscNull
 	gsGfjOriginSubject = cscNull
 	gsGfjOriginRow = cscNull
 endIf
 GfjGoBackToList(Null(), result)
 gbGfjBackRequested = true
-giGfjBackAttempts = 10
+giGfjBackAttempts = 0
 return true
 EndFunction
 
@@ -1852,10 +1867,11 @@ if IsVirtualPCCursor() || !GfjInGmail()
 	return false
 endIf
 if (action == gfjActionDelete || action == gfjActionArchive) &&
-	(giGfjInstantTimer || giGfjFocusVerifyTimer ||
+	(giGfjInstantTimer || (giGfjFocusVerifyTimer && curSub != wt_row) ||
 	(curSub == wt_row && giGfjInstantOldRowID && GetObjectIA2UniqueID(0) == giGfjInstantOldRowID))
-	; Previous delete/archive is still settling or focus is still on the just-deleted row:
-	; ignore premature rapid keypress so we never delete the wrong message.
+	; Previous delete/archive is still in flight, focus dropped off the row during verify,
+	; or focus is still on the just-deleted row: ignore premature rapid keypress so we never
+	; delete the wrong message, while allowing normal deletes as soon as the new row is focused.
 	return true
 endIf
 var int rapidDocDelete = false
@@ -2374,15 +2390,20 @@ endIf
 var handle originalDocument = GetFocus()
 var handle originalBrowser = GetAppMainWindow(originalDocument)
 if gbGfjPermanent
-	if !gbGfjDiscardDraft && IniReadInteger("Confirmations", "SkipPermanentDeleteConfirm", 0, gfjConfirmIni) != 0
+	if (!gbGfjDiscardDraft && GfjIsPermanentDeleteConfirmSkipped()) ||
+		(gbGfjDiscardDraft && GfjIsDiscardConfirmSkipped())
 		gbGfjPermanentApproved = true
 	else
 		var int total = StringSegmentCount(gsGfjTargetSelection, LIST_ITEM_SEPARATOR)
 		var string prompt = "Permanently delete " + IntToString(total) + " selected conversations?"
-		var string options = "Cancel" + LIST_ITEM_SEPARATOR + "Delete forever" + LIST_ITEM_SEPARATOR + "Delete forever and remember my choice"
+		var string cancelLabel = "Cancel"
+		var string confirmLabel = "Delete forever"
+		var string checkboxLabel = "Don't ask before permanently deleting from Spam or Trash"
 		if gbGfjDiscardDraft
 			prompt = "Permanently discard " + IntToString(total) + " selected drafts?"
-			options = "Keep drafts" + LIST_ITEM_SEPARATOR + "Permanently discard drafts"
+			cancelLabel = "Keep drafts"
+			confirmLabel = "Permanently discard drafts"
+			checkboxLabel = "Don't ask before discarding drafts"
 		endIf
 		if total == 1
 			var object onlyRow = row
@@ -2393,15 +2414,24 @@ if gbGfjPermanent
 			if !onlyRow return false endIf
 			if gbGfjDiscardDraft
 				prompt = "Discard this Gmail draft? " + GfjListSummary(onlyRow)
-				options = "Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft"
+				cancelLabel = "Keep draft"
+				confirmLabel = "Permanently discard draft"
 			else
 				prompt = "Permanently delete this conversation? " + GfjListSummary(onlyRow)
 			endIf
 		endIf
-		var int choice = DlgSelectItemInList(options, prompt, false, 1)
-		if choice < 2 return true endIf
-		if !gbGfjDiscardDraft && choice == 3
-			IniWriteInteger("Confirmations", "SkipPermanentDeleteConfirm", 1, gfjConfirmIni, true)
+		var int rememberChoice = 0
+		if !GfjShowConfirmWithCheckbox(prompt, cancelLabel, confirmLabel, checkboxLabel, rememberChoice)
+			return true
+		endIf
+		if rememberChoice
+			if gbGfjDiscardDraft
+				GfjSetDiscardConfirmSkipped(1)
+				Say("Discard draft confirmation turned off. Re-enable anytime in Help Center (Alt+Shift+F1).", ot_screen_message)
+			else
+				GfjSetPermanentDeleteConfirmSkipped(1)
+				Say("Permanent delete confirmation turned off. Re-enable anytime in Help Center (Alt+Shift+F1).", ot_screen_message)
+			endIf
 		endIf
 		gbGfjPermanentApproved = true
 	endIf

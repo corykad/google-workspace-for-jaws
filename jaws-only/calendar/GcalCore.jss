@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.4.10 - Core navigation, view switching, and speech hygiene.
+; Google Calendar for JAWS 1.4.11 - Core navigation, view switching, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as calendar.google.com.jsb.
 
 include "hjConst.jsh"
@@ -38,7 +38,7 @@ prototype void function GcalLearnCheckContextGuard()
 prototype void function GcalLearnCheckFirstRun()
 
 const
-	gcalVersion = "1.4.10",
+	gcalVersion = "1.4.11",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
@@ -152,6 +152,8 @@ globals
 	string gsGcalPendingHelpBody,
 	int gbGcalHelpPrevVpc,
 	int giGcalFrMode,
+	int giGcalBugDlgTimer,
+	string gsGcalBugSnapState,
 	stringArray gaGcalFrRing,
 	int giGcalFrHead,
 	int giGcalFrPending,
@@ -312,10 +314,29 @@ endIf
 GcalFrPush(tag, action, exp, actual, elapsed, flushNow)
 EndFunction
 
-Script GcalMarkBugSnapshot ()
-if IsSameScript()
-	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
-	if curOn
+void function GcalOpenBugSnapshotDialog()
+giGcalBugDlgTimer = 0
+if InHJDialog() || UserBufferIsActive() return endIf
+var string snapState = gsGcalBugSnapState
+if StringIsBlank(snapState) snapState = GcalFrState() endIf
+var int frOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+var string frToggleLabel = "8. Turn ON Flight Recorder (currently OFF)"
+if frOn frToggleLabel = "8. Turn OFF Flight Recorder (currently ON)" endIf
+var string items =
+	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
+	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
+	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
+	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
+	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
+	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
+	"7. Save local snapshot only (do not upload)" + LIST_ITEM_SEPARATOR +
+	frToggleLabel
+var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
+if pick < 1
+	return
+endIf
+if pick == 8
+	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
 		giGcalFrMode = 2
 		Say("Flight recorder off.", ot_screen_message)
@@ -324,19 +345,6 @@ if IsSameScript()
 		giGcalFrMode = 1
 		Say("Flight recorder on.", ot_screen_message)
 	endIf
-	return
-endIf
-var string snapState = GcalFrState()
-var string items =
-	"1. Send Bug Report: Lag or JAWS froze" + LIST_ITEM_SEPARATOR +
-	"2. Send Bug Report: Wrong focus or lost place" + LIST_ITEM_SEPARATOR +
-	"3. Send Bug Report: Key did nothing or wrong action" + LIST_ITEM_SEPARATOR +
-	"4. Send Bug Report: Reader or Virtual Cursor bug" + LIST_ITEM_SEPARATOR +
-	"5. Send Bug Report: Speech missing or duplicated" + LIST_ITEM_SEPARATOR +
-	"6. Send Bug Report: Type a short custom note" + LIST_ITEM_SEPARATOR +
-	"7. Save local snapshot only (do not upload)"
-var int pick = DlgSelectItemInList(items, "Send Bug Report / Flight Recorder", false, 1)
-if pick < 1
 	return
 endIf
 var string note = "no-note"
@@ -367,6 +375,28 @@ if pick == 7
 	return
 endIf
 GfjSendBugReportWithNote("Calendar", gcalVersion, "calendar", "fr=" + IntToString(GcalFrActive()), snapState, note)
+EndFunction
+
+Script GcalMarkBugSnapshot ()
+if giGcalBugDlgTimer || IsSameScript()
+	if giGcalBugDlgTimer
+		UnScheduleFunction(giGcalBugDlgTimer)
+		giGcalBugDlgTimer = 0
+	endIf
+	var int curOn = (IniReadInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini") != 0)
+	if curOn
+		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
+		giGcalFrMode = 2
+		Say("Flight recorder off.", ot_screen_message)
+	else
+		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
+		giGcalFrMode = 1
+		Say("Flight recorder on.", ot_screen_message)
+	endIf
+	return
+endIf
+gsGcalBugSnapState = GcalFrState()
+giGcalBugDlgTimer = ScheduleFunction("GcalOpenBugSnapshotDialog", 4)
 EndScript
 
 object function GcalDoc()

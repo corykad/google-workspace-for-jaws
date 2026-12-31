@@ -63,7 +63,7 @@ Assert-Equal ($source.Contains('if giGfjNativeVerifyTimer') -and $source.Contain
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'calendar\GcalCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?GcalCancelJob\(\)') $true 'Calendar AutoFinishEvent cancels pending timers and jobs on app switch'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'contacts\GconCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGconVpcOffTimer.*?GconCancelJob\(\)') $true 'Contacts AutoFinishEvent cancels pending timers and jobs on app switch'
 Assert-Equal ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'chat\GchatCore.jss') -Raw) -match '(?s)void function AutoFinishEvent\(\).*?giGchatVpcTimer.*?GchatCancelJob\(\)') $true 'Chat AutoFinishEvent cancels pending timers and jobs on app switch'
-Assert-Equal ($source.Contains('Gmail standalone 1.4.10 diagnostic')) $true 'Expected standalone release diagnostic'
+Assert-Equal ($source.Contains('Gmail standalone 1.4.11 diagnostic')) $true 'Expected standalone release diagnostic'
 Assert-Equal ($source -match '(?s)GfjArmQuietList\(6\)\s+if GfjRestoreComposeOrigin\(\)') $true 'Structural - send branch references reader restoration'
 Assert-Equal ($source -match '(?s)void function GfjComposeShortcut[^\r\n]*\s+if needsMessage && gbGfjSearchNeedsMessageChoice[^\r\n]*\s+Say\([^\r\n]*\s+return\s+endIf\s+GfjRememberComposeOrigin\(\)') $true 'Compose captures the verified origin before changing focus, after the ambiguous search result guard'
 Assert-Equal ($source.Contains('GfjPositionAtBody(targetShell)')) $false 'Structural - no direct positioning call on targetShell'
@@ -259,19 +259,24 @@ foreach ($rvVer in @('2026', '2027')) {
         try {
             Copy-Item -LiteralPath $rvSharedPath -Destination (Join-Path $cleanDir 'GfjRvShared.jss') -Force
             Copy-Item -LiteralPath $rvJkmPath -Destination (Join-Path $cleanDir 'ResultsViewer.jkm') -Force
-            Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value 'include "GfjRvShared.jss"' -Encoding Ascii
-            $out = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
-            if ($LASTEXITCODE -ne 0) { throw "Clean-profile myExtensions.jss compile failed on JAWS $rvVer`: $out" }
-            Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Clean-profile extraction-only myExtensions.jsb compiled on JAWS $rvVer"
-            # Also verify cooperative compilation on a customized profile with existing myExtensions code + Leasey ResultsViewer.jkm
-            Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
-            $out2 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
-            if ($LASTEXITCODE -ne 0) { throw "Customized-profile cooperative myExtensions.jss compile failed on JAWS $rvVer`: $out2" }
-            Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Simulated user/Leasey myExtensions.jss with existing lines + include GfjRvShared compiles on JAWS $rvVer"
-            Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nScript LeaseyUserSample()`r`nSayString(`"Leasey script intact.`")`r`nEndScript`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
-            $out3 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
-            if ($LASTEXITCODE -ne 0) { throw "Simulated Leasey myExtensions.jss compile failed on JAWS $rvVer`: $out3" }
-            Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Simulated Leasey Script and user function myExtensions.jss with include GfjRvShared compiles on JAWS $rvVer"
+            Push-Location -LiteralPath $cleanDir
+            try {
+                Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value 'include "GfjRvShared.jss"' -Encoding Ascii
+                $out = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
+                if ($LASTEXITCODE -ne 0) { throw "Clean-profile myExtensions.jss compile failed on JAWS $rvVer`: $out" }
+                Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Clean-profile extraction-only myExtensions.jsb compiled on JAWS $rvVer"
+                # Also verify cooperative compilation on a customized profile with existing myExtensions code + Leasey ResultsViewer.jkm
+                Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
+                $out2 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
+                if ($LASTEXITCODE -ne 0) { throw "Customized-profile cooperative myExtensions.jss compile failed on JAWS $rvVer`: $out2" }
+                Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Simulated user/Leasey myExtensions.jss with existing lines + include GfjRvShared compiles on JAWS $rvVer"
+                Set-Content -LiteralPath (Join-Path $cleanDir 'myExtensions.jss') -Value "include `"GfjRvShared.jss`"`r`nScript LeaseyUserSample()`r`nSayString(`"Leasey script intact.`")`r`nEndScript`r`nvoid function UserCustomHelper()`r`nEndFunction`r`n" -Encoding Ascii
+                $out3 = & $rvSc (Join-Path $cleanDir 'myExtensions.jss') 2>&1
+                if ($LASTEXITCODE -ne 0) { throw "Simulated Leasey myExtensions.jss compile failed on JAWS $rvVer`: $out3" }
+                Assert-Equal (Test-Path -LiteralPath (Join-Path $cleanDir 'myExtensions.jsb') -PathType Leaf) $true "Simulated Leasey Script and user function myExtensions.jss with include GfjRvShared compiles on JAWS $rvVer"
+            } finally {
+                Pop-Location
+            }
         } finally {
             Remove-Item -LiteralPath $cleanDir -Recurse -Force -ErrorAction SilentlyContinue
         }
@@ -637,7 +642,7 @@ Assert-Equal ($source.Contains('curFocus != ghGfjLearnFocus || curBrowser != ghG
 Assert-Equal ($source.Contains('IniReadString("Session", "LastWindowTitle"') -and $calSource.Contains('IniReadString("Session", "LastWindowTitle"')) $true 'Both First-Run guards silently skip existing upgraders'
 Write-Output 'PASS: Interactive Learning Center and Safe Simulation Isolation checks.'
 
-# Group 9: Google Contacts 1.4.10 structural, command drift, Help, and Safe Practice Isolation checks
+# Group 9: Google Contacts 1.4.11 structural, command drift, Help, and Safe Practice Isolation checks
 $conDir = Join-Path $PSScriptRoot 'contacts'
 $conScriptFiles = 'GconCore.jss', 'GconActions.jss', 'GconHelp.jss', 'GconLearn.jss'
 $conSource = ($conScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $conDir $_) -Raw }) -join "`r`n"
@@ -652,7 +657,7 @@ foreach ($helpFile in 'GmailHelp.jss','calendar\GcalHelp.jss','contacts\GconHelp
 }
 $conBindings = Get-Content -LiteralPath $conKeymapPath | Where-Object { $_ -match '=' }
 $conBoundScripts = @($conBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
-Assert-Equal ($conSource.Contains('gconVersion = "1.4.10"')) $true 'Google Contacts version is synchronized at 1.4.10'
+Assert-Equal ($conSource.Contains('gconVersion = "1.4.11"')) $true 'Google Contacts version is synchronized at 1.4.11'
 Assert-Equal ($conSource.IndexOf([char]0x2014) -lt 0) $true 'Google Contacts JSL contains zero UTF-8 em-dashes'
 Assert-Equal ($conSource.Contains('"Section: "')) $false 'Google Contacts Help uses native JAWS headings instead of legacy Section: prefix'
 Assert-Equal ($conSource.Contains('void function GconShowHelpCenter') -and $conSource.Contains('GconFormatHelpForUserBuffer(bodyHtml)') -and $conSource.Contains('WT_HTML_HEADING1') -and $conSource.Contains('WT_HTML_HEADING2') -and $conSource.Contains('false, role, 0)') -and (-not $conSource.Contains('UserBufferAddTextResultsViewer(docHtml)')) -and $conSource.Contains('<h1>Google Contacts Keyboard Command Reference')) $true 'GconHelp.jss implements structured in-process UserBuffer Help Center, TOC, and headings with single-Escape dismissal'
@@ -704,9 +709,9 @@ foreach ($cmd in $cmdInv.contacts) {
         Assert-Equal ($conBoundScripts -contains $sc) $true "commands.json Contacts script $sc is bound in contacts.google.com.jkm"
     }
 }
-Write-Output "PASS: Google Contacts 1.4.10 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
+Write-Output "PASS: Google Contacts 1.4.11 structural, Help, Safe Practice isolation, and command drift checks ($($cmdInv.contacts.Count) Contacts commands verified)."
 
-# Group 10: Google Chat & Spaces 1.4.10 structural, Help, Flight Recorder, packaging, and command drift checks
+# Group 10: Google Chat & Spaces 1.4.11 structural, Help, Flight Recorder, packaging, and command drift checks
 $chatDir = Join-Path $PSScriptRoot 'chat'
 $chatScriptFiles = 'GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss'
 $chatSource = ($chatScriptFiles | ForEach-Object { Get-Content -LiteralPath (Join-Path $chatDir $_) -Raw }) -join "`n"
@@ -716,14 +721,14 @@ Assert-Equal ((Get-Content -LiteralPath $chatKeymapPath -Raw) -match '=(GchatEnt
 Assert-Equal (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'CHAT_SHORTCUTS.txt') -PathType Leaf) $true 'CHAT_SHORTCUTS.txt exists'
 $chatBindings = Get-Content -LiteralPath $chatKeymapPath | Where-Object { $_ -match '=' }
 $chatBoundScripts = @($chatBindings | ForEach-Object { ($_ -split '=', 2)[1].Trim() })
-Assert-Equal ($chatSource.Contains('gchatVersion = "1.4.10"')) $true 'Google Chat version is synchronized at 1.4.10'
+Assert-Equal ($chatSource.Contains('gchatVersion = "1.4.11"')) $true 'Google Chat version is synchronized at 1.4.11'
 $rvSharedSrc = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GfjRvShared.jss') -Raw
-Assert-Equal ($rvSharedSrc.Contains('gfjGlobalVersion = "1.4.10"')) $true 'GfjRvShared global launcher version is synchronized at 1.4.10'
+Assert-Equal ($rvSharedSrc.Contains('gfjGlobalVersion = "1.4.11"')) $true 'GfjRvShared global launcher version is synchronized at 1.4.11'
 Assert-Equal ($chatSource.IndexOf([char]0x2014) -lt 0) $true 'Google Chat JSL contains zero UTF-8 em-dashes'
 Assert-Equal ($chatSource.Contains('void function GchatShowHelpCenter') -and $chatSource.Contains('GchatFormatHelpForUserBuffer(bodyHtml)') -and $chatSource.Contains('WT_HTML_HEADING1') -and $chatSource.Contains('WT_HTML_HEADING2')) $true 'GchatHelp.jss implements structured native JAWS UserBuffer Help Center, TOC, and headings'
 Assert-Equal ($chatSource.Contains('Script GchatMarkBugSnapshot ()') -and $chatSource.Contains('flight-recorder.log') -and $chatSource.Contains('if giGchatFrPending > 0')) $true 'GchatCore.jss implements privacy-safe Flight Recorder with idle flush guard'
 $issRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\GoogleWorkspaceForJAWS.iss') -Raw
-Assert-Equal ($issRaw.Contains('#define MyAppVersion "1.4.10"') -and $issRaw.Contains('Name: "chat";') -and $issRaw.Contains("Component = 'Chat'")) $true 'GoogleWorkspaceForJAWS.iss includes Chat component and version 1.4.10'
+Assert-Equal ($issRaw.Contains('#define MyAppVersion "1.4.11"') -and $issRaw.Contains('Name: "chat";') -and $issRaw.Contains("Component = 'Chat'")) $true 'GoogleWorkspaceForJAWS.iss includes Chat component and version 1.4.11'
 $buildRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\Build-Installer.ps1') -Raw
 Assert-Equal ($buildRaw.Contains('chat.google.com.jsb') -and $buildRaw.Contains('CHAT_SHORTCUTS.txt')) $true 'Build-Installer.ps1 packages Chat binaries and CHAT_SHORTCUTS.txt'
 Assert-Equal ($cmdInv.chat.Count -ge 30) $true 'commands.json includes Google Chat command inventory'
@@ -734,7 +739,7 @@ foreach ($cmd in $cmdInv.chat) {
         Assert-Equal ($chatBoundScripts -contains $sc) $true "commands.json Chat script $sc is bound in chat.google.com.jkm"
     }
 }
-Write-Output "PASS: Google Chat & Spaces 1.4.10 structural, Help, Flight Recorder, packaging, and command drift checks ($($cmdInv.chat.Count) Chat commands verified)."
+Write-Output "PASS: Google Chat & Spaces 1.4.11 structural, Help, Flight Recorder, packaging, and command drift checks ($($cmdInv.chat.Count) Chat commands verified)."
 
 $liveApp = $env:APPDATA
 $liveLocal = $env:LOCALAPPDATA
@@ -1260,6 +1265,23 @@ $verifyFocusFn = [regex]::Match($gmailListRaw, '(?ims)^void function GfjVerifyLi
 Assert-Equal ($fastRememberFn.Contains('giGfjOriginRowID = GetObjectIA2UniqueID(0)') -and $fastRememberFn.Contains('"starred, "') -and $fastReturnFn.Contains('curRowID == giGfjOriginRowID') -and $fastReturnFn.Contains('hasBtb && !gsGfjSearchReturningPath')) $true 'Zero-XML Escape return matches IA2 row ID, starred/important prefixes, and active btb row without full-DOM stall'
 Assert-Equal ($pureListFn.Contains('StringStartsWith(frag, "category/")') -and $pureListFn.Contains('StringStartsWith(frag, "label/")') -and $pureListFn.Contains('StringStartsWith(frag, "search/")')) $true 'GfjIsPureListRoute recognizes single-segment category, label, and search list routes'
 Assert-Equal ($verifyFocusFn.Contains('GfjTryUiaFocusActiveBtbRow()') -and $verifyFocusFn.Contains('GfjInNavigationOrComplementaryAncestor()')) $true 'GfjVerifyListFocus rescues dropped list focus via zero-XML UIA btb lookup and guards navigation/complementary sidebars'
-Write-Output 'PASS: Systemic safety guardrails (Chrome_RenderWidgetHostHWND whitelist, post-DOM focus re-check, deferred Help Center, VPC-off UserBuffer bailouts, clean Help line breaks, zero-XML return/focus).'
+$restoreReturnFn = [regex]::Match($gmailStandaloneRaw, '(?ims)^int function GfjRestoreReturnFocus\(\)(.*?)^EndFunction').Groups[1].Value
+$convActionFn = [regex]::Match($gmailListRaw, '(?ims)^int function GfjConversationAction\(.*?\)(.*?)^EndFunction').Groups[1].Value
+$fastDeleteFn = [regex]::Match($gmailListRaw, '(?ims)^int function GfjStartFastUiaDelete\(.*?\)(.*?)^EndFunction').Groups[1].Value
+$gmailActionsRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GmailActions.jss') -Raw
+Assert-Equal ($restoreReturnFn -match '(?s)if focusedThreadID && !hasComposeQuery.*?return true.*?GetFSXMLDomDocUnrestricted\(\)') $true 'GfjRestoreReturnFocus skips full-DOM XML dump when already focused on a thread message with no compose query'
+Assert-Equal ($convActionFn.Contains('var int focusedMsgID = GetFocusedGMailThreadMessageID()') -and $convActionFn.Contains('giGfjOriginRowID = 0') -and $convActionFn.Contains('giGfjBackAttempts = 0')) $true 'GfjConversationAction avoids pre-delete XML dump, clears giGfjOriginRowID, and sets giGfjBackAttempts = 0 for fast return'
+Assert-Equal ($fastDeleteFn.Contains('(giGfjFocusVerifyTimer && curSub != wt_row)')) $true 'GfjStartFastUiaDelete only guards FocusVerifyTimer when focus actually dropped off the row'
+Assert-Equal ($gmailStandaloneRaw.Contains('returningFromAttachmentPreview') -and $gmailActionsRaw.Contains('gbGfjAttachmentPreviewOpen = true') -and $gmailActionsRaw.Contains('PerformScript GfjAttachments()')) $true 'Attachment preview Escape restores native message reader and Alt+Shift+A opens received attachments in reader'
+foreach ($bugTapCheck in @(
+    @('GmailStandalone.jss', 'GfjOpenBugSnapshotDialog'),
+    @('calendar\GcalCore.jss', 'GcalOpenBugSnapshotDialog'),
+    @('contacts\GconCore.jss', 'GconOpenBugSnapshotDialog'),
+    @('chat\GchatCore.jss', 'GchatOpenBugSnapshotDialog')
+)) {
+    $btRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot $bugTapCheck[0]) -Raw
+    Assert-Equal ($btRaw.Contains('ScheduleFunction("' + $bugTapCheck[1] + '", 4)') -and $btRaw.Contains('8. Turn ON Flight Recorder')) $true "$($bugTapCheck[0]) defers bug snapshot dialog for clean double-tap toggle and includes menu toggle"
+}
+Write-Output 'PASS: Systemic safety guardrails (Chrome_RenderWidgetHostHWND whitelist, post-DOM focus re-check, deferred Help Center, VPC-off UserBuffer bailouts, clean Help line breaks, zero-XML return/focus, attachment preview restore, deferred bug dialog double-tap).'
 
 Write-Output 'LIVE SEND-02 NOT RUN by this offline suite. See tests/POST_SEND_OBSERVATION.md and tests/Test-Send02Reader.ps1.'
