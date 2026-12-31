@@ -18,6 +18,7 @@ while i < btns.count
 endWhile
 if !newBtn return false endIf
 GdriveSilentlyToggleVPC(0)
+SpeechOff()
 newBtn.SetFocus()
 var object inv = newBtn.GetInvokePattern()
 if inv
@@ -27,6 +28,7 @@ else
 endIf
 Delay(3)
 ; Find the requested menu item inside Drive's open New menu
+var int activated = false
 var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
 var object items = doc.FindAll(TreeScope_Descendants, miCond)
 if items && items.count > 0
@@ -35,21 +37,24 @@ if items && items.count > 0
 		var object mi = items(j)
 		if mi && StringContainsCaseInsensitive(mi.name, optionText)
 			mi.SetFocus()
-			var object mInv = mi.GetInvokePattern()
-			if mInv
-				mInv.Invoke()
-			else
-				TypeKey("Enter")
-			endIf
-			if !StringIsBlank(announceText)
-				Say(announceText, ot_screen_message)
-			endIf
-			return true
+			Delay(1)
+			TypeKey("Enter")
+			Delay(2)
+			activated = true
+			j = items.count
 		endIf
 		j = j + 1
 	endWhile
 endIf
-return false
+if !activated
+	TypeKey("Escape")
+	Delay(1)
+endIf
+SpeechOn()
+if activated && !StringIsBlank(announceText)
+	Say(announceText, ot_screen_message)
+endIf
+return activated
 EndFunction
 
 Script GdriveViewMyDrive ()
@@ -199,7 +204,7 @@ if !GdriveCanNavigate()
 	return
 endIf
 GdriveSilentlyToggleVPC(0)
-TypeString("n")
+TypeKey("Control+Alt+E")
 EndScript
 
 Script GdriveNewFolder ()
@@ -242,7 +247,7 @@ if !GdriveCanNavigate()
 	return
 endIf
 GdriveSilentlyToggleVPC(0)
-TypeString(".")
+TypeKey("Control+Alt+A")
 EndScript
 
 Script GdriveDetails ()
@@ -251,20 +256,99 @@ if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
 	return
 endIf
-GdriveSilentlyToggleVPC(0)
-TypeString("i")
+var object doc = GdriveGetDocElement()
+if doc
+	var object btnCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ButtonControlTypeId)
+	var object btns = doc.FindAll(TreeScope_Descendants, btnCond)
+	if btns && btns.count > 0
+		var int i = 0
+		while i < btns.count
+			var object b = btns(i)
+			if b && (StringContainsCaseInsensitive(b.name, "View details") || StringContainsCaseInsensitive(b.name, "Hide details"))
+				GdriveSilentlyToggleVPC(0)
+				var object inv = b.GetInvokePattern()
+				if inv
+					inv.Invoke()
+				else
+					b.SetFocus()
+					TypeKey("Enter")
+				endIf
+				return
+			endIf
+			i = i + 1
+		endWhile
+	endIf
+endIf
+Say("Details button not found.", ot_screen_message)
 EndScript
 
 Script GdriveCopyLink ()
-GdriveFrBread("Alt+Shift+C")
+GdriveFrBread("Ctrl+Shift+L")
 if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
 	return
 endIf
-; Open Drive's native More actions / Share link flow via Shift+F10 or '.'
 GdriveSilentlyToggleVPC(0)
-TypeKey("Control+Shift+C")
-Say("Copy link.", ot_screen_message)
+SpeechOff()
+TypeKey("Shift+F10")
+Delay(3)
+var int copied = false
+var object doc = GdriveGetDocElement()
+if doc
+	var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
+	var object items = doc.FindAll(TreeScope_Descendants, miCond)
+	if items && items.count > 0
+		var object shareItem = Null()
+		var int i = 0
+		while i < items.count
+			var object mi = items(i)
+			if mi
+				if StringContainsCaseInsensitive(mi.name, "Copy link")
+					mi.SetFocus()
+					Delay(1)
+					TypeKey("Enter")
+					copied = true
+					i = items.count
+				elif !shareItem && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(mi.name)), "share")
+					shareItem = mi
+				endIf
+			endIf
+			i = i + 1
+		endWhile
+		if !copied && shareItem
+			shareItem.SetFocus()
+			Delay(1)
+			TypeKey("RightArrow")
+			Delay(3)
+			var object subItems = doc.FindAll(TreeScope_Descendants, miCond)
+			if subItems && subItems.count > 0
+				var int j = 0
+				while j < subItems.count
+					var object smi = subItems(j)
+					if smi && StringContainsCaseInsensitive(smi.name, "Copy link")
+						smi.SetFocus()
+						Delay(1)
+						TypeKey("Enter")
+						copied = true
+						j = subItems.count
+					endIf
+					j = j + 1
+				endWhile
+			endIf
+		endIf
+	endIf
+endIf
+if !copied
+	TypeKey("Escape")
+	Delay(1)
+	TypeKey("Escape")
+endIf
+SpeechOn()
+if copied
+	Say("Link copied.", ot_screen_message)
+else
+	Say("Copy link option not found.", ot_screen_message)
+endIf
 EndScript
 
 Script GdriveDownload ()
@@ -274,8 +358,10 @@ if !GdriveCanNavigate()
 	return
 endIf
 GdriveSilentlyToggleVPC(0)
+SpeechOff()
 TypeKey("Shift+F10")
 Delay(3)
+var int started = false
 var object doc = GdriveGetDocElement()
 if doc
 	var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
@@ -286,39 +372,67 @@ if doc
 			var object mi = items(i)
 			if mi && StringContainsCaseInsensitive(mi.name, "Download")
 				mi.SetFocus()
-				var object inv = mi.GetInvokePattern()
-				if inv
-					inv.Invoke()
-				else
-					TypeKey("Enter")
-				endIf
-				Say("Downloading.", ot_screen_message)
-				return
+				Delay(1)
+				TypeKey("Enter")
+				Delay(1)
+				started = true
+				i = items.count
 			endIf
 			i = i + 1
 		endWhile
 	endIf
 endIf
-Say("Download option not found in menu.", ot_screen_message)
+if !started
+	TypeKey("Escape")
+	Delay(1)
+endIf
+SpeechOn()
+if started
+	Say("Downloading.", ot_screen_message)
+else
+	Say("Download option not found in menu.", ot_screen_message)
+endIf
+EndScript
+
+Script GdriveTopOfList ()
+if GdriveCanNavigate()
+	GdriveFrBread("Home")
+	if !GdriveFocusListEdge(false)
+		PerformScript JAWSHome()
+	endIf
+	return
+endIf
+PerformScript JAWSHome()
+EndScript
+
+Script GdriveBottomOfList ()
+if GdriveCanNavigate()
+	GdriveFrBread("End")
+	if !GdriveFocusListEdge(true)
+		PerformScript JAWSEnd()
+	endIf
+	return
+endIf
+PerformScript JAWSEnd()
 EndScript
 
 Script GdriveGoUpFolder ()
-GdriveFrBread("Alt+Left")
+GdriveFrBread("GoUp")
 if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
 	return
 endIf
-GdriveSilentlyToggleVPC(0)
-TypeKey("Alt+LeftArrow")
-Say("Back.", ot_screen_message)
+if !GdriveGoUpViaBreadcrumb()
+	Say("Already at top level: " + GdriveGetCurrentPathText() + ".", ot_screen_message)
+endIf
 EndScript
 
 Script JAWSBackspace ()
 if GdriveCanNavigate()
 	GdriveFrBread("Backspace")
-	GdriveSilentlyToggleVPC(0)
-	TypeKey("Alt+LeftArrow")
-	Say("Back.", ot_screen_message)
+	if !GdriveGoUpViaBreadcrumb()
+		Say("Already at top level: " + GdriveGetCurrentPathText() + ".", ot_screen_message)
+	endIf
 	return
 endIf
 PerformScript JAWSBackspace()
@@ -337,6 +451,7 @@ if GdriveCanNavigate()
 	endIf
 	GdriveSilentlyToggleVPC(0)
 	TypeKey("Delete")
+	ScheduleFunction("GdriveReturnToListIfNotOnRow", 7)
 	return
 endIf
 PerformScript JAWSDelete()

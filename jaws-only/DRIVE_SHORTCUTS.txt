@@ -26,7 +26,7 @@ Windows-Explorer File Actions
 - Control+A / Space / Shift+Arrows: Select all or multiple items
 - Control+Shift+S: Share focused item
 - Control+Shift+D: Download focused file
-- Alt+Shift+C: Copy link
+- Control+Shift+L: Copy link
 - Alt+Shift+U: Upload file
 - Alt+Shift+F: Upload folder
 - Alt+Enter: Toggle File/Folder Details & Info

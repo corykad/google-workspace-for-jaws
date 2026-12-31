@@ -29,7 +29,7 @@
 
 <header>
   <h1>Google Workspace for JAWS 1.4.12 — Complete User Guide</h1>
-  <p><strong>Outlook-inspired, script-only JAWS accessibility enhancements for Gmail, Google Calendar, Google Contacts, and Google Chat &amp; Spaces in Chrome and Edge.</strong></p>
+  <p><strong>Outlook-inspired, script-only JAWS accessibility enhancements for Gmail, Google Calendar, Google Contacts, Google Chat &amp; Spaces, and Google Drive in Chrome and Edge.</strong></p>
   <p class="callout"><strong>Independence Notice:</strong> Google Workspace for JAWS is an independent community accessibility project. It is not affiliated with, endorsed by, or officially supported by Google, Microsoft, or Freedom Scientific.</p>
 </header>
 
@@ -62,7 +62,7 @@
     <li><strong>Consistent Outlook-style shortcuts:</strong> <kbd>Enter</kbd> opens, <kbd>Escape</kbd> closes and restores your exact originating row or event, <kbd>Ctrl+N</kbd> creates a new email or appointment, <kbd>Ctrl+S</kbd> saves appointments, <kbd>Delete</kbd> removes items safely, and <kbd>Alt+1</kbd>–<kbd>Alt+9</kbd> jump directly to headers, views, or editor fields.</li>
     <li><strong>What it does and does not replace:</strong> It enhances the live Gmail and Google Calendar websites in Chrome or Edge. It does <em>not</em> replace Gmail or Google Calendar with a separate desktop email client, does not download your mail, and never requires OAuth tokens or cloud access.</li>
     <li><strong>Strictly script-only deployment:</strong> Ordinary production use works simply by extracting compiled JAWS script files into your JAWS user settings folder — ideal for locked-down workplace computers. No browser extensions, WebView2 apps, companion executables, administrator privileges, Leasey dependency, or mandatory PowerShell execution are required.</li>
-    <li><strong>Optional components:</strong> Two optional enhancements are available if you want them: (1) the <strong>Results Viewer reader fallback</strong> (<kbd>Alt+Shift+R</kbd>), and (2) the <strong>Google Workspace Launcher</strong> (<kbd>Ctrl+Alt+Shift+G</kbd>) to jump between open Gmail, Calendar, Drive, Contacts, and Tasks tabs.</li>
+    <li><strong>Optional components:</strong> Two optional enhancements are available if you want them: (1) the <strong>Results Viewer reader fallback</strong> (<kbd>Alt+Shift+R</kbd>), and (2) the <strong>Google Workspace Launcher</strong> (<kbd>Ctrl+Alt+Shift+G</kbd>) to jump between Gmail, Calendar, Contacts, Drive, and Chat.</li>
   </ul>
   <h3>How to Learn the Product Inside JAWS</h3>
   <ul>
@@ -82,6 +82,7 @@
     <li><strong>Everyday Calendar:</strong> Switch views (<kbd>Alt+1</kbd>–<kbd>Alt+5</kbd>), arrow through appointments (<kbd>Up</kbd>/<kbd>Down</kbd>), read details (<kbd>Enter</kbd>), create a new appointment (<kbd>Ctrl+N</kbd>), step through fields cleanly with <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd>, save (<kbd>Ctrl+S</kbd>), cancel (<kbd>Escape</kbd>).</li>
     <li><strong>Everyday Google Contacts:</strong> Browse contacts (<kbd>Up</kbd>/<kbd>Down</kbd>/<kbd>Home</kbd>/<kbd>End</kbd>), open the dedicated clutter-free Contact Details reader (<kbd>Enter</kbd>; <kbd>Up</kbd>/<kbd>Down</kbd> to read, <kbd>H</kbd>/<kbd>Shift+H</kbd> for sections, <kbd>Escape</kbd> returns to your exact row), read or copy direct fields (<kbd>Alt+1</kbd>–<kbd>Alt+9</kbd>, double-tap copies with multi-value chooser), create/edit with streamlined Outlook Tab order (<kbd>Ctrl+N</kbd>/<kbd>Ctrl+Shift+E</kbd>), save (<kbd>Ctrl+S</kbd>), search (<kbd>Ctrl+E</kbd>), switch views/labels (<kbd>Alt+Shift+V</kbd>), review duplicates (<kbd>Alt+Shift+M</kbd>), start a confirmed Gmail draft (<kbd>Alt+Shift+W</kbd>) or Calendar meeting draft (<kbd>Alt+Shift+K</kbd>), or practice safely (<kbd>Alt+Shift+F2</kbd>). When you switch browser tabs or applications, the dedicated reader closes. Return to your contact and press <kbd>Enter</kbd> to reopen it. If the account cannot be verified, choose its account index explicitly or copy the address and use the intended account manually.</li>
     <li><strong>Everyday Google Chat &amp; Spaces (New in 1.4.12):</strong> Navigate Direct Messages and Spaces in a unified MSN/AIM-style list (<kbd>Up</kbd>/<kbd>Down</kbd>/<kbd>Home</kbd>/<kbd>End</kbd>), open a conversation directly into the message box (<kbd>Enter</kbd>) and return to your exact row (<kbd>Escape</kbd>), read the 10 most recent messages with sender attribution (<kbd>Alt+1</kbd>–<kbd>Alt+9</kbd>, <kbd>Alt+0</kbd>; double-tap copies), toggle auto-speak (<kbd>Alt+Shift+M</kbd>), view history (<kbd>Alt+Shift+H</kbd>), switch conversations (<kbd>Ctrl+K</kbd>, <kbd>Alt+Shift+D</kbd>/<kbd>S</kbd>), and search, preview, and join spaces (<kbd>Alt+Shift+B</kbd>).</li>
+    <li><strong>Everyday Google Drive (Windows Explorer Style):</strong> Virtual PC Cursor stays off in the file list so <kbd>Up</kbd>/<kbd>Down</kbd>/<kbd>Home</kbd>/<kbd>End</kbd>, first-letter navigation, <kbd>Enter</kbd> (open folder or preview file with automatic VPC), <kbd>Backspace</kbd> (go up one folder), <kbd>F2</kbd> (Rename), <kbd>Ctrl+Shift+N</kbd> (New Folder), <kbd>Delete</kbd>, <kbd>Ctrl+C</kbd>/<kbd>Ctrl+X</kbd>/<kbd>Ctrl+V</kbd>, <kbd>Ctrl+Shift+S</kbd> (Share), <kbd>Ctrl+Shift+D</kbd> (Download), <kbd>Ctrl+Shift+L</kbd> (Copy link), <kbd>Alt+Enter</kbd> (Details), <kbd>Ctrl+E</kbd> (Search), and <kbd>Alt+1</kbd>–<kbd>Alt+6</kbd> (My Drive, Shared with me, Recent, Starred, Trash, Shared drives) work with zero layered commands.</li>
     <li><strong>Pause enhancements anytime:</strong> Press <kbd>Alt+Shift+L</kbd> in either Gmail or Calendar to temporarily restore standard website behavior; press <kbd>Alt+Shift+L</kbd> again to re-enable.</li>
   </ol>
 </section>
@@ -510,6 +511,32 @@
       <tr><td><kbd>Alt+Shift+R</kbd> / <kbd>Alt+Shift+J</kbd> / <kbd>Alt+Shift+Y</kbd></td><td>Calendar / Details</td><td>RSVP / Join meeting link / Copy meeting link or details</td></tr>
       <tr><td><kbd>Alt+Shift+C</kbd> / <kbd>Alt+Shift+L</kbd></td><td>Calendar</td><td>Show/hide calendars / Toggle Calendar scripts</td></tr>
       <tr><td><kbd>JAWS Key+H</kbd> / <kbd>JAWS Key+F1</kbd></td><td>Calendar</td><td>Keyboard Help / Context Help (press twice for Help Center)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Google Drive Keyboard Shortcuts (Windows Explorer Style)</h3>
+  <table>
+    <caption>Google Drive for JAWS Keyboard Commands</caption>
+    <thead>
+      <tr><th scope="col">Shortcut</th><th scope="col">Context</th><th scope="col">Action</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> / <kbd>Page Up</kbd> / <kbd>Page Down</kbd></td><td>File list</td><td>Move through files and folders or jump to top/bottom of list</td></tr>
+      <tr><td><kbd>A</kbd>–<kbd>Z</kbd></td><td>File list</td><td>First-letter navigation to matching file or folder</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>File list</td><td>Open folder or open file preview (automatically turns VPC ON for reading)</td></tr>
+      <tr><td><kbd>Backspace</kbd> / <kbd>Alt+Left Arrow</kbd></td><td>File list</td><td>Go up one folder / Browser Back</td></tr>
+      <tr><td><kbd>Alt+0</kbd></td><td>Anywhere in Drive</td><td>Announce current folder path (double-tap copies path)</td></tr>
+      <tr><td><kbd>Alt+Shift+G</kbd> / <kbd>Alt+Shift+B</kbd></td><td>Anywhere in Drive</td><td>Focus File List / Focus Folders and views sidebar</td></tr>
+      <tr><td><kbd>Alt+1</kbd>–<kbd>Alt+6</kbd></td><td>Anywhere in Drive</td><td>My Drive, Shared with me, Recent, Starred, Trash, Shared drives (or Home)</td></tr>
+      <tr><td><kbd>Ctrl+E</kbd> / <kbd>Escape</kbd></td><td>Anywhere in Drive</td><td>Search Drive / Close Search, dialog, or preview and return to File List</td></tr>
+      <tr><td><kbd>F2</kbd> / <kbd>Ctrl+Shift+N</kbd> / <kbd>Delete</kbd></td><td>File list</td><td>Rename / New Folder (silenced menu) / Move to Trash (confirms in Trash)</td></tr>
+      <tr><td><kbd>Ctrl+C</kbd> / <kbd>Ctrl+X</kbd> / <kbd>Ctrl+V</kbd></td><td>File list</td><td>Copy / Cut / Paste selected items</td></tr>
+      <tr><td><kbd>Ctrl+A</kbd> / <kbd>Space</kbd> / <kbd>Shift+Arrows</kbd></td><td>File list</td><td>Select all or multiple items</td></tr>
+      <tr><td><kbd>Alt+Enter</kbd> / <kbd>Shift+F10</kbd></td><td>File list</td><td>Toggle Details pane / Open Drive context menu</td></tr>
+      <tr><td><kbd>Ctrl+Shift+S</kbd> / <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+L</kbd></td><td>File list</td><td>Share / Download / Copy link</td></tr>
+      <tr><td><kbd>Alt+Shift+U</kbd> / <kbd>Alt+Shift+F</kbd></td><td>File list</td><td>Upload file / Upload folder</td></tr>
+      <tr><td><kbd>JAWS Key+H</kbd> / <kbd>Alt+Shift+F1</kbd> / <kbd>Alt+Shift+L</kbd></td><td>Drive</td><td>Keyboard Reference / Help Center / Suspend or resume Drive scripts</td></tr>
+      <tr><td><kbd>Ctrl+Alt+Shift+G</kbd> / <kbd>Ctrl+Alt+Shift+D</kbd> / <kbd>Ctrl+Shift+F12</kbd></td><td>Drive</td><td>Workspace Launcher / Bug Report (double-tap Flight Recorder) / Diagnostics</td></tr>
     </tbody>
   </table>
 </section>

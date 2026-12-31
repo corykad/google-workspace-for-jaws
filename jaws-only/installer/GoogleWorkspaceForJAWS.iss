@@ -928,6 +928,8 @@ begin
         if WizardIsComponentSelected('drive') then
         begin
           InstallComponentPair('Drive', DetectedVersions[I]);
+          SetIniString('Domains', 'drive.google.com', 'drive.google.com',
+            ExpandConstant('{userappdata}\Freedom Scientific\JAWS\') + DetectedVersions[I] + '\Settings\enu\ConfigNames.ini');
           RememberPair(PreviousPairs, 'Drive', DetectedVersions[I]);
         end;
         if WizardIsComponentSelected('launcher') then

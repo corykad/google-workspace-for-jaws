@@ -49,6 +49,7 @@ return
 	"<li>Control+A / Space / Shift+Arrows: Select all or multiple items</li>" +
 	"<li>Control+Shift+S: Share focused item</li>" +
 	"<li>Control+Shift+D: Download focused file</li>" +
+	"<li>Control+Shift+L: Copy link to focused item</li>" +
 	"<li>Alt+Shift+U: Upload file; Alt+Shift+F: Upload folder</li>" +
 	"<li>Alt+Enter: Toggle File/Folder Details and Info</li>" +
 	"<li>Shift+F10 or Applications key: Open Drive context menu</li>" +
@@ -126,6 +127,26 @@ if gbGdriveHelpViewerActive && UserBufferIsActive()
 	endIf
 	SayObjectTypeAndText()
 	return
+endIf
+if !gbGdriveSuspended && GdriveInDrive() && !InHJDialog() && !UserBufferIsActive() && (gbGdriveInPreview || GdriveInPreview())
+	gbGdriveInPreview = false
+	GdriveSilentlyToggleVPC(0)
+	TypeKey("Escape")
+	ScheduleFunction("GdriveFocusItemListDeferred", 5)
+	return
+endIf
+if !gbGdriveSuspended && GdriveInDrive() && !InHJDialog() && !UserBufferIsActive() && GdriveInDialog()
+	PerformScript UpALevel()
+	ScheduleFunction("GdriveReturnToListIfNotOnRow", 5)
+	return
+endIf
+if !gbGdriveSuspended && GdriveInDrive() && GdriveInEditor() && !InHJDialog() && !UserBufferIsActive()
+	var object ed = FSUIAGetFocusedElement()
+	if ed && (StringContainsCaseInsensitive(ed.name, "Ask Drive") || StringContainsCaseInsensitive(ed.name, "Search"))
+		PerformScript UpALevel()
+		ScheduleFunction("GdriveFocusItemListDeferred", 3)
+		return
+	endIf
 endIf
 PerformScript UpALevel()
 EndScript

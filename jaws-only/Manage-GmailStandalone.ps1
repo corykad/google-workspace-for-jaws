@@ -1468,6 +1468,22 @@ function Invoke-DriveInstallOrBuildTarget([string] $TargetMode, [string] $Versio
             Files = $files
         }
         Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
+        # Override JAWS's built-in [Domains] drive.google.com=Google Docs mapping in user ConfigNames.ini
+        # without touching docs.google.com or any other user ConfigNames.ini entries.
+        $cfgIni = Join-Path $settings 'ConfigNames.ini'
+        if (!(Test-Path -LiteralPath $cfgIni -PathType Leaf)) {
+            [IO.File]::WriteAllText($cfgIni, "[Domains]`r`ndrive.google.com=drive.google.com`r`n", [Text.UTF8Encoding]::new($false))
+        } else {
+            $cfgRaw = [IO.File]::ReadAllText($cfgIni)
+            if ($cfgRaw -match '(?m)^drive\.google\.com=.*$') {
+                $cfgRaw = [regex]::Replace($cfgRaw, '(?m)^drive\.google\.com=.*$', 'drive.google.com=drive.google.com')
+            } elseif ($cfgRaw -match '(?m)^\[Domains\]') {
+                $cfgRaw = [regex]::Replace($cfgRaw, '(?m)^(\[Domains\]\r?\n)', "`$1drive.google.com=drive.google.com`r`n", 1)
+            } else {
+                $cfgRaw = $cfgRaw.TrimEnd() + "`r`n[Domains]`r`ndrive.google.com=drive.google.com`r`n"
+            }
+            [IO.File]::WriteAllText($cfgIni, $cfgRaw, [Text.UTF8Encoding]::new($false))
+        }
         if ($previous -and (Test-Path -LiteralPath $snapshot)) {
             Remove-Item -LiteralPath $snapshot -Recurse -Force
         }

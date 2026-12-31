@@ -1011,7 +1011,8 @@ var string fileList =
 	"GfjRvShared.jss|Gmail.jsb|Gmail.jkm|Gmail.jss|" +
 	"calendar.google.com.jsb|calendar.google.com.jkm|calendar.google.com.jss|" +
 	"contacts.google.com.jsb|contacts.google.com.jkm|contacts.google.com.jss|" +
-	"chat.google.com.jsb|chat.google.com.jkm|chat.google.com.jss"
+	"chat.google.com.jsb|chat.google.com.jkm|chat.google.com.jss|" +
+	"drive.google.com.jsb|drive.google.com.jkm|drive.google.com.jss"
 var int count = StringSegmentCount(fileList, "|")
 var int copied = 0
 var int i = 1
@@ -1024,6 +1025,9 @@ while i <= count
 	endIf
 	i = i + 1
 endWhile
+if fso.FileExists(jawsDir + "\\drive.google.com.jsb")
+	IniWriteString("Domains", "drive.google.com", "drive.google.com", "ConfigNames.ini", true)
+endIf
 if fso.FileExists(zipPath) fso.DeleteFile(zipPath, true) endIf
 if fso.FolderExists(extractDir) fso.DeleteFolder(extractDir, true) endIf
 if copied > 0

@@ -19,6 +19,7 @@ const
 
 globals
 	int gbGdriveSuspended,
+	int gbGdriveInPreview,
 	int giGdriveVpcOffTimer,
 	int giGdriveVpcOffPasses,
 	int gbGdriveHelpViewerActive,
@@ -260,17 +261,32 @@ return false
 EndFunction
 
 int function GdriveInDialog()
-var int i, int depth = GetAncestorCount()
-for i = 0 to depth
-	var int sub = GetObjectSubtypeCode(SOURCE_CACHED_DATA, i)
-	if sub == wt_dialog || sub == wt_dialog_page
-		return true
-	endIf
-endFor
 var object el = FSUIAGetFocusedElement()
 var int hops = 0
-while el && hops < 10
-	if el.controlType == UIA_WindowControlTypeId || StringLower(el.ariaRole) == "dialog" || StringLower(el.ariaRole) == "alertdialog"
+while el && hops < 12
+	var string role = StringLower(el.ariaRole)
+	if role == "dialog" || role == "alertdialog"
+		return true
+	endIf
+	if el.controlType == UIA_DocumentControlTypeId return false endIf
+	el = FSUIAGetParentOfElement(el)
+	hops = hops + 1
+endWhile
+return false
+EndFunction
+
+int function GdriveInPreview()
+var string path = StringLower(GetDocumentPath())
+if StringContains(path, "/file/d/")
+	return true
+endIf
+var object el = FSUIAGetFocusedElement()
+var int hops = 0
+while el && hops < 14
+	var string cls = el.className
+	var string nm = el.name
+	if StringContains(cls, "ndfHFb-c4YZDc") || StringContains(cls, "a-b-K") ||
+		StringContainsCaseInsensitive(nm, "Showing viewer") || StringContainsCaseInsensitive(nm, "Displaying ")
 		return true
 	endIf
 	if el.controlType == UIA_DocumentControlTypeId return false endIf
@@ -281,8 +297,10 @@ return false
 EndFunction
 
 int function GdriveCanNavigate()
-return !gbGdriveSuspended && !InHJDialog() && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer() &&
-	GdriveInDrive() && !GdriveInEditor() && !IsFocusOnMenu() && !GdriveInDialog()
+var int sub = GetObjectSubtypeCode()
+if sub == wt_menu || MenusActive() return false endIf
+return !gbGdriveSuspended && !gbGdriveInPreview && !InHJDialog() && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer() &&
+	GdriveInDrive() && !GdriveInEditor() && !GdriveInDialog() && !GdriveInPreview()
 EndFunction
 
 void function GdriveSilentlyToggleVPC(int state)
@@ -300,6 +318,14 @@ EndFunction
 void function GdriveVpcOffGuard()
 giGdriveVpcOffTimer = 0
 if gbGdriveSuspended || gbGdriveHelpViewerActive || UserBufferIsActive() || UserBufferIsActiveResultsViewer() || InHJDialog() || !GdriveInDrive()
+	giGdriveVpcOffPasses = 0
+	return
+endIf
+if GdriveInPreview()
+	gbGdriveInPreview = true
+	if !IsVirtualPCCursor()
+		GdriveSilentlyToggleVPC(1)
+	endIf
 	giGdriveVpcOffPasses = 0
 	return
 endIf
@@ -369,43 +395,59 @@ if !target target = fallback endIf
 if !target return false endIf
 var string chosenName = StringTrimLeadingAndTrailingBlanks(target.name)
 GdriveSilentlyToggleVPC(0)
-target.SetFocus()
-var object inv = target.GetInvokePattern()
+var object linkCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_HyperlinkControlTypeId)
+var object childLink = Null()
+if linkCond
+	childLink = target.FindFirst(TreeScope_Descendants, linkCond)
+endIf
+var object inv = Null()
+if childLink
+	inv = childLink.GetInvokePattern()
+endIf
+if !inv
+	inv = target.GetInvokePattern()
+endIf
 if inv
 	inv.Invoke()
 else
 	var object sel = target.GetSelectionItemPattern()
 	if sel
 		sel.Select()
-	else
-		TypeKey("Enter")
 	endIf
+	target.SetFocus()
 endIf
 Say(chosenName + ".", ot_screen_message)
+ScheduleFunction("GdriveFocusItemListDeferred", 10)
 return true
 EndFunction
 
 int function GdriveFocusItemListInternal()
+var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
+if !uia return false endIf
 var object doc = GdriveGetDocElement()
 if !doc return false endIf
-var object gridCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
+var object gridCond = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
 if !gridCond return false endIf
 var object grid = doc.FindFirst(TreeScope_Descendants, gridCond)
 if !grid return false endIf
-var object rowCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataItemControlTypeId)
-var object rows = grid.FindAll(TreeScope_Descendants, rowCond)
-if rows && rows.count > 0
-	var int i = 0
-	while i < rows.count
-		var object r = rows(i)
-		if r && StringLower(r.localizedControlType) == "row" && !StringIsBlank(r.name) && StringCompare(StringTrimLeadingAndTrailingBlanks(r.name), "Name", false) != 0
-			GdriveSilentlyToggleVPC(0)
-			r.SetFocus()
-			Say(r.name, ot_selected_item)
-			return true
-		endIf
-		i = i + 1
-	endWhile
+var object rowCond = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataItemControlTypeId)
+var object focCond = uia.CreateBoolPropertyCondition(UIA_IsKeyboardFocusablePropertyId, true)
+var object bothCond = uia.CreateAndCondition(rowCond, focCond)
+var object firstRow = grid.FindFirst(TreeScope_Descendants, bothCond)
+if firstRow
+	var string nm = StringTrimLeadingAndTrailingBlanks(firstRow.name)
+	GdriveSilentlyToggleVPC(0)
+	firstRow.SetFocus()
+	var object sel = firstRow.GetSelectionItemPattern()
+	if sel
+		sel.Select()
+	endIf
+	if !StringIsBlank(nm)
+		Say(nm, ot_selected_item)
+	else
+		Say("File list.", ot_screen_message)
+	endIf
+	return true
 endIf
 GdriveSilentlyToggleVPC(0)
 grid.SetFocus()
@@ -413,7 +455,140 @@ Say("File list.", ot_screen_message)
 return true
 EndFunction
 
+int function GdriveFocusListEdge(int goBottom)
+var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
+if !uia return false endIf
+var object doc = GdriveGetDocElement()
+if !doc return false endIf
+var object gridCond = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
+if !gridCond return false endIf
+var object grid = doc.FindFirst(TreeScope_Descendants, gridCond)
+if !grid return false endIf
+var object rowCond = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataItemControlTypeId)
+var object focCond = uia.CreateBoolPropertyCondition(UIA_IsKeyboardFocusablePropertyId, true)
+var object bothCond = uia.CreateAndCondition(rowCond, focCond)
+var object targetRow = Null()
+if goBottom
+	var object allRows = grid.FindAll(TreeScope_Descendants, bothCond)
+	if allRows && allRows.count > 0
+		targetRow = allRows(allRows.count - 1)
+	endIf
+else
+	targetRow = grid.FindFirst(TreeScope_Descendants, bothCond)
+endIf
+if targetRow
+	var string nm = StringTrimLeadingAndTrailingBlanks(targetRow.name)
+	GdriveSilentlyToggleVPC(0)
+	var object scr = targetRow.GetScrollItemPattern()
+	if scr
+		scr.ScrollIntoView()
+	endIf
+	targetRow.SetFocus()
+	var object sel = targetRow.GetSelectionItemPattern()
+	if sel
+		sel.Select()
+	endIf
+	if !StringIsBlank(nm)
+		Say(nm, ot_selected_item)
+	else
+		Say("File list.", ot_screen_message)
+	endIf
+	return true
+endIf
+return false
+EndFunction
+
+void function GdriveFocusItemListDeferred()
+if gbGdriveSuspended || !GdriveInDrive() || InHJDialog() || UserBufferIsActive() || GdriveInEditor() || GdriveInDialog() || GdriveInPreview()
+	return
+endIf
+GdriveFocusItemListInternal()
+EndFunction
+
+void function GdriveReturnToListIfNotOnRow()
+if gbGdriveSuspended || !GdriveInDrive() || InHJDialog() || UserBufferIsActive() || GdriveInEditor() || GdriveInDialog() || GdriveInPreview()
+	return
+endIf
+var object el = FSUIAGetFocusedElement()
+if el && el.controlType == UIA_DataItemControlTypeId
+	return
+endIf
+GdriveFocusItemListInternal()
+EndFunction
+
+int function GdriveGoUpViaBreadcrumb()
+var object doc = GdriveGetDocElement()
+if !doc return false endIf
+var object listCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ListControlTypeId)
+var object lists = doc.FindAll(TreeScope_Descendants, listCond)
+if !lists || lists.count <= 0 return false endIf
+var object pathList = Null()
+var int i = 0
+while i < lists.count
+	var object lst = lists(i)
+	if lst && StringCompare(StringTrimLeadingAndTrailingBlanks(lst.name), "Folder Path", false) == 0
+		pathList = lst
+		i = lists.count
+	endIf
+	i = i + 1
+endWhile
+if !pathList return false endIf
+var object linkCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_HyperlinkControlTypeId)
+var object links = pathList.FindAll(TreeScope_Descendants, linkCond)
+if !links || links.count <= 0 return false endIf
+var object parentLink = links(links.count - 1)
+if !parentLink return false endIf
+var string parentName = StringTrimLeadingAndTrailingBlanks(parentLink.name)
+GdriveSilentlyToggleVPC(0)
+var object inv = parentLink.GetInvokePattern()
+var object leg = parentLink.GetLegacyIAccessiblePattern()
+if inv
+	inv.Invoke()
+elif leg
+	leg.DoDefaultAction()
+else
+	parentLink.SetFocus()
+	TypeKey("Enter")
+endIf
+Say("Up to " + parentName + ".", ot_screen_message)
+ScheduleFunction("GdriveFocusItemListDeferred", 8)
+return true
+EndFunction
+
 string function GdriveGetCurrentPathText()
+var object doc = GdriveGetDocElement()
+if doc
+	var object listCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ListControlTypeId)
+	var object lists = doc.FindAll(TreeScope_Descendants, listCond)
+	if lists && lists.count > 0
+		var int i = 0
+		while i < lists.count
+			var object lst = lists(i)
+			if lst && StringCompare(StringTrimLeadingAndTrailingBlanks(lst.name), "Folder Path", false) == 0
+				var object itemCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_ListItemControlTypeId)
+				var object crumbs = lst.FindAll(TreeScope_Descendants, itemCond)
+				if crumbs && crumbs.count > 0
+					var string fullPath = cscNull
+					var int j = 0
+					while j < crumbs.count
+						var object cr = crumbs(j)
+						if cr
+							var string part = StringTrimLeadingAndTrailingBlanks(cr.name)
+							if !StringIsBlank(part)
+								if fullPath fullPath = fullPath + " > " endIf
+								fullPath = fullPath + part
+							endIf
+						endIf
+						j = j + 1
+					endWhile
+					if !StringIsBlank(fullPath) return fullPath endIf
+				endIf
+				i = lists.count
+			endIf
+			i = i + 1
+		endWhile
+	endIf
+endIf
 var string title = GetWindowName(GetAppMainWindow(GetFocus()))
 var int idx = StringContains(title, " - Google Drive")
 if idx > 1
@@ -426,8 +601,14 @@ void function AutoStartEvent()
 AutoStartEvent()
 if gbGdriveSuspended || !GdriveInDrive() return endIf
 if !UserBufferIsActive() && !InHJDialog()
-	GdriveSilentlyToggleVPC(0)
-	GdriveScheduleVpcOff()
+	if GdriveInPreview()
+		gbGdriveInPreview = true
+		GdriveSilentlyToggleVPC(1)
+	else
+		gbGdriveInPreview = false
+		GdriveSilentlyToggleVPC(0)
+		GdriveScheduleVpcOff()
+	endIf
 endIf
 EndFunction
 
@@ -454,8 +635,16 @@ EndFunction
 void function FocusChangedEventEx(handle hwndFocus, int nObject, int nChild, handle hwndPrevFocus, int nPrevObject, int nPrevChild, int nChangeDepth)
 FocusChangedEventEx(hwndFocus, nObject, nChild, hwndPrevFocus, nPrevObject, nPrevChild, nChangeDepth)
 if !gbGdriveSuspended && GdriveInDrive() && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer() && !InHJDialog() && !gbGdriveHelpViewerActive
-	if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
-		GdriveSilentlyToggleVPC(0)
+	if GdriveInPreview()
+		gbGdriveInPreview = true
+		if !IsVirtualPCCursor()
+			GdriveSilentlyToggleVPC(1)
+		endIf
+	else
+		gbGdriveInPreview = false
+		if IsVirtualPCCursor() || GetJcfOption(OPT_VIRTUAL_PC_CURSOR) != 0
+			GdriveSilentlyToggleVPC(0)
+		endIf
 	endIf
 endIf
 EndFunction
