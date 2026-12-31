@@ -384,7 +384,7 @@ giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
 var string stateStr = frozenState
 if !stateStr stateStr = GfjFrState() endIf
-gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.11-dev.4] [" + tag + "] action=" + action +
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.11-dev.5] [" + tag + "] action=" + action +
 	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
@@ -476,7 +476,7 @@ if pick == 7
 	Say("Local bug snapshot saved.", ot_screen_message)
 	return
 endIf
-GfjSendBugReportWithNote("Gmail", "1.4.11-dev.4", GfjFrSafeRoute(),
+GfjSendBugReportWithNote("Gmail", "1.4.11-dev.5", GfjFrSafeRoute(),
 	"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
 	" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
 	" fr=" + IntToString(GfjFrActive()),
@@ -4196,9 +4196,20 @@ if gbConversationMessageIsVirtualized && IsVirtualDocumentViewRestricted() && Is
 endIf
 ; Fast zero-XML exit on pure list routes (e.g. #inbox, #sent, #drafts) with no open
 ; compose query and no focused thread shell: avoids repeated full-Inbox DOM dumps on load.
-if !GetFocusedGMailThreadMessageID() && GfjIsPureListRoute() &&
-	!StringContains(StringLower(GetDocumentPath()), "compose=")
+var int focusedThreadID = GetFocusedGMailThreadMessageID()
+var int hasComposeQuery = StringContains(StringLower(GetDocumentPath()), "compose=")
+if !focusedThreadID && GfjIsPureListRoute() && !hasComposeQuery
 	return false
+endIf
+; Fast zero-XML path when already focused on a thread message with no compose query:
+; avoid a synchronous full-DOM XML dump right before gfjReadConversation does its own targeted pass.
+if focusedThreadID && !hasComposeQuery
+	GfjLoadSavedSessionForReturn()
+	gbGfjAutoRead = false
+	gsGfjReaderDiag = "return"
+	GfjStartJob(gfjReadConversation)
+	giGfjAttempts = 30
+	return true
 endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 if doc && GfjHasOpenDraft(doc)
@@ -4210,7 +4221,7 @@ if doc && GfjHasOpenDraft(doc)
 	endIf
 	return true
 endIf
-if GetFocusedGMailThreadMessageID() || (doc && GfjThreadList(doc))
+if focusedThreadID || (doc && GfjThreadList(doc))
 	GfjLoadSavedSessionForReturn()
 	gbGfjAutoRead = false
 	gsGfjReaderDiag = "return"

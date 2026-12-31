@@ -1593,6 +1593,10 @@ endIf
 var object doc = GetFSXMLDomDocUnrestricted()
 var object root = GfjDraftRoot(doc)
 if !root
+	if GfjInConversationReader() || GetFocusedGMailThreadMessageID() || (doc && GfjThreadList(doc))
+		PerformScript GfjAttachments()
+		return
+	endIf
 	Say("Open a draft or reply to attach files.", ot_screen_message)
 	return
 endIf
@@ -1648,7 +1652,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.4.11-dev.4 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.4.11-dev.5 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
