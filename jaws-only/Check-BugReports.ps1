@@ -26,3 +26,4 @@ foreach ($f in $files) {
         $name, $map['App'], $map['Script Version'], $map['JAWS Version'], $map['Browser'], $map['Route'], `
         $map['STALLS'], $map['FALLBACKS'], $map['User Note'])
 }
+exit 0
