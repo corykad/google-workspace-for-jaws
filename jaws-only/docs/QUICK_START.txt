@@ -1,4 +1,4 @@
-Google Workspace for JAWS 1.4.11-dev.2 — Quick-Start Guide
+Google Workspace for JAWS 1.4.11-dev.3 — Quick-Start Guide
 ====================================================
 
 Welcome to Google Workspace for JAWS! This script-only JAWS enhancement gives
@@ -17,11 +17,11 @@ project and is not affiliated with Google, Microsoft, or Freedom Scientific.
   -> Keyboard shortcuts -> Keyboard shortcuts on -> Save Changes) and in Google
   Calendar (Settings -> General -> Keyboard shortcuts -> Enable).
 - Open Gmail (https://mail.google.com) and press JAWS Key + Q. You should hear:
-  "Gmail standalone 1.4.11-dev.2".
+  "Gmail standalone 1.4.11-dev.3".
 - Open Google Calendar (https://calendar.google.com) and press JAWS Key + Q.
-  You should hear: "Google Calendar standalone 1.4.11-dev.2".
+  You should hear: "Google Calendar standalone 1.4.11-dev.3".
 - Open Google Contacts (https://contacts.google.com) or Google Chat
-  (https://chat.google.com) and press JAWS Key + Q to confirm version 1.4.11-dev.2.
+  (https://chat.google.com) and press JAWS Key + Q to confirm version 1.4.11-dev.3.
 - Optional: Press Ctrl + Alt + Shift + G anytime to open the Google Workspace Launcher
   (Mail, Calendar, Contacts, Drive, Tasks, Chat, Updates, Help).
 - Interactive Training: Press Alt + Shift + F2 anytime in Gmail or Calendar to
@@ -97,7 +97,7 @@ OPTIONAL AUTOMATIC UPDATES
 - Email or Meet with Contact:  Alt + Shift + W (Gmail draft) / Alt + Shift + K (Calendar draft)
 - Safe Practice Training:      Alt + Shift + F2 (7 interactive Contacts lessons)
 
-5. EVERYDAY GOOGLE CHAT & SPACES ESSENTIALS (NEW IN 1.4.11-dev.2)
+5. EVERYDAY GOOGLE CHAT & SPACES ESSENTIALS (NEW IN 1.4.11-dev.3)
 ----------------------------------------------------------
 - Open Google Chat:            https://chat.google.com (or Ctrl+Alt+Shift+G -> Chat)
 - Browse conversations:        Up Arrow / Down Arrow / Home / End (unified DMs + Spaces)

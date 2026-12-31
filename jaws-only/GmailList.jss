@@ -1820,7 +1820,7 @@ if action == gfjActionDelete || action == gfjActionArchive
 endIf
 GfjGoBackToList(Null(), result)
 gbGfjBackRequested = true
-giGfjBackAttempts = 10
+giGfjBackAttempts = 0
 return true
 EndFunction
 
