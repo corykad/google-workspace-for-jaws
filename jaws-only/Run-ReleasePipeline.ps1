@@ -84,6 +84,9 @@ function Invoke-PipelineStep([string] $Name, [scriptblock] $Action, [switch] $No
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $ok = $true
     $errMsg = ''
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = 0
     try {
         & $Action 2>&1 | ForEach-Object {
             $text = if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { [string]$_ }
@@ -98,6 +101,7 @@ function Invoke-PipelineStep([string] $Name, [scriptblock] $Action, [switch] $No
         $errMsg = $_.Exception.Message
         Write-Log "STEP FAILED: $Name -> $errMsg" 'Red'
     } finally {
+        $ErrorActionPreference = $prevEap
         $sw.Stop()
     }
     $stepResults.Add([ordered]@{

@@ -1,4 +1,4 @@
-; Google Calendar for JAWS 1.4.11-dev.7 - Core navigation, view switching, and speech hygiene.
+; Google Calendar for JAWS 1.4.11-dev.8 - Core navigation, view switching, and speech hygiene.
 ; Compiled standalone for JAWS 2024-2027 as calendar.google.com.jsb.
 
 include "hjConst.jsh"
@@ -38,7 +38,7 @@ prototype void function GcalLearnCheckContextGuard()
 prototype void function GcalLearnCheckFirstRun()
 
 const
-	gcalVersion = "1.4.11-dev.7",
+	gcalVersion = "1.4.11-dev.8",
 	gcalJobNone = 0,
 	gcalJobViewAnnounce = 1,
 	gcalJobPeriodAnnounce = 2,
