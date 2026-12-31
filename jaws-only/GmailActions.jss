@@ -198,6 +198,98 @@ void function GfjSetSendConfirmSkipped(int skip)
 IniWriteInteger("Confirmations", "SkipConfirmSend", skip, gfjConfirmIni, true)
 EndFunction
 
+int function GfjIsDiscardConfirmSkipped()
+return IniReadInteger("Confirmations", "SkipDiscardDraftConfirm", 0, gfjConfirmIni) != 0
+EndFunction
+
+void function GfjSetDiscardConfirmSkipped(int skip)
+IniWriteInteger("Confirmations", "SkipDiscardDraftConfirm", skip, gfjConfirmIni, true)
+EndFunction
+
+int function GfjIsPermanentDeleteConfirmSkipped()
+return IniReadInteger("Confirmations", "SkipPermanentDeleteConfirm", 0, gfjConfirmIni) != 0
+EndFunction
+
+void function GfjSetPermanentDeleteConfirmSkipped(int skip)
+IniWriteInteger("Confirmations", "SkipPermanentDeleteConfirm", skip, gfjConfirmIni, true)
+EndFunction
+
+int function GfjShowConfirmWithCheckbox(string title, string cancelLabel, string confirmLabel, string checkboxLabel, int ByRef rememberChecked)
+var int curFocus = 1
+while true
+	var string cbState = "Not checked"
+	if rememberChecked cbState = "Checked" endIf
+	var string items =
+		cancelLabel + LIST_ITEM_SEPARATOR +
+		confirmLabel + LIST_ITEM_SEPARATOR +
+		checkboxLabel + " checkbox: " + cbState
+	var int pick = DlgSelectItemInList(items, title, false, curFocus)
+	if pick == 3
+		if rememberChecked
+			rememberChecked = 0
+			Say("Not checked.", ot_screen_message)
+		else
+			rememberChecked = 1
+			Say("Checked.", ot_screen_message)
+		endIf
+		curFocus = 3
+	elif pick == 2
+		return true
+	else
+		return false
+	endIf
+endWhile
+return false
+EndFunction
+
+void function GfjShowConfirmationPreferences()
+var int curFocus = 1
+while true
+	var string sSend = "Checked"
+	if GfjIsSendConfirmSkipped() sSend = "Not checked" endIf
+	var string sDiscard = "Checked"
+	if GfjIsDiscardConfirmSkipped() sDiscard = "Not checked" endIf
+	var string sPerm = "Checked"
+	if GfjIsPermanentDeleteConfirmSkipped() sPerm = "Not checked" endIf
+	var string items =
+		"1. Confirm before sending emails checkbox: " + sSend + LIST_ITEM_SEPARATOR +
+		"2. Confirm before discarding drafts checkbox: " + sDiscard + LIST_ITEM_SEPARATOR +
+		"3. Confirm before permanently deleting from Spam or Trash checkbox: " + sPerm + LIST_ITEM_SEPARATOR +
+		"4. Done"
+	var int pick = DlgSelectItemInList(items, "Gmail Confirmation Dialog Preferences", false, curFocus)
+	if pick == 1
+		if GfjIsSendConfirmSkipped()
+			GfjSetSendConfirmSkipped(0)
+			Say("Confirm before sending: Checked.", ot_screen_message)
+		else
+			GfjSetSendConfirmSkipped(1)
+			Say("Confirm before sending: Not checked.", ot_screen_message)
+		endIf
+		curFocus = 1
+	elif pick == 2
+		if GfjIsDiscardConfirmSkipped()
+			GfjSetDiscardConfirmSkipped(0)
+			Say("Confirm before discarding drafts: Checked.", ot_screen_message)
+		else
+			GfjSetDiscardConfirmSkipped(1)
+			Say("Confirm before discarding drafts: Not checked.", ot_screen_message)
+		endIf
+		curFocus = 2
+	elif pick == 3
+		if GfjIsPermanentDeleteConfirmSkipped()
+			GfjSetPermanentDeleteConfirmSkipped(0)
+			Say("Confirm before permanently deleting from Spam or Trash: Checked.", ot_screen_message)
+		else
+			GfjSetPermanentDeleteConfirmSkipped(1)
+			Say("Confirm before permanently deleting from Spam or Trash: Not checked.", ot_screen_message)
+		endIf
+		curFocus = 3
+	else
+		return
+	endIf
+endWhile
+EndFunction
+
 string function GfjConfirmSendScriptPath()
 var string found = FindJAWSSettingsFile("GmailConfirmSend.ps1")
 if found && FileExists(found) return found endIf
@@ -449,7 +541,20 @@ if mode == gfjPromptSend
 		return GfjShowBuiltinSendPrompt()
 	endIf
 elif mode == gfjPromptDiscard
-	choice = DlgSelectItemInList("Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft", "Discard this Gmail draft?", false, 1)
+	if GfjIsDiscardConfirmSkipped()
+		choice = 2
+	else
+		var int rememberDiscard = 0
+		if GfjShowConfirmWithCheckbox("Discard this Gmail draft?", "Keep draft", "Permanently discard draft", "Don't ask before discarding drafts", rememberDiscard)
+			if rememberDiscard
+				GfjSetDiscardConfirmSkipped(1)
+				Say("Discard draft confirmation turned off. Re-enable anytime in Help Center (Alt+Shift+F1).", ot_screen_message)
+			endIf
+			choice = 2
+		else
+			choice = 1
+		endIf
+	endIf
 elif root && GfjDraftIsEmpty(root)
 	; Untouched accidental Compose window: discard cleanly without nagging.
 	choice = 3
@@ -1655,7 +1760,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.4.11-dev.8 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.4.11-dev.9 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +

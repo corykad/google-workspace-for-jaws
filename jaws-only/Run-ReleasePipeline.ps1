@@ -25,7 +25,7 @@
     .\jaws-only\Run-ReleasePipeline.ps1 -Mode Package -InstallLocal
 
     # 4. Bump version, verify, package, push to dev, and publish a Dev Snapshot pre-release:
-    .\jaws-only\Run-ReleasePipeline.ps1 -Mode PublishDev -Version 1.4.11-dev.8 -Notes "Fix description" -InstallLocal
+    .\jaws-only\Run-ReleasePipeline.ps1 -Mode PublishDev -Version 1.4.11-dev.9 -Notes "Fix description" -InstallLocal
 
     # 5. Bump version, verify, package, sync to main worktree, and publish a Stable GitHub release:
     .\jaws-only\Run-ReleasePipeline.ps1 -Mode PublishStable -Version 1.4.11 -Notes "Release notes" -InstallLocal
@@ -156,10 +156,10 @@ try {
     Write-Log "Mode=$Mode | CurrentVersion=$activeVersion | TargetVersion=$(if ($Version) { $Version } else { '(unchanged)' }) | Log=$logFile"
 
     if (($Mode -eq 'PublishDev' -or $Mode -eq 'PublishStable') -and [string]::IsNullOrWhiteSpace($Version)) {
-        throw "Mode '$Mode' requires -Version (e.g. -Version 1.4.11-dev.8 or -Version 1.4.11)."
+        throw "Mode '$Mode' requires -Version (e.g. -Version 1.4.11-dev.9 or -Version 1.4.11)."
     }
     if ($Mode -eq 'PublishDev' -and $Version -notmatch '-') {
-        throw "PublishDev requires a prerelease version suffix (e.g. 1.4.11-dev.8)."
+        throw "PublishDev requires a prerelease version suffix (e.g. 1.4.11-dev.9)."
     }
     if ($Mode -eq 'PublishStable' -and $Version -match '-') {
         throw "PublishStable requires a clean stable version without a hyphen (e.g. 1.4.11)."

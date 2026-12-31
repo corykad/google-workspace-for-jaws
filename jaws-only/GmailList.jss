@@ -2390,15 +2390,20 @@ endIf
 var handle originalDocument = GetFocus()
 var handle originalBrowser = GetAppMainWindow(originalDocument)
 if gbGfjPermanent
-	if !gbGfjDiscardDraft && IniReadInteger("Confirmations", "SkipPermanentDeleteConfirm", 0, gfjConfirmIni) != 0
+	if (!gbGfjDiscardDraft && GfjIsPermanentDeleteConfirmSkipped()) ||
+		(gbGfjDiscardDraft && GfjIsDiscardConfirmSkipped())
 		gbGfjPermanentApproved = true
 	else
 		var int total = StringSegmentCount(gsGfjTargetSelection, LIST_ITEM_SEPARATOR)
 		var string prompt = "Permanently delete " + IntToString(total) + " selected conversations?"
-		var string options = "Cancel" + LIST_ITEM_SEPARATOR + "Delete forever" + LIST_ITEM_SEPARATOR + "Delete forever and remember my choice"
+		var string cancelLabel = "Cancel"
+		var string confirmLabel = "Delete forever"
+		var string checkboxLabel = "Don't ask before permanently deleting from Spam or Trash"
 		if gbGfjDiscardDraft
 			prompt = "Permanently discard " + IntToString(total) + " selected drafts?"
-			options = "Keep drafts" + LIST_ITEM_SEPARATOR + "Permanently discard drafts"
+			cancelLabel = "Keep drafts"
+			confirmLabel = "Permanently discard drafts"
+			checkboxLabel = "Don't ask before discarding drafts"
 		endIf
 		if total == 1
 			var object onlyRow = row
@@ -2409,15 +2414,24 @@ if gbGfjPermanent
 			if !onlyRow return false endIf
 			if gbGfjDiscardDraft
 				prompt = "Discard this Gmail draft? " + GfjListSummary(onlyRow)
-				options = "Keep draft" + LIST_ITEM_SEPARATOR + "Permanently discard draft"
+				cancelLabel = "Keep draft"
+				confirmLabel = "Permanently discard draft"
 			else
 				prompt = "Permanently delete this conversation? " + GfjListSummary(onlyRow)
 			endIf
 		endIf
-		var int choice = DlgSelectItemInList(options, prompt, false, 1)
-		if choice < 2 return true endIf
-		if !gbGfjDiscardDraft && choice == 3
-			IniWriteInteger("Confirmations", "SkipPermanentDeleteConfirm", 1, gfjConfirmIni, true)
+		var int rememberChoice = 0
+		if !GfjShowConfirmWithCheckbox(prompt, cancelLabel, confirmLabel, checkboxLabel, rememberChoice)
+			return true
+		endIf
+		if rememberChoice
+			if gbGfjDiscardDraft
+				GfjSetDiscardConfirmSkipped(1)
+				Say("Discard draft confirmation turned off. Re-enable anytime in Help Center (Alt+Shift+F1).", ot_screen_message)
+			else
+				GfjSetPermanentDeleteConfirmSkipped(1)
+				Say("Permanent delete confirmation turned off. Re-enable anytime in Help Center (Alt+Shift+F1).", ot_screen_message)
+			endIf
 		endIf
 		gbGfjPermanentApproved = true
 	endIf
