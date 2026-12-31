@@ -1,6 +1,6 @@
 {
   "product": "Google Workspace for JAWS",
-  "version": "1.4.11",
+  "version": "1.4.12",
   "gmail": [
     {"script": "GfjPlainUp", "key": "UpArrow", "context": "Message list / Search results", "name": "Previous message", "summary": "Moves to the previous conversation row, clears selection, and announces the message header once."},
     {"script": "GfjPlainDown", "key": "DownArrow", "context": "Message list / Search results", "name": "Next message", "summary": "Moves to the next conversation row, clears selection, and announces the message header once."},
@@ -72,8 +72,8 @@
     {"script": "ShiftTab", "key": "Shift+Tab", "context": "Event editor", "name": "Previous logical appointment field", "summary": "Moves backward through the streamlined Outlook appointment field order."},
     {"script": "GcalToggleEditorTabMode", "key": "Alt+Shift+T", "context": "Event editor", "name": "Toggle streamlined vs full Tab order", "summary": "Switches between Streamlined Outlook Tab order and full native Google Calendar Tab order."},
     {"script": "Enter", "key": "Enter", "context": "Calendar event list", "name": "Open Event Details", "summary": "Opens the focused appointment in a fast native restricted reader and speaks a concise summary."},
-    {"script": "GcalPrevPeriod", "key": "Control+LeftArrow", "context": "Calendar views", "name": "Previous period", "summary": "Moves back one day, week, month, or schedule period."},
-    {"script": "GcalNextPeriod", "key": "Control+RightArrow", "context": "Calendar views", "name": "Next period", "summary": "Moves forward one day, week, month, or schedule period."},
+    {"script": "SayPriorWord", "key": "Control+LeftArrow", "context": "Calendar views", "name": "Previous period", "summary": "Moves back one day, week, month, or schedule period."},
+    {"script": "SayNextWord", "key": "Control+RightArrow", "context": "Calendar views", "name": "Next period", "summary": "Moves forward one day, week, month, or schedule period."},
     {"script": "GcalToday", "key": "Alt+Home", "altKey": "Control+Shift+T", "context": "Calendar views", "name": "Jump to Today", "summary": "Returns the calendar to today's date and announces the current view and event count."},
     {"script": "GcalGoToDate", "key": "Control+G", "context": "Calendar views", "name": "Go to Date", "summary": "Opens Google Calendar's Go to date dialog (Escape returns to the event list)."},
     {"script": "GcalSearch", "key": "Control+E", "context": "Calendar views", "name": "Search Calendar", "summary": "Focuses Google Calendar's Search box (Escape returns to the event list)."},
