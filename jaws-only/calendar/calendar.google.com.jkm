@@ -1,8 +1,8 @@
 [Common Keys]
 Control+Alt+Shift+G=GcalWorkspaceLauncher
 Control+Alt+Shift+D=GcalMarkBugSnapshot
-Control+LeftArrow=GcalPrevPeriod
-Control+RightArrow=GcalNextPeriod
+Control+LeftArrow=SayPriorWord
+Control+RightArrow=SayNextWord
 Alt+1=GcalViewDay
 Alt+2=GcalViewWeek
 Alt+3=GcalViewMonth
@@ -44,8 +44,8 @@ Alt+Shift+F2=GcalLearningCenter
 Control+Shift+F12=GcalProfileCheck
 
 [Desktop Keys]
-Control+LeftArrow=GcalPrevPeriod
-Control+RightArrow=GcalNextPeriod
+Control+LeftArrow=SayPriorWord
+Control+RightArrow=SayNextWord
 Control+N=GcalNewEvent
 Alt+Control+N=GcalNewBrowserWindow
 Delete=JAWSDelete
@@ -59,8 +59,8 @@ Control+Shift+F12=GcalProfileCheck
 
 [Laptop Keys]
 Control+Alt+Shift+D=GcalMarkBugSnapshot
-Control+LeftArrow=GcalPrevPeriod
-Control+RightArrow=GcalNextPeriod
+Control+LeftArrow=SayPriorWord
+Control+RightArrow=SayNextWord
 Control+N=GcalNewEvent
 Alt+Control+N=GcalNewBrowserWindow
 Delete=JAWSDelete
