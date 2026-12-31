@@ -1736,27 +1736,38 @@ return previous
 EndFunction
 
 int function GfjConversationAction(int action, string fallback)
-var object doc = GetFSXMLDomDocUnrestricted()
-if !doc || (!GetFocusedGMailThreadMessageID() && !GfjThreadList(doc))
-	if fallback == "Delete"
-		PerformScript JAWSDelete()
-	elif !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !IsFocusOnMenu()
-		Say("Focus a message first.", ot_screen_message)
-	else
-		TypeKey(fallback)
+var int focusedMsgID = GetFocusedGMailThreadMessageID()
+var object doc = Null()
+if !focusedMsgID
+	doc = GetFSXMLDomDocUnrestricted()
+	if !doc || !GfjThreadList(doc)
+		if fallback == "Delete"
+			PerformScript JAWSDelete()
+		elif !gbGfjSuspended && GfjInGmail() && !GfjInEditor() && !IsFocusOnMenu()
+			Say("Focus a message first.", ot_screen_message)
+		else
+			TypeKey(fallback)
+		endIf
+		return false
 	endIf
-	return false
 endIf
 if action == gfjActionRead
 	Say("Conversation is already open.", ot_screen_message)
 	return true
 endIf
 var string title = StringLower(GetWindowName(GetAppMainWindow(GetFocus())))
-if action == gfjActionDelete &&
-	(GfjTitleMatchesFolder(title, "spam") || GfjTitleMatchesFolder(title, "trash") || GfjTitleMatchesFolder(title, "bin") ||
-		(!GfjTitleMatchesFolder(title, "inbox") && doc.selectSingleNode(gfjPermanentControl + gfjToolbarOnly)))
-	Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
-	return true
+if action == gfjActionDelete
+	if GfjTitleMatchesFolder(title, "spam") || GfjTitleMatchesFolder(title, "trash") || GfjTitleMatchesFolder(title, "bin")
+		Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
+		return true
+	endIf
+	if !GfjTitleMatchesFolder(title, "inbox")
+		if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+		if doc && doc.selectSingleNode(gfjPermanentControl + gfjToolbarOnly)
+			Say("Open the message list in Spam or Trash to confirm permanent deletion.", ot_screen_message)
+			return true
+		endIf
+	endIf
 endIf
 giGfjListAction = action
 gbGfjPermanent = false
@@ -1765,11 +1776,14 @@ gbGfjPermanentApproved = false
 GfjArmDeleteFeedback()
 var int dispatched
 if action == gfjActionMove
-	var object controls = GfjToolbarActions(doc)
-	if controls.length == 1
-		var string id = GetGMailNodeAttribute(controls.item(0), "fsID")
-		if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
-			dispatched = true
+	if !doc doc = GetFSXMLDomDocUnrestricted() endIf
+	if doc
+		var object controls = GfjToolbarActions(doc)
+		if controls.length == 1
+			var string id = GetGMailNodeAttribute(controls.item(0), "fsID")
+			if id && PerformActionOnElementWithID(Action_doDefaultAction, hexToDec(id))
+				dispatched = true
+			endIf
 		endIf
 	endIf
 endIf
@@ -1799,6 +1813,7 @@ var string result = "Message deleted."
 if action == gfjActionArchive result = "Message archived."
 elif action == gfjActionUnread result = "Marked as unread." endIf
 if action == gfjActionDelete || action == gfjActionArchive
+	giGfjOriginRowID = 0
 	gsGfjOriginKey = cscNull
 	gsGfjOriginSubject = cscNull
 	gsGfjOriginRow = cscNull
