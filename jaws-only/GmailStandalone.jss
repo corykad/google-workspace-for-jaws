@@ -172,6 +172,7 @@ globals
 	string gsGfjThreadAnchorHeading,
 	string gsGfjAttachmentAnchor,
 	int giGfjAttachmentID,
+	int gbGfjAttachmentPreviewOpen,
 	int giGfjVpcOffTimer,
 	int giGfjVpcOffPasses,
 	handle ghGfjLastAutoOffDoc,
@@ -384,7 +385,7 @@ giGfjFrHead = giGfjFrHead + 1
 if giGfjFrHead > 20 giGfjFrHead = 1 endIf
 var string stateStr = frozenState
 if !stateStr stateStr = GfjFrState() endIf
-gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.11-dev.5] [" + tag + "] action=" + action +
+gaGfjFrRing[giGfjFrHead] = "[" + SysGetDate("yyyy-MM-dd") + " " + SysGetTime("HH:mm:ss") + "] [GMAIL] [v1.4.11-dev.6] [" + tag + "] action=" + action +
 	" | EXPECTED=" + expected + " | ACTUAL=" + actual + " | elapsed=" + IntToString(elapsedMs) + "ms | " + stateStr
 giGfjFrPending = giGfjFrPending + 1
 if forceFlush || giGfjFrPending >= 20
@@ -476,7 +477,7 @@ if pick == 7
 	Say("Local bug snapshot saved.", ot_screen_message)
 	return
 endIf
-GfjSendBugReportWithNote("Gmail", "1.4.11-dev.5", GfjFrSafeRoute(),
+GfjSendBugReportWithNote("Gmail", "1.4.11-dev.6", GfjFrSafeRoute(),
 	"rv=" + IntToString(IniReadInteger("Reader", "UseResultsViewer", 0, gfjConfirmIni)) +
 	" confirmSend=" + IntToString(IniReadInteger("Compose", "ConfirmSend", 0, gfjConfirmIni)) +
 	" fr=" + IntToString(GfjFrActive()),
@@ -797,6 +798,7 @@ gsGfjHdrCacheSubject = cscNull
 EndFunction
 
 void function GfjForgetConversation()
+gbGfjAttachmentPreviewOpen = false
 GfjClearReaderSettling()
 GfjClearHeaderCache()
 GfjClearPersistedComposeOrigin()
@@ -3246,7 +3248,16 @@ if !inRestrictedReader && !gbGfjSuspended && GfjInGmail() && !IsFocusOnMenu()
 	if GfjDraftPrompt(gfjPromptClose, doc) return endIf
 endIf
 if !GfjCanNavigate()
+	var int returningFromAttachmentPreview = (gbGfjAttachmentPreviewOpen && !gbGfjSuspended && GfjInGmail() && !InHJDialog() && !UserBufferIsActive())
+	gbGfjAttachmentPreviewOpen = false
 	PerformScript UpALevel()
+	if returningFromAttachmentPreview
+		GfjLoadSavedSessionForReturn()
+		gbGfjAutoRead = false
+		gsGfjReaderDiag = "return"
+		GfjStartJob(gfjReadConversation)
+		giGfjAttempts = 30
+	endIf
 	return
 endIf
 if giGfjJob

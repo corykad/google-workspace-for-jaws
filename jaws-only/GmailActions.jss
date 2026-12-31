@@ -95,7 +95,10 @@ if thread
 		var object preview
 		ForEach preview in previews
 			if hexToDec(GetGMailNodeAttribute(preview, "fsID")) == giGfjAttachmentID
-				if PerformActionOnElementWithID(Action_doDefaultAction, giGfjAttachmentID) || GfjSendOnControl(preview) return endIf
+				if PerformActionOnElementWithID(Action_doDefaultAction, giGfjAttachmentID) || GfjSendOnControl(preview)
+					gbGfjAttachmentPreviewOpen = true
+					return
+				endIf
 			endIf
 		EndForEach
 	endIf
@@ -1652,7 +1655,7 @@ if GetCurrentScriptKeyName() TypeCurrentScriptKey() else TypeKey("Control+P") en
 EndScript
 
 Script GfjProfileCheck ()
-Say("Gmail standalone 1.4.11-dev.5 diagnostic. Class " + GetWindowClass(GetFocus()) +
+Say("Gmail standalone 1.4.11-dev.6 diagnostic. Class " + GetWindowClass(GetFocus()) +
 	", domain " + GetDomainName() + ", subtype " + IntToString(GetObjectSubtypeCode()) +
 	", virtual " + IntToString(IsVirtualPCCursor()) +
 	", forms " + IntToString(IsFormsModeActive()) + ", vpcOpt " + IntToString(GetJcfOption(OPT_VIRTUAL_PC_CURSOR)) +
