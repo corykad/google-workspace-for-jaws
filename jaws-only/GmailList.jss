@@ -1852,10 +1852,11 @@ if IsVirtualPCCursor() || !GfjInGmail()
 	return false
 endIf
 if (action == gfjActionDelete || action == gfjActionArchive) &&
-	(giGfjInstantTimer || giGfjFocusVerifyTimer ||
+	(giGfjInstantTimer || (giGfjFocusVerifyTimer && curSub != wt_row) ||
 	(curSub == wt_row && giGfjInstantOldRowID && GetObjectIA2UniqueID(0) == giGfjInstantOldRowID))
-	; Previous delete/archive is still settling or focus is still on the just-deleted row:
-	; ignore premature rapid keypress so we never delete the wrong message.
+	; Previous delete/archive is still in flight, focus dropped off the row during verify,
+	; or focus is still on the just-deleted row: ignore premature rapid keypress so we never
+	; delete the wrong message, while allowing normal deletes as soon as the new row is focused.
 	return true
 endIf
 var int rapidDocDelete = false
