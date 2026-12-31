@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.11-dev.9",
+	gfjGlobalVersion = "1.4.11",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 

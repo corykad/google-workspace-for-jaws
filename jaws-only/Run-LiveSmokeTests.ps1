@@ -189,53 +189,81 @@ function Send-PhysicalKey([string] $Label, [string] $Keys, [int] $WaitMs = 600, 
 }
 
 try {
+    Add-Type -AssemblyName UIAutomationClient -ErrorAction SilentlyContinue
+    Add-Type -AssemblyName UIAutomationTypes -ErrorAction SilentlyContinue
+
+    function Select-ChromeTabByPattern([string] $Pattern) {
+        try {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $winCond = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Chrome_WidgetWin_1')
+            $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $winCond)
+            $tabCond = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)
+            foreach ($w in $wins) {
+                $tabs = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+                foreach ($t in $tabs) {
+                    if ($t.Current.Name -match $Pattern) {
+                        $sel = $null
+                        if ($t.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$sel)) {
+                            $sel.Select()
+                            Start-Sleep -Milliseconds 500
+                            return $true
+                        }
+                    }
+                }
+            }
+        } catch {}
+        return $false
+    }
+
     Write-Host "=== Preflight Check ==="
     $pre = Invoke-Bridge 'preflight'
-    if (!$pre.jawsRunning) { throw "JAWS is not running. Start JAWS before running live smoke tests." }
-    Add-Pass "JAWS running (version=$($pre.jawsVersion))"
+    if (!$pre.ready) { throw "JAWS is not ready. Start JAWS before running live smoke tests." }
+    Add-Pass "JAWS running (version=$($pre.activeJawsVersion), script=$($pre.installedScript))"
 
     if (!$SkipGmail) {
         Write-Host "`n=== Gmail Non-Destructive Live Smoke Tests ==="
+        [void](Select-ChromeTabByPattern ' - Gmail|Mail -')
         $act = Invoke-Bridge 'activate_gmail' @{ waitMs = 800 }
         if (!$act.ok) { throw "Could not activate an existing Gmail browser window." }
 
         # 1. Profile check (Ctrl+Shift+F12)
-        [void](Send-PhysicalKey "Gmail Profile Check" "^+{F12}" 700 "Gmail standalone")
+        [void](Send-PhysicalKey "Gmail Profile Check" "Ctrl+Shift+F12" 700 "Gmail standalone")
 
         # 2. List navigation Down / Up
-        [void](Send-PhysicalKey "Gmail Inbox DownArrow" "{DOWN}" 500)
-        [void](Send-PhysicalKey "Gmail Inbox UpArrow" "{UP}" 500)
+        [void](Send-PhysicalKey "Gmail Inbox DownArrow" "Down" 500)
+        [void](Send-PhysicalKey "Gmail Inbox UpArrow" "Up" 500)
 
         # 3. Open top message, read headers Alt+1..Alt+5, DownArrow, Escape return
-        [void](Send-PhysicalKey "Gmail Open Message (Enter)" "{ENTER}" 1200)
-        [void](Send-PhysicalKey "Gmail Header From (Alt+1)" "%1" 400)
-        [void](Send-PhysicalKey "Gmail Header Date (Alt+2)" "%2" 400)
-        [void](Send-PhysicalKey "Gmail Header Subject (Alt+5)" "%5" 400)
-        [void](Send-PhysicalKey "Gmail Reader DownArrow" "{DOWN}" 400)
-        [void](Send-PhysicalKey "Gmail Escape Return to List" "{ESC}" 900)
+        [void](Send-PhysicalKey "Gmail Open Message (Enter)" "Enter" 1200)
+        [void](Send-PhysicalKey "Gmail Header From (Alt+1)" "Alt+1" 400)
+        [void](Send-PhysicalKey "Gmail Header Date (Alt+2)" "Alt+2" 400)
+        [void](Send-PhysicalKey "Gmail Header Subject (Alt+5)" "Alt+5" 400)
+        [void](Send-PhysicalKey "Gmail Reader DownArrow" "Down" 400)
+        [void](Send-PhysicalKey "Gmail Escape Return to List" "Escape" 900)
 
-        # 4. Left Arrow Labels sidebar -> Right Arrow / Escape back
-        [void](Send-PhysicalKey "Gmail Labels Sidebar (LeftArrow)" "{LEFT}" 500)
-        [void](Send-PhysicalKey "Gmail Return from Labels (RightArrow)" "{RIGHT}" 500)
+        # 4. Left Arrow Labels sidebar -> Right Arrow back
+        [void](Send-PhysicalKey "Gmail Labels Sidebar (LeftArrow)" "Left" 500)
+        [void](Send-PhysicalKey "Gmail Return from Labels (RightArrow)" "Right" 500)
 
         # 5. Compose blank message -> instant Escape discard (no prompt!)
-        [void](Send-PhysicalKey "Gmail Compose (Ctrl+N)" "^n" 900)
-        [void](Send-PhysicalKey "Gmail Blank Compose Instant Escape" "{ESC}" 800)
+        [void](Send-PhysicalKey "Gmail Compose (Ctrl+N)" "Ctrl+N" 900)
+        [void](Send-PhysicalKey "Gmail Blank Compose Instant Escape" "Escape" 800)
 
         # 6. Help Center Alt+Shift+F1 -> Escape
-        [void](Send-PhysicalKey "Gmail Help Center (Alt+Shift+F1)" "+%{F1}" 800 "Help Center")
-        [void](Send-PhysicalKey "Gmail Close Help Center (Escape)" "{ESC}" 500)
+        [void](Send-PhysicalKey "Gmail Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 800 "Help Center")
+        [void](Send-PhysicalKey "Gmail Close Help Center (Escape)" "Escape" 500)
     }
 
     if ($IncludeCalendar) {
         Write-Host "`n=== Google Calendar Non-Destructive Live Smoke Tests ==="
+        [void](Select-ChromeTabByPattern 'Google Calendar')
         $calAct = Invoke-Bridge 'activate_window' @{ titlePattern = 'Google Calendar'; waitMs = 800 }
         if ($calAct.ok) {
-            [void](Send-PhysicalKey "Calendar Profile Check" "^+{F12}" 700 "Calendar")
-            [void](Send-PhysicalKey "Calendar New Event (Ctrl+N)" "^n" 900)
-            [void](Send-PhysicalKey "Calendar Untouched Smart Escape" "{ESC}" 700)
-            [void](Send-PhysicalKey "Calendar Help Center (Alt+Shift+F1)" "+%{F1}" 800 "Help Center")
-            [void](Send-PhysicalKey "Calendar Close Help Center (Escape)" "{ESC}" 500)
+            [void](Send-PhysicalKey "Calendar Profile Check" "Ctrl+Shift+F12" 700 "Calendar")
+            [void](Send-PhysicalKey "Calendar New Event (Ctrl+N)" "Ctrl+N" 900)
+            [void](Send-PhysicalKey "Calendar Untouched Smart Escape" "Escape" 700)
+            [void](Send-PhysicalKey "Calendar Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 800 "Help Center")
+            [void](Send-PhysicalKey "Calendar Close Help Center (Escape)" "Escape" 500)
         } else {
             Add-Fail "Google Calendar window not open"
         }
@@ -243,13 +271,14 @@ try {
 
     if ($IncludeContacts) {
         Write-Host "`n=== Google Contacts Non-Destructive Live Smoke Tests ==="
+        [void](Select-ChromeTabByPattern 'Google Contacts')
         $conAct = Invoke-Bridge 'activate_window' @{ titlePattern = 'Google Contacts'; waitMs = 800 }
         if ($conAct.ok) {
-            [void](Send-PhysicalKey "Contacts Profile Check" "^+{F12}" 700 "Contacts")
-            [void](Send-PhysicalKey "Contacts DownArrow" "{DOWN}" 500)
-            [void](Send-PhysicalKey "Contacts UpArrow" "{UP}" 500)
-            [void](Send-PhysicalKey "Contacts Help Center (Alt+Shift+F1)" "+%{F1}" 800 "Help Center")
-            [void](Send-PhysicalKey "Contacts Close Help Center (Escape)" "{ESC}" 500)
+            [void](Send-PhysicalKey "Contacts Profile Check" "Ctrl+Shift+F12" 700 "Contacts")
+            [void](Send-PhysicalKey "Contacts DownArrow" "Down" 500)
+            [void](Send-PhysicalKey "Contacts UpArrow" "Up" 500)
+            [void](Send-PhysicalKey "Contacts Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 800 "Help Center")
+            [void](Send-PhysicalKey "Contacts Close Help Center (Escape)" "Escape" 500)
         } else {
             Add-Fail "Google Contacts window not open"
         }
@@ -257,13 +286,14 @@ try {
 
     if ($IncludeChat) {
         Write-Host "`n=== Google Chat Non-Destructive Live Smoke Tests ==="
+        [void](Select-ChromeTabByPattern 'Google Chat|Chat -')
         $chatAct = Invoke-Bridge 'activate_window' @{ titlePattern = 'Google Chat|Chat -'; waitMs = 800 }
         if ($chatAct.ok) {
-            [void](Send-PhysicalKey "Chat Profile Check" "^+{F12}" 700 "Chat")
-            [void](Send-PhysicalKey "Chat DownArrow" "{DOWN}" 500)
-            [void](Send-PhysicalKey "Chat UpArrow" "{UP}" 500)
-            [void](Send-PhysicalKey "Chat Help Center (Alt+Shift+F1)" "+%{F1}" 800 "Help Center")
-            [void](Send-PhysicalKey "Chat Close Help Center (Escape)" "{ESC}" 500)
+            [void](Send-PhysicalKey "Chat Profile Check" "Ctrl+Shift+F12" 700 "Chat")
+            [void](Send-PhysicalKey "Chat DownArrow" "Down" 500)
+            [void](Send-PhysicalKey "Chat UpArrow" "Up" 500)
+            [void](Send-PhysicalKey "Chat Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 800 "Help Center")
+            [void](Send-PhysicalKey "Chat Close Help Center (Escape)" "Escape" 500)
         } else {
             Add-Fail "Google Chat window not open"
         }
