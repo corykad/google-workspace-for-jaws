@@ -39,11 +39,12 @@ Name: "gmail"; Description: "Gmail for JAWS (mail.google.com)"; Types: full comp
 Name: "calendar"; Description: "Google Calendar for JAWS (calendar.google.com)"; Types: full compact custom
 Name: "contacts"; Description: "Google Contacts for JAWS (contacts.google.com)"; Types: full compact custom
 Name: "chat"; Description: "Google Chat and Spaces for JAWS (chat.google.com)"; Types: full compact custom
+Name: "drive"; Description: "Google Drive for JAWS (drive.google.com, Windows Explorer style)"; Types: full compact custom
 Name: "launcher"; Description: "Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G from anywhere in Windows)"; Types: full custom
-Name: "webshortcuts"; Description: "Start Menu web shortcuts for Gmail, Calendar, Contacts, and Chat"; Types: full custom
+Name: "webshortcuts"; Description: "Start Menu web shortcuts for Gmail, Calendar, Contacts, Chat, and Drive"; Types: full custom
 
 [Tasks]
-Name: "desktopicon"; Description: "Create Desktop web shortcuts for Gmail, Calendar, Contacts, and Chat"; Components: webshortcuts; Flags: unchecked
+Name: "desktopicon"; Description: "Create Desktop web shortcuts for Gmail, Calendar, Contacts, Chat, and Drive"; Components: webshortcuts; Flags: unchecked
 
 [Files]
 Source: "Prebuilt\JAWS-2026\*"; DestDir: "{app}\Prebuilt\JAWS-2026"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
@@ -52,6 +53,7 @@ Source: "..\SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: 
 Source: "..\CALENDAR_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: calendar
 Source: "..\CONTACTS_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: contacts
 Source: "..\CHAT_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: chat
+Source: "..\DRIVE_SHORTCUTS.txt"; DestDir: "{app}"; Flags: ignoreversion; Components: drive
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\USER_GUIDE.html"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\QUICK_START.txt"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -64,14 +66,17 @@ Name: "{group}\Gmail Shortcuts Guide"; Filename: "{app}\SHORTCUTS.txt"; Componen
 Name: "{group}\Google Calendar Shortcuts Guide"; Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Components: calendar
 Name: "{group}\Google Contacts Shortcuts Guide"; Filename: "{app}\CONTACTS_SHORTCUTS.txt"; Components: contacts
 Name: "{group}\Google Chat Shortcuts Guide"; Filename: "{app}\CHAT_SHORTCUTS.txt"; Components: chat
+Name: "{group}\Google Drive Shortcuts Guide"; Filename: "{app}\DRIVE_SHORTCUTS.txt"; Components: drive
 Name: "{group}\Open Gmail"; Filename: "https://mail.google.com"; Components: webshortcuts
 Name: "{group}\Open Google Calendar"; Filename: "https://calendar.google.com"; Components: webshortcuts
 Name: "{group}\Open Google Contacts"; Filename: "https://contacts.google.com"; Components: webshortcuts
 Name: "{group}\Open Google Chat"; Filename: "https://chat.google.com"; Components: webshortcuts
+Name: "{group}\Open Google Drive"; Filename: "https://drive.google.com"; Components: webshortcuts
 Name: "{userdesktop}\Gmail"; Filename: "https://mail.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{userdesktop}\Google Calendar"; Filename: "https://calendar.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{userdesktop}\Google Contacts"; Filename: "https://contacts.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{userdesktop}\Google Chat"; Filename: "https://chat.google.com"; Components: webshortcuts; Tasks: desktopicon
+Name: "{userdesktop}\Google Drive"; Filename: "https://drive.google.com"; Components: webshortcuts; Tasks: desktopicon
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 
 [UninstallDelete]
@@ -83,6 +88,7 @@ Filename: "{app}\SHORTCUTS.txt"; Description: "View Gmail Keyboard Shortcuts Gui
 Filename: "{app}\CALENDAR_SHORTCUTS.txt"; Description: "View Google Calendar Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: calendar
 Filename: "{app}\CONTACTS_SHORTCUTS.txt"; Description: "View Google Contacts Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: contacts
 Filename: "{app}\CHAT_SHORTCUTS.txt"; Description: "View Google Chat Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: chat
+Filename: "{app}\DRIVE_SHORTCUTS.txt"; Description: "View Google Drive Keyboard Shortcuts Guide"; Flags: postinstall shellexec skipifsilent unchecked; Components: drive
 
 [Code]
 var
@@ -166,7 +172,7 @@ end;
 
 function NeedsJawsScripts(): Boolean;
 begin
-  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts') or WizardIsComponentSelected('chat') or WizardIsComponentSelected('launcher');
+  Result := WizardIsComponentSelected('gmail') or WizardIsComponentSelected('calendar') or WizardIsComponentSelected('contacts') or WizardIsComponentSelected('chat') or WizardIsComponentSelected('drive') or WizardIsComponentSelected('launcher');
 end;
 
 function InitializeSetup(): Boolean;
@@ -255,6 +261,8 @@ begin
     S := S + Space + 'Google Contacts for JAWS (contacts.google.com)' + NewLine;
   if WizardIsComponentSelected('chat') then
     S := S + Space + 'Google Chat and Spaces for JAWS (chat.google.com)' + NewLine;
+  if WizardIsComponentSelected('drive') then
+    S := S + Space + 'Google Drive for JAWS (drive.google.com)' + NewLine;
   if WizardIsComponentSelected('launcher') then
     S := S + Space + 'Global JAWS Workspace Launcher (Ctrl+Alt+Shift+G)' + NewLine;
   if WizardIsComponentSelected('webshortcuts') then
@@ -726,6 +734,13 @@ begin
     Files[1] := 'chat.google.com.jkm';
     Files[2] := 'chat.google.com.jss';
   end
+  else if Component = 'Drive' then
+  begin
+    SetArrayLength(Files, 3);
+    Files[0] := 'drive.google.com.jsb';
+    Files[1] := 'drive.google.com.jkm';
+    Files[2] := 'drive.google.com.jss';
+  end
   else
     SetArrayLength(Files, 0);
 end;
@@ -910,6 +925,11 @@ begin
           InstallComponentPair('Chat', DetectedVersions[I]);
           RememberPair(PreviousPairs, 'Chat', DetectedVersions[I]);
         end;
+        if WizardIsComponentSelected('drive') then
+        begin
+          InstallComponentPair('Drive', DetectedVersions[I]);
+          RememberPair(PreviousPairs, 'Drive', DetectedVersions[I]);
+        end;
         if WizardIsComponentSelected('launcher') then
         begin
           InstallLauncherForVersion(DetectedVersions[I]);
@@ -958,6 +978,7 @@ begin
       RestorePairs('Calendar', Pairs, Failed);
       RestorePairs('Contacts', Pairs, Failed);
       RestorePairs('Chat', Pairs, Failed);
+      RestorePairs('Drive', Pairs, Failed);
       if Failed = '' then DeleteFile(PairManifest())
       else SaveStringToFile(PairManifest(), Failed, False);
     end;

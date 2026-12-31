@@ -8,7 +8,7 @@ param(
     [switch] $Calendar,
     [switch] $Drive,
     [switch] $Contacts,
-    [switch] $Tasks
+    [switch] $Chat
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,7 +17,7 @@ $gmailUrl    = 'https://mail.google.com'
 $calendarUrl = 'https://calendar.google.com'
 $driveUrl    = 'https://drive.google.com'
 $contactsUrl = 'https://contacts.google.com'
-$tasksUrl    = 'https://tasks.google.com'
+$chatUrl     = 'https://chat.google.com'
 $stopEventName = 'Local\GoogleWorkspaceForJAWS_StopListener'
 $listenerMutexName = 'Local\GoogleWorkspaceForJAWS_HotkeyListener'
 $settingsPath  = Join-Path $env:LOCALAPPDATA 'GoogleWorkspaceForJAWS\launcher-settings.json'
@@ -27,7 +27,7 @@ $appEntries = @(
     [pscustomobject]@{ Key = 'Calendar'; Label = 'Google Calendar - C';    Url = $calendarUrl; TabPatterns = @('Google Calendar') },
     [pscustomobject]@{ Key = 'Drive';    Label = 'Google Drive - D';       Url = $driveUrl;    TabPatterns = @('Google Drive') },
     [pscustomobject]@{ Key = 'Contacts'; Label = 'Google Contacts - O';    Url = $contactsUrl; TabPatterns = @('Google Contacts') },
-    [pscustomobject]@{ Key = 'Tasks';    Label = 'Google Tasks - T';       Url = $tasksUrl;    TabPatterns = @('Google Tasks') }
+    [pscustomobject]@{ Key = 'Chat';     Label = 'Google Chat - H';        Url = $chatUrl;     TabPatterns = @('Google Chat', 'Chat -') }
 )
 
 function Get-LauncherSettings {
@@ -276,7 +276,7 @@ if ($Mail)     { Invoke-LaunchTarget $gmailUrl    $appEntries[0].TabPatterns; re
 if ($Calendar) { Invoke-LaunchTarget $calendarUrl $appEntries[1].TabPatterns; return }
 if ($Drive)    { Invoke-LaunchTarget $driveUrl    $appEntries[2].TabPatterns; return }
 if ($Contacts) { Invoke-LaunchTarget $contactsUrl $appEntries[3].TabPatterns; return }
-if ($Tasks)    { Invoke-LaunchTarget $tasksUrl    $appEntries[4].TabPatterns; return }
+if ($Chat)     { Invoke-LaunchTarget $chatUrl     $appEntries[4].TabPatterns; return }
 
 function Show-ProfileOptionsDialog([System.Windows.Forms.IWin32Window] $Owner) {
     $profiles = Get-ChromeProfiles
@@ -594,7 +594,7 @@ Launcher keys:
 - C or 2: Open or switch to Google Calendar.
 - D or 3: Open or switch to Google Drive.
 - O or 4: Open or switch to Google Contacts.
-- T or 5: Open or switch to Google Tasks.
+- H or 5: Open or switch to Google Chat.
 - U: Open Check for Updates.
 - P: Choose your preferred Chrome Profile and tab-reuse setting.
 - F1: Open this Help window.
@@ -900,7 +900,7 @@ function Show-LauncherDialog {
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'Google Workspace Launcher'
     $form.AccessibleName = 'Google Workspace Launcher'
-    $form.AccessibleDescription = 'Choose Gmail, Google Calendar, Drive, Contacts, or Tasks.'
+    $form.AccessibleDescription = 'Choose Gmail, Google Calendar, Drive, Contacts, or Chat.'
     $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $form.MaximizeBox = $false
@@ -913,7 +913,7 @@ function Show-LauncherDialog {
     $form.ClientSize = New-Object System.Drawing.Size(616, 286)
 
     $promptLabel = New-Object System.Windows.Forms.Label
-    $promptLabel.Text = "Choose a Google Workspace app (switches to an open tab if found).`r`nM=Mail, C=Calendar, D=Drive, O=Contacts, T=Tasks, U=Updates, P=Profile, F1=Help:"
+    $promptLabel.Text = "Choose a Google Workspace app (switches to an open tab if found).`r`nM=Mail, C=Calendar, D=Drive, O=Contacts, H=Chat, U=Updates, P=Profile, F1=Help:"
     $promptLabel.Location = New-Object System.Drawing.Point(16, 14)
     $promptLabel.Size = New-Object System.Drawing.Size(584, 36)
     $promptLabel.TabIndex = 0
@@ -1054,7 +1054,7 @@ function Show-LauncherDialog {
             $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[2]
         } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::O, [System.Windows.Forms.Keys]::D4, [System.Windows.Forms.Keys]::NumPad4) {
             $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[3]
-        } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::T, [System.Windows.Forms.Keys]::D5, [System.Windows.Forms.Keys]::NumPad5) {
+        } elseif ($e.KeyCode -in [System.Windows.Forms.Keys]::H, [System.Windows.Forms.Keys]::D5, [System.Windows.Forms.Keys]::NumPad5) {
             $e.Handled = $true; $e.SuppressKeyPress = $true; & $launchEntry $appEntries[4]
         } elseif ($e.KeyCode -eq [System.Windows.Forms.Keys]::U) {
             $e.Handled = $true; $e.SuppressKeyPress = $true; Show-UpdateDialog $form

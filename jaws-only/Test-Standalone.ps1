@@ -777,6 +777,12 @@ try {
     foreach ($name in @('GchatCore.jss', 'GchatActions.jss', 'GchatHelp.jss', 'chat.google.com.jkm')) {
         Copy-Item -LiteralPath (Join-Path $chatDir $name) -Destination $pkgChat
     }
+    $driveDir = Join-Path $PSScriptRoot 'drive'
+    $pkgDrive = Join-Path $package 'drive'
+    New-Item -ItemType Directory -Path $pkgDrive -Force | Out-Null
+    foreach ($name in @('GdriveCore.jss', 'GdriveActions.jss', 'GdriveHelp.jss', 'drive.google.com.jkm')) {
+        Copy-Item -LiteralPath (Join-Path $driveDir $name) -Destination $pkgDrive
+    }
     $installer = Join-Path $package 'Manage-GmailStandalone.ps1'
     $receiptName = if ($primaryJawsVer -eq '2027') { 'active.json' } else { "active-$primaryJawsVer-enu.json" }
     $receipt = Join-Path $env:LOCALAPPDATA "GmailForJAWS/Standalone/$receiptName"
@@ -941,7 +947,7 @@ public static class GwlTestWinMsg {
         @{ Label = 'C hotkey'; Keys = @(0x43); Expected = 'https://calendar.google.com' },
         @{ Label = 'D hotkey (Drive)'; Keys = @(0x44); Expected = 'https://drive.google.com' },
         @{ Label = 'O hotkey (Contacts)'; Keys = @(0x4F); Expected = 'https://contacts.google.com' },
-        @{ Label = 'T hotkey (Tasks)'; Keys = @(0x54); Expected = 'https://tasks.google.com' },
+        @{ Label = 'H hotkey (Chat)'; Keys = @(0x48); Expected = 'https://chat.google.com' },
         @{ Label = 'Down + Enter'; Keys = @(0x28, 0x0D); Expected = 'https://calendar.google.com' },
         @{ Label = 'Escape cancel'; Keys = @(0x1B); Expected = '' }
     )
@@ -1277,7 +1283,8 @@ foreach ($bugTapCheck in @(
     @('GmailStandalone.jss', 'GfjOpenBugSnapshotDialog'),
     @('calendar\GcalCore.jss', 'GcalOpenBugSnapshotDialog'),
     @('contacts\GconCore.jss', 'GconOpenBugSnapshotDialog'),
-    @('chat\GchatCore.jss', 'GchatOpenBugSnapshotDialog')
+    @('chat\GchatCore.jss', 'GchatOpenBugSnapshotDialog'),
+    @('drive\GdriveCore.jss', 'GdriveOpenBugSnapshotDialog')
 )) {
     $btRaw = Get-Content -LiteralPath (Join-Path $PSScriptRoot $bugTapCheck[0]) -Raw
     Assert-Equal ($btRaw.Contains('ScheduleFunction("' + $bugTapCheck[1] + '", 4)') -and $btRaw.Contains('8. Turn ON Flight Recorder')) $true "$($bugTapCheck[0]) defers bug snapshot dialog for clean double-tap toggle and includes menu toggle"

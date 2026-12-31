@@ -57,7 +57,8 @@ try {
         'myExtensions.jss', 'myExtensions.jsb',
         'calendar.google.com.jsb', 'calendar.google.com.jss', 'calendar.google.com.jkm',
         'contacts.google.com.jsb', 'contacts.google.com.jss', 'contacts.google.com.jkm',
-        'chat.google.com.jsb', 'chat.google.com.jss', 'chat.google.com.jkm'
+        'chat.google.com.jsb', 'chat.google.com.jss', 'chat.google.com.jkm',
+        'drive.google.com.jsb', 'drive.google.com.jss', 'drive.google.com.jkm'
     )
     foreach ($ver in @('2026', '2027')) {
         $compPath = Join-Path $env:ProgramFiles "Freedom Scientific\JAWS\$ver\scompile.exe"
@@ -96,7 +97,7 @@ try {
 
     # Build zero-PowerShell Portable ZIP (prebuilt JAWS 2026 & 2027 binaries + docs only; zero .ps1 or .cmd scripts).
     Write-Output 'Building zero-PowerShell portable ZIP package...'
-    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'CHAT_SHORTCUTS.txt', 'README.md')) {
+    foreach ($f in @('PORTABLE_INSTALL.txt', 'SHORTCUTS.txt', 'CALENDAR_SHORTCUTS.txt', 'CONTACTS_SHORTCUTS.txt', 'CHAT_SHORTCUTS.txt', 'DRIVE_SHORTCUTS.txt', 'README.md')) {
         Copy-Item -LiteralPath (Join-Path $jawsOnlyDir $f) -Destination (Join-Path $pkgDir $f) -Force
     }
     foreach ($df in @('USER_GUIDE.html', 'QUICK_START.txt', 'commands.json')) {

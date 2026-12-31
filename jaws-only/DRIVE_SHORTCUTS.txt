@@ -1,0 +1,41 @@
+Google Drive for JAWS 1.5.0-dev.1 - Keyboard Shortcuts (Windows Explorer Style)
+================================================================================
+
+Browsing & Navigation (Virtual PC Cursor automatically OFF in file list)
+- Up / Down / Home / End / PageUp / PageDown: Move through files and folders
+- Enter: Open focused folder or preview/open focused file
+- Backspace or Alt+Left Arrow: Go up one folder / Back
+- Alt+Shift+G: Focus the main File List
+- Alt+Shift+B: Focus the Folders and views sidebar
+- Alt+0: Announce current folder location (double-tap to copy)
+- Control+E: Jump to Search Drive
+
+Instant View Jumps (Zero Layered Chords)
+- Alt+1: My Drive
+- Alt+2: Shared with me
+- Alt+3: Recent
+- Alt+4: Starred
+- Alt+5: Trash
+- Alt+6: Shared drives (or Home)
+
+Windows-Explorer File Actions
+- F2: Rename focused file or folder
+- Control+Shift+N: Create a New Folder
+- Delete: Move selected item(s) to Trash (confirms in Trash)
+- Control+C / Control+X / Control+V: Copy / Cut / Paste files and folders
+- Control+A / Space / Shift+Arrows: Select all or multiple items
+- Control+Shift+S: Share focused item
+- Control+Shift+D: Download focused file
+- Alt+Shift+C: Copy link
+- Alt+Shift+U: Upload file
+- Alt+Shift+F: Upload folder
+- Alt+Enter: Toggle File/Folder Details & Info
+- Shift+F10 or Applications key: Open Drive context menu
+
+Help, Launcher & Diagnostics
+- JAWS Key+H: Keyboard Command Reference
+- Alt+Shift+F1: Google Drive Help Center
+- Alt+Shift+L: Suspend or resume Google Drive scripts
+- Control+Alt+Shift+G: Google Workspace Launcher
+- Control+Alt+Shift+D: Send Bug Report (double-tap toggles Flight Recorder)
+- Control+Shift+F12: Profile and diagnostic check

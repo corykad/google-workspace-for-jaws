@@ -598,7 +598,6 @@ var string items =
 	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
 	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
 	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
-	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
 	"Chat (Google Chat and Spaces)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
 	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
@@ -626,14 +625,12 @@ elif choice == 3
 elif choice == 4
 	GfjOpenUrlOrFile("https://drive.google.com")
 elif choice == 5
-	GfjOpenUrlOrFile("https://tasks.google.com")
-elif choice == 6
 	GfjOpenUrlOrFile("https://chat.google.com")
-elif choice == 7
+elif choice == 6
 	GfjCheckForUpdates()
-elif choice == 8
+elif choice == 7
 	GfjOpenUserGuide()
-elif choice == 9
+elif choice == 8
 	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
 		Say("Flight recorder disabled.", ot_screen_message)
@@ -641,7 +638,7 @@ elif choice == 9
 		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
 		Say("Flight recorder enabled. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
 	endIf
-elif choice == 10
+elif choice == 9
 	GfjSendBugReportDialog("WorkspaceLauncher", "1.4.12", "launcher", "fr=" + IntToString(frOn), "vpc=" + IntToString(IsVirtualPCCursor()))
 endIf
 EndScript

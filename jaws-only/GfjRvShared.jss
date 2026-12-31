@@ -1146,7 +1146,6 @@ var string items =
 	"Calendar (Google Calendar)" + LIST_ITEM_SEPARATOR +
 	"Contacts (Google Contacts)" + LIST_ITEM_SEPARATOR +
 	"Drive (Google Drive)" + LIST_ITEM_SEPARATOR +
-	"Tasks (Google Tasks)" + LIST_ITEM_SEPARATOR +
 	"Chat (Google Chat and Spaces)" + LIST_ITEM_SEPARATOR +
 	"Updates - Check for Updates (GitHub)" + LIST_ITEM_SEPARATOR +
 	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
@@ -1174,19 +1173,17 @@ elif choice == 3
 elif choice == 4
 	GfjGlobalOpenTarget("https://drive.google.com")
 elif choice == 5
-	GfjGlobalOpenTarget("https://tasks.google.com")
-elif choice == 6
 	GfjGlobalOpenTarget("https://chat.google.com")
-elif choice == 7
+elif choice == 6
 	GfjGlobalCheckForUpdates()
-elif choice == 8
+elif choice == 7
 	var string guide = GetEnvironmentVariable("LOCALAPPDATA") + "\\GoogleWorkspaceForJAWS\\App\\docs\\USER_GUIDE.html"
 	if FileExists(guide)
 		GfjGlobalOpenTarget(guide)
 	else
 		GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws")
 	endIf
-elif choice == 9
+elif choice == 8
 	if frOn
 		IniWriteInteger("Diagnostics", "FlightRecorder", 0, "GmailForJAWS.ini", true)
 		Say("Flight recorder disabled. Restart JAWS or switch tabs to apply.", ot_screen_message)
@@ -1194,7 +1191,7 @@ elif choice == 9
 		IniWriteInteger("Diagnostics", "FlightRecorder", 1, "GmailForJAWS.ini", true)
 		Say("Flight recorder enabled. Logs save to LocalAppData GmailForJAWS flight-recorder.log. Press Control+Alt+Shift+D anytime to mark a bug snapshot.", ot_screen_message)
 	endIf
-elif choice == 10
+elif choice == 9
 	GfjSendBugReportDialog("WorkspaceLauncher", gfjGlobalVersion, "launcher", "fr=" + IntToString(frOn), "vpc=" + IntToString(IsVirtualPCCursor()))
 endIf
 EndScript

@@ -29,7 +29,7 @@ string function GfjBugCollectJsbMeta()
 var object fso = CreateObject("Scripting.FileSystemObject")
 if !fso return "unavailable" endIf
 var string dir = GetJAWSSettingsDirectory()
-var string names = "Gmail.jsb|calendar.google.com.jsb|contacts.google.com.jsb|chat.google.com.jsb|myExtensions.jsb"
+var string names = "Gmail.jsb|calendar.google.com.jsb|contacts.google.com.jsb|chat.google.com.jsb|drive.google.com.jsb|myExtensions.jsb"
 var string out = cscNull
 var int count = StringSegmentCount(names, "|")
 var int i = 1
