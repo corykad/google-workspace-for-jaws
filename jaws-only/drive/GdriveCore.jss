@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0-dev.2 - Core navigation, UIA helpers & Flight Recorder
+; Google Drive for JAWS 1.5.0-dev.3 - Core navigation, UIA helpers & Flight Recorder
 ; Windows-Explorer-style navigation with zero layered commands.
 ; 100% pure JAWS script-only deployment (Chrome / Edge, JAWS 2024-2027).
 
@@ -16,7 +16,7 @@ prototype string function GdriveBuildHotKeyHelpHtml()
 prototype void function GdriveShowHtmlHelp(string title, string htmlBody)
 
 const
-	gdriveVersion = "1.5.0-dev.2",
+	gdriveVersion = "1.5.0-dev.3",
 	gdriveIniFile = "GmailForJAWS.ini"
 
 globals
@@ -26,6 +26,7 @@ globals
 	int giGdriveVpcOffPasses,
 	int giGdriveFocusTimer,
 	int giGdriveFocusGen,
+	int giGdriveScheduledGen,
 	int giGdriveFocusOriginTab,
 	handle ghGdriveFocusOriginWin,
 	handle ghGdriveFocusOriginDoc,
@@ -259,25 +260,31 @@ endIf
 return false
 EndFunction
 
+void function GdriveClearDeletePending()
+gbGdriveDeletePending = false
+gsGdriveLastDeletedSig = cscNull
+EndFunction
+
 void function GdriveCancelFocusTimer()
 if giGdriveFocusTimer
 	UnScheduleFunction(giGdriveFocusTimer)
 	giGdriveFocusTimer = 0
 endIf
 giGdriveFocusGen = giGdriveFocusGen + 1
+giGdriveScheduledGen = 0
 giGdriveFocusOriginTab = 0
 ghGdriveFocusOriginWin = Null()
 ghGdriveFocusOriginDoc = Null()
 gsGdriveFocusOriginPath = cscNull
 gbGdriveFocusOnlyIfNotOnRow = false
 gbGdriveFocusRequireSamePath = false
-gbGdriveDeletePending = false
 EndFunction
 
 void function GdriveScheduleListFocus(int delayTenths, int onlyIfNotOnRow, int requireSamePath)
 GdriveCancelFocusTimer()
 if gbGdriveSuspended || !GdriveInDrive() return endIf
 giGdriveFocusGen = giGdriveFocusGen + 1
+giGdriveScheduledGen = giGdriveFocusGen
 giGdriveFocusOriginTab = GetTabID()
 ghGdriveFocusOriginWin = GetAppMainWindow(GetFocus())
 ghGdriveFocusOriginDoc = GetFocus()
@@ -313,20 +320,44 @@ var string aid = el.automationId
 return IntToString(GetTabID()) + "|" + StringLower(GetDocumentPath()) + "|" + aid + "|" + nm
 EndFunction
 
-int function GdriveCountSelectedItems()
+string function GdriveGetSelectionSignature(int ByRef outCount)
+outCount = 0 - 1
 var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
-if !uia return 0 endIf
+if !uia return cscNull endIf
 var object doc = GdriveGetDocElement()
-if !doc return 0 endIf
+if !doc return cscNull endIf
 var object gridCond = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataGridControlTypeId)
 var object grid = doc.FindFirst(TreeScope_Descendants, gridCond)
-if !grid return 0 endIf
+if !grid return cscNull endIf
 var object rowCond = uia.CreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_DataItemControlTypeId)
 var object selCond = uia.CreateBoolPropertyCondition(UIA_SelectionItemIsSelectedPropertyId, true)
 var object bothCond = uia.CreateAndCondition(rowCond, selCond)
 var object selRows = grid.FindAll(TreeScope_Descendants, bothCond)
-if !selRows return 0 endIf
-return selRows.count
+if !selRows
+	outCount = 0
+	return cscNull
+endIf
+outCount = selRows.count
+if outCount <= 0 return cscNull endIf
+var string sig = IntToString(GetTabID()) + "|" + StringLower(GetDocumentPath()) + "|" + IntToString(outCount)
+var int i = 0
+var int cap = outCount
+if cap > 12 cap = 12 endIf
+while i < cap
+	var object sr = selRows(i)
+	if sr
+		sig = sig + "|" + sr.automationId + ":" + StringTrimLeadingAndTrailingBlanks(sr.name)
+	endIf
+	i = i + 1
+endWhile
+return sig
+EndFunction
+
+int function GdriveCountSelectedItems()
+var int cnt = 0
+GdriveGetSelectionSignature(cnt)
+if cnt < 0 return 0 endIf
+return cnt
 EndFunction
 
 string function GdriveGetFocusedItemName()
@@ -596,7 +627,9 @@ return false
 EndFunction
 
 void function GdriveFocusTimerCallback()
-var int expGen = giGdriveFocusGen
+if !giGdriveScheduledGen || giGdriveScheduledGen != giGdriveFocusGen
+	return
+endIf
 var int expTab = giGdriveFocusOriginTab
 var handle expWin = ghGdriveFocusOriginWin
 var handle expDoc = ghGdriveFocusOriginDoc
@@ -730,6 +763,7 @@ if giGdriveVpcOffTimer
 endIf
 giGdriveVpcOffPasses = 0
 GdriveCancelFocusTimer()
+GdriveClearDeletePending()
 if giGdriveBugDlgTimer
 	UnScheduleFunction(giGdriveBugDlgTimer)
 	giGdriveBugDlgTimer = 0
@@ -753,9 +787,8 @@ if giGdriveFocusTimer
 endIf
 if gbGdriveDeletePending
 	var string curSig = GdriveGetFocusedItemSignature()
-	if !StringIsBlank(curSig) && curSig != gsGdriveLastDeletedSig
-		gbGdriveDeletePending = false
-		gsGdriveLastDeletedSig = cscNull
+	if !GdriveInDrive() || (giGdriveFocusOriginTab && GetTabID() != giGdriveFocusOriginTab) || (!StringIsBlank(curSig) && curSig != gsGdriveLastDeletedSig)
+		GdriveClearDeletePending()
 	endIf
 endIf
 if !gbGdriveSuspended && GdriveInDrive() && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer() && !InHJDialog() && !gbGdriveHelpViewerActive

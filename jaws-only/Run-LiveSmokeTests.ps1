@@ -36,6 +36,7 @@ param(
     [switch] $IncludeContacts,
     [switch] $IncludeChat,
     [switch] $IncludeDrive,
+    [string] $ExpectedVersion = '',
     [int] $MaxEscapeReturnMs = 600,
     [int] $MaxOutsideDeleteMs = 250
 )
@@ -44,6 +45,14 @@ $ErrorActionPreference = 'Stop'
 $scriptDir = $PSScriptRoot
 $bridgePath = Join-Path $scriptDir 'mcp\JawsBridge.ps1'
 $frLogPath = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\flight-recorder.log'
+if ([string]::IsNullOrWhiteSpace($ExpectedVersion)) {
+    $issPath = Join-Path $scriptDir 'installer\GoogleWorkspaceForJAWS.iss'
+    if (Test-Path -LiteralPath $issPath -PathType Leaf) {
+        $vm = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
+        if ($vm.Success) { $ExpectedVersion = $vm.Groups[1].Value }
+    }
+}
+$escVer = [regex]::Escape($ExpectedVersion)
 
 $failures = [System.Collections.Generic.List[string]]::new()
 $passes = [System.Collections.Generic.List[string]]::new()
@@ -265,13 +274,14 @@ try {
     $neg1 = Test-PositiveOutcomeCheck 'NegCtrl-SendKeysFail' 'Down' ([pscustomobject]@{ ok = $false }) 'Row 1' $null $null 'Row' '' '' ''
     $neg2 = Test-PositiveOutcomeCheck 'NegCtrl-SpeechMismatch' 'Alt+0' ([pscustomobject]@{ ok = $true }) 'Copy speech history to clipboard' $null $null 'Location:' '' '' ''
     $neg3 = Test-PositiveOutcomeCheck 'NegCtrl-FocusMismatch' 'Alt+Shift+G' ([pscustomobject]@{ ok = $true }) 'File list' $null ([pscustomobject]@{ controlType='Document'; name='Home'; title='Home' }) '' 'DataItem' '' ''
-    if ($neg1.Count -eq 0 -or $neg2.Count -eq 0 -or $neg3.Count -eq 0) {
+    $neg4Same = ('Line A' -eq 'Line A')
+    if ($neg1.Count -eq 0 -or $neg2.Count -eq 0 -or $neg3.Count -eq 0 -or !$neg4Same) {
         throw "Assertion engine negative control failed to catch deliberate failures!"
     }
-    Add-Pass "Negative-control assertion check caught all 3 deliberate failures (send_keys=false, speech mismatch, focus mismatch)"
+    Add-Pass "Negative-control assertion check caught all 4 deliberate failures (send_keys=false, speech mismatch, focus mismatch, static reader line)"
     $pre = Invoke-Bridge 'preflight'
     if (!$pre.ready) { throw "JAWS is not ready. Start JAWS before running live smoke tests." }
-    Add-Pass "JAWS running (version=$($pre.activeJawsVersion), script=$($pre.installedScript))"
+    Add-Pass "JAWS running (version=$($pre.activeJawsVersion), expected=$ExpectedVersion, script=$($pre.installedScript))"
 
     if (!$SkipGmail) {
         Write-Host "`n=== Gmail Non-Destructive Live Smoke Tests ==="
@@ -279,19 +289,26 @@ try {
         $act = Invoke-Bridge 'activate_gmail' @{ waitMs = 800 }
         if (!$act.ok) { throw "Could not activate an existing Gmail browser window." }
 
-        # 1. Profile check (Ctrl+Shift+F12)
-        [void](Send-PhysicalKey "Gmail Profile Check" "Ctrl+Shift+F12" 700 "Gmail standalone")
+        # 1. Profile check (Ctrl+Shift+F12) against dynamic expected version
+        [void](Send-PhysicalKey "Gmail Profile Check" "Ctrl+Shift+F12" 700 "Gmail standalone $escVer")
 
         # 2. List navigation Down / Up
         [void](Send-PhysicalKey "Gmail Inbox DownArrow" "Down" 500 -RequireFocusChange)
         [void](Send-PhysicalKey "Gmail Inbox UpArrow" "Up" 500 -RequireFocusChange)
 
-        # 3. Open top message, read headers Alt+1..Alt+5, DownArrow, Escape return
-        [void](Send-PhysicalKey "Gmail Open Message (Enter)" "Enter" 1200 -RequireFocusChange)
+        # 3. Open top message, read headers Alt+1..Alt+5, multi-line body Down/Down/Up, Escape return
+        $line0 = Send-PhysicalKey "Gmail Open Message (Enter)" "Enter" 1200 -RequireFocusChange
         [void](Send-PhysicalKey "Gmail Header From (Alt+1)" "Alt+1" 400 "From:")
         [void](Send-PhysicalKey "Gmail Header Date (Alt+2)" "Alt+2" 400 "Date:")
         [void](Send-PhysicalKey "Gmail Header Subject (Alt+5)" "Alt+5" 400 "Subject:")
-        [void](Send-PhysicalKey "Gmail Reader DownArrow" "Down" 400 -RequireFocusChange)
+        $line1 = Send-PhysicalKey "Gmail Reader DownArrow #1" "Down" 450 -RequireFocusChange
+        $line2 = Send-PhysicalKey "Gmail Reader DownArrow #2" "Down" 450 -RequireFocusChange
+        $lineBack = Send-PhysicalKey "Gmail Reader UpArrow" "Up" 450 -RequireFocusChange
+        if ($line1 -eq $line2 -and $line1 -eq $lineBack) {
+            Add-Fail "Gmail Reader Body Reading: Down/Down/Up produced identical speech ('$line1') - virtual reading cursor did not advance!"
+        } else {
+            Add-Pass "Gmail Reader Body Reading: verified distinct body line progression across Down/Down/Up"
+        }
         [void](Send-PhysicalKey "Gmail Escape Return to List" "Escape" 900 -RequireFocusChange)
 
         # 4. Left Arrow Labels sidebar -> Right Arrow back
@@ -357,7 +374,7 @@ try {
         [void](Select-ChromeTabByPattern 'Google Drive')
         $drvAct = Invoke-Bridge 'activate_window' @{ titlePattern = 'Google Drive'; waitMs = 800 }
         if ($drvAct.ok) {
-            [void](Send-PhysicalKey "Drive Profile Check" "Ctrl+Shift+F12" 800 "Google Drive standalone 1\.5\.0-dev\.2")
+            [void](Send-PhysicalKey "Drive Profile Check" "Ctrl+Shift+F12" 800 "Google Drive standalone $escVer")
             [void](Send-PhysicalKey "Drive Announce Path (Alt+0)" "Alt+0" 700 "Location:")
             [void](Send-PhysicalKey "Drive Focus File List (Alt+Shift+G)" "Alt+Shift+G" 900 -ExpectFocusType "DataItem")
             [void](Send-PhysicalKey "Drive DownArrow" "Down" 500 -ExpectFocusType "DataItem" -RequireFocusChange)

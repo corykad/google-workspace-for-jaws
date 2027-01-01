@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.5.0-dev.2",
+	gfjGlobalVersion = "1.5.0-dev.3",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -1055,6 +1055,26 @@ if !StringIsBlank(ver)
 	GfjGlobalPortableUpdate(ver)
 endIf
 EndScript
+
+int function GfjRestorePortableDriveMapping()
+if IniReadInteger("DrivePortableRollback", "Recorded", 0, "GmailForJAWS.ini") == 0
+	return false
+endIf
+var string curMap = StringTrimLeadingAndTrailingBlanks(IniReadString("Domains", "drive.google.com", cscNull, "ConfigNames.ini"))
+if StringCompare(curMap, "drive.google.com", false) != 0
+	; User customized drive.google.com after update; preserve user override and clear rollback record.
+	IniRemoveSection("DrivePortableRollback", "GmailForJAWS.ini", true)
+	return false
+endIf
+var string priorVal = StringTrimLeadingAndTrailingBlanks(IniReadString("DrivePortableRollback", "PriorValue", cscNull, "GmailForJAWS.ini"))
+if !StringIsBlank(priorVal)
+	IniWriteString("Domains", "drive.google.com", priorVal, "ConfigNames.ini", true)
+else
+	IniRemoveKey("Domains", "drive.google.com", "ConfigNames.ini", true)
+endIf
+IniRemoveSection("DrivePortableRollback", "GmailForJAWS.ini", true)
+return true
+EndFunction
 
 void function GfjGlobalCheckForUpdates()
 var string chan = StringLower(IniReadString("Updater", "Channel", "stable", "GmailForJAWS.ini"))

@@ -1,4 +1,4 @@
-; Google Chat & Spaces for JAWS 1.5.0-dev.2 - MSN/AIM-style actions, Alt+1..0 reader, unified switcher.
+; Google Chat & Spaces for JAWS 1.5.0-dev.3 - MSN/AIM-style actions, Alt+1..0 reader, unified switcher.
 
 int function GchatFocusComposeInput(optional int announce)
 if gbGchatSuspended || !GchatInChat() return false endIf

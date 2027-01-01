@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0-dev.2 - Windows-Explorer-style actions & commands
+; Google Drive for JAWS 1.5.0-dev.3 - Windows-Explorer-style actions & commands
 
 int function GdriveInvokeNewMenuOption(string optionText, string announceText)
 var object doc = GdriveGetDocElement()
@@ -406,12 +406,13 @@ endIf
 SpeechOn()
 if verified
 	if alreadySame
-		Say("Link already on clipboard.", ot_screen_message)
+		Say("Clipboard already contains a Google Drive link; could not confirm it changed to this item.", ot_screen_message)
 	else
 		Say("Link copied.", ot_screen_message)
 	endIf
 else
-	; Only restore plain text if clipboard had text originally AND was overwritten with non-Drive text.
+	; Note: JAWS native GetClipboardText/CopyToClipboard only supports plain text.
+	; Non-text clipboard content (prevClip blank) is never overwritten on failure.
 	if !StringIsBlank(prevClip)
 		var string curClip = GetClipboardText()
 		if curClip != prevClip
@@ -527,7 +528,12 @@ if GdriveCanNavigate()
 		return
 	endIf
 	var int originTab = GetTabID()
-	var int selCount = GdriveCountSelectedItems()
+	var int selCount = 0
+	var string selSigBefore = GdriveGetSelectionSignature(selCount)
+	if selCount < 0
+		Say("Could not verify selected items. Delete canceled.", ot_screen_message)
+		return
+	endIf
 	var int inTrash = GdriveIsTrashRoute()
 	if inTrash
 		var string trashPrompt = "Permanently delete \"" + itemName + "\" from Trash?"
@@ -539,8 +545,10 @@ if GdriveCanNavigate()
 			Say("Canceled.", ot_screen_message)
 			return
 		endIf
-		; Revalidate tab & target identity after confirmation dialog.
-		if GetTabID() != originTab || GdriveGetFocusedItemSignature() != itemSig
+		; Revalidate tab, focused item, AND complete selection set after confirmation dialog.
+		var int selCountAfter = 0
+		var string selSigAfter = GdriveGetSelectionSignature(selCountAfter)
+		if GetTabID() != originTab || GdriveGetFocusedItemSignature() != itemSig || selCountAfter != selCount || selSigAfter != selSigBefore
 			Say("Selection or tab changed. Permanent delete canceled.", ot_screen_message)
 			return
 		endIf
@@ -550,7 +558,9 @@ if GdriveCanNavigate()
 			Say("Canceled.", ot_screen_message)
 			return
 		endIf
-		if GetTabID() != originTab || GdriveGetFocusedItemSignature() != itemSig
+		var int selCountAfter2 = 0
+		var string selSigAfter2 = GdriveGetSelectionSignature(selCountAfter2)
+		if GetTabID() != originTab || GdriveGetFocusedItemSignature() != itemSig || selCountAfter2 != selCount || selSigAfter2 != selSigBefore
 			Say("Selection or tab changed. Delete canceled.", ot_screen_message)
 			return
 		endIf
@@ -578,6 +588,7 @@ if gbGdriveSuspended
 else
 	gbGdriveSuspended = true
 	GdriveCancelFocusTimer()
+	GdriveClearDeletePending()
 	if giGdriveVpcOffTimer
 		UnScheduleFunction(giGdriveVpcOffTimer)
 		giGdriveVpcOffTimer = 0
