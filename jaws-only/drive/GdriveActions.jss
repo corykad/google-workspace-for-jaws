@@ -290,6 +290,53 @@ endIf
 Say("Details button not found.", ot_screen_message)
 EndScript
 
+object function GdriveWaitAndFindMenuItem(object ByRef doc, string needle, int matchStartOnly)
+if !doc return Null() endIf
+var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
+if !miCond return Null() endIf
+var int attempt = 0
+while attempt < 8
+	; Wait until focus is inside the actual open Menu container so we never match a stale/background MenuItem
+	var object openMenu = Null()
+	var object foc = FSUIAGetFocusedElement()
+	var int h = 0
+	while foc && h < 5
+		if foc.controlType == UIA_MenuControlTypeId
+			openMenu = foc
+			h = 5
+		else
+			foc = FSUIAGetParentOfElement(foc)
+			h = h + 1
+		endIf
+	endWhile
+	if openMenu
+		var object items = openMenu.FindAll(TreeScope_Descendants, miCond)
+		if items && items.count > 0
+			var int i = 0
+			while i < items.count
+				var object mi = items(i)
+				if mi && !mi.isOffscreen
+					var string nm = StringTrimLeadingAndTrailingBlanks(mi.name)
+					if matchStartOnly
+						if StringStartsWith(StringLower(nm), StringLower(needle))
+							return mi
+						endIf
+					else
+						if StringContainsCaseInsensitive(nm, needle)
+							return mi
+						endIf
+					endIf
+				endIf
+				i = i + 1
+			endWhile
+		endIf
+	endIf
+	Delay(1)
+	attempt = attempt + 1
+endWhile
+return Null()
+EndFunction
+
 Script GdriveCopyLink ()
 GdriveFrBread("Ctrl+Shift+L")
 if !GdriveCanNavigate()
@@ -305,49 +352,29 @@ var string prevClip = GetClipboardText()
 GdriveSilentlyToggleVPC(0)
 SpeechOff()
 TypeKey("Shift+F10")
-Delay(3)
+Delay(2)
 var int triggered = false
 var object doc = GdriveGetDocElement()
 if doc
-	var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
-	var object items = doc.FindAll(TreeScope_Descendants, miCond)
-	if items && items.count > 0
-		var object shareItem = Null()
-		var int i = 0
-		while i < items.count
-			var object mi = items(i)
-			if mi
-				if StringContainsCaseInsensitive(mi.name, "Copy link")
-					mi.SetFocus()
-					Delay(1)
-					TypeKey("Enter")
-					triggered = true
-					i = items.count
-				elif !shareItem && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(mi.name)), "share")
-					shareItem = mi
-				endIf
-			endIf
-			i = i + 1
-		endWhile
-		if !triggered && shareItem
+	var object directItem = GdriveWaitAndFindMenuItem(doc, "Copy link", false)
+	if directItem
+		directItem.SetFocus()
+		Delay(1)
+		TypeKey("Enter")
+		triggered = true
+	else
+		var object shareItem = GdriveWaitAndFindMenuItem(doc, "share", true)
+		if shareItem
 			shareItem.SetFocus()
 			Delay(1)
 			TypeKey("RightArrow")
-			Delay(3)
-			var object subItems = doc.FindAll(TreeScope_Descendants, miCond)
-			if subItems && subItems.count > 0
-				var int j = 0
-				while j < subItems.count
-					var object smi = subItems(j)
-					if smi && StringContainsCaseInsensitive(smi.name, "Copy link")
-						smi.SetFocus()
-						Delay(1)
-						TypeKey("Enter")
-						triggered = true
-						j = subItems.count
-					endIf
-					j = j + 1
-				endWhile
+			Delay(2)
+			var object subItem = GdriveWaitAndFindMenuItem(doc, "Copy link", false)
+			if subItem
+				subItem.SetFocus()
+				Delay(1)
+				TypeKey("Enter")
+				triggered = true
 			endIf
 		endIf
 	endIf
@@ -413,26 +440,20 @@ endIf
 GdriveSilentlyToggleVPC(0)
 SpeechOff()
 TypeKey("Shift+F10")
-Delay(3)
+Delay(2)
 var int started = false
 var object doc = GdriveGetDocElement()
 if doc
-	var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
-	var object items = doc.FindAll(TreeScope_Descendants, miCond)
-	if items && items.count > 0
-		var int i = 0
-		while i < items.count
-			var object mi = items(i)
-			if mi && StringContainsCaseInsensitive(mi.name, "Download")
-				mi.SetFocus()
-				Delay(1)
-				TypeKey("Enter")
-				Delay(2)
-				started = true
-				i = items.count
-			endIf
-			i = i + 1
-		endWhile
+	var object dlItem = GdriveWaitAndFindMenuItem(doc, "Download", false)
+	if dlItem
+		dlItem.SetFocus()
+		Delay(1)
+		var object foc = FSUIAGetFocusedElement()
+		if foc && StringContainsCaseInsensitive(foc.name, "Download")
+			TypeKey("Enter")
+			Delay(2)
+			started = true
+		endIf
 	endIf
 endIf
 if !started

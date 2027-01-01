@@ -12,10 +12,10 @@
   - **Google Drive `1.5.0-dev.2`:** **21/21 PASS** (`RELEASE GATE: PASSED`) + extended live checks (`Insert+F1` Context Help, `Alt+Shift+B` Sidebar, `Alt+6`, `Alt+Shift+L` Suspend/Resume, `Alt+D` Address Bar isolation).
   - **Calendar & Contacts:** **10/10 PASS** each on `1.5.0-dev.1` (zero Calendar/Contacts source changes between `1.5.0-dev.1` and `1.5.0-dev.2`).
   - **Google Chat:** Offline compile + static/drift checks PASS on `1.5.0-dev.2`; live Chat smoke awaiting a signed-in Chat tab.
-- **`DRIVE_TEST_MATRIX.csv` (33 split cases):** **19 Passed, 2 Partially verified, 12 Not tested, 0 Failed**.
+- **`DRIVE_TEST_MATRIX.csv` (33 split cases):** **28 Passed, 3 Partially verified, 2 Not tested, 0 Failed** (disposable-fixture pass in `My Drive > test` completed and cleaned up).
 - **Private `1.5.0-dev.2` packages (`jaws-only/dist/`, 5/5 SHA-256 parity with installed JAWS 2027 binaries, 0 forbidden files):**
-  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Setup.exe`: `2,388,963 B`, SHA-256 `963F216E2340272F1016D01854132EC907A6E8033CAB05CC5EE0BB06E3962894`
-  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Portable.zip`: `963,905 B`, SHA-256 `B75129287E362F8C324C1E1FEDE1036BA46F0CEDFFE988FFC59F29E899908351` (`46` entries, `0` forbidden files)
+  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Setup.exe`: `2,388,784 B`, SHA-256 `F749968752BAE214419091578343A6420FAD6C39A9E6148A6F62EF5571A96131`
+  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Portable.zip`: `964,421 B`, SHA-256 `FB26E5C2E1F7DB13EC953942EB84F3F1A6AA7EB6546DA19CB5F9417761CD12EB` (`46` entries, `0` forbidden files)
 
 ## Production Readiness Assessment
 

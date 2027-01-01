@@ -10,9 +10,9 @@
 - [x] **Full `Test-Standalone.ps1` (incl. Launcher Win32 ListBox keyboard checks)**: Exited `0` on `1.5.0-dev.2` (JAWS 2026 & 2027, 185 commands across 5 apps, 0 unresolved calls).
 - [x] **Positive-outcome live smoke tests (`1.5.0-dev.2`, JAWS 2027 Chrome)**: Gmail `21/21 PASS`, Drive `21/21 PASS` + extended Drive acceptance (`Insert+F1`, `Alt+Shift+B`, `Alt+6`, `Alt+Shift+L`, `Alt+D`).
 - [x] **Private `1.5.0-dev.2` packages built & verified (5/5 SHA-256 parity, 0 forbidden files)**:
-  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Setup.exe`: `2,388,963 B`, SHA-256 `963F216E2340272F1016D01854132EC907A6E8033CAB05CC5EE0BB06E3962894`
-  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Portable.zip`: `963,905 B`, SHA-256 `B75129287E362F8C324C1E1FEDE1036BA46F0CEDFFE988FFC59F29E899908351`
-- [ ] **Remaining disposable-fixture Drive acceptance (`DRIVE_TEST_MATRIX.csv`: 19 Passed, 2 Partially verified, 12 Not tested, 0 Failed)** in an explicitly authorized disposable Drive folder (PDF/text preview auto-VPC, Delete/Trash/Copy/Cut/Paste, Download, Copy Link, Upload, 2-tab Drive isolation).
+  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Setup.exe`: `2,388,784 B`, SHA-256 `F749968752BAE214419091578343A6420FAD6C39A9E6148A6F62EF5571A96131`
+  - `GoogleWorkspaceForJAWS-1.5.0-dev.2-Portable.zip`: `964,421 B`, SHA-256 `FB26E5C2E1F7DB13EC953942EB84F3F1A6AA7EB6546DA19CB5F9417761CD12EB`
+- [x] **Live disposable-fixture Drive acceptance in `My Drive > test` (`DRIVE_TEST_MATRIX.csv`: 28 Passed, 3 Partially verified, 2 Not tested, 0 Failed)**: Verified `Enter` folder, PDF & Text preview auto-VPC + `Escape` exact row return, `Ctrl+Shift+L` Copy Link URL, `Ctrl+Shift+D` Download (file verified on disk), confirmed `F2` Rename, `Ctrl+Shift+N` New Folder creation, `Alt+Shift+U` Upload dialog + `Escape`, `Ctrl+X`/`Ctrl+V`, `Delete` + automatic list focus restore, and `Alt+5` Trash item-named permanent-delete confirmation + Cancel. All disposable fixtures cleaned up.
 - [ ] **Live `1.5.0` Google Chat smoke test** on a signed-in Chat tab.
 - [ ] **Unavailable/pending environments (recorded honestly)**: Inno Setup 7 runtime test, JAWS 2026 live runtime, Edge live runtime, JAWS 2024–2025, physical laptop keyboard runtime, tactile Braille, and prior 7 untested cases (`KEY-033/069`, `CONT-11`, `CHAT-11/13/14/15`).
 - [ ] **Explicit owner approval from Cory** before pushing, tagging, or publishing.
