@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0 - Core navigation, UIA helpers & Flight Recorder
+; Google Drive for JAWS 1.5.0-dev.4 - Core navigation, UIA helpers & Flight Recorder
 ; Windows-Explorer-style navigation with zero layered commands.
 ; 100% pure JAWS script-only deployment (Chrome / Edge, JAWS 2024-2027).
 
@@ -16,7 +16,7 @@ prototype string function GdriveBuildHotKeyHelpHtml()
 prototype void function GdriveShowHtmlHelp(string title, string htmlBody)
 
 const
-	gdriveVersion = "1.5.0",
+	gdriveVersion = "1.5.0-dev.4",
 	gdriveIniFile = "GmailForJAWS.ini"
 
 globals
