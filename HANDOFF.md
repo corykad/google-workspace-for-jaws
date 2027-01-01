@@ -15,8 +15,8 @@
 - `contacts.google.com.jsb`: `6BA181973AFDC2651B9BDB2E63F4EAB35662551FAC0F8DBC04F0AED8CAFDE6BA` (`198,468 B`)
 - `chat.google.com.jsb`: `3B81F60A5033073EAFD38F74280161BAAEA715E789A78DB1E6832E4C1DB2B8B6` (`110,572 B`)
 - `drive.google.com.jsb`: `E31CFA73651E4EDF8A8E45910A86C2AA8D38DD38F4FD56B7410D48386A7A37F1` (`63,640 B`)
-- `jaws-only/dist/GoogleWorkspaceForJAWS-1.5.0-dev.3-Setup.exe`: `2,389,581 B`, SHA-256 `C292BFD715FF7EBDACAC961B5C918CE05C0ECA941BB11F6C3172612F1576EA84` (Inno Setup 6.7.3)
-- `jaws-only/dist/GoogleWorkspaceForJAWS-1.5.0-dev.3-Portable.zip`: `966,224 B`, SHA-256 `EB29EEC6ED8E7DE3295D7441F4BFD6B1AEB1F15D7E8A902F9360EF5730F28C9F` (`46` entries, `0` forbidden files)
+- `jaws-only/dist/GoogleWorkspaceForJAWS-1.5.0-dev.3-Setup.exe`: `2,389,885 B`, SHA-256 `1C9597DC52EA9EFDF1106265267774803316DB4B40DF7E93EB43A1915DE1BC82` (compiled on Inno Setup `7.1.1`; also verified on Inno Setup `6.7.3`)
+- `jaws-only/dist/GoogleWorkspaceForJAWS-1.5.0-dev.3-Portable.zip`: `966,224 B`, SHA-256 `DF244F01BCEE4E0FCF1F01525B1C4D2B6A2C0F7ECA8803F0D93EAE1FF0AE2D52` (`46` entries, `0` forbidden files)
 
 ## Verified Current-Build Status (`1.5.0-dev.3`)
 
@@ -30,7 +30,7 @@
 
 ## Remaining Optional / Unavailable Checks (Non-Blocking for Dev Snapshot)
 
-- Signed-in live `1.5.0` Chat smoke pass; human double-tap `Alt+0` (`DRV-07B`) & `Ctrl+Alt+Shift+D` (`DRV-27`); synced multi-select `DRV-17`; Inno Setup 7 runtime compile (only Inno 6.7.3 installed); JAWS 2026 live runtime, Edge live runtime, JAWS 2024–2025, physical laptop runtime, tactile Braille, and prior 7 untested cases (`KEY-033/069`, `CONT-11`, `CHAT-11/13/14/15`).
+- Signed-in live `1.5.0` Chat smoke pass; human double-tap `Alt+0` (`DRV-07B`) & `Ctrl+Alt+Shift+D` (`DRV-27`); synced multi-select `DRV-17`; JAWS 2026 live runtime, Edge live runtime, JAWS 2024–2025, physical laptop runtime, tactile Braille, and prior 7 untested cases (`KEY-033/069`, `CONT-11`, `CHAT-11/13/14/15`).
 
 ## Next Action
 

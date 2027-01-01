@@ -11,10 +11,10 @@
   - **Google Drive `1.5.0-dev.3` (`DRIVE_TEST_MATRIX.csv`):** **30 Passed, 1 Partially verified (`DRV-27`), 2 Not tested (`DRV-07B`, `DRV-17`), 0 Failed** — full disposable-fixture suite completed and cleaned up (`My Drive > test` empty).
   - **Calendar & Contacts:** **10/10 PASS** each on `1.5.0-dev.1` (unchanged source, rebuilt & 5/5 SHA-256 parity-verified on `1.5.0-dev.3`).
   - **Google Chat:** Offline compile + 37-command drift checks **PASS** on `1.5.0-dev.3`; live Chat smoke unavailable without a signed-in Chat tab (prior `1.4.0` live: 16/20 Pass).
-- **Private `1.5.0-dev.3` packages (`jaws-only/dist/`, 5/5 SHA-256 parity with installed JAWS 2027 binaries, 0 forbidden files):**
-  - `GoogleWorkspaceForJAWS-1.5.0-dev.3-Setup.exe`: `2,389,581 B`, SHA-256 `C292BFD715FF7EBDACAC961B5C918CE05C0ECA941BB11F6C3172612F1576EA84`
-  - `GoogleWorkspaceForJAWS-1.5.0-dev.3-Portable.zip`: `966,224 B`, SHA-256 `EB29EEC6ED8E7DE3295D7441F4BFD6B1AEB1F15D7E8A902F9360EF5730F28C9F` (`46` entries, `0` forbidden files)
+- **Private `1.5.0-dev.3` packages (`jaws-only/dist/`, 5/5 SHA-256 parity with installed JAWS 2027 binaries, 0 forbidden files, verified on Inno Setup `7.1.1` & `6.7.3`):**
+  - `GoogleWorkspaceForJAWS-1.5.0-dev.3-Setup.exe`: `2,389,885 B`, SHA-256 `1C9597DC52EA9EFDF1106265267774803316DB4B40DF7E93EB43A1915DE1BC82`
+  - `GoogleWorkspaceForJAWS-1.5.0-dev.3-Portable.zip`: `966,224 B`, SHA-256 `DF244F01BCEE4E0FCF1F01525B1C4D2B6A2C0F7ECA8803F0D93EAE1FF0AE2D52` (`46` entries, `0` forbidden files)
 
 ## Production Readiness Verdict
 
-**Qualified as a `1.5.0-dev.3` Release Candidate** with zero known functional failures (`0 Failed` across offline, Gmail, Drive, Calendar, and Contacts). Optional/unavailable items (signed-in live `1.5.0` Chat tab, Inno Setup 7 runtime, JAWS 2026/Edge live runtime, physical laptop, tactile Braille, human `<400ms` double-tap checks) are documented transparently. Awaiting Cory's explicit release decision.
+**Qualified as a `1.5.0-dev.3` Release Candidate** with zero known functional failures (`0 Failed` across offline, Gmail, Drive, Calendar, and Contacts, and verified on both Inno Setup `6.7.3` and `7.1.1`). Optional/unavailable items (signed-in live `1.5.0` Chat tab, JAWS 2026/Edge live runtime, physical laptop, tactile Braille, human `<400ms` double-tap checks) are documented transparently. Awaiting Cory's explicit release decision.
