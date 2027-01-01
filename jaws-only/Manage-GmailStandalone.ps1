@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.5.0-dev.1'
+$scriptVersion = '1.5.0-dev.2'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
@@ -240,6 +240,11 @@ function Set-DriveConfigNamesMapping([string] $SettingsDir, $ExistingState) {
     } else {
         $enc = Get-FileEncodingSafe $cfgIni
         $raw = [IO.File]::ReadAllText($cfgIni, $enc)
+        $cur = Get-IniDomainsDriveValue $raw
+        # On upgrade, never silently overwrite a custom non-default mapping the user configured after initial install.
+        if ($ExistingState -and $cur.Found -and $cur.Value -ine 'drive.google.com' -and $cur.Value -ine 'Google Docs' -and ![string]::IsNullOrWhiteSpace($cur.Value)) {
+            return $state
+        }
         $updated = Set-IniDomainsDriveLine $raw 'drive.google.com'
         [IO.File]::WriteAllText($cfgIni, $updated, $enc)
     }
@@ -1588,7 +1593,17 @@ function Invoke-DriveInstallOrBuildTarget([string] $TargetMode, [string] $Versio
             }
         }
         $priorCfgState = if ($previous -and $previous.PSObject.Properties['ConfigNamesState'] -and $previous.ConfigNamesState) { $previous.ConfigNamesState } else { $null }
-        $cfgState = Set-DriveConfigNamesMapping $settings $priorCfgState
+        $cfgIniCheck = Join-Path $settings 'ConfigNames.ini'
+        $capturedCfgState = $priorCfgState
+        if (!$capturedCfgState) {
+            if (!(Test-Path -LiteralPath $cfgIniCheck -PathType Leaf)) {
+                $capturedCfgState = [ordered]@{ Existed = $false; HadEntry = $false; PriorValue = $null; OwnedValue = 'drive.google.com' }
+            } else {
+                $encCheck = Get-FileEncodingSafe $cfgIniCheck
+                $curCheck = Get-IniDomainsDriveValue ([IO.File]::ReadAllText($cfgIniCheck, $encCheck))
+                $capturedCfgState = [ordered]@{ Existed = $true; HadEntry = [bool]$curCheck.Found; PriorValue = $curCheck.Value; OwnedValue = 'drive.google.com' }
+            }
+        }
         $record = [ordered]@{
             Component = 'Drive'
             Version = $scriptVersion
@@ -1596,10 +1611,12 @@ function Invoke-DriveInstallOrBuildTarget([string] $TargetMode, [string] $Versio
             Language = $Lang
             Backup = $backup
             InstalledAt = (Get-Date).ToString('o')
-            ConfigNamesState = $cfgState
+            ConfigNamesState = $capturedCfgState
             Files = $files
         }
+        # Persist receipt BEFORE mutating ConfigNames.ini so rollback state is never lost if interrupted.
         Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 5) -Encoding UTF8
+        [void](Set-DriveConfigNamesMapping $settings $capturedCfgState)
         if ($previous -and (Test-Path -LiteralPath $snapshot)) {
             Remove-Item -LiteralPath $snapshot -Recurse -Force
         }

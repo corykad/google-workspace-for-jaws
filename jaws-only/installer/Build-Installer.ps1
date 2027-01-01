@@ -29,7 +29,10 @@ if (!$iscc) {
 if (!$iscc) {
     throw 'Inno Setup 6 or 7 (ISCC.exe) was not found. Install Inno Setup 6 (6.0+) or 7 and retry.'
 }
-$isccBanner = (& $iscc /? 2>&1 | Select-Object -First 2) -join ' '
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$isccBanner = (& $iscc /? 2>&1 | Select-Object -First 3) -join ' '
+$ErrorActionPreference = $prevEap
 $innoVerMatch = [regex]::Match($isccBanner, 'Inno Setup\s+(\d+)\.(\d+)')
 if ($innoVerMatch.Success) {
     $innoMajor = [int]$innoVerMatch.Groups[1].Value
@@ -40,7 +43,7 @@ if ($innoVerMatch.Success) {
 }
 
 $verMatch = [regex]::Match((Get-Content -LiteralPath $issPath -Raw), '#define\s+MyAppVersion\s+"([^"]+)"')
-$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.5.0-dev.1' }
+$appVer = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '1.5.0-dev.2' }
 
 # Precompile clean JAWS 2026 & JAWS 2027 binaries in an isolated profile (zero PowerShell in end-user packages).
 $stageRoot = Join-Path ([IO.Path]::GetTempPath()) ('gfj-pkg-' + [Guid]::NewGuid().ToString('N'))

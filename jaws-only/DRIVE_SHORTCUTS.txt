@@ -1,4 +1,4 @@
-Google Drive for JAWS 1.5.0-dev.1 - Keyboard Shortcuts (Windows Explorer Style)
+Google Drive for JAWS 1.5.0-dev.2 - Keyboard Shortcuts (Windows Explorer Style)
 ================================================================================
 
 Browsing & Navigation (Virtual PC Cursor automatically OFF in file list)

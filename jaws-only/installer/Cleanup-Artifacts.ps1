@@ -31,11 +31,24 @@ if ($IncludeDist) {
     $targets.Add((Join-Path $jawsOnlyDir 'dist'))
 }
 
-function Test-HasReparsePoint([string] $Path) {
+function Test-HasReparsePoint([string] $Path, [string] $StopAtAncestor) {
+    # Check ancestor directories from Path up to StopAtAncestor
+    $walk = $Path
+    $stopNorm = $StopAtAncestor.TrimEnd('\')
+    while ($walk -and $walk.Length -ge $stopNorm.Length) {
+        if (Test-Path -LiteralPath $walk) {
+            $anc = Get-Item -LiteralPath $walk -Force -ErrorAction Stop
+            if (($anc.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $true }
+        }
+        if ($walk.TrimEnd('\') -ieq $stopNorm) { break }
+        $parent = Split-Path -Parent $walk
+        if (!$parent -or $parent -eq $walk) { break }
+        $walk = $parent
+    }
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
     if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $true }
     if ($item.PSIsContainer) {
-        $children = Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue
+        $children = Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop
         foreach ($c in $children) {
             if (($c.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $true }
         }
@@ -44,14 +57,25 @@ function Test-HasReparsePoint([string] $Path) {
 }
 
 function Test-ContainsTrackedFiles([string] $Path) {
-    $gitCmd = Get-Command git -ErrorAction SilentlyContinue
-    if (!$gitCmd) { return $false }
-    try {
-        $tracked = & git -C $jawsOnlyDir ls-files -- $Path 2>$null
-        return ($LASTEXITCODE -eq 0 -and @($tracked | Where-Object { $_ -and $_.Trim() -ne '' }).Count -gt 0)
-    } catch {
-        return $false
+    # Detect whether $jawsOnlyDir lives inside a git repository
+    $inGitRepo = $false
+    $probe = $jawsOnlyDir
+    while ($probe) {
+        if (Test-Path -LiteralPath (Join-Path $probe '.git')) { $inGitRepo = $true; break }
+        $p = Split-Path -Parent $probe
+        if (!$p -or $p -eq $probe) { break }
+        $probe = $p
     }
+    if (!$inGitRepo) { return $false }
+    $gitCmd = Get-Command git -ErrorAction SilentlyContinue
+    if (!$gitCmd) {
+        throw "Repository has .git metadata but git.exe is unavailable; refusing deletion to protect tracked files."
+    }
+    $tracked = & git -C $jawsOnlyDir ls-files -- $Path 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "git ls-files failed (exit $LASTEXITCODE) while checking $Path; refusing deletion to protect tracked files."
+    }
+    return (@($tracked | Where-Object { $_ -and $_.Trim() -ne '' }).Count -gt 0)
 }
 
 $found = 0
@@ -63,7 +87,7 @@ foreach ($dir in $targets) {
     }
     if (!(Test-Path -LiteralPath $full)) { continue }
     $found++
-    if (Test-HasReparsePoint $full) {
+    if (Test-HasReparsePoint $full $jawsOnlyDir) {
         throw "Refusing to delete reparse point / symlink / junction: $full"
     }
     if (Test-ContainsTrackedFiles $full) {

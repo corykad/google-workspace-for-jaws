@@ -170,22 +170,67 @@ function Invoke-Bridge([string] $Cmd, [hashtable] $ArgsMap = @{}) {
     return $resp.result
 }
 
-function Send-PhysicalKey([string] $Label, [string] $Keys, [int] $WaitMs = 600, [string] $ExpectPattern = '', [switch] $ForbidUnknownScript) {
+function Test-PositiveOutcomeCheck([string] $Label, [string] $Keys, $SendRes, [string] $Speech, $FocusBefore, $FocusAfter, [string] $ExpectSpeech, [string] $ExpectFocusType, [string] $ExpectFocusName, [string] $ExpectWinTitle, [switch] $RequireFocusChange) {
+    $errors = [System.Collections.Generic.List[string]]::new()
+    if ($SendRes -and $SendRes.PSObject.Properties['ok'] -and !$SendRes.ok) {
+        $errors.Add("bridge send_keys returned ok=false")
+    }
+    if ($Speech -match 'Unknown script call') {
+        $errors.Add("JAWS announced 'Unknown script call'")
+    }
+    if (!$ExpectSpeech -and !$ExpectFocusType -and !$ExpectFocusName -and !$ExpectWinTitle -and !$RequireFocusChange) {
+        $errors.Add("no positive outcome assertion specified for test step")
+    }
+    if ($ExpectSpeech -and ($Speech -notmatch $ExpectSpeech)) {
+        $errors.Add("speech did not match /$ExpectSpeech/ (got '$Speech')")
+    }
+    if ($ExpectFocusType -and (!$FocusAfter -or ($FocusAfter.controlType -notmatch $ExpectFocusType))) {
+        $got = if ($FocusAfter) { $FocusAfter.controlType } else { '<null>' }
+        $errors.Add("focus controlType did not match /$ExpectFocusType/ (got '$got')")
+    }
+    if ($ExpectFocusName -and (!$FocusAfter -or ($FocusAfter.name -notmatch $ExpectFocusName))) {
+        $got = if ($FocusAfter) { $FocusAfter.name } else { '<null>' }
+        $errors.Add("focus name did not match /$ExpectFocusName/ (got '$got')")
+    }
+    if ($ExpectWinTitle -and (!$FocusAfter -or ($FocusAfter.title -notmatch $ExpectWinTitle))) {
+        $got = if ($FocusAfter) { $FocusAfter.title } else { '<null>' }
+        $errors.Add("window title did not match /$ExpectWinTitle/ (got '$got')")
+    }
+    if ($RequireFocusChange) {
+        $bKey = if ($FocusBefore) { "$($FocusBefore.controlType)|$($FocusBefore.name)" } else { '' }
+        $aKey = if ($FocusAfter) { "$($FocusAfter.controlType)|$($FocusAfter.name)" } else { '' }
+        if ($bKey -eq $aKey -and [string]::IsNullOrWhiteSpace($Speech)) {
+            $errors.Add("neither focus nor speech changed after keypress")
+        }
+    }
+    return $errors
+}
+
+function Send-PhysicalKey([string] $Label, [string] $Keys, [int] $WaitMs = 600, [string] $ExpectPattern = '', [string] $ExpectFocusType = '', [string] $ExpectFocusName = '', [string] $ExpectWinTitle = '', [switch] $RequireFocusChange, [switch] $ForbidUnknownScript) {
+    $focusBefore = $null
+    if ($RequireFocusChange) { $focusBefore = Invoke-Bridge 'get_focus' }
     [void](Invoke-Bridge 'read_speech_history' @{ clearAfter = $true })
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $res = Invoke-Bridge 'send_keys' @{ keys = $Keys; waitMs = $WaitMs }
     $sw.Stop()
     $speechObj = Invoke-Bridge 'read_speech_history' @{ clearAfter = $false }
     $speech = if ($speechObj.speech) { ($speechObj.speech -join ' | ') } else { '' }
-    if ($speech -match 'Unknown script call') {
-        Add-Fail "$Label ($Keys): JAWS announced 'Unknown script call' -> $speech"
+    $focusAfter = $null
+    if ($ExpectFocusType -or $ExpectFocusName -or $ExpectWinTitle -or $RequireFocusChange) {
+        $focusAfter = Invoke-Bridge 'get_focus'
+    }
+    $effExpectSpeech = $ExpectPattern
+    if (!$effExpectSpeech -and !$ExpectFocusType -and !$ExpectFocusName -and !$ExpectWinTitle -and !$RequireFocusChange) {
+        # Default minimum positive assertion: non-empty speech (excluding clipboard noise)
+        $effExpectSpeech = '^(?!Copy speech history to clipboard$).+'
+    }
+    $errs = Test-PositiveOutcomeCheck $Label $Keys $res $speech $focusBefore $focusAfter $effExpectSpeech $ExpectFocusType $ExpectFocusName $ExpectWinTitle -RequireFocusChange:$RequireFocusChange
+    if ($errs.Count -gt 0) {
+        Add-Fail "$Label ($Keys): $($errs -join '; ')"
         return $speech
     }
-    if ($ExpectPattern -and ($speech -notmatch $ExpectPattern)) {
-        Add-Fail "$Label ($Keys): expected speech matching /$ExpectPattern/, got '$speech'"
-        return $speech
-    }
-    Add-Pass "$Label ($Keys, $($sw.ElapsedMilliseconds)ms): $($speech.Substring(0, [Math]::Min(100, $speech.Length)))"
+    $fSummary = if ($focusAfter) { " [focus=$($focusAfter.controlType):$($focusAfter.name.Substring(0, [Math]::Min(30, $focusAfter.name.Length)))]" } else { '' }
+    Add-Pass "$Label ($Keys, $($sw.ElapsedMilliseconds)ms)${fSummary}: $($speech.Substring(0, [Math]::Min(90, $speech.Length)))"
     return $speech
 }
 
@@ -216,7 +261,14 @@ try {
         return $false
     }
 
-    Write-Host "=== Preflight Check ==="
+    Write-Host "=== Preflight & Negative-Control Assertion Engine Check ==="
+    $neg1 = Test-PositiveOutcomeCheck 'NegCtrl-SendKeysFail' 'Down' ([pscustomobject]@{ ok = $false }) 'Row 1' $null $null 'Row' '' '' ''
+    $neg2 = Test-PositiveOutcomeCheck 'NegCtrl-SpeechMismatch' 'Alt+0' ([pscustomobject]@{ ok = $true }) 'Copy speech history to clipboard' $null $null 'Location:' '' '' ''
+    $neg3 = Test-PositiveOutcomeCheck 'NegCtrl-FocusMismatch' 'Alt+Shift+G' ([pscustomobject]@{ ok = $true }) 'File list' $null ([pscustomobject]@{ controlType='Document'; name='Home'; title='Home' }) '' 'DataItem' '' ''
+    if ($neg1.Count -eq 0 -or $neg2.Count -eq 0 -or $neg3.Count -eq 0) {
+        throw "Assertion engine negative control failed to catch deliberate failures!"
+    }
+    Add-Pass "Negative-control assertion check caught all 3 deliberate failures (send_keys=false, speech mismatch, focus mismatch)"
     $pre = Invoke-Bridge 'preflight'
     if (!$pre.ready) { throw "JAWS is not ready. Start JAWS before running live smoke tests." }
     Add-Pass "JAWS running (version=$($pre.activeJawsVersion), script=$($pre.installedScript))"
@@ -231,28 +283,28 @@ try {
         [void](Send-PhysicalKey "Gmail Profile Check" "Ctrl+Shift+F12" 700 "Gmail standalone")
 
         # 2. List navigation Down / Up
-        [void](Send-PhysicalKey "Gmail Inbox DownArrow" "Down" 500)
-        [void](Send-PhysicalKey "Gmail Inbox UpArrow" "Up" 500)
+        [void](Send-PhysicalKey "Gmail Inbox DownArrow" "Down" 500 -RequireFocusChange)
+        [void](Send-PhysicalKey "Gmail Inbox UpArrow" "Up" 500 -RequireFocusChange)
 
         # 3. Open top message, read headers Alt+1..Alt+5, DownArrow, Escape return
-        [void](Send-PhysicalKey "Gmail Open Message (Enter)" "Enter" 1200)
-        [void](Send-PhysicalKey "Gmail Header From (Alt+1)" "Alt+1" 400)
-        [void](Send-PhysicalKey "Gmail Header Date (Alt+2)" "Alt+2" 400)
-        [void](Send-PhysicalKey "Gmail Header Subject (Alt+5)" "Alt+5" 400)
-        [void](Send-PhysicalKey "Gmail Reader DownArrow" "Down" 400)
-        [void](Send-PhysicalKey "Gmail Escape Return to List" "Escape" 900)
+        [void](Send-PhysicalKey "Gmail Open Message (Enter)" "Enter" 1200 -RequireFocusChange)
+        [void](Send-PhysicalKey "Gmail Header From (Alt+1)" "Alt+1" 400 "From:")
+        [void](Send-PhysicalKey "Gmail Header Date (Alt+2)" "Alt+2" 400 "Date:")
+        [void](Send-PhysicalKey "Gmail Header Subject (Alt+5)" "Alt+5" 400 "Subject:")
+        [void](Send-PhysicalKey "Gmail Reader DownArrow" "Down" 400 -RequireFocusChange)
+        [void](Send-PhysicalKey "Gmail Escape Return to List" "Escape" 900 -RequireFocusChange)
 
         # 4. Left Arrow Labels sidebar -> Right Arrow back
-        [void](Send-PhysicalKey "Gmail Labels Sidebar (LeftArrow)" "Left" 500)
-        [void](Send-PhysicalKey "Gmail Return from Labels (RightArrow)" "Right" 500)
+        [void](Send-PhysicalKey "Gmail Labels Sidebar (LeftArrow)" "Left" 500 "Labels|Inbox|NavigationRegion")
+        [void](Send-PhysicalKey "Gmail Return from Labels (RightArrow)" "Right" 500 "MainRegion|rows|Inbox")
 
         # 5. Compose blank message -> instant Escape discard (no prompt!)
-        [void](Send-PhysicalKey "Gmail Compose (Ctrl+N)" "Ctrl+N" 900)
-        [void](Send-PhysicalKey "Gmail Blank Compose Instant Escape" "Escape" 800)
+        [void](Send-PhysicalKey "Gmail Compose (Ctrl+N)" "Ctrl+N" 900 "Compose|New Message|To")
+        [void](Send-PhysicalKey "Gmail Blank Compose Instant Escape" "Escape" 800 "Draft discarded|Inbox")
 
         # 6. Help Center Alt+Shift+F1 -> Escape
         [void](Send-PhysicalKey "Gmail Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 800 "Help Center")
-        [void](Send-PhysicalKey "Gmail Close Help Center (Escape)" "Escape" 500)
+        [void](Send-PhysicalKey "Gmail Close Help Center (Escape)" "Escape" 500 -RequireFocusChange)
     }
 
     if ($IncludeCalendar) {
@@ -305,21 +357,21 @@ try {
         [void](Select-ChromeTabByPattern 'Google Drive')
         $drvAct = Invoke-Bridge 'activate_window' @{ titlePattern = 'Google Drive'; waitMs = 800 }
         if ($drvAct.ok) {
-            [void](Send-PhysicalKey "Drive Profile Check" "Ctrl+Shift+F12" 800 "Google Drive standalone")
+            [void](Send-PhysicalKey "Drive Profile Check" "Ctrl+Shift+F12" 800 "Google Drive standalone 1\.5\.0-dev\.2")
             [void](Send-PhysicalKey "Drive Announce Path (Alt+0)" "Alt+0" 700 "Location:")
-            [void](Send-PhysicalKey "Drive Focus File List (Alt+Shift+G)" "Alt+Shift+G" 900)
-            [void](Send-PhysicalKey "Drive DownArrow" "Down" 500)
-            [void](Send-PhysicalKey "Drive UpArrow" "Up" 500)
-            [void](Send-PhysicalKey "Drive End of List" "End" 700)
-            [void](Send-PhysicalKey "Drive Home Top of List" "Home" 700)
-            [void](Send-PhysicalKey "Drive Search (Ctrl+E)" "Ctrl+E" 800 "Search Drive|Ask Drive")
-            [void](Send-PhysicalKey "Drive Escape from Search" "Escape" 900)
-            [void](Send-PhysicalKey "Drive Details Toggle On (Alt+Enter)" "Alt+Enter" 900)
-            [void](Send-PhysicalKey "Drive Details Toggle Off (Alt+Enter)" "Alt+Enter" 800)
-            [void](Send-PhysicalKey "Drive New Folder Cancel (Ctrl+Shift+N)" "Ctrl+Shift+N" 1200)
-            [void](Send-PhysicalKey "Drive Escape from New Folder" "Escape" 900)
+            [void](Send-PhysicalKey "Drive Focus File List (Alt+Shift+G)" "Alt+Shift+G" 900 -ExpectFocusType "DataItem")
+            [void](Send-PhysicalKey "Drive DownArrow" "Down" 500 -ExpectFocusType "DataItem" -RequireFocusChange)
+            [void](Send-PhysicalKey "Drive UpArrow" "Up" 500 -ExpectFocusType "DataItem" -RequireFocusChange)
+            [void](Send-PhysicalKey "Drive End of List" "End" 700 -ExpectFocusType "DataItem" -RequireFocusChange)
+            [void](Send-PhysicalKey "Drive Home Top of List" "Home" 700 -ExpectFocusType "DataItem" -RequireFocusChange)
+            [void](Send-PhysicalKey "Drive Search (Ctrl+E)" "Ctrl+E" 800 "Search Drive|Ask Drive" -ExpectFocusType "Edit|ComboBox")
+            [void](Send-PhysicalKey "Drive Escape from Search" "Escape" 900 -ExpectFocusType "DataItem")
+            [void](Send-PhysicalKey "Drive Details Toggle On (Alt+Enter)" "Alt+Enter" 900 "details|Details Pane")
+            [void](Send-PhysicalKey "Drive Details Toggle Off (Alt+Enter)" "Alt+Enter" 800 "View details|Item List|MainRegion")
+            [void](Send-PhysicalKey "Drive New Folder Cancel (Ctrl+Shift+N)" "Ctrl+Shift+N" 1200 "New folder|Untitled folder")
+            [void](Send-PhysicalKey "Drive Escape from New Folder" "Escape" 900 -ExpectFocusType "DataItem")
             [void](Send-PhysicalKey "Drive Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 900 "Help Center")
-            [void](Send-PhysicalKey "Drive Close Help Center (Escape)" "Escape" 600)
+            [void](Send-PhysicalKey "Drive Close Help Center (Escape)" "Escape" 600 -RequireFocusChange)
         } else {
             Add-Fail "Google Drive window not open"
         }

@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.5.0-dev.1",
+	gfjGlobalVersion = "1.5.0-dev.2",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -1027,6 +1027,11 @@ while i <= count
 endWhile
 if fso.FileExists(jawsDir + "\\drive.google.com.jsb")
 	var string curDriveMap = StringTrimLeadingAndTrailingBlanks(IniReadString("Domains", "drive.google.com", cscNull, "ConfigNames.ini"))
+	if IniReadInteger("DrivePortableRollback", "Recorded", 0, "GmailForJAWS.ini") == 0
+		IniWriteInteger("DrivePortableRollback", "Recorded", 1, "GmailForJAWS.ini", false)
+		IniWriteInteger("DrivePortableRollback", "Existed", fso.FileExists(jawsDir + "\\ConfigNames.ini"), "GmailForJAWS.ini", false)
+		IniWriteString("DrivePortableRollback", "PriorValue", curDriveMap, "GmailForJAWS.ini", true)
+	endIf
 	if StringIsBlank(curDriveMap) || StringCompare(curDriveMap, "Google Docs", false) == 0
 		IniWriteString("Domains", "drive.google.com", "drive.google.com", "ConfigNames.ini", true)
 	endIf

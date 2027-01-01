@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0-dev.1 - Native JAWS Help Center & Workspace Launcher
+; Google Drive for JAWS 1.5.0-dev.2 - Native JAWS Help Center & Workspace Launcher
 
 void function GdriveOpenPendingHtmlHelp()
 giGdrivePendingHelpTimer = 0

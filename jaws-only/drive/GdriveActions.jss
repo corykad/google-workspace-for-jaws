@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0-dev.1 - Windows-Explorer-style actions & commands
+; Google Drive for JAWS 1.5.0-dev.2 - Windows-Explorer-style actions & commands
 
 int function GdriveInvokeNewMenuOption(string optionText, string announceText)
 var object doc = GdriveGetDocElement()
@@ -358,27 +358,41 @@ if !triggered
 	TypeKey("Escape")
 endIf
 var int verified = false
+var int alreadySame = false
 if triggered
 	var int poll = 0
-	while poll < 6 && !verified
+	while poll < 8 && !verified
 		Delay(1)
 		var string newClip = StringTrimLeadingAndTrailingBlanks(GetClipboardText())
-		if !StringIsBlank(newClip) && newClip != prevClip &&
-			(StringContainsCaseInsensitive(newClip, "https://drive.google.com/") || StringContainsCaseInsensitive(newClip, "https://docs.google.com/"))
-			verified = true
+		var string lowClip = StringLower(newClip)
+		if StringStartsWith(lowClip, "https://drive.google.com/") || StringStartsWith(lowClip, "https://docs.google.com/")
+			if newClip != prevClip
+				verified = true
+			elif poll >= 3
+				verified = true
+				alreadySame = true
+			endIf
 		endIf
 		poll = poll + 1
 	endWhile
 endIf
 SpeechOn()
 if verified
-	Say("Link copied.", ot_screen_message)
+	if alreadySame
+		Say("Link already on clipboard.", ot_screen_message)
+	else
+		Say("Link copied.", ot_screen_message)
+	endIf
 else
-	if !StringIsBlank(prevClip) && GetClipboardText() != prevClip
-		CopyToClipboard(prevClip)
+	; Only restore plain text if clipboard had text originally AND was overwritten with non-Drive text.
+	if !StringIsBlank(prevClip)
+		var string curClip = GetClipboardText()
+		if curClip != prevClip
+			CopyToClipboard(prevClip)
+		endIf
 	endIf
 	if triggered
-		Say("Copy link did not return a Drive URL. Previous clipboard preserved.", ot_screen_message)
+		Say("Copy link did not return a verified Google Drive URL.", ot_screen_message)
 	else
 		Say("Copy link option not found.", ot_screen_message)
 	endIf
@@ -481,23 +495,48 @@ Script JAWSDelete ()
 if GdriveCanNavigate()
 	GdriveFrBread("Delete")
 	var int nowTick = GetTickCount()
-	if giGdriveLastDeleteTick && (nowTick - giGdriveLastDeleteTick) < 450
-		return
-	endIf
+	var string itemSig = GdriveGetFocusedItemSignature()
 	var string itemName = GdriveGetFocusedItemName()
-	if StringIsBlank(itemName)
+	if StringIsBlank(itemName) || StringIsBlank(itemSig)
 		Say("No file or folder selected. Press Alt+Shift+G to focus the file list.", ot_screen_message)
 		return
 	endIf
-	var string loc = StringLower(GdriveGetCurrentPathText())
-	if StringContains(loc, "trash") || StringContains(loc, "bin")
-		var int pick = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Delete forever", "Permanently delete \"" + itemName + "\" from Trash?", false, 1)
+	; Settle guard: do not allow duplicate Delete while the exact same item is still mid-removal.
+	if gbGdriveDeletePending && itemSig == gsGdriveLastDeletedSig && (nowTick - giGdriveLastDeleteTick) < 1500
+		return
+	endIf
+	var int originTab = GetTabID()
+	var int selCount = GdriveCountSelectedItems()
+	var int inTrash = GdriveIsTrashRoute()
+	if inTrash
+		var string trashPrompt = "Permanently delete \"" + itemName + "\" from Trash?"
+		if selCount > 1
+			trashPrompt = "Permanently delete " + IntToString(selCount) + " selected items from Trash?"
+		endIf
+		var int pick = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Delete forever", trashPrompt, false, 1)
 		if pick != 2
 			Say("Canceled.", ot_screen_message)
 			return
 		endIf
+		; Revalidate tab & target identity after confirmation dialog.
+		if GetTabID() != originTab || GdriveGetFocusedItemSignature() != itemSig
+			Say("Selection or tab changed. Permanent delete canceled.", ot_screen_message)
+			return
+		endIf
+	elif selCount > 1
+		var int multiPick = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Move " + IntToString(selCount) + " items to Trash", "Move " + IntToString(selCount) + " selected items to Trash?", false, 1)
+		if multiPick != 2
+			Say("Canceled.", ot_screen_message)
+			return
+		endIf
+		if GetTabID() != originTab || GdriveGetFocusedItemSignature() != itemSig
+			Say("Selection or tab changed. Delete canceled.", ot_screen_message)
+			return
+		endIf
 	endIf
 	giGdriveLastDeleteTick = GetTickCount()
+	gbGdriveDeletePending = true
+	gsGdriveLastDeletedSig = itemSig
 	GdriveSilentlyToggleVPC(0)
 	TypeKey("Delete")
 	GdriveScheduleListFocus(7, true, true)
