@@ -59,6 +59,7 @@ End=GdriveBottomOfList
 ExtendedEnd=GdriveBottomOfList
 
 [Laptop Keys]
+Control+Alt+Shift+G=GdriveWorkspaceLauncher
 Control+Alt+Shift+D=GdriveMarkBugSnapshot
 F2=GdriveRename
 Control+Shift+N=GdriveNewFolder

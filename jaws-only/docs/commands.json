@@ -1,6 +1,6 @@
 {
   "product": "Google Workspace for JAWS",
-  "version": "1.4.12",
+  "version": "1.5.0-dev.1",
   "gmail": [
     {"script": "GfjPlainUp", "key": "UpArrow", "context": "Message list / Search results", "name": "Previous message", "summary": "Moves to the previous conversation row, clears selection, and announces the message header once."},
     {"script": "GfjPlainDown", "key": "DownArrow", "context": "Message list / Search results", "name": "Next message", "summary": "Moves to the next conversation row, clears selection, and announces the message header once."},
@@ -164,5 +164,36 @@
     {"script": "GchatWorkspaceLauncher", "key": "Control+Alt+Shift+G", "context": "Google Chat", "name": "Workspace Launcher", "summary": "Opens the Google Workspace Launcher for Mail, Calendar, Contacts, Chat, and Updates."},
     {"script": "GchatMarkBugSnapshot", "key": "Control+Alt+Shift+D", "context": "Google Chat", "name": "Flight Recorder snapshot", "summary": "Saves a privacy-safe diagnostic snapshot (double-tap toggles continuous Flight Recorder)."},
     {"script": "GchatProfileCheck", "key": "Control+Shift+F12", "context": "Google Chat", "name": "Live diagnostic status", "summary": "Speaks the installed version and current Google Chat diagnostic state."}
+  ],
+  "drive": [
+    {"script": "GdriveViewMyDrive", "key": "Alt+1", "context": "Google Drive", "name": "My Drive", "summary": "Navigates directly to My Drive and focuses the first file or folder row."},
+    {"script": "GdriveViewSharedWithMe", "key": "Alt+2", "context": "Google Drive", "name": "Shared with me", "summary": "Navigates directly to Shared with me and focuses the first item."},
+    {"script": "GdriveViewRecent", "key": "Alt+3", "context": "Google Drive", "name": "Recent", "summary": "Navigates directly to Recent and focuses the first item."},
+    {"script": "GdriveViewStarred", "key": "Alt+4", "context": "Google Drive", "name": "Starred", "summary": "Navigates directly to Starred and focuses the first item."},
+    {"script": "GdriveViewTrash", "key": "Alt+5", "context": "Google Drive", "name": "Trash", "summary": "Navigates directly to Trash and focuses the first item."},
+    {"script": "GdriveViewSharedOrHome", "key": "Alt+6", "context": "Google Drive", "name": "Shared drives or Home", "summary": "Navigates directly to Shared drives (or Home when Shared drives is absent)."},
+    {"script": "GdriveAnnouncePath", "key": "Alt+0", "context": "Google Drive", "name": "Announce folder path", "summary": "Speaks the full breadcrumb folder path (double-tap copies path to clipboard)."},
+    {"script": "GdriveFocusFileList", "key": "Alt+Shift+G", "context": "Google Drive", "name": "Focus file list", "summary": "Jumps directly to the first real file or folder row in the Item List."},
+    {"script": "GdriveFocusSidebar", "key": "Alt+Shift+B", "context": "Google Drive", "name": "Focus Folders sidebar", "summary": "Jumps directly to the Folders and views navigation tree."},
+    {"script": "GdriveSearch", "key": "Control+E", "context": "Google Drive", "name": "Search Drive", "summary": "Focuses the Search Drive / Ask Drive box (Escape returns to the file list)."},
+    {"script": "GdriveTopOfList", "key": "Home", "context": "File list", "name": "Top of file list", "summary": "Scrolls to, focuses, and selects the first file or folder in the list."},
+    {"script": "GdriveBottomOfList", "key": "End", "context": "File list", "name": "Bottom of file list", "summary": "Scrolls to, focuses, and selects the last file or folder in the list."},
+    {"script": "JAWSBackspace", "key": "Backspace", "context": "File list", "name": "Go up one folder", "summary": "Navigates up one level using Drive's Folder Path breadcrumb and focuses the file list."},
+    {"script": "GdriveRename", "key": "F2", "context": "File list", "name": "Rename item", "summary": "Verifies selected file/folder identity and opens Drive's Rename dialog."},
+    {"script": "GdriveNewFolder", "key": "Control+Shift+N", "context": "File list", "name": "Create new folder", "summary": "Silently opens Drive's New Folder dialog (Escape returns to the file list)."},
+    {"script": "JAWSDelete", "key": "Delete", "context": "File list", "name": "Delete item", "summary": "Verifies selected item, guards repeat deletes, confirms permanent delete in Trash, and restores list focus."},
+    {"script": "GdriveShare", "key": "Control+Shift+S", "context": "File list", "name": "Share item", "summary": "Verifies selected item and opens Drive's Share dialog."},
+    {"script": "GdriveDownload", "key": "Control+Shift+D", "context": "File list", "name": "Download item", "summary": "Verifies selected item and triggers Download from Drive's context menu silently."},
+    {"script": "GdriveCopyLink", "key": "Control+Shift+L", "context": "File list", "name": "Copy link", "summary": "Copies the Drive link with positive URL verification and preserves clipboard on failure."},
+    {"script": "GdriveUploadFile", "key": "Alt+Shift+U", "context": "File list", "name": "Upload file", "summary": "Silently opens Drive's File upload dialog."},
+    {"script": "GdriveUploadFolder", "key": "Alt+Shift+F", "context": "File list", "name": "Upload folder", "summary": "Silently opens Drive's Folder upload dialog."},
+    {"script": "GdriveDetails", "key": "Alt+Enter", "context": "File list", "name": "Toggle Details pane", "summary": "Toggles Drive's View details / Hide details side pane."},
+    {"script": "GdriveToggleStandalone", "key": "Alt+Shift+L", "context": "Google Drive", "name": "Toggle Drive scripts", "summary": "Suspends or resumes Google Drive for JAWS scripts and cancels pending timers."},
+    {"script": "ScreenSensitiveHelp", "key": "JAWSKey+F1", "context": "Google Drive", "name": "Context-sensitive help", "summary": "Explains the current Drive context (double-tap opens the Drive Help Center)."},
+    {"script": "HotKeyHelp", "key": "JAWSKey+H", "context": "Google Drive", "name": "Keyboard reference", "summary": "Opens the structured HTML Keyboard Command Reference for Google Drive."},
+    {"script": "GdriveHelpCenter", "key": "Alt+Shift+F1", "context": "Google Drive", "name": "Drive Help Center", "summary": "Opens the Google Drive Help Center menu."},
+    {"script": "GdriveWorkspaceLauncher", "key": "Control+Alt+Shift+G", "context": "Google Drive", "name": "Workspace Launcher", "summary": "Opens the Google Workspace Launcher for Mail, Calendar, Contacts, Drive, Chat, and Updates."},
+    {"script": "GdriveMarkBugSnapshot", "key": "Control+Alt+Shift+D", "context": "Google Drive", "name": "Bug report and Flight Recorder", "summary": "Opens the privacy-safe Bug Reporter (double-tap toggles Flight Recorder ON/OFF)."},
+    {"script": "GdriveProfileCheck", "key": "Control+Shift+F12", "context": "Google Drive", "name": "Live diagnostic status", "summary": "Speaks the installed version, VPC/Forms state, and current Drive folder path."}
   ]
 }

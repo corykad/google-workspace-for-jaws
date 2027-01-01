@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.4.12",
+	gfjGlobalVersion = "1.5.0-dev.1",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -1026,7 +1026,10 @@ while i <= count
 	i = i + 1
 endWhile
 if fso.FileExists(jawsDir + "\\drive.google.com.jsb")
-	IniWriteString("Domains", "drive.google.com", "drive.google.com", "ConfigNames.ini", true)
+	var string curDriveMap = StringTrimLeadingAndTrailingBlanks(IniReadString("Domains", "drive.google.com", cscNull, "ConfigNames.ini"))
+	if StringIsBlank(curDriveMap) || StringCompare(curDriveMap, "Google Docs", false) == 0
+		IniWriteString("Domains", "drive.google.com", "drive.google.com", "ConfigNames.ini", true)
+	endIf
 endIf
 if fso.FileExists(zipPath) fso.DeleteFile(zipPath, true) endIf
 if fso.FolderExists(extractDir) fso.DeleteFolder(extractDir, true) endIf

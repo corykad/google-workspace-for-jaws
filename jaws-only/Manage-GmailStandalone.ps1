@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '1.4.12'
+$scriptVersion = '1.5.0-dev.1'
 $supportedVersions = @('2027', '2026', '2025', '2024')
 $nonLanguageFolders = @('notifications', 'voiceprofiles', 'speechandsoundsschemes', 'braille', 'scripts', 'personalizedsettings', 'dictionaries')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'GmailForJAWS\Standalone'
@@ -141,6 +141,132 @@ function Restore-OriginalFiles([string] $SettingsDir, $Record) {
     }
 }
 
+function Get-FileEncodingSafe([string] $Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) { return [Text.Encoding]::Unicode }
+    if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) { return [Text.Encoding]::BigEndianUnicode }
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { return [Text.UTF8Encoding]::new($true) }
+    return [Text.UTF8Encoding]::new($false)
+}
+
+function Get-IniDomainsDriveValue([string] $RawText) {
+    $inDomains = $false
+    foreach ($line in ($RawText -split "`r?`n")) {
+        $trim = $line.Trim()
+        if ($trim -match '^\[(.+)\]$') {
+            $inDomains = ($Matches[1].Trim() -ieq 'Domains')
+            continue
+        }
+        if ($inDomains -and $trim -match '^(?i)drive\.google\.com\s*=(.*)$') {
+            return [pscustomobject]@{ Found = $true; Value = $Matches[1].Trim() }
+        }
+    }
+    return [pscustomobject]@{ Found = $false; Value = $null }
+}
+
+function Set-IniDomainsDriveLine([string] $RawText, [string] $NewValue, [switch] $Remove) {
+    $lines = [System.Collections.Generic.List[string]]::new()
+    if ($RawText.Length -gt 0) {
+        foreach ($l in ($RawText -split "`r?`n")) { $lines.Add($l) }
+        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -eq '') { $lines.RemoveAt($lines.Count - 1) }
+    }
+    $inDomains = $false
+    $domainsHeaderIdx = -1
+    $entryIdx = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $trim = $lines[$i].Trim()
+        if ($trim -match '^\[(.+)\]$') {
+            $inDomains = ($Matches[1].Trim() -ieq 'Domains')
+            if ($inDomains -and $domainsHeaderIdx -lt 0) { $domainsHeaderIdx = $i }
+            continue
+        }
+        if ($inDomains -and $trim -match '^(?i)drive\.google\.com\s*=') {
+            $entryIdx = $i
+            break
+        }
+    }
+    if ($Remove) {
+        if ($entryIdx -ge 0) { $lines.RemoveAt($entryIdx) }
+        if ($domainsHeaderIdx -ge 0 -and $domainsHeaderIdx -lt $lines.Count) {
+            $hasOther = $false
+            for ($j = $domainsHeaderIdx + 1; $j -lt $lines.Count; $j++) {
+                $t = $lines[$j].Trim()
+                if ($t -match '^\[.+\]$') { break }
+                if ($t -ne '' -and !$t.StartsWith(';')) { $hasOther = $true; break }
+            }
+            if (!$hasOther) { $lines.RemoveAt($domainsHeaderIdx) }
+        }
+    } else {
+        $newLine = "drive.google.com=$NewValue"
+        if ($entryIdx -ge 0) {
+            $lines[$entryIdx] = $newLine
+        } elseif ($domainsHeaderIdx -ge 0) {
+            $lines.Insert($domainsHeaderIdx + 1, $newLine)
+        } else {
+            if ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -ne '') { $lines.Add('') }
+            $lines.Add('[Domains]')
+            $lines.Add($newLine)
+        }
+    }
+    if ($lines.Count -eq 0) { return '' }
+    return ($lines -join "`r`n") + "`r`n"
+}
+
+function Set-DriveConfigNamesMapping([string] $SettingsDir, $ExistingState) {
+    $cfgIni = Join-Path $SettingsDir 'ConfigNames.ini'
+    $state = $ExistingState
+    if (!$state) {
+        if (!(Test-Path -LiteralPath $cfgIni -PathType Leaf)) {
+            $state = [ordered]@{
+                Existed = $false
+                HadEntry = $false
+                PriorValue = $null
+                OwnedValue = 'drive.google.com'
+            }
+        } else {
+            $enc = Get-FileEncodingSafe $cfgIni
+            $raw = [IO.File]::ReadAllText($cfgIni, $enc)
+            $cur = Get-IniDomainsDriveValue $raw
+            $state = [ordered]@{
+                Existed = $true
+                HadEntry = [bool]$cur.Found
+                PriorValue = $cur.Value
+                OwnedValue = 'drive.google.com'
+            }
+        }
+    }
+    if (!(Test-Path -LiteralPath $cfgIni -PathType Leaf)) {
+        [IO.File]::WriteAllText($cfgIni, "[Domains]`r`ndrive.google.com=drive.google.com`r`n", [Text.UTF8Encoding]::new($false))
+    } else {
+        $enc = Get-FileEncodingSafe $cfgIni
+        $raw = [IO.File]::ReadAllText($cfgIni, $enc)
+        $updated = Set-IniDomainsDriveLine $raw 'drive.google.com'
+        [IO.File]::WriteAllText($cfgIni, $updated, $enc)
+    }
+    return $state
+}
+
+function Restore-DriveConfigNamesMapping([string] $SettingsDir, $State) {
+    $cfgIni = Join-Path $SettingsDir 'ConfigNames.ini'
+    if (!(Test-Path -LiteralPath $cfgIni -PathType Leaf)) { return }
+    $enc = Get-FileEncodingSafe $cfgIni
+    $raw = [IO.File]::ReadAllText($cfgIni, $enc)
+    $cur = Get-IniDomainsDriveValue $raw
+    # Ownership guard: only roll back if [Domains] drive.google.com is still our owned value.
+    if (!$cur.Found -or ($cur.Value -ine [string]$State.OwnedValue)) { return }
+    if ($State.HadEntry) {
+        $restored = Set-IniDomainsDriveLine $raw ([string]$State.PriorValue)
+        [IO.File]::WriteAllText($cfgIni, $restored, $enc)
+    } else {
+        $restored = Set-IniDomainsDriveLine $raw '' -Remove
+        if (!$State.Existed -and [string]::IsNullOrWhiteSpace($restored)) {
+            Remove-Item -LiteralPath $cfgIni -Force -ErrorAction SilentlyContinue
+        } else {
+            [IO.File]::WriteAllText($cfgIni, $restored, $enc)
+        }
+    }
+}
+
 function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $ReceiptPath, [string] $Comp = 'Gmail') {
     $label = if ($Comp -eq 'Calendar') { 'Google Calendar' } elseif ($Comp -eq 'Contacts') { 'Google Contacts' } elseif ($Comp -eq 'Chat') { 'Google Chat' } elseif ($Comp -eq 'Drive') { 'Google Drive' } else { 'Gmail' }
     $settings = Join-Path $env:APPDATA "Freedom Scientific\JAWS\$Version\Settings\$Lang"
@@ -168,6 +294,9 @@ function Invoke-RestoreTarget([string] $Version, [string] $Lang, [string] $Recei
         if (Test-Path -LiteralPath $confirmHelper -PathType Leaf) {
             Remove-Item -LiteralPath $confirmHelper -Force -ErrorAction SilentlyContinue
         }
+    }
+    if ($Comp -eq 'Drive' -and $record.PSObject.Properties['ConfigNamesState'] -and $record.ConfigNamesState) {
+        Restore-DriveConfigNamesMapping $settings $record.ConfigNamesState
     }
     Remove-Item -LiteralPath $ReceiptPath -Force
     Write-Output "Restored the previous $label scripts for JAWS $Version ($Lang). Restart JAWS to load them."
@@ -1458,6 +1587,8 @@ function Invoke-DriveInstallOrBuildTarget([string] $TargetMode, [string] $Versio
                 StandaloneHash = (Get-FileHash -LiteralPath $active).Hash
             }
         }
+        $priorCfgState = if ($previous -and $previous.PSObject.Properties['ConfigNamesState'] -and $previous.ConfigNamesState) { $previous.ConfigNamesState } else { $null }
+        $cfgState = Set-DriveConfigNamesMapping $settings $priorCfgState
         $record = [ordered]@{
             Component = 'Drive'
             Version = $scriptVersion
@@ -1465,25 +1596,10 @@ function Invoke-DriveInstallOrBuildTarget([string] $TargetMode, [string] $Versio
             Language = $Lang
             Backup = $backup
             InstalledAt = (Get-Date).ToString('o')
+            ConfigNamesState = $cfgState
             Files = $files
         }
-        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 4) -Encoding UTF8
-        # Override JAWS's built-in [Domains] drive.google.com=Google Docs mapping in user ConfigNames.ini
-        # without touching docs.google.com or any other user ConfigNames.ini entries.
-        $cfgIni = Join-Path $settings 'ConfigNames.ini'
-        if (!(Test-Path -LiteralPath $cfgIni -PathType Leaf)) {
-            [IO.File]::WriteAllText($cfgIni, "[Domains]`r`ndrive.google.com=drive.google.com`r`n", [Text.UTF8Encoding]::new($false))
-        } else {
-            $cfgRaw = [IO.File]::ReadAllText($cfgIni)
-            if ($cfgRaw -match '(?m)^drive\.google\.com=.*$') {
-                $cfgRaw = [regex]::Replace($cfgRaw, '(?m)^drive\.google\.com=.*$', 'drive.google.com=drive.google.com')
-            } elseif ($cfgRaw -match '(?m)^\[Domains\]') {
-                $cfgRaw = [regex]::Replace($cfgRaw, '(?m)^(\[Domains\]\r?\n)', "`$1drive.google.com=drive.google.com`r`n", 1)
-            } else {
-                $cfgRaw = $cfgRaw.TrimEnd() + "`r`n[Domains]`r`ndrive.google.com=drive.google.com`r`n"
-            }
-            [IO.File]::WriteAllText($cfgIni, $cfgRaw, [Text.UTF8Encoding]::new($false))
-        }
+        Set-Content -LiteralPath $receipt -Value ($record | ConvertTo-Json -Depth 5) -Encoding UTF8
         if ($previous -and (Test-Path -LiteralPath $snapshot)) {
             Remove-Item -LiteralPath $snapshot -Recurse -Force
         }

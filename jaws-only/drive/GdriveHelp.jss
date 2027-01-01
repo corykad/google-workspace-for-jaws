@@ -98,6 +98,26 @@ elif choice == 4
 endIf
 EndFunction
 
+Script ScreenSensitiveHelp ()
+if !GdriveInDrive() || gbGdriveSuspended
+	PerformScript ScreenSensitiveHelp()
+	return
+endIf
+if IsSameScript()
+	GdriveShowHelpCenter()
+	return
+endIf
+if GdriveInPreview()
+	Say("Google Drive file preview. Virtual PC Cursor is on so you can read with Up and Down arrows or Insert+Down. Press Escape to close the preview and return to the file list.", ot_screen_message)
+elif GdriveInDialog()
+	Say("Google Drive dialog. Use Tab and Shift+Tab to move between fields, Enter to confirm, or Escape to close and return to the file list.", ot_screen_message)
+elif GdriveInEditor()
+	Say("Google Drive search or text field. Type your text and press Enter, or press Escape to return to the file list.", ot_screen_message)
+else
+	Say("Google Drive file list (" + GdriveGetCurrentPathText() + "). Use Up, Down, Home, End, or first letters to browse. Press Enter to open a folder or preview a file, Backspace to go up a folder, Alt+1 through Alt+6 to switch views, F2 to rename, Control+Shift+N for a new folder, Control+Shift+S to share, Control+Shift+D to download, Control+Shift+L to copy link, Alt+Enter for details, or press JAWS Key+F1 twice for the Drive Help Center.", ot_screen_message)
+endIf
+EndScript
+
 Script HotKeyHelp ()
 if !GdriveInDrive() || gbGdriveSuspended
 	PerformScript HotKeyHelp()
@@ -132,19 +152,19 @@ if !gbGdriveSuspended && GdriveInDrive() && !InHJDialog() && !UserBufferIsActive
 	gbGdriveInPreview = false
 	GdriveSilentlyToggleVPC(0)
 	TypeKey("Escape")
-	ScheduleFunction("GdriveFocusItemListDeferred", 5)
+	GdriveScheduleListFocus(5, true, false)
 	return
 endIf
 if !gbGdriveSuspended && GdriveInDrive() && !InHJDialog() && !UserBufferIsActive() && GdriveInDialog()
 	PerformScript UpALevel()
-	ScheduleFunction("GdriveReturnToListIfNotOnRow", 5)
+	GdriveScheduleListFocus(5, true, true)
 	return
 endIf
 if !gbGdriveSuspended && GdriveInDrive() && GdriveInEditor() && !InHJDialog() && !UserBufferIsActive()
 	var object ed = FSUIAGetFocusedElement()
 	if ed && (StringContainsCaseInsensitive(ed.name, "Ask Drive") || StringContainsCaseInsensitive(ed.name, "Search"))
 		PerformScript UpALevel()
-		ScheduleFunction("GdriveFocusItemListDeferred", 3)
+		GdriveScheduleListFocus(3, true, true)
 		return
 	endIf
 endIf

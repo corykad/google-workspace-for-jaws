@@ -1,7 +1,7 @@
-; Google Workspace for JAWS 1.4.12 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
+; Google Workspace for JAWS 1.5.0-dev.1 - Accessible Inno Setup 6 Installer (JAWS 2024-2027)
 ; 100% native installation and rollback with zero PowerShell dependency on end-user computers.
 #define MyAppName "Google Workspace for JAWS"
-#define MyAppVersion "1.4.12"
+#define MyAppVersion "1.5.0-dev.1"
 #define MyAppPublisher "Google Workspace for JAWS"
 
 [Setup]
@@ -30,9 +30,9 @@ ShowLanguageDialog=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] using 100% native JAWS scripts with zero PowerShell, browser extensions, or companion executables.%n%nIncludes:%n- Gmail for JAWS (Improved Native Reader, Outlook-style navigation, headers, reply, search, Safe Practice training)%n- Google Calendar for JAWS (Event Details reader, Outlook-style editor, schedule navigation, Safe Practice training)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search, views and labels)%n- Google Chat and Spaces for JAWS (MSN/AIM-style conversation list, Alt+1-0 recent messages, Browse and Join Spaces)%n- Built-in Help Center (Alt+Shift+F1) with native Check for Updates%n%nExisting user JAWS scripts are backed up automatically for exact restoration on uninstall.
-FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, Contacts, or Chat anytime for the Help Center or to Check for Updates.
-FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, Contacts, or Chat anytime for the Help Center or to Check for Updates.
+WelcomeLabel2=This will install [name/ver] using 100% native JAWS scripts with zero PowerShell, browser extensions, or companion executables.%n%nIncludes:%n- Gmail for JAWS (Improved Native Reader, Outlook-style navigation, headers, reply, search, Safe Practice training)%n- Google Calendar for JAWS (Event Details reader, Outlook-style editor, schedule navigation, Safe Practice training)%n- Google Contacts for JAWS (dedicated Contact Details reader, contact editor, search, views and labels)%n- Google Chat and Spaces for JAWS (MSN/AIM-style conversation list, Alt+1-0 recent messages, Browse and Join Spaces)%n- Google Drive for JAWS (Windows-Explorer-style file list, zero layered chords, auto-VPC file previews, Alt+1-6 views)%n- Built-in Help Center (Alt+Shift+F1) with native Check for Updates%n%nExisting user JAWS scripts are backed up automatically for exact restoration on uninstall.
+FinishedLabelNoIcons=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, Contacts, Chat, or Drive anytime for the Help Center or to Check for Updates.
+FinishedLabel=Setup has finished installing [name] on your computer.%n%nPlease restart JAWS to activate the scripts. Make sure Keyboard Shortcuts are turned ON in Gmail Settings and Google Calendar Settings.%n%nPress Alt+Shift+F1 inside Gmail, Calendar, Contacts, Chat, or Drive anytime for the Help Center or to Check for Updates.
 
 [Components]
 Name: "gmail"; Description: "Gmail for JAWS (mail.google.com)"; Types: full compact custom
@@ -783,6 +783,82 @@ begin
   end;
 end;
 
+function GetDriveConfigStateFile(const Ver: String): String;
+begin
+  Result := AddBackslash(GetPairBackupDir('Drive', Ver)) + 'ConfigNamesState.ini';
+end;
+
+procedure ApplyDriveConfigNames(const Ver: String);
+var
+  CfgPath, StatePath, CurVal: String;
+  Existed: Boolean;
+begin
+  CfgPath := AddBackslash(GetJawsUserSettingsDir(Ver)) + 'ConfigNames.ini';
+  StatePath := GetDriveConfigStateFile(Ver);
+  ForceDirectories(ExtractFileDir(StatePath));
+  { Record original pre-install state once so upgrades preserve exact rollback. }
+  if not FileExists(StatePath) then
+  begin
+    Existed := FileExists(CfgPath);
+    if Existed then
+      CurVal := GetIniString('Domains', 'drive.google.com', '__GFJ_ABSENT__', CfgPath)
+    else
+      CurVal := '__GFJ_ABSENT__';
+    SetIniString('State', 'Existed', IntToStr(Ord(Existed)), StatePath);
+    if CurVal = '__GFJ_ABSENT__' then
+    begin
+      SetIniString('State', 'HadEntry', '0', StatePath);
+      SetIniString('State', 'PriorValue', '', StatePath);
+    end
+    else
+    begin
+      SetIniString('State', 'HadEntry', '1', StatePath);
+      SetIniString('State', 'PriorValue', CurVal, StatePath);
+    end;
+    SetIniString('State', 'OwnedValue', 'drive.google.com', StatePath);
+  end;
+  SetIniString('Domains', 'drive.google.com', 'drive.google.com', CfgPath);
+end;
+
+procedure RestoreDriveConfigNames(const Ver: String);
+var
+  CfgPath, StatePath, CurVal, OwnedVal, PriorVal, RawStr: String;
+  Raw: AnsiString;
+  HadEntry, Existed: Boolean;
+begin
+  CfgPath := AddBackslash(GetJawsUserSettingsDir(Ver)) + 'ConfigNames.ini';
+  StatePath := GetDriveConfigStateFile(Ver);
+  if not FileExists(StatePath) then Exit;
+  if FileExists(CfgPath) then
+  begin
+    OwnedVal := GetIniString('State', 'OwnedValue', 'drive.google.com', StatePath);
+    CurVal := GetIniString('Domains', 'drive.google.com', '__GFJ_ABSENT__', CfgPath);
+    { Ownership check: only roll back if drive.google.com is still our owned value. }
+    if CompareText(CurVal, OwnedVal) = 0 then
+    begin
+      HadEntry := (GetIniString('State', 'HadEntry', '0', StatePath) = '1');
+      Existed := (GetIniString('State', 'Existed', '1', StatePath) = '1');
+      if HadEntry then
+      begin
+        PriorVal := GetIniString('State', 'PriorValue', '', StatePath);
+        SetIniString('Domains', 'drive.google.com', PriorVal, CfgPath);
+      end
+      else
+      begin
+        DeleteIniEntry('Domains', 'drive.google.com', CfgPath);
+        if (not Existed) and LoadStringFromFile(CfgPath, Raw) then
+        begin
+          RawStr := String(Raw);
+          StringChangeEx(RawStr, '[Domains]', '', True);
+          if Trim(RawStr) = '' then
+            DeleteFile(CfgPath);
+        end;
+      end;
+    end;
+  end;
+  DeleteFile(StatePath);
+end;
+
 procedure RestoreComponentPair(const Component, Ver: String; var Failed: String);
 var
   DstDir, BackupDir, DstFile, BakFile, FlagFile: String;
@@ -810,6 +886,8 @@ begin
       DeleteFile(FlagFile);
     end;
   end;
+  if Component = 'Drive' then
+    RestoreDriveConfigNames(Ver);
   if not Ok then
     RememberPair(Failed, Component, Ver);
 end;
@@ -928,8 +1006,7 @@ begin
         if WizardIsComponentSelected('drive') then
         begin
           InstallComponentPair('Drive', DetectedVersions[I]);
-          SetIniString('Domains', 'drive.google.com', 'drive.google.com',
-            ExpandConstant('{userappdata}\Freedom Scientific\JAWS\') + DetectedVersions[I] + '\Settings\enu\ConfigNames.ini');
+          ApplyDriveConfigNames(DetectedVersions[I]);
           RememberPair(PreviousPairs, 'Drive', DetectedVersions[I]);
         end;
         if WizardIsComponentSelected('launcher') then
@@ -951,7 +1028,7 @@ begin
   if (CurStep = ssDone) and InstallCompleted and (not WizardSilent()) then
   begin
     MsgBox(
-      'What''s New in 1.4.12: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
+      'What''s New in 1.5.0-dev.1: Privacy-Safe Bug Reporting & Zero-EXE Portable Updater' + #13#10 + #13#10 +
       '1. Privacy-Safe Bug Reporting (Control+Alt+Shift+D):' + #13#10 +
       '   - Press Control+Alt+Shift+D in Gmail, Calendar, Contacts, or Chat and choose "8. Send Bug Report to Developer" (or press Control+Alt+Shift+G from anywhere).' + #13#10 +
       '   - Optional: Double-tap Control+Alt+Shift+D to toggle continuous Flight Recorder logging ON or OFF (OFF by default).' + #13#10 +

@@ -35,6 +35,7 @@ param(
     [switch] $IncludeCalendar,
     [switch] $IncludeContacts,
     [switch] $IncludeChat,
+    [switch] $IncludeDrive,
     [int] $MaxEscapeReturnMs = 600,
     [int] $MaxOutsideDeleteMs = 250
 )
@@ -296,6 +297,31 @@ try {
             [void](Send-PhysicalKey "Chat Close Help Center (Escape)" "Escape" 500)
         } else {
             Add-Fail "Google Chat window not open"
+        }
+    }
+
+    if ($IncludeDrive) {
+        Write-Host "`n=== Google Drive Non-Destructive Live Smoke Tests ==="
+        [void](Select-ChromeTabByPattern 'Google Drive')
+        $drvAct = Invoke-Bridge 'activate_window' @{ titlePattern = 'Google Drive'; waitMs = 800 }
+        if ($drvAct.ok) {
+            [void](Send-PhysicalKey "Drive Profile Check" "Ctrl+Shift+F12" 800 "Google Drive standalone")
+            [void](Send-PhysicalKey "Drive Announce Path (Alt+0)" "Alt+0" 700 "Location:")
+            [void](Send-PhysicalKey "Drive Focus File List (Alt+Shift+G)" "Alt+Shift+G" 900)
+            [void](Send-PhysicalKey "Drive DownArrow" "Down" 500)
+            [void](Send-PhysicalKey "Drive UpArrow" "Up" 500)
+            [void](Send-PhysicalKey "Drive End of List" "End" 700)
+            [void](Send-PhysicalKey "Drive Home Top of List" "Home" 700)
+            [void](Send-PhysicalKey "Drive Search (Ctrl+E)" "Ctrl+E" 800 "Search Drive|Ask Drive")
+            [void](Send-PhysicalKey "Drive Escape from Search" "Escape" 900)
+            [void](Send-PhysicalKey "Drive Details Toggle On (Alt+Enter)" "Alt+Enter" 900)
+            [void](Send-PhysicalKey "Drive Details Toggle Off (Alt+Enter)" "Alt+Enter" 800)
+            [void](Send-PhysicalKey "Drive New Folder Cancel (Ctrl+Shift+N)" "Ctrl+Shift+N" 1200)
+            [void](Send-PhysicalKey "Drive Escape from New Folder" "Escape" 900)
+            [void](Send-PhysicalKey "Drive Help Center (Alt+Shift+F1)" "Alt+Shift+F1" 900 "Help Center")
+            [void](Send-PhysicalKey "Drive Close Help Center (Escape)" "Escape" 600)
+        } else {
+            Add-Fail "Google Drive window not open"
         }
     }
 } finally {

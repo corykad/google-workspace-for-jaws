@@ -1,6 +1,6 @@
 # Current operations
 
-Read HANDOFF.md and TEST_RESULTS.md before continuing. The heading repair is 58b9187. Recheck bridge 8766, profile hashes and foreground. Use the approved disposable account for message operations. The following records are historical.
+**Updated January 1, 2027 (`1.5.0-dev.1` Stabilization):** Read `HANDOFF.md`, `PROJECT_STATUS.md`, `RELEASE_CHECKLIST.md`, and `DRIVE_TEST_MATRIX.csv` before continuing. Active branch is `dev` (`1.5.0-dev.1`, 5 apps: Gmail, Calendar, Contacts, Chat, Drive); public `main` is `f5e1261` (`v1.4.12`, untouched). Full `Test-Standalone.ps1` (incl. Launcher keyboard checks) passed on JAWS 2026 & 2027; live JAWS 2027 Chrome smoke tests passed on Gmail (20/20), Drive (20/20), Calendar (10/10), and Contacts (10/10); private `1.5.0-dev.1` `Setup.exe` and `Portable.zip` built with 5/5 SHA-256 parity (`jaws-only/dist/`). Preserve untracked root `Test-Standalone.ps1`. The following records are historical.
 
 ## December 20 `CORYS-SURFACE` JAWS 2026 comparison, 2.0.0 fixes, and live deployment
 

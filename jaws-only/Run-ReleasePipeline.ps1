@@ -47,6 +47,7 @@ param(
     [switch] $IncludeCalendar,
     [switch] $IncludeContacts,
     [switch] $IncludeChat,
+    [switch] $IncludeDrive,
 
     [switch] $InstallLocal,
     [string] $LocalJawsVersion = '2027',
@@ -124,27 +125,67 @@ function Get-CurrentVersion() {
     return $m.Groups[1].Value
 }
 
+function Get-VersionTargetFiles() {
+    # Explicit allowlist of product source, installer, doc, and test files that carry the release version.
+    # Never recursively scans jaws-only/ so logs, recovery copies, binaries, and historical notes are untouched.
+    return @(
+        'GmailStandalone.jss',
+        'GmailActions.jss',
+        'GmailHelp.jss',
+        'GmailLearn.jss',
+        'GfjRvShared.jss',
+        'calendar\GcalCore.jss',
+        'calendar\GcalHelp.jss',
+        'contacts\GconCore.jss',
+        'contacts\GconActions.jss',
+        'contacts\GconHelp.jss',
+        'contacts\GconLearn.jss',
+        'chat\GchatCore.jss',
+        'chat\GchatActions.jss',
+        'chat\GchatHelp.jss',
+        'drive\GdriveCore.jss',
+        'drive\GdriveActions.jss',
+        'drive\GdriveHelp.jss',
+        'Manage-GmailStandalone.ps1',
+        'Test-Standalone.ps1',
+        'launcher\GoogleWorkspaceLauncher.ps1',
+        'installer\Build-Installer.ps1',
+        'installer\GoogleWorkspaceForJAWS.iss',
+        'docs\commands.json',
+        'docs\QUICK_START.txt',
+        'docs\USER_GUIDE.html',
+        'PORTABLE_INSTALL.txt',
+        'SHORTCUTS.txt',
+        'CALENDAR_SHORTCUTS.txt',
+        'CONTACTS_SHORTCUTS.txt',
+        'CHAT_SHORTCUTS.txt',
+        'DRIVE_SHORTCUTS.txt'
+    )
+}
+
 function Bump-AllVersions([string] $OldVer, [string] $NewVer) {
     if ($OldVer -eq $NewVer) {
         Write-Output "Version is already $NewVer; no version bump needed."
         return
     }
-    $escaped = [regex]::Escape($OldVer)
-    $hits = Get-ChildItem -Path $jawsOnlyDir -Recurse -File |
-        Where-Object { $_.FullName -notmatch '\\(dist|build)\\' } |
-        Select-String -Pattern $escaped -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty Path -Unique
+    if ($NewVer -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.]+)?$') {
+        throw "Invalid target version '$NewVer'. Expected SemVer like 1.5.0 or 1.5.0-dev.1."
+    }
     $count = 0
-    foreach ($full in $hits) {
+    foreach ($rel in (Get-VersionTargetFiles)) {
+        $full = Join-Path $jawsOnlyDir $rel
+        if (!(Test-Path -LiteralPath $full -PathType Leaf)) {
+            throw "Expected version target file missing: $full"
+        }
         $raw = [System.IO.File]::ReadAllText($full)
         $updated = $raw.Replace($OldVer, $NewVer)
         if ($updated -ne $raw) {
             [System.IO.File]::WriteAllText($full, $updated, [System.Text.UTF8Encoding]::new($false))
             $count++
-            Write-Output "Bumped ($OldVer -> $NewVer): $full"
+            Write-Output "Bumped ($OldVer -> $NewVer): $rel"
         }
     }
-    Write-Output "Total files bumped: $count"
+    Write-Output "Total allowlisted files bumped: $count"
 }
 
 $overallOk = $true
@@ -193,6 +234,7 @@ try {
                 if ($IncludeCalendar) { $liveArgs['IncludeCalendar'] = $true }
                 if ($IncludeContacts) { $liveArgs['IncludeContacts'] = $true }
                 if ($IncludeChat) { $liveArgs['IncludeChat'] = $true }
+                if ($IncludeDrive) { $liveArgs['IncludeDrive'] = $true }
             }
             & (Join-Path $jawsOnlyDir 'Run-LiveSmokeTests.ps1') @liveArgs
         }

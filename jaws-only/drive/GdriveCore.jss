@@ -22,6 +22,13 @@ globals
 	int gbGdriveInPreview,
 	int giGdriveVpcOffTimer,
 	int giGdriveVpcOffPasses,
+	int giGdriveFocusTimer,
+	handle ghGdriveFocusOriginWin,
+	handle ghGdriveFocusOriginDoc,
+	string gsGdriveFocusOriginPath,
+	int gbGdriveFocusOnlyIfNotOnRow,
+	int gbGdriveFocusRequireSamePath,
+	int giGdriveLastDeleteTick,
 	int gbGdriveHelpViewerActive,
 	int gbGdriveHelpPrevVpc,
 	int giGdrivePendingHelpTimer,
@@ -237,13 +244,50 @@ EndScript
 
 int function GdriveInDrive()
 if GetWindowClass(GetFocus()) != "Chrome_RenderWidgetHostHWND" return false endIf
-if StringContains(StringLower(GetDomainName()), "drive.google.com") return true endIf
-var string path = StringLower(GetDocumentPath())
-if StringContains(path, "drive.google.com") return true endIf
-if !IsOnWebPage() return false endIf
-var string title = GetWindowName(GetAppMainWindow(GetFocus()))
-if StringContainsCaseInsensitive(title, " - Google Drive") return true endIf
+var string dom = StringLower(StringTrimLeadingAndTrailingBlanks(GetDomainName()))
+if dom == "drive.google.com" return true endIf
+var string path = StringLower(StringTrimLeadingAndTrailingBlanks(GetDocumentPath()))
+if StringStartsWith(path, "https://drive.google.com/") || StringStartsWith(path, "http://drive.google.com/") || path == "https://drive.google.com"
+	return true
+endIf
 return false
+EndFunction
+
+void function GdriveCancelFocusTimer()
+if giGdriveFocusTimer
+	UnScheduleFunction(giGdriveFocusTimer)
+	giGdriveFocusTimer = 0
+endIf
+ghGdriveFocusOriginWin = Null()
+ghGdriveFocusOriginDoc = Null()
+gsGdriveFocusOriginPath = cscNull
+gbGdriveFocusOnlyIfNotOnRow = false
+gbGdriveFocusRequireSamePath = false
+EndFunction
+
+void function GdriveScheduleListFocus(int delayTenths, int onlyIfNotOnRow, int requireSamePath)
+GdriveCancelFocusTimer()
+if gbGdriveSuspended || !GdriveInDrive() return endIf
+ghGdriveFocusOriginWin = GetAppMainWindow(GetFocus())
+ghGdriveFocusOriginDoc = GetFocus()
+gsGdriveFocusOriginPath = StringLower(GetDocumentPath())
+gbGdriveFocusOnlyIfNotOnRow = onlyIfNotOnRow
+gbGdriveFocusRequireSamePath = requireSamePath
+giGdriveFocusTimer = ScheduleFunction("GdriveFocusTimerCallback", delayTenths)
+EndFunction
+
+string function GdriveGetFocusedItemName()
+var object el = FSUIAGetFocusedElement()
+if !el return cscNull endIf
+if el.controlType != UIA_DataItemControlTypeId return cscNull endIf
+var string cls = " " + el.className + " "
+if StringContains(cls, " yeLJvb ") return cscNull endIf
+var string nm = StringTrimLeadingAndTrailingBlanks(el.name)
+if StringIsBlank(nm) return cscNull endIf
+if StringCompare(nm, "Name", false) == 0 || StringStartsWith(StringLower(nm), "name date modified")
+	return cscNull
+endIf
+return nm
 EndFunction
 
 int function GdriveInEditor()
@@ -417,7 +461,7 @@ else
 	target.SetFocus()
 endIf
 Say(chosenName + ".", ot_screen_message)
-ScheduleFunction("GdriveFocusItemListDeferred", 10)
+GdriveScheduleListFocus(10, false, false)
 return true
 EndFunction
 
@@ -498,20 +542,29 @@ endIf
 return false
 EndFunction
 
-void function GdriveFocusItemListDeferred()
-if gbGdriveSuspended || !GdriveInDrive() || InHJDialog() || UserBufferIsActive() || GdriveInEditor() || GdriveInDialog() || GdriveInPreview()
+void function GdriveFocusTimerCallback()
+var handle expWin = ghGdriveFocusOriginWin
+var handle expDoc = ghGdriveFocusOriginDoc
+var string expPath = gsGdriveFocusOriginPath
+var int onlyIfNotOnRow = gbGdriveFocusOnlyIfNotOnRow
+var int requireSamePath = gbGdriveFocusRequireSamePath
+GdriveCancelFocusTimer()
+if gbGdriveSuspended || !GdriveInDrive() || InHJDialog() || UserBufferIsActive() || UserBufferIsActiveResultsViewer() || GdriveInEditor() || GdriveInDialog() || GdriveInPreview()
 	return
 endIf
-GdriveFocusItemListInternal()
-EndFunction
-
-void function GdriveReturnToListIfNotOnRow()
-if gbGdriveSuspended || !GdriveInDrive() || InHJDialog() || UserBufferIsActive() || GdriveInEditor() || GdriveInDialog() || GdriveInPreview()
+if expWin && GetAppMainWindow(GetFocus()) != expWin
 	return
 endIf
-var object el = FSUIAGetFocusedElement()
-if el && el.controlType == UIA_DataItemControlTypeId
+if expDoc && GetFocus() != expDoc
 	return
+endIf
+if requireSamePath && !StringIsBlank(expPath) && StringLower(GetDocumentPath()) != expPath
+	return
+endIf
+if onlyIfNotOnRow
+	if !StringIsBlank(GdriveGetFocusedItemName())
+		return
+	endIf
 endIf
 GdriveFocusItemListInternal()
 EndFunction
@@ -551,7 +604,7 @@ else
 	TypeKey("Enter")
 endIf
 Say("Up to " + parentName + ".", ot_screen_message)
-ScheduleFunction("GdriveFocusItemListDeferred", 8)
+GdriveScheduleListFocus(8, false, false)
 return true
 EndFunction
 
@@ -618,6 +671,7 @@ if giGdriveVpcOffTimer
 	giGdriveVpcOffTimer = 0
 endIf
 giGdriveVpcOffPasses = 0
+GdriveCancelFocusTimer()
 if giGdriveBugDlgTimer
 	UnScheduleFunction(giGdriveBugDlgTimer)
 	giGdriveBugDlgTimer = 0
@@ -634,6 +688,11 @@ EndFunction
 
 void function FocusChangedEventEx(handle hwndFocus, int nObject, int nChild, handle hwndPrevFocus, int nPrevObject, int nPrevChild, int nChangeDepth)
 FocusChangedEventEx(hwndFocus, nObject, nChild, hwndPrevFocus, nPrevObject, nPrevChild, nChangeDepth)
+if giGdriveFocusTimer
+	if !GdriveInDrive() || (ghGdriveFocusOriginWin && GetAppMainWindow(GetFocus()) != ghGdriveFocusOriginWin)
+		GdriveCancelFocusTimer()
+	endIf
+endIf
 if !gbGdriveSuspended && GdriveInDrive() && !UserBufferIsActive() && !UserBufferIsActiveResultsViewer() && !InHJDialog() && !gbGdriveHelpViewerActive
 	if GdriveInPreview()
 		gbGdriveInPreview = true

@@ -203,6 +203,10 @@ if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
 	return
 endIf
+if StringIsBlank(GdriveGetFocusedItemName())
+	Say("No file or folder selected. Press Alt+Shift+G to focus the file list.", ot_screen_message)
+	return
+endIf
 GdriveSilentlyToggleVPC(0)
 TypeKey("Control+Alt+E")
 EndScript
@@ -244,6 +248,10 @@ Script GdriveShare ()
 GdriveFrBread("Ctrl+Shift+S")
 if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
+	return
+endIf
+if StringIsBlank(GdriveGetFocusedItemName())
+	Say("No file or folder selected. Press Alt+Shift+G to focus the file list.", ot_screen_message)
 	return
 endIf
 GdriveSilentlyToggleVPC(0)
@@ -288,11 +296,17 @@ if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
 	return
 endIf
+var string itemName = GdriveGetFocusedItemName()
+if StringIsBlank(itemName)
+	Say("No file or folder selected. Press Alt+Shift+G to focus the file list.", ot_screen_message)
+	return
+endIf
+var string prevClip = GetClipboardText()
 GdriveSilentlyToggleVPC(0)
 SpeechOff()
 TypeKey("Shift+F10")
 Delay(3)
-var int copied = false
+var int triggered = false
 var object doc = GdriveGetDocElement()
 if doc
 	var object miCond = FSUIACreateIntPropertyCondition(UIA_ControlTypePropertyId, UIA_MenuItemControlTypeId)
@@ -307,7 +321,7 @@ if doc
 					mi.SetFocus()
 					Delay(1)
 					TypeKey("Enter")
-					copied = true
+					triggered = true
 					i = items.count
 				elif !shareItem && StringStartsWith(StringLower(StringTrimLeadingAndTrailingBlanks(mi.name)), "share")
 					shareItem = mi
@@ -315,7 +329,7 @@ if doc
 			endIf
 			i = i + 1
 		endWhile
-		if !copied && shareItem
+		if !triggered && shareItem
 			shareItem.SetFocus()
 			Delay(1)
 			TypeKey("RightArrow")
@@ -329,7 +343,7 @@ if doc
 						smi.SetFocus()
 						Delay(1)
 						TypeKey("Enter")
-						copied = true
+						triggered = true
 						j = subItems.count
 					endIf
 					j = j + 1
@@ -338,16 +352,36 @@ if doc
 		endIf
 	endIf
 endIf
-if !copied
+if !triggered
 	TypeKey("Escape")
 	Delay(1)
 	TypeKey("Escape")
 endIf
+var int verified = false
+if triggered
+	var int poll = 0
+	while poll < 6 && !verified
+		Delay(1)
+		var string newClip = StringTrimLeadingAndTrailingBlanks(GetClipboardText())
+		if !StringIsBlank(newClip) && newClip != prevClip &&
+			(StringContainsCaseInsensitive(newClip, "https://drive.google.com/") || StringContainsCaseInsensitive(newClip, "https://docs.google.com/"))
+			verified = true
+		endIf
+		poll = poll + 1
+	endWhile
+endIf
 SpeechOn()
-if copied
+if verified
 	Say("Link copied.", ot_screen_message)
 else
-	Say("Copy link option not found.", ot_screen_message)
+	if !StringIsBlank(prevClip) && GetClipboardText() != prevClip
+		CopyToClipboard(prevClip)
+	endIf
+	if triggered
+		Say("Copy link did not return a Drive URL. Previous clipboard preserved.", ot_screen_message)
+	else
+		Say("Copy link option not found.", ot_screen_message)
+	endIf
 endIf
 EndScript
 
@@ -355,6 +389,11 @@ Script GdriveDownload ()
 GdriveFrBread("Ctrl+Shift+D")
 if !GdriveCanNavigate()
 	TypeCurrentScriptKey()
+	return
+endIf
+var string itemName = GdriveGetFocusedItemName()
+if StringIsBlank(itemName)
+	Say("No file or folder selected. Press Alt+Shift+G to focus the file list.", ot_screen_message)
 	return
 endIf
 GdriveSilentlyToggleVPC(0)
@@ -374,7 +413,7 @@ if doc
 				mi.SetFocus()
 				Delay(1)
 				TypeKey("Enter")
-				Delay(1)
+				Delay(2)
 				started = true
 				i = items.count
 			endIf
@@ -388,9 +427,9 @@ if !started
 endIf
 SpeechOn()
 if started
-	Say("Downloading.", ot_screen_message)
+	Say("Download requested.", ot_screen_message)
 else
-	Say("Download option not found in menu.", ot_screen_message)
+	Say("Download option not available for this item.", ot_screen_message)
 endIf
 EndScript
 
@@ -441,17 +480,27 @@ EndScript
 Script JAWSDelete ()
 if GdriveCanNavigate()
 	GdriveFrBread("Delete")
+	var int nowTick = GetTickCount()
+	if giGdriveLastDeleteTick && (nowTick - giGdriveLastDeleteTick) < 450
+		return
+	endIf
+	var string itemName = GdriveGetFocusedItemName()
+	if StringIsBlank(itemName)
+		Say("No file or folder selected. Press Alt+Shift+G to focus the file list.", ot_screen_message)
+		return
+	endIf
 	var string loc = StringLower(GdriveGetCurrentPathText())
 	if StringContains(loc, "trash") || StringContains(loc, "bin")
-		var int pick = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Delete forever", "Permanently delete selected item from Trash?", false, 1)
+		var int pick = DlgSelectItemInList("Cancel" + LIST_ITEM_SEPARATOR + "Delete forever", "Permanently delete \"" + itemName + "\" from Trash?", false, 1)
 		if pick != 2
 			Say("Canceled.", ot_screen_message)
 			return
 		endIf
 	endIf
+	giGdriveLastDeleteTick = GetTickCount()
 	GdriveSilentlyToggleVPC(0)
 	TypeKey("Delete")
-	ScheduleFunction("GdriveReturnToListIfNotOnRow", 7)
+	GdriveScheduleListFocus(7, true, true)
 	return
 endIf
 PerformScript JAWSDelete()
@@ -468,6 +517,11 @@ if gbGdriveSuspended
 	Say("Google Drive for JAWS scripts enabled.", ot_screen_message)
 else
 	gbGdriveSuspended = true
+	GdriveCancelFocusTimer()
+	if giGdriveVpcOffTimer
+		UnScheduleFunction(giGdriveVpcOffTimer)
+		giGdriveVpcOffTimer = 0
+	endIf
 	Say("Google Drive for JAWS scripts suspended. Standard browser mode active.", ot_screen_message)
 endIf
 EndScript

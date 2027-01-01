@@ -1,4 +1,4 @@
-Google Workspace for JAWS 1.4.12 - Portable Installation Guide
+Google Workspace for JAWS 1.5.0-dev.1 - Portable Installation Guide
 =============================================================
 
 100% Native JAWS Scripts Only — ZERO PowerShell, ZERO Executables,
@@ -18,14 +18,18 @@ HOW TO INSTALL (Works on Locked-Down Workplace Computers)
    - Google Calendar: calendar.google.com.jsb, calendar.google.com.jkm, calendar.google.com.jss
    - Google Contacts: contacts.google.com.jsb, contacts.google.com.jkm, contacts.google.com.jss
    - Google Chat:     chat.google.com.jsb, chat.google.com.jkm, chat.google.com.jss
+   - Google Drive:    drive.google.com.jsb, drive.google.com.jkm, drive.google.com.jss
+                      (Note: To override JAWS's built-in Google Docs mapping for Drive,
+                      add [Domains] drive.google.com=drive.google.com to ConfigNames.ini
+                      in the same Settings\enu\ folder. Leaves docs.google.com untouched.)
 
    (Tip: If you already have custom files with those names, back them up first.)
 
 4. Restart JAWS.
 5. Open Gmail (mail.google.com), Google Calendar (calendar.google.com),
-   Google Contacts (contacts.google.com), or Google Chat (chat.google.com)
-   in Chrome or Microsoft Edge.
-6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 1.4.12 is loaded.
+   Google Contacts (contacts.google.com), Google Chat (chat.google.com),
+   or Google Drive (drive.google.com) in Chrome or Microsoft Edge.
+6. Press JAWSKey+Q or Ctrl+Shift+F12 to confirm version 1.5.0-dev.1 is loaded.
 
 OPTIONAL GLOBAL WORKSPACE LAUNCHER (Ctrl+Alt+Shift+G)
 -----------------------------------------------------
@@ -54,7 +58,7 @@ To open the launcher from anywhere in Windows:
    Then recompile it with scompile.exe from your JAWS folder.
 4. Restart JAWS.
 5. Press Ctrl+Alt+Shift+G from any app to choose Mail, Calendar,
-   Contacts, Drive, Tasks, Chat, Check for Updates, or the User Guide.
+   Contacts, Drive, Chat, Check for Updates, or the User Guide.
 
 To remove the global launcher, remove only the line you added from
 default.jkm and restart JAWS.
@@ -73,5 +77,4 @@ You can also open docs\USER_GUIDE.html in any browser for the full guide.
 HOW TO REMOVE
 -------------
 Delete the copied Gmail.*, calendar.google.com.*, contacts.google.com.*,
-and chat.google.com.* files from %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\ (or
-restore your backup), then restart JAWS.
+chat.google.com.*, and drive.google.com.* files from %APPDATA%\Freedom Scientific\JAWS\<version>\Settings\enu\ (and remove drive.google.com=drive.google.com from ConfigNames.ini if you added it, or restore your backup), then restart JAWS.

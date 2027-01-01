@@ -1,17 +1,19 @@
-# Known issues
+# Known Issues & Limitations (`1.5.0-dev.1`)
 
-Current hardening issues include inconsistent native-reader restriction recovery, Subject send focus and Calendar Ctrl+N timing. See BUG_TRACKER.md and HANDOFF.md for observed evidence and unresolved checks.
-- Version 2 native body reading and confirmed reply return passed a focused READ-07 subset on JAWS 2027. A guarded native body-lock recovery after application return passed focused desktop checks on three already-read message types, but aggregate READ-06 remains Fail pending everyday and laptop use. Physical Escape twice failed to dismiss Gmail context Help; direct JAWS UpALevel closed it. HELP-02 is Fail; two bounded Help repair attempts failed and were reverted. Direct browser-address search route focus mismatch remains open. See BUG_TRACKER.md and TEST_RESULTS.md. Initial Launcher M hotkey check failed while Ctrl was later observed held, and the subsequent full default suite passed all Launcher checks. Repeat after future source changes before packaging.
-- No known functional regressions in **Gmail for JAWS 1.0.0**, **Google Calendar for JAWS 1.0.0**, or the **Google Workspace Launcher** on JAWS 2027 + Chrome (live-verified) or native compilation on JAWS 2026 + 2027.
-- **JAWS 2024 & 2025 runtime verification:** JAWS 2024 and 2025 are not installed on the build machine, so support relies on JAWS 2026's 2024–2026 vendor `Gmail.jss` layout plus automatic `default.jsd` shims (`GetFSXMLDomDocUnrestricted` -> `GetFSXMLDomDoc`, `GetObjectIA2Attribute` fallback) and awaits live testing on a JAWS 2024/2025 machine.
-- **Manual verification items for user:**
-  1. Interactive walkthrough of `jaws-only/dist/GoogleWorkspaceForJAWS-1.0.0-Setup.exe` with JAWS (component checkboxes, JAWS version checkboxes, Desktop `Ctrl+Alt+G` shortcut option, finish page).
-  2. Live JAWS speech check of the `Ctrl+Alt+G` Desktop shortcut and Google Workspace Launcher window (`M` for Gmail, `C` for Calendar, `Up`/`Down`+`Enter`, `Escape`). Note: Windows Explorer indexes new `.lnk` global hotkeys reliably on the Desktop (or after Explorer restart / sign-in).
-  3. Recurring Google Calendar event deletion (`Delete` on a recurring event -> confirm `"Delete recurring event"` dialog stays open) and `Alt+Shift+J` on a live Google Meet event.
-- **Testing infrastructure (`JawsLiveTestMcp`):** Kept untouched as requested; `Invoke-GetInboxRows` in `JawsBridge.ps1` still has a PowerShell 5.1 UIA typing error (`Argument types do not match`).
-- Private XML dumps and speech logs under `jaws-only/logs/` are gitignored; the full Gmail audit (`Run-Audit.cmd`) temporarily modifies mail state (with Undo verification).
+**Updated:** January 1, 2027
 
-Release blocker SEND-01 tracks incorrect post-send reply focus. See BUG_TRACKER.md. Current runtime identity and test account availability must be established before a successful-send verdict.
-## Gmail search acceptance in 1.1.39
+## Active Open Items & Verification Gaps (`1.5.0-dev.1`)
 
-Gmail presents conversation results and can expose a focused message without identifying each exact match accessibly. When the standalone reader cannot identify a specific focused message in a multi-message result, Alt+Shift+T opens the conversation message chooser. Check the sender, date and body before replying or forwarding. Gmail's visible count can be exposed only as a named paging control, so the status shortcut reports the position and count on the loaded page. The active sort and exact folder return still require live acceptance. See [SEARCH-01](BUG_TRACKER.md) and [TEST_MATRIX.csv](TEST_MATRIX.csv).
+1. **Google Drive remaining live acceptance (`DRIVE_TEST_MATRIX.csv`, 15/30 Pass, 15 Not tested, 0 Fail):**
+   - File preview auto-VPC (`DRV-11`) is implemented and compiled, awaiting live testing on disposable PDF/text/Office files across variable load latency.
+   - Destructive/mutating Drive flows (`DRV-14` Delete repeat guard & focus restore, `DRV-15` Trash permanent delete confirm, `DRV-16` Copy/Cut/Paste, `DRV-19` Download, `DRV-20` Copy Link positive URL verification + clipboard preservation, `DRV-21` Upload dialogs) await explicitly authorized disposable fixture testing.
+   - `DRV-09` (`Alt+Shift+B`), `DRV-17` (multi-select), `DRV-23` (`JAWSKey+F1` context help), `DRV-25` (`Ctrl+Alt+Shift+G` from Drive), `DRV-26` (`Alt+Shift+L` suspend/timer cancel), `DRV-27` (`Ctrl+Alt+Shift+D` double-tap), and `DRV-28` (Address Bar / unrelated site isolation) await live physical-key verification.
+2. **Google Chat `1.5.0-dev.1` live smoke:** `Run-LiveSmokeTests.ps1 -IncludeChat` could not run because no signed-in Google Chat tab was open in Chrome during the Jan 1 run (offline compile + static checks passed; prior `1.4.0` live acceptance was 16/20 Pass).
+3. **Prior untested workspace cases (carried forward transparently, non-blocking):** `KEY-033`/`KEY-069` (spam — requires disposable spam fixture), `CONT-11` (enterprise read-only directory), `CHAT-11`/`CHAT-13`/`CHAT-14`/`CHAT-15` (disposable delete/join, org multi-space preview, embedded Gmail `#chat`). Historical `SRCH-03` is superseded by `SRCH-21` and is not a new failure.
+4. **Environments not live-tested on this machine:** JAWS 2024–2025 runtime (not active on build machine; JAWS 2026 & 2027 native `scompile.exe` verified), JAWS 2026 live browser runtime, Microsoft Edge live browser pass, physical laptop keyboard pass, and tactile Braille display (deferred by user request).
+5. **HA Green bug report `#LNUY` (user question, not a defect):** A tester on `1.4.11-dev.7` asked how to read senders/recipients inside a Gmail message (`Alt+1`–`Alt+5` in the native reader); `stalls=0, fallbacks=0`.
+
+## Historical Notes (Resolved in `1.4.x` / `1.5.0-dev.1`)
+
+- Historical `READ-06`, `HELP-02`, `SEND-01`, `GFJ-BUG-CAL-CTRLN-FOCUS`, `GFJ-BUG-CON-HELP-H`, rapid-delete silent drops (`#8VHN`), double-DOM thread freezes (`#MEQL`), and Chrome Address Bar `GcalPrevPeriod`/`GcalNextPeriod` unknown script calls were resolved in `1.4.0`–`1.4.12` (see `BUG_TRACKER.md` and `TEST_RESULTS.md`).
+- Historical `drive.google.com` -> `Google Docs` `ConfigNames.ini` collision, `GdriveInDialog()` false positive blocking `Backspace`/`Alt+Enter`, sidebar `TreeItem` non-navigation, `F2`/`Alt+Enter` first-letter collisions, `Ctrl+Shift+N` menu chatter & `Escape` landing on `New` button, `Home`/`End` list edges, `Alt+Shift+C` conflict (rebound to `Ctrl+Shift+L`), and `Bump-AllVersions` overly broad recursion were all resolved in `1.5.0-dev.1`.
