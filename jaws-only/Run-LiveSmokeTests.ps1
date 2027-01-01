@@ -37,6 +37,7 @@ param(
     [switch] $IncludeChat,
     [switch] $IncludeDrive,
     [string] $ExpectedVersion = '',
+    [string[]] $ExpectedBodyLines = @(),
     [int] $MaxEscapeReturnMs = 600,
     [int] $MaxOutsideDeleteMs = 250
 )
@@ -215,6 +216,23 @@ function Test-PositiveOutcomeCheck([string] $Label, [string] $Keys, $SendRes, [s
     return $errors
 }
 
+function Test-GmailBodyReadingSequence([string] $Line0, [string] $Line1, [string] $Line2, [string] $LineBack, [string[]] $ExpectedLines = @()) {
+    $errs = [System.Collections.Generic.List[string]]::new()
+    $noise = '^(|Copy speech history to clipboard)$'
+    if ($Line1 -match $noise) { $errs.Add("Down #1 produced empty/clipboard-noise speech ('$Line1')") }
+    if ($Line2 -match $noise) { $errs.Add("Down #2 produced empty/clipboard-noise speech ('$Line2')") }
+    if ($LineBack -match $noise) { $errs.Add("Up produced empty/clipboard-noise speech ('$LineBack')") }
+    if ($Line1 -eq $Line2) { $errs.Add("Down #1 and Down #2 produced identical speech ('$Line1') - cursor did not advance") }
+    if ($Line1 -ne $LineBack) { $errs.Add("Up did not return to Down #1 body line (Down#1='$Line1' vs Up='$LineBack')") }
+    if ($ExpectedLines.Count -ge 3) {
+        if ($Line0 -notmatch [regex]::Escape($ExpectedLines[0])) { $errs.Add("Enter did not speak expected line 1 '$($ExpectedLines[0])' (got '$Line0')") }
+        if ($Line1 -notmatch [regex]::Escape($ExpectedLines[1])) { $errs.Add("Down #1 did not speak expected line 2 '$($ExpectedLines[1])' (got '$Line1')") }
+        if ($Line2 -notmatch [regex]::Escape($ExpectedLines[2])) { $errs.Add("Down #2 did not speak expected line 3 '$($ExpectedLines[2])' (got '$Line2')") }
+        if ($LineBack -notmatch [regex]::Escape($ExpectedLines[1])) { $errs.Add("Up did not return to expected line 2 '$($ExpectedLines[1])' (got '$LineBack')") }
+    }
+    return $errs
+}
+
 function Send-PhysicalKey([string] $Label, [string] $Keys, [int] $WaitMs = 600, [string] $ExpectPattern = '', [string] $ExpectFocusType = '', [string] $ExpectFocusName = '', [string] $ExpectWinTitle = '', [switch] $RequireFocusChange, [switch] $ForbidUnknownScript) {
     $focusBefore = $null
     if ($RequireFocusChange) { $focusBefore = Invoke-Bridge 'get_focus' }
@@ -274,11 +292,13 @@ try {
     $neg1 = Test-PositiveOutcomeCheck 'NegCtrl-SendKeysFail' 'Down' ([pscustomobject]@{ ok = $false }) 'Row 1' $null $null 'Row' '' '' ''
     $neg2 = Test-PositiveOutcomeCheck 'NegCtrl-SpeechMismatch' 'Alt+0' ([pscustomobject]@{ ok = $true }) 'Copy speech history to clipboard' $null $null 'Location:' '' '' ''
     $neg3 = Test-PositiveOutcomeCheck 'NegCtrl-FocusMismatch' 'Alt+Shift+G' ([pscustomobject]@{ ok = $true }) 'File list' $null ([pscustomobject]@{ controlType='Document'; name='Home'; title='Home' }) '' 'DataItem' '' ''
-    $neg4Same = ('Line A' -eq 'Line A')
-    if ($neg1.Count -eq 0 -or $neg2.Count -eq 0 -or $neg3.Count -eq 0 -or !$neg4Same) {
+    $neg4 = Test-GmailBodyReadingSequence 'Line0' 'SameLine' 'SameLine' 'SameLine'
+    $neg5 = Test-GmailBodyReadingSequence 'Line0' 'Line1' 'Line2' 'UnrelatedAnnouncement'
+    $neg6 = Test-GmailBodyReadingSequence 'Line0' 'WrongText' 'Line2' 'WrongText' @('Line0','ExpectedLine1','Line2')
+    if ($neg1.Count -eq 0 -or $neg2.Count -eq 0 -or $neg3.Count -eq 0 -or $neg4.Count -eq 0 -or $neg5.Count -eq 0 -or $neg6.Count -eq 0) {
         throw "Assertion engine negative control failed to catch deliberate failures!"
     }
-    Add-Pass "Negative-control assertion check caught all 4 deliberate failures (send_keys=false, speech mismatch, focus mismatch, static reader line)"
+    Add-Pass "Negative-control assertion check caught all 6 deliberate failures (send_keys=false, speech mismatch, focus mismatch, static body line, unrelated Up speech, wrong expected body text)"
     $pre = Invoke-Bridge 'preflight'
     if (!$pre.ready) { throw "JAWS is not ready. Start JAWS before running live smoke tests." }
     Add-Pass "JAWS running (version=$($pre.activeJawsVersion), expected=$ExpectedVersion, script=$($pre.installedScript))"
@@ -304,10 +324,11 @@ try {
         $line1 = Send-PhysicalKey "Gmail Reader DownArrow #1" "Down" 450 -RequireFocusChange
         $line2 = Send-PhysicalKey "Gmail Reader DownArrow #2" "Down" 450 -RequireFocusChange
         $lineBack = Send-PhysicalKey "Gmail Reader UpArrow" "Up" 450 -RequireFocusChange
-        if ($line1 -eq $line2 -and $line1 -eq $lineBack) {
-            Add-Fail "Gmail Reader Body Reading: Down/Down/Up produced identical speech ('$line1') - virtual reading cursor did not advance!"
+        $bodyErrs = Test-GmailBodyReadingSequence $line0 $line1 $line2 $lineBack $ExpectedBodyLines
+        if ($bodyErrs.Count -gt 0) {
+            Add-Fail "Gmail Reader Body Reading: $($bodyErrs -join '; ')"
         } else {
-            Add-Pass "Gmail Reader Body Reading: verified distinct body line progression across Down/Down/Up"
+            Add-Pass "Gmail Reader Body Reading: verified exact Down -> Down -> Up body-line return ($($line1.Substring(0, [Math]::Min(55, $line1.Length))))"
         }
         [void](Send-PhysicalKey "Gmail Escape Return to List" "Escape" 900 -RequireFocusChange)
 

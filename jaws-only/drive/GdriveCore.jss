@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0-dev.3 - Core navigation, UIA helpers & Flight Recorder
+; Google Drive for JAWS 1.5.0 - Core navigation, UIA helpers & Flight Recorder
 ; Windows-Explorer-style navigation with zero layered commands.
 ; 100% pure JAWS script-only deployment (Chrome / Edge, JAWS 2024-2027).
 
@@ -16,7 +16,7 @@ prototype string function GdriveBuildHotKeyHelpHtml()
 prototype void function GdriveShowHtmlHelp(string title, string htmlBody)
 
 const
-	gdriveVersion = "1.5.0-dev.3",
+	gdriveVersion = "1.5.0",
 	gdriveIniFile = "GmailForJAWS.ini"
 
 globals
@@ -320,6 +320,19 @@ var string aid = el.automationId
 return IntToString(GetTabID()) + "|" + StringLower(GetDocumentPath()) + "|" + aid + "|" + nm
 EndFunction
 
+int function GdriveMixHash(int seed, string text, int mult)
+var int h = seed
+var int len = StringLength(text)
+var int i = 1
+while i <= len
+	var int ch = GetCharacterValue(SubString(text, i, 1))
+	h = ((h * mult) + ch) % 1073741823
+	if h < 0 h = 0 - h endIf
+	i = i + 1
+endWhile
+return h
+EndFunction
+
 string function GdriveGetSelectionSignature(int ByRef outCount)
 outCount = 0 - 1
 var object uia = CreateObjectEx("FreedomSci.UIA", false, "UIAScriptAPI.x.manifest")
@@ -339,18 +352,26 @@ if !selRows
 endIf
 outCount = selRows.count
 if outCount <= 0 return cscNull endIf
-var string sig = IntToString(GetTabID()) + "|" + StringLower(GetDocumentPath()) + "|" + IntToString(outCount)
+; Never silently truncate: if selection exceeds safe full-verification limit, refuse safely.
+if outCount > 250
+	outCount = 0 - 2
+	return cscNull
+endIf
+var int h1 = 5381
+var int h2 = 216613
 var int i = 0
-var int cap = outCount
-if cap > 12 cap = 12 endIf
-while i < cap
+while i < outCount
 	var object sr = selRows(i)
-	if sr
-		sig = sig + "|" + sr.automationId + ":" + StringTrimLeadingAndTrailingBlanks(sr.name)
+	if !sr
+		outCount = 0 - 1
+		return cscNull
 	endIf
+	var string token = sr.automationId + ":" + StringTrimLeadingAndTrailingBlanks(sr.name) + ";"
+	h1 = GdriveMixHash(h1, token, 33)
+	h2 = GdriveMixHash(h2, token, 131)
 	i = i + 1
 endWhile
-return sig
+return IntToString(GetTabID()) + "|" + StringLower(GetDocumentPath()) + "|" + IntToString(outCount) + "|" + IntToString(h1) + ":" + IntToString(h2)
 EndFunction
 
 int function GdriveCountSelectedItems()

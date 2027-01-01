@@ -1,4 +1,4 @@
-; Google Drive for JAWS 1.5.0-dev.3 - Windows-Explorer-style actions & commands
+; Google Drive for JAWS 1.5.0 - Windows-Explorer-style actions & commands
 
 int function GdriveInvokeNewMenuOption(string optionText, string announceText)
 var object doc = GdriveGetDocElement()

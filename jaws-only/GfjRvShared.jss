@@ -610,7 +610,7 @@ EndScript
 ; ============================================================================
 
 const
-	gfjGlobalVersion = "1.5.0-dev.3",
+	gfjGlobalVersion = "1.5.0",
 	gfjDefaultBugReportUrl = "https://gfj-bugs.tail863c50.ts.net/submit",
 	gfjDefaultBugReportToken = "gfj-ff841fa1f39840f19481"
 
@@ -926,6 +926,8 @@ endIf
 return true
 EndFunction
 
+prototype int function GfjRestorePortableDriveMapping()
+
 int function GfjGlobalPortableUpdate(string remoteVer)
 Say("Downloading portable script-only update " + remoteVer + ". No installer executable will be run. Please wait.", ot_screen_message)
 Delay(2)
@@ -1044,6 +1046,7 @@ if copied > 0
 	PerformScriptByName("RestartWithoutDump")
 	return true
 endIf
+GfjRestorePortableDriveMapping()
 Say("No script files were copied. Opening GitHub releases page.", ot_screen_message)
 GfjGlobalOpenTarget("https://github.com/corykad/google-workspace-for-jaws/releases/latest")
 return false
@@ -1075,6 +1078,14 @@ endIf
 IniRemoveSection("DrivePortableRollback", "GmailForJAWS.ini", true)
 return true
 EndFunction
+
+Script GfjPortableRollbackDriveMapping ()
+if GfjRestorePortableDriveMapping()
+	Say("Restored previous Google Drive ConfigNames.ini mapping. Restart JAWS to apply.", ot_screen_message)
+else
+	Say("No owned Portable Google Drive mapping needed restoration.", ot_screen_message)
+endIf
+EndScript
 
 void function GfjGlobalCheckForUpdates()
 var string chan = StringLower(IniReadString("Updater", "Channel", "stable", "GmailForJAWS.ini"))
@@ -1183,6 +1194,10 @@ var string items =
 	"Help - Open Full User Guide" + LIST_ITEM_SEPARATOR +
 	frLabel + LIST_ITEM_SEPARATOR +
 	"Diagnostics - Send Bug Report to Developer"
+var int hasPortableDriveRb = (IniReadInteger("DrivePortableRollback", "Recorded", 0, "GmailForJAWS.ini") != 0)
+if hasPortableDriveRb
+	items = items + LIST_ITEM_SEPARATOR + "Rollback - Restore Previous Google Drive Mapping"
+endIf
 var int choice = DlgSelectItemInList(items, "Google Workspace for JAWS " + gfjGlobalVersion + " - Launcher", false, 1)
 if choice < 1
 	Delay(2)
@@ -1225,5 +1240,11 @@ elif choice == 8
 	endIf
 elif choice == 9
 	GfjSendBugReportDialog("WorkspaceLauncher", gfjGlobalVersion, "launcher", "fr=" + IntToString(frOn), "vpc=" + IntToString(IsVirtualPCCursor()))
+elif choice == 10 && hasPortableDriveRb
+	if GfjRestorePortableDriveMapping()
+		Say("Restored previous Google Drive ConfigNames.ini mapping. Restart JAWS to apply.", ot_screen_message)
+	else
+		Say("Google Drive ConfigNames.ini mapping was customized or already restored.", ot_screen_message)
+	endIf
 endIf
 EndScript
